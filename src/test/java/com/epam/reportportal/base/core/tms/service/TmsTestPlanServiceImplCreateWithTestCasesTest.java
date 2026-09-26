@@ -106,6 +106,8 @@ class TmsTestPlanServiceImplCreateWithTestCasesTest {
     lenient().when(tmsTestPlanMapper.convertFromRQ(eq(PROJECT_ID), any())).thenReturn(testPlan);
     lenient().when(tmsTestCaseService.getExistingTestCaseIds(eq(PROJECT_ID), anyList()))
         .thenAnswer(invocation -> invocation.getArgument(1));
+    lenient().when(tmsTestCaseService.getReadyTestCaseIds(eq(PROJECT_ID), anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
     // develop builds the add result with the mapper; once the result is built in place it is unused
     lenient().when(tmsTestPlanMapper.convertToRS(anyInt(), anyInt(), anyList()))
         .thenAnswer(invocation -> BatchTestCaseOperationResultRS.builder()

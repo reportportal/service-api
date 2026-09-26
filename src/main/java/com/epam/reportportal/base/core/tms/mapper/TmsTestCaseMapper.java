@@ -1,10 +1,11 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
 import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
+import com.epam.reportportal.base.core.tms.dto.TmsTestCaseImportRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionLaunchRS;
-import com.epam.reportportal.base.core.tms.dto.TmsTestCaseImportRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestCaseMetricsRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
@@ -55,9 +56,14 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "priority", source = "tmsTestCase.priority")
   @Mapping(target = "displayId", source = "tmsTestCase.displayId")
   @Mapping(target = "defaultVersionId", source = "defaultCaseVersion.id")
+  @Mapping(target = "origin", source = "tmsTestCase.origin")
+  @Mapping(target = "status", source = "tmsTestCase.status")
+  @Mapping(target = "updatedAt", source = "tmsTestCase.updatedAt")
+  @Mapping(target = "metrics", source = "metrics")
   public abstract TmsTestCaseRS convert(
       TmsTestCase tmsTestCase,
-      TmsTestCaseVersion defaultCaseVersion
+      TmsTestCaseVersion defaultCaseVersion,
+      TmsTestCaseMetricsRS metrics
   );
 
   @Mapping(target = "manualScenario",
@@ -68,24 +74,35 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "displayId", source = "tmsTestCase.displayId")
   @Mapping(target = "defaultVersionId", source = "defaultCaseVersion.id")
   @Mapping(target = "lastExecutionAt", source = "lastTestCaseExecution.testItem.startTime")
+  @Mapping(target = "origin", source = "tmsTestCase.origin")
+  @Mapping(target = "status", source = "tmsTestCase.status")
+  @Mapping(target = "updatedAt", source = "tmsTestCase.updatedAt")
+  @Mapping(target = "metrics", source = "metrics")
   public abstract TmsTestCaseRS convert(
       TmsTestCase tmsTestCase,
       TmsTestCaseVersion defaultCaseVersion,
-      TmsTestCaseExecution lastTestCaseExecution
+      TmsTestCaseExecution lastTestCaseExecution,
+      TmsTestCaseMetricsRS metrics
   );
 
   public Page<TmsTestCaseRS> convert(
       Collection<TmsTestCase> testCases,
       Map<Long, TmsTestCaseVersion> testCaseDefaultVersions,
       Map<Long, TmsTestCaseExecution> testCaseExecutions,
+      Map<Long, TmsTestCaseMetricsRS> metricsByVersionId,
       Pageable pageable,
       long totalCount) {
     var tmsTestCaseRSList = testCases
         .stream()
-        .map(testCase -> convert(
-            testCase,
-            testCaseDefaultVersions.get(testCase.getId()),
-            testCaseExecutions.get(testCase.getId())))
+        .map(testCase -> {
+          var defaultVersion = testCaseDefaultVersions.get(testCase.getId());
+          var metrics = defaultVersion == null ? null : metricsByVersionId.get(defaultVersion.getId());
+          return convert(
+              testCase,
+              defaultVersion,
+              testCaseExecutions.get(testCase.getId()),
+              metrics);
+        })
         .toList();
     return new PageImpl<>(
         tmsTestCaseRSList, pageable, totalCount
@@ -98,6 +115,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "attributes", ignore = true)
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "priority", expression = "java(normalizePriority(tmsTestCaseRQ.getPriority()))")
+  @Mapping(target = "status", ignore = true) //defaults to READY (entity default); service overrides for AI-signalled creates
   public abstract TmsTestCase convertFromRQ(Long projectId, TmsTestCaseRQ tmsTestCaseRQ,
       Long testFolderId);
 
@@ -107,6 +125,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "attributes", ignore = true)
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "priority", expression = "java(normalizePriorityForPatch(tmsTestCaseRQ.getPriority()))")
+  @Mapping(target = "status", expression = "java(patchStatus(tmsTestCaseRQ.getStatus()))")
   public abstract TmsTestCase convertFromPatchRQ(Long projectId, TmsTestCaseRQ tmsTestCaseRQ,
       Long testFolderId);
 
@@ -122,6 +141,12 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "origin", ignore = true) //origin/status evolve only through dedicated flows, not blanket upsert
+  @Mapping(target = "status", ignore = true)
+  @Mapping(target = "readyByType", ignore = true) //set only by the Ready/Draft change, never by a blanket copy
+  @Mapping(target = "readyByUserId", ignore = true)
+  @Mapping(target = "readyAt", ignore = true)
+  @Mapping(target = "modifiedByAgent", ignore = true) //set only when a fix round changes the case
   public abstract void update(@MappingTarget TmsTestCase targetTestCase, TmsTestCase tmsTestCase);
 
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
@@ -134,6 +159,11 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "origin", ignore = true) //never a request field; service ratchets MANUAL->AI on AI signal
+  @Mapping(target = "readyByType", ignore = true) //set only by the Ready/Draft change, never by a blanket copy
+  @Mapping(target = "readyByUserId", ignore = true)
+  @Mapping(target = "readyAt", ignore = true)
+  @Mapping(target = "modifiedByAgent", ignore = true) //a plain boolean: copying it would reset "Modified by agent"
   public abstract void patch(@MappingTarget TmsTestCase existingTestCase,
       TmsTestCase tmsTestCase);
 
@@ -162,6 +192,14 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateTestCaseDisplayId(originalTestCase.getProject().getId()))")
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  //a duplicate is a fresh, human-initiated copy: starts MANUAL/READY (entity defaults) rather
+  //than inheriting the original's AI marker/lifecycle status, which was earned by that content
+  @Mapping(target = "origin", ignore = true)
+  @Mapping(target = "status", ignore = true)
+  @Mapping(target = "readyByType", ignore = true) //who made the original Ready says nothing about the copy
+  @Mapping(target = "readyByUserId", ignore = true)
+  @Mapping(target = "readyAt", ignore = true)
+  @Mapping(target = "modifiedByAgent", ignore = true)
   @Mapping(target = "name", source = "originalTestCase.name")
   @Mapping(target = "priority", source = "originalTestCase.priority")
   @Mapping(target = "description", source = "originalTestCase.description")
@@ -325,6 +363,19 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Named("normalizePriority")
   protected String normalizePriority(String priority) {
     return TmsTestCasePriority.normalize(priority);
+  }
+
+  /**
+   * The status a PATCH asks for, or null when the request does not mention one. Null matters: the entity starts as
+   * READY, so a patch carrying that default would make any Draft case Ready on a change of name.
+   * <p>
+   * Example: {@code patchStatus(DRAFT)} is the entity's DRAFT; {@code patchStatus(null)} is {@code null}.
+   */
+  protected com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsTestCaseStatus patchStatus(
+      com.epam.reportportal.base.core.tms.dto.TmsTestCaseStatus requestedStatus) {
+    return requestedStatus == null ? null
+        : com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsTestCaseStatus.valueOf(
+            requestedStatus.name());
   }
 
   @Named("normalizePriorityForPatch")

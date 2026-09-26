@@ -24,6 +24,7 @@ import com.epam.reportportal.api.model.OrganizationIntegrationIntegrationType;
 import com.epam.reportportal.api.model.UpdateOrgIntegrationRequest;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationParams;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationTypeDetails;
 import com.epam.reportportal.base.model.activity.IntegrationActivityResource;
 import com.epam.reportportal.base.model.integration.AuthFlowEnum;
@@ -79,7 +80,7 @@ public final class IntegrationConverter {
         resource.setCreationDate(integration.getCreationDate());
         resource.setEnabled(integration.isEnabled());
         ofNullable(integration.getProject()).ifPresent(p -> resource.setProjectId(p.getId()));
-        ofNullable(integration.getParams()).flatMap(IntegrationConverter::convertToResourceParams)
+        ofNullable(integration.getParams()).flatMap(params -> convertToResourceParams(params, integration))
             .ifPresent(resource::setIntegrationParams);
         IntegrationTypeResource type = new IntegrationTypeResource();
         type.setId(integration.getType().getId());
@@ -97,8 +98,30 @@ public final class IntegrationConverter {
       };
 
 
-  private static Optional<Map<String, Object>> convertToResourceParams(IntegrationParams it) {
-    return ofNullable(it.getParams()).map(IntegrationConverter::maskMap);
+  /**
+   * Credentials of the CI trigger integrations (GitHub Actions, GitLab CI) that are never returned to a client.
+   * <p>
+   * Example: {@code triggerToken} of a GitLab CI integration, {@code token} of a GitHub Actions one. They are not in
+   * {@link SensitiveIntegrationParam#ALL}, because the name {@code token} is also a plain parameter of other integration
+   * groups, so they are hidden by the group instead.
+   */
+  private static final Set<String> CI_TRIGGER_SECRET_PARAMS = Set.of("token", "triggerToken");
+
+  /**
+   * A param map may hold a {@code null} key, and {@link Set#of} throws on {@code contains(null)}, so the name is
+   * checked for null first.
+   */
+  private static boolean isCiTriggerSecret(Integration integration, String paramName) {
+    return paramName != null && CI_TRIGGER_SECRET_PARAMS.contains(paramName) && integration.getType() != null
+        && integration.getType().getIntegrationGroup() == IntegrationGroupEnum.AUTOMATION;
+  }
+
+  private static Optional<Map<String, Object>> convertToResourceParams(IntegrationParams it,
+      Integration integration) {
+    return ofNullable(it.getParams()).map(IntegrationConverter::maskMap).map(masked -> {
+      masked.keySet().removeIf(name -> isCiTriggerSecret(integration, name));
+      return masked;
+    });
   }
 
   private static Map<String, Object> maskMap(Map<?, ?> source) {
@@ -132,7 +155,7 @@ public final class IntegrationConverter {
         result.setCreatedAt(integration.getCreationDate());
         result.setParameters(
             ofNullable(integration.getParams())
-                .flatMap(IntegrationConverter::convertToResourceParams)
+                .flatMap(params -> convertToResourceParams(params, integration))
                 .orElseGet(HashMap::new));
         ofNullable(integration.getType()).ifPresent(t -> {
           OrganizationIntegrationIntegrationType type = new OrganizationIntegrationIntegrationType();

@@ -6,6 +6,8 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_COMPLETED;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_ORIGIN;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_STATUS;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME;
@@ -164,6 +166,28 @@ class FilterConditionTest {
             .with(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME))
             .build());
     assertTrue(sql.contains("order by lower("), sql);
+  }
+
+  @Test
+  void tmsTestCaseStatusIsSupported() {
+    CriteriaHolder criteriaHolder = FilterTarget.TMS_TEST_CASE_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_CASE_STATUS)
+        .orElseThrow();
+
+    assertEquals(CRITERIA_TMS_TEST_CASE_STATUS, criteriaHolder.getFilterCriteria());
+    assertEquals(String.class, criteriaHolder.getDataType());
+    assertEquals(TMS_TEST_CASE.STATUS.getQualifiedName().toString(), criteriaHolder.getQueryCriteria());
+  }
+
+  @Test
+  void tmsTestCaseOriginIsSupported() {
+    CriteriaHolder criteriaHolder = FilterTarget.TMS_TEST_CASE_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_CASE_ORIGIN)
+        .orElseThrow();
+
+    assertEquals(CRITERIA_TMS_TEST_CASE_ORIGIN, criteriaHolder.getFilterCriteria());
+    assertEquals(String.class, criteriaHolder.getDataType());
+    assertEquals(TMS_TEST_CASE.ORIGIN.getQualifiedName().toString(), criteriaHolder.getQueryCriteria());
   }
 
   @Test

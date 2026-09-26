@@ -3,8 +3,10 @@ package com.epam.reportportal.base.infrastructure.persistence.dao.tms;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportPortalRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseDefaultVersionTestCaseId;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,6 +36,16 @@ public interface TmsTestCaseVersionRepository extends ReportPortalRepository<Tms
   List<TmsTestCaseDefaultVersionTestCaseId> findDefaultVersionsByTestCaseIds(
       @Param("testCaseIds") List<Long> testCaseIds
   );
+
+  /**
+   * Locks the version row for the rest of the caller's transaction, so two requests that score the same version one
+   * after the other cannot both replace its scores at the same moment.
+   * <p>
+   * Example: {@code findByIdForUpdate(5L); deleteScoresOf(5L); saveScoresOf(5L);}
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT tcv FROM TmsTestCaseVersion tcv WHERE tcv.id = :id")
+  Optional<TmsTestCaseVersion> findByIdForUpdate(@Param("id") Long id);
 
   @Modifying
   @Query("DELETE FROM TmsTestCaseVersion tcv WHERE tcv.testCase.id = :testCaseId")

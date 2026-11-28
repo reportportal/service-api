@@ -10,6 +10,7 @@ public final class TmsMilestoneCriteriaConstant {
   public static final String CRITERIA_TMS_MILESTONE_TYPE = "type";
   public static final String CRITERIA_TMS_MILESTONE_STATUS = "status";
   public static final String CRITERIA_TMS_MILESTONE_PROJECT_ID = "projectId";
+  public static final String CRITERIA_TMS_MILESTONE_NAME_OR_TEST_PLAN_NAME = "nameOrTestPlanName";
 
   private TmsMilestoneCriteriaConstant() {
     //static only

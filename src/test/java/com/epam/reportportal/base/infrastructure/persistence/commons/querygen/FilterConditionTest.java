@@ -178,6 +178,30 @@ class FilterConditionTest {
             .get(ConditionType.WHERE));
   }
 
+  @Test
+  void tmsMilestoneNameOrTestPlanNameMatchesMilestoneAndPlanNamesWithoutJoin() {
+    CriteriaHolder criteriaHolder = FilterTarget.TMS_MILESTONE_TARGET
+        .getCriteriaByFilter("nameOrTestPlanName")
+        .orElseThrow();
+    assertTrue(criteriaHolder.getJoinChain().isEmpty());
+
+    String sql = DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(FilterCondition.builder()
+            .withCondition(Condition.CONTAINS)
+            .withSearchCriteria("nameOrTestPlanName")
+            .withValue("smoke")
+            .build()
+            .toCondition(FilterTarget.TMS_MILESTONE_TARGET)
+            .get(ConditionType.WHERE));
+
+    assertTrue(sql.contains("concat_ws(chr(10), \"public\".\"tms_milestone\".\"name\""), sql);
+    assertTrue(sql.contains("string_agg(\"public\".\"tms_test_plan\".\"name\", chr(10))"), sql);
+    assertTrue(sql.contains(
+        "\"public\".\"tms_test_plan\".\"milestone_id\" = \"public\".\"tms_milestone\".\"id\""),
+        sql);
+    assertTrue(sql.contains("ilike '%smoke%'"), sql);
+  }
+
   private static String render(FilterCondition filterCondition) {
     return DSL.using(SQLDialect.POSTGRES)
         .renderInlined(filterCondition.toCondition(FilterTarget.LAUNCH_TARGET)

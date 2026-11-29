@@ -3348,6 +3348,33 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getTestCasesByRequirement_ValueNeverSpansTwoRequirements() throws Exception {
+    // TC4 has two requirements; TC5 has one requirement with a line break
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    insertRequirement("REQ-F-7", "line A\nline B", 2);
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "first line\nsecond line")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.cnt.testCaseRequirement", "first line\nsecond line")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "LINE A\nline b")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(5));
+  }
+
+  @Test
   void getFoldersByTestCaseRequirement_CountsMatchingTestCases() throws Exception {
     insertRequirementFilterData();
 

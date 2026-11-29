@@ -20,11 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport.AnyRequirementCondition;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,32 +44,43 @@ class TmsRequirementFilterSupportTest {
   }
 
   @Test
-  void withAnyRequirement_OneValue_FilterUnchanged() {
-    var filter = filter(new FilterCondition(Condition.CONTAINS, false, "EPMRPP-1", CRITERIA));
+  void withAnyRequirement_NoValue_FilterUnchanged() {
+    var filter = filter(new FilterCondition(Condition.IN, false, "HIGH", "priority"));
 
+    assertSame(filter, TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA, null));
     assertSame(filter,
-        TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA, new String[]{"EPMRPP-1"}));
-    assertSame(filter,
-        TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA, new String[]{"a", " "}));
+        TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA, new String[]{" ", ""}));
   }
 
   @Test
-  void withAnyRequirement_SeveralValues_ReplacedWithOrGroup() {
+  void withAnyRequirement_OneValue_ReplacedWithRequirementCondition() {
+    var filter = filter(new FilterCondition(Condition.CONTAINS, false, "EPMRPP-1", CRITERIA));
+
+    var result = TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA,
+        new String[]{"EPMRPP-1"});
+
+    assertEquals(1, result.getFilterConditions().size());
+    var any = assertInstanceOf(AnyRequirementCondition.class, result.getFilterConditions().get(0));
+    assertEquals(List.of("EPMRPP-1"), any.getValues());
+  }
+
+  @Test
+  void withAnyRequirement_SeveralValues_ReplacedWithOneRequirementCondition() {
     var priority = new FilterCondition(Condition.IN, false, "HIGH", "priority");
     var filter = filter(priority,
         new FilterCondition(Condition.CONTAINS, false, "EPMRPP-1", CRITERIA));
 
     var result = TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA,
-        new String[]{"EPMRPP-1", "EPMRPP-2"});
+        new String[]{"EPMRPP-1", "EPMRPP-2", " epmrpp-2 "});
 
     assertEquals(2, result.getFilterConditions().size());
     assertSame(priority, result.getFilterConditions().get(0));
-    var group = assertInstanceOf(CompositeFilterCondition.class,
-        result.getFilterConditions().get(1));
-    assertEquals(Operator.AND, group.getOperator());
-    group.getConditions().forEach(c -> assertEquals(Operator.OR, c.getOperator()));
-    assertEquals(List.of("EPMRPP-1", "EPMRPP-2"), group.getConditions().stream()
-        .map(c -> ((FilterCondition) c).getValue())
+    var any = assertInstanceOf(AnyRequirementCondition.class, result.getFilterConditions().get(1));
+    assertEquals(Operator.AND, any.getOperator());
+    assertEquals(List.of("EPMRPP-1", "EPMRPP-2"), any.getValues());
+    // Only used to add the joins of the criteria
+    assertEquals(List.of(CRITERIA), any.getAllConditions().stream()
+        .map(FilterCondition::getSearchCriteria)
         .toList());
     assertEquals(List.of("EPMRPP-1", "EPMRPP-2"),
         TmsRequirementFilterSupport.extractValues(result, CRITERIA));

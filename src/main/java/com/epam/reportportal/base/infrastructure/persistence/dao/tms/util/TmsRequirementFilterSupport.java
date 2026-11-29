@@ -18,18 +18,23 @@ package com.epam.reportportal.base.infrastructure.persistence.dao.tms.util;
 
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MANUAL_SCENARIO;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MANUAL_SCENARIO_REQUIREMENT;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_VERSION;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConditionType;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import org.jooq.Field;
 import org.jooq.Operator;
@@ -46,7 +51,11 @@ public final class TmsRequirementFilterSupport {
   /**
    * Requirement values of the default version of the test case of the outer query
    * ({@code tms_test_case}), one value per line. It is the query criteria of the "requirement"
-   * filter of test cases and of the "testCaseRequirement" filter of folders.
+   * filter of test cases and of the "testCaseRequirement" filter of folders, so that the filter
+   * resolver accepts the criteria and the folder query joins {@code tms_test_case}.
+   *
+   * <p>The list endpoints do not match on this joined text: {@link #withAnyRequirement} replaces
+   * the conditions with {@link AnyRequirementCondition}, which tests each requirement separately.
    */
   public static final String DEFAULT_VERSION_REQUIREMENTS =
       "(SELECT string_agg(tms_req_value.value, chr(10))"
@@ -86,11 +95,14 @@ public final class TmsRequirementFilterSupport {
   }
 
   /**
-   * Combines several values of a "contains" requirement criterion with OR.
+   * Replaces the positive "contains" conditions of a requirement criterion with one
+   * {@link AnyRequirementCondition}.
    *
-   * <p>The filter resolver keeps only the first value of a repeated request parameter. This method
-   * replaces the positive "contains" conditions of the criterion with one OR group of all given
-   * values. With fewer than two values the filter does not change.
+   * <p>The filter resolver keeps only the first value of a repeated request parameter, so the
+   * values come from the request. The condition tests each requirement of the default version
+   * separately, so a value never matches across two requirements. Several values are combined
+   * with OR; the condition joins the other filter conditions with AND. Without a positive value
+   * the filter does not change.
    *
    * @param filter    filter built from the request
    * @param criteria  filter criteria name, for example "requirement"
@@ -98,21 +110,26 @@ public final class TmsRequirementFilterSupport {
    * @return the filter to use
    */
   public static Filter withAnyRequirement(Filter filter, String criteria, String[] rawValues) {
-    var values = normalize(rawValues);
-    if (filter == null || values.size() < 2) {
+    if (filter == null) {
+      return null;
+    }
+    var found = new ArrayList<String>();
+    collect(filter.getFilterConditions(), criteria, found);
+    if (rawValues != null) {
+      found.addAll(Arrays.asList(rawValues));
+    }
+    var values = normalize(found.toArray(String[]::new));
+    if (values.isEmpty()) {
       return filter;
     }
     List<ConvertibleCondition> conditions = new ArrayList<>();
     for (var condition : filter.getFilterConditions()) {
-      if (!isPositiveContains(condition, criteria)) {
+      if (!isPositiveContains(condition, criteria)
+          && !(condition instanceof AnyRequirementCondition)) {
         conditions.add(condition);
       }
     }
-    List<ConvertibleCondition> anyOf = new ArrayList<>();
-    // The operator of each child joins it to the previous children; the group joins with AND
-    values.forEach(value -> anyOf.add(
-        new FilterCondition(Operator.OR, Condition.CONTAINS, false, value, criteria)));
-    conditions.add(new CompositeFilterCondition(anyOf, Operator.AND));
+    conditions.add(new AnyRequirementCondition(criteria, values));
     return filter.getId() == null
         ? new Filter(filter.getTarget().getClazz(), conditions)
         : new Filter(filter.getId(), filter.getTarget().getClazz(), conditions);
@@ -160,6 +177,9 @@ public final class TmsRequirementFilterSupport {
     for (var condition : conditions) {
       if (isPositiveContains(condition, criteria)) {
         values.add(((FilterCondition) condition).getValue());
+      } else if (condition instanceof AnyRequirementCondition any
+          && Objects.equals(criteria, any.getCriteria())) {
+        values.addAll(any.getValues());
       } else if (condition instanceof CompositeFilterCondition composite) {
         collect(composite.getConditions(), criteria, values);
       }
@@ -171,5 +191,54 @@ public final class TmsRequirementFilterSupport {
         && Objects.equals(criteria, fc.getSearchCriteria())
         && fc.getCondition() == Condition.CONTAINS
         && !fc.isNegative();
+  }
+
+  /**
+   * At least one requirement of the default version of the test case contains one of the values,
+   * ignoring case. Each requirement is tested separately.
+   */
+  public static final class AnyRequirementCondition implements ConvertibleCondition {
+
+    private final String criteria;
+    private final List<String> values;
+
+    /**
+     * @param criteria filter criteria name; it selects the joins of the query
+     * @param values   normalized values, not empty
+     */
+    public AnyRequirementCondition(String criteria, List<String> values) {
+      this.criteria = Objects.requireNonNull(criteria);
+      this.values = List.copyOf(values);
+      if (this.values.isEmpty()) {
+        throw new IllegalArgumentException("Requirement values must not be empty");
+      }
+    }
+
+    public String getCriteria() {
+      return criteria;
+    }
+
+    public List<String> getValues() {
+      return values;
+    }
+
+    @Override
+    public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget) {
+      return Map.of(ConditionType.WHERE, anyRequirementContains(TMS_TEST_CASE.ID, values));
+    }
+
+    @Override
+    public Operator getOperator() {
+      return Operator.AND;
+    }
+
+    /**
+     * One "contains" condition of the criteria. The query builder uses it only to add the joins
+     * of the criteria (for folders: {@code tms_test_case}).
+     */
+    @Override
+    public List<FilterCondition> getAllConditions() {
+      return List.of(new FilterCondition(Condition.CONTAINS, false, values.getFirst(), criteria));
+    }
   }
 }

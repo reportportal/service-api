@@ -568,6 +568,12 @@ public enum ErrorType {
   UNCLASSIFIED_REPORT_PORTAL_ERROR(5001, "Unclassified Report Portal Error"),
 
   /**
+   * A signed result link was requested but the server has no public base URL to put in it
+   */
+  TMS_RESULT_LINK_NOT_CONFIGURED(5002,
+      "Result links are not available: property '{}' is not configured"),
+
+  /**
    * Incorrect update preference request
    */
   BAD_UPDATE_PREFERENCE_REQUEST(40032, "Incorrect update widget request {}"),

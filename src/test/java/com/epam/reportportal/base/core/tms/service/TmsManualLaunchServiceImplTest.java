@@ -6,6 +6,7 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -63,6 +64,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ExtendWith(MockitoExtension.class)
 class TmsManualLaunchServiceImplTest {
 
+  private static final int LAUNCH_MAX_TEST_CASES = 5;
+
   private final long projectId = 1L;
   private final long launchId = 100L;
   private final long testCaseId = 200L;
@@ -99,6 +102,8 @@ class TmsManualLaunchServiceImplTest {
   private TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
   @Mock
   private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
+  @Mock
+  private TmsAddTestCasesLimits tmsAddTestCasesLimits;
   @InjectMocks
   private TmsManualLaunchServiceImpl sut;
   private MembershipDetails membershipDetails;
@@ -134,6 +139,7 @@ class TmsManualLaunchServiceImplTest {
     sut.setTmsTestCaseExecutionService(tmsTestCaseExecutionService);
     sut.setTmsTestCaseService(tmsTestCaseService);
     sut.setTransactionManager(transactionManager);
+    lenient().when(tmsAddTestCasesLimits.getLaunchMaxTestCases()).thenReturn(LAUNCH_MAX_TEST_CASES);
   }
 
   // -------------------------------------------------------------------------
@@ -233,6 +239,23 @@ class TmsManualLaunchServiceImplTest {
 
     verify(tmsManualLaunchMapper, never()).patch(any(), any());
     verify(launchRepository, never()).save(any());
+  }
+
+  @Test
+  void patchWithTestCaseIdsOverLaunchLimitThrowsBadRequestAndSavesNothing() {
+    var patchRq = new TmsManualLaunchRQ();
+    patchRq.setTestCaseIds(List.of(1L, 2L, 3L, 4L, 5L, 6L));
+
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.patch(projectId, user, launchId, patchRq));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verify(tmsManualLaunchMapper, never()).patch(any(), any());
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
   }
 
   // -------------------------------------------------------------------------
@@ -546,6 +569,77 @@ class TmsManualLaunchServiceImplTest {
 
     assertEquals(batchResult, sut.addTestCasesToLaunch(projectId, launchId, request));
     verifyNoInteractions(tmsTestCaseExecutionRepository);
+  }
+
+  @Test
+  void createWithExplicitIdsOverLaunchLimitThrowsBadRequestAndSavesNoLaunch() {
+    createLaunchRQ.setTestCaseIds(List.of(1L, 2L, 3L, 4L, 5L, 6L));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, null)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.create(projectId, user, createLaunchRQ));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Request contains 6 test cases, the limit per request is 5"));
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
+  void addTestCasesToLaunchWithIdsAndFoldersOverLaunchLimitTogetherThrowsBadRequest() {
+    // the folder alone is at the limit, one more explicit id goes over it
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(6L))
+        .folderIds(List.of(7L))
+        .build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
+        .thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.addTestCasesToLaunch(projectId, launchId, request));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Request contains 6 test cases, the limit per request is 5"));
+    verifyNoInteractions(tmsTestCaseExecutionService, tmsTestCaseExecutionRepository);
+  }
+
+  @Test
+  void addTestCasesToLaunchWithIdsRepeatingFolderTestCasesAtLaunchLimitAdds() {
+    // duplicates are counted once: 5 distinct test cases are within the limit
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(1L, 2L, 2L))
+        .folderIds(List.of(7L))
+        .build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
+        .thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of());
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
+        List.of(1L, 2L, 2L, 3L, 4L, 5L)))
+        .thenReturn(successResult(List.of(1L, 2L, 3L, 4L, 5L)));
+
+    var result = sut.addTestCasesToLaunch(projectId, launchId, request);
+
+    assertEquals(5, result.getSuccessCount());
+  }
+
+  @Test
+  void addTestCasesToLaunchWithExplicitIdsOverLaunchLimitThrowsBadRequest() {
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(1L, 2L, 3L, 4L, 5L, 6L))
+        .build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, null)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.addTestCasesToLaunch(projectId, launchId, request));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verifyNoInteractions(tmsTestCaseExecutionService);
   }
 
   @Test

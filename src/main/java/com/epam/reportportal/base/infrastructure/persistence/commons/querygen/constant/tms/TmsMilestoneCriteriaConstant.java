@@ -9,6 +9,7 @@ public final class TmsMilestoneCriteriaConstant {
   public static final String CRITERIA_TMS_MILESTONE_END_DATE = "endDate";
   public static final String CRITERIA_TMS_MILESTONE_TYPE = "type";
   public static final String CRITERIA_TMS_MILESTONE_STATUS = "status";
+  public static final String CRITERIA_TMS_MILESTONE_COMPLETED = "completed";
   public static final String CRITERIA_TMS_MILESTONE_PROJECT_ID = "projectId";
 
   private TmsMilestoneCriteriaConstant() {

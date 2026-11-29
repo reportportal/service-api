@@ -136,6 +136,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsAttributeCriteriaConstant.CRITERIA_TMS_ATTRIBUTE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsAttributeCriteriaConstant.CRITERIA_TMS_ATTRIBUTE_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsAttributeCriteriaConstant.CRITERIA_TMS_ATTRIBUTE_VALUE;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_COMPLETED;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_DISPLAY_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_END_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_ID;
@@ -2405,6 +2406,12 @@ public enum FilterTarget {
               String.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_MILESTONE_STATUS, TMS_MILESTONE.STATUS,
               String.class).get(),
+          // True for a Completed milestone. Lets the list sort unfinished milestones first
+          // (sort=completed,asc). The enum is compared with an untyped literal, which PostgreSQL
+          // reads as the enum type.
+          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_MILESTONE_COMPLETED,
+              DSL.field("({0} = 'COMPLETED')", Boolean.class, TMS_MILESTONE.STATUS).toString(),
+              Boolean.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_MILESTONE_PROJECT_ID, TMS_MILESTONE.PROJECT_ID,
               Long.class).get()
       )

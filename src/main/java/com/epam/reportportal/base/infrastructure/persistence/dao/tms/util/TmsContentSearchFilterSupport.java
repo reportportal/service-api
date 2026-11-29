@@ -155,8 +155,12 @@ public final class TmsContentSearchFilterSupport {
 
   /**
    * Conditions for a query that selects from {@code tms_test_case}: one "contains, ignoring case"
-   * condition for every positive "contains" condition of the folder filter on the test case name,
+   * condition for every "contains" condition of the folder filter on the test case name,
    * description, precondition, instructions or expected result, also inside groups.
+   *
+   * <p>A negated condition ({@code filter.!cnt.<criteria>}) becomes "does not contain", with the
+   * same NULL handling as the filter: a test case without a value is kept. So the folder count
+   * equals the number of test cases that the test case list returns for the same filter.
    *
    * @param filter folder filter
    * @return jOOQ conditions, combined with AND by the caller; empty when there are none
@@ -172,11 +176,12 @@ public final class TmsContentSearchFilterSupport {
     for (var condition : conditions) {
       if (condition instanceof FilterCondition fc
           && fc.getCondition() == Condition.CONTAINS
-          && !fc.isNegative()
           && StringUtils.isNotBlank(fc.getValue())) {
         var field = FOLDER_TEST_CASE_FIELDS.get(fc.getSearchCriteria());
         if (field != null) {
-          result.add(field.containsIgnoreCase(fc.getValue()));
+          // Same predicate as Condition.CONTAINS, negated as FilterCondition does it
+          var contains = field.containsIgnoreCase(fc.getValue()).and(field.isNotNull());
+          result.add(fc.isNegative() ? contains.not() : contains);
         }
       } else if (condition instanceof CompositeFilterCondition composite) {
         collect(composite.getConditions(), result);

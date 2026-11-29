@@ -109,7 +109,9 @@ public class TmsTestFolderWithTestCaseCountRepository {
 
     for (var condition : filter.getFilterConditions()) {
       if (condition instanceof FilterCondition fc) {
-        if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME.equals(fc.getSearchCriteria())) {
+        // "contains" on the name, also negated, is in TmsContentSearchFilterSupport
+        if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME.equals(fc.getSearchCriteria())
+            && fc.getCondition() != Condition.CONTAINS) {
           name = fc.getValue();
           nameCondition = fc.getCondition();
         } else if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRIORITY.equals(fc.getSearchCriteria())) {

@@ -82,21 +82,26 @@ class TmsContentSearchFilterSupportTest {
   }
 
   @Test
-  void folderTestCaseConditions_OnlyPositiveContainsOfContentCriteria() {
+  void folderTestCaseConditions_ContainsOfContentCriteria_NegatedOnesAsNotContains() {
     var filter = new Filter(TmsTestFolder.class, new ArrayList<>(List.of(
         new FilterCondition(Condition.CONTAINS, false, "step", "testCaseInstructions"),
         new FilterCondition(Condition.CONTAINS, true, "negated", "testCaseExpectedResult"),
         new FilterCondition(Condition.CONTAINS, false, "folder", "name"),
         new FilterCondition(Condition.IN, false, "HIGH", "testCasePriority"),
+        new FilterCondition(Condition.EQUALS, false, "Login", "testCaseName"),
         new CompositeFilterCondition(List.of(
             new FilterCondition(Condition.CONTAINS, false, "ready", "testCasePrecondition"),
             new FilterCondition(Condition.CONTAINS, false, "Login", "testCaseName"))))));
 
     var conditions = TmsContentSearchFilterSupport.folderTestCaseConditions(filter);
 
-    assertEquals(3, conditions.size());
+    assertEquals(4, conditions.size());
     assertTrue(conditions.get(0).toString().contains("tms_step"));
-    assertTrue(conditions.get(1).toString().contains("tms_manual_scenario_preconditions"));
-    assertTrue(conditions.get(2).toString().contains("\"name\""));
+    var negated = conditions.get(1).toString();
+    assertTrue(negated.startsWith("not"), negated);
+    assertTrue(negated.contains("expected_result"), negated);
+    assertTrue(negated.contains("is not null"), negated);
+    assertTrue(conditions.get(2).toString().contains("tms_manual_scenario_preconditions"));
+    assertTrue(conditions.get(3).toString().contains("\"name\""));
   }
 }

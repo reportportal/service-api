@@ -17,16 +17,20 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
 import static org.hamcrest.Matchers.contains;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -182,5 +186,52 @@ class TmsTestCaseContentSearchIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(1)))
         .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()));
+  }
+
+  /**
+   * A negated "contains" excludes the matching test case from the folder count, and the count
+   * equals the number of test cases that the test case list returns for the same negated filter.
+   * Test cases without a value (no steps, no precondition) are kept, as in the list.
+   */
+  @ParameterizedTest
+  @CsvSource({
+      "testCaseName, name, complex",
+      "testCaseDescription, description, complex scenario",
+      "testCasePrecondition, precondition, complex scenario setup",
+      "testCaseInstructions, instructions, enter the password",
+      "testCaseExpectedResult, expectedResult, dashboard opens"
+  })
+  void folders_NegatedContains_CountMatchesTestCaseList(String folderCriterion,
+      String testCaseCriterion, String value) throws Exception {
+    var allInFolder = totalTestCases(testCases().param("filter.eq.testFolderId", "6"));
+    var listed = totalTestCases(testCases()
+        .param("filter.eq.testFolderId", "6")
+        .param("filter.!cnt." + testCaseCriterion, value));
+    assertEquals(allInFolder - 1, listed);
+
+    mockMvc.perform(folders().param("filter.!cnt." + folderCriterion, value))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(listed)));
+  }
+
+  @Test
+  void folders_PositiveAndNegatedName_BothApplied() throws Exception {
+    var listed = totalTestCases(testCases()
+        .param("filter.eq.testFolderId", "6")
+        .param("filter.cnt.name", "test case")
+        .param("filter.!cnt.name", "complex"));
+
+    mockMvc.perform(folders()
+            .param("filter.cnt.testCaseName", "test case")
+            .param("filter.!cnt.testCaseName", "complex"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(listed)));
+  }
+
+  private int totalTestCases(MockHttpServletRequestBuilder request) throws Exception {
+    var body = mockMvc.perform(request.param("limit", "100"))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    return JsonPath.<Integer>read(body, "$.page.totalElements");
   }
 }

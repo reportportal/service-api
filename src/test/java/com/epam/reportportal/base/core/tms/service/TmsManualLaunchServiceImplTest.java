@@ -461,7 +461,7 @@ class TmsManualLaunchServiceImplTest {
     createLaunchRQ.setTestPlan(planRQ);
     createLaunchRQ.setFolderIds(List.of(7L));
 
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L))).thenReturn(List.of(10L, 20L));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L))).thenReturn(List.of(10L, 20L));
     when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
         .thenReturn(launch);
     when(launchRepository.save(launch)).thenReturn(launch);
@@ -485,7 +485,7 @@ class TmsManualLaunchServiceImplTest {
     createLaunchRQ.setTestPlan(planRQ);
     createLaunchRQ.setFolderIds(List.of(7L));
 
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L))).thenReturn(List.of());
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L))).thenReturn(List.of());
     when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
         .thenReturn(launch);
     when(launchRepository.save(launch)).thenReturn(launch);
@@ -500,7 +500,7 @@ class TmsManualLaunchServiceImplTest {
   void create_WhenFolderResolutionFails_ShouldNotSaveLaunch() {
     createLaunchRQ.setFolderIds(List.of(7L));
 
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L)))
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
         .thenThrow(new ReportPortalException(BAD_REQUEST_ERROR, "limit"));
 
     var exception = assertThrows(ReportPortalException.class,
@@ -520,7 +520,7 @@ class TmsManualLaunchServiceImplTest {
 
     when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
         .thenReturn(Optional.of(launch));
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L)))
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
         .thenReturn(List.of(5L, 10L, 20L, 30L));
     when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of(10L));
     when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of(5L, 20L, 30L)))

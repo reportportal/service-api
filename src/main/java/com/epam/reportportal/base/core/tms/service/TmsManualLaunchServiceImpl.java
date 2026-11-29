@@ -124,7 +124,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolve(projectId, request.getFolderIds());
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
 
     // Create Launch entity
     var launch = tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, request);
@@ -367,7 +367,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
 
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolve(projectId, request.getFolderIds());
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
     return addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
   }
 

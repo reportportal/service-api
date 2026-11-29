@@ -24,12 +24,12 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import java.util.HashSet;
 import java.util.List;
 import org.apache.commons.collections4.CollectionUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Resolves a folder subtree with a count query first, so that a subtree over the limit
- * ({@code rp.tms.add-by-folder.max-test-cases}) is rejected before any ID is loaded.
+ * Resolves a folder subtree with a count query first, so that a subtree over the limit of the
+ * target ({@code rp.tms.add-by-folder.max-test-cases.plan} or {@code .launch}) is rejected before
+ * any ID is loaded.
  */
 @Service
 public class TmsFolderTestCaseResolverImpl implements TmsFolderTestCaseResolver {
@@ -40,18 +40,26 @@ public class TmsFolderTestCaseResolverImpl implements TmsFolderTestCaseResolver 
 
   private final TmsTestFolderRepository tmsTestFolderRepository;
   private final TmsTestCaseRepository tmsTestCaseRepository;
-  private final int maxTestCases;
+  private final TmsAddTestCasesLimits limits;
 
   public TmsFolderTestCaseResolverImpl(TmsTestFolderRepository tmsTestFolderRepository,
-      TmsTestCaseRepository tmsTestCaseRepository,
-      @Value("${rp.tms.add-by-folder.max-test-cases:5000}") int maxTestCases) {
+      TmsTestCaseRepository tmsTestCaseRepository, TmsAddTestCasesLimits limits) {
     this.tmsTestFolderRepository = tmsTestFolderRepository;
     this.tmsTestCaseRepository = tmsTestCaseRepository;
-    this.maxTestCases = maxTestCases;
+    this.limits = limits;
   }
 
   @Override
-  public List<Long> resolve(long projectId, List<Long> folderIds) {
+  public List<Long> resolveForTestPlan(long projectId, List<Long> folderIds) {
+    return resolve(projectId, folderIds, limits.getTestPlanMaxTestCases());
+  }
+
+  @Override
+  public List<Long> resolveForLaunch(long projectId, List<Long> folderIds) {
+    return resolve(projectId, folderIds, limits.getLaunchMaxTestCases());
+  }
+
+  private List<Long> resolve(long projectId, List<Long> folderIds, int maxTestCases) {
     if (CollectionUtils.isEmpty(folderIds)) {
       return List.of();
     }
@@ -68,17 +76,17 @@ public class TmsFolderTestCaseResolverImpl implements TmsFolderTestCaseResolver 
     }
 
     checkLimit(tmsTestCaseRepository.countByProjectIdAndTestFolderIds(projectId,
-        distinctFolderIds));
+        distinctFolderIds), maxTestCases);
 
     // The count and the ID query are separate statements, so test cases committed in between
     // can push the loaded set over the limit; check it again.
     var testCaseIds = tmsTestCaseRepository.findIdsByProjectIdAndTestFolderIds(projectId,
         distinctFolderIds);
-    checkLimit(testCaseIds.size());
+    checkLimit(testCaseIds.size(), maxTestCases);
     return testCaseIds;
   }
 
-  private void checkLimit(long testCaseCount) {
+  private static void checkLimit(long testCaseCount, int maxTestCases) {
     if (testCaseCount > maxTestCases) {
       throw new ReportPortalException(BAD_REQUEST_ERROR,
           TOO_MANY_TEST_CASES.formatted(testCaseCount, maxTestCases));

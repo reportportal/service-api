@@ -422,8 +422,26 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void addFolderSubtreeOverLimitToPlanIntegrationTest() throws Exception {
+  void addFolderSubtreeOverLaunchLimitToPlanIntegrationTest() throws Exception {
+    // over the launch limit (5000) but within the test plan limit (50000)
     seedFolderChain(1L, 90001L, 3, 2000, 900001L);
+    var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90001L)).build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4/test-case/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(addRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(6000))
+        .andExpect(jsonPath("$.failureCount").value(0));
+
+    assertEquals(6000L, countPlanTestCasesBetween(4L, 900001L, 906000L));
+  }
+
+  @Test
+  void addFolderSubtreeOverLimitToPlanIntegrationTest() throws Exception {
+    seedFolderChain(1L, 90001L, 1, 50001, 900001L);
     var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90001L)).build();
 
     mockMvc.perform(
@@ -433,9 +451,9 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value(containsString(
-            "Folders contain 6000 test cases, the limit per request is 5000")));
+            "Folders contain 50001 test cases, the limit per request is 50000")));
 
-    assertEquals(0L, countPlanTestCasesBetween(4L, 900001L, 906000L));
+    assertEquals(0L, countPlanTestCasesBetween(4L, 900001L, 950001L));
   }
 
   @Test

@@ -196,7 +196,7 @@ public class TmsTestPlanController {
           + "of folders (folderIds). Explicit IDs that are unknown or already in the plan are "
           + "reported as errors; folder test cases already in the plan count as success. "
           + "An unknown folder returns 404; folders with more test cases than "
-          + "rp.tms.add-by-folder.max-test-cases (default 5000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
   )
   @ApiResponse(responseCode = "204", description = "Test cases added to test plan successfully")
   public BatchTestCaseOperationResultRS addTestCasesToPlan(@PathVariable String projectKey,

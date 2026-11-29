@@ -30,6 +30,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestFold
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.List;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +42,7 @@ class TmsFolderTestCaseResolverImplTest {
 
   private static final long PROJECT_ID = 1L;
   private static final int MAX_TEST_CASES = 5;
+  private static final int TEST_PLAN_MAX_TEST_CASES = 50;
 
   @Mock
   private TmsTestFolderRepository tmsTestFolderRepository;
@@ -53,13 +55,14 @@ class TmsFolderTestCaseResolverImplTest {
   @BeforeEach
   void setUp() {
     sut = new TmsFolderTestCaseResolverImpl(tmsTestFolderRepository, tmsTestCaseRepository,
-        MAX_TEST_CASES);
+        new TmsAddTestCasesLimits(TEST_PLAN_MAX_TEST_CASES, MAX_TEST_CASES));
   }
 
   @Test
   void shouldReturnEmptyListWithoutQueriesWhenNoFolders() {
-    assertTrue(sut.resolve(PROJECT_ID, null).isEmpty());
-    assertTrue(sut.resolve(PROJECT_ID, List.of()).isEmpty());
+    assertTrue(sut.resolveForLaunch(PROJECT_ID, null).isEmpty());
+    assertTrue(sut.resolveForLaunch(PROJECT_ID, List.of()).isEmpty());
+    assertTrue(sut.resolveForTestPlan(PROJECT_ID, null).isEmpty());
 
     verifyNoInteractions(tmsTestFolderRepository, tmsTestCaseRepository);
   }
@@ -73,7 +76,7 @@ class TmsFolderTestCaseResolverImplTest {
     when(tmsTestCaseRepository.findIdsByProjectIdAndTestFolderIds(PROJECT_ID, List.of(7L, 8L)))
         .thenReturn(List.of(10L, 20L, 30L));
 
-    var result = sut.resolve(PROJECT_ID, List.of(7L, 8L, 7L));
+    var result = sut.resolveForLaunch(PROJECT_ID, List.of(7L, 8L, 7L));
 
     assertEquals(List.of(10L, 20L, 30L), result);
   }
@@ -87,7 +90,7 @@ class TmsFolderTestCaseResolverImplTest {
     when(tmsTestCaseRepository.findIdsByProjectIdAndTestFolderIds(PROJECT_ID, List.of(7L)))
         .thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
 
-    assertEquals(MAX_TEST_CASES, sut.resolve(PROJECT_ID, List.of(7L)).size());
+    assertEquals(MAX_TEST_CASES, sut.resolveForLaunch(PROJECT_ID, List.of(7L)).size());
   }
 
   @Test
@@ -96,7 +99,7 @@ class TmsFolderTestCaseResolverImplTest {
         .thenReturn(List.of(7L));
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.resolve(PROJECT_ID, List.of(7L, 99L)));
+        () -> sut.resolveForLaunch(PROJECT_ID, List.of(7L, 99L)));
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     assertTrue(exception.getMessage().contains("[99]"));
@@ -111,7 +114,7 @@ class TmsFolderTestCaseResolverImplTest {
         .thenReturn(MAX_TEST_CASES + 1L);
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.resolve(PROJECT_ID, List.of(7L)));
+        () -> sut.resolveForLaunch(PROJECT_ID, List.of(7L)));
 
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
     assertTrue(exception.getMessage().contains("Folders contain 6 test cases, the limit per request is 5"));
@@ -128,9 +131,44 @@ class TmsFolderTestCaseResolverImplTest {
         .thenReturn(List.of(1L, 2L, 3L, 4L, 5L, 6L));
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.resolve(PROJECT_ID, List.of(7L)));
+        () -> sut.resolveForLaunch(PROJECT_ID, List.of(7L)));
 
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
     assertTrue(exception.getMessage().contains("Folders contain 6 test cases, the limit per request is 5"));
+  }
+
+  @Test
+  void shouldApplyTheTestPlanLimitForTestPlans() {
+    var folderTestCaseIds = LongStream.rangeClosed(1, TEST_PLAN_MAX_TEST_CASES)
+        .boxed().toList();
+    when(tmsTestFolderRepository.findExistingIdsByProjectIdAndIdIn(PROJECT_ID, List.of(7L)))
+        .thenReturn(List.of(7L));
+    when(tmsTestCaseRepository.countByProjectIdAndTestFolderIds(PROJECT_ID, List.of(7L)))
+        .thenReturn((long) TEST_PLAN_MAX_TEST_CASES);
+    when(tmsTestCaseRepository.findIdsByProjectIdAndTestFolderIds(PROJECT_ID, List.of(7L)))
+        .thenReturn(folderTestCaseIds);
+
+    // over the launch limit, within the test plan limit
+    assertEquals(folderTestCaseIds, sut.resolveForTestPlan(PROJECT_ID, List.of(7L)));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.resolveForLaunch(PROJECT_ID, List.of(7L)));
+    assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Folders contain 50 test cases, the limit per request is 5"));
+  }
+
+  @Test
+  void shouldThrowBadRequestOverTheTestPlanLimit() {
+    when(tmsTestFolderRepository.findExistingIdsByProjectIdAndIdIn(PROJECT_ID, List.of(7L)))
+        .thenReturn(List.of(7L));
+    when(tmsTestCaseRepository.countByProjectIdAndTestFolderIds(PROJECT_ID, List.of(7L)))
+        .thenReturn(TEST_PLAN_MAX_TEST_CASES + 1L);
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.resolveForTestPlan(PROJECT_ID, List.of(7L)));
+
+    assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Folders contain 51 test cases, the limit per request is 50"));
+    verify(tmsTestCaseRepository, never()).findIdsByProjectIdAndTestFolderIds(anyLong(), any());
   }
 }

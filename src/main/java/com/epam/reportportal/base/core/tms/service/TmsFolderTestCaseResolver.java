@@ -24,14 +24,28 @@ import java.util.List;
 public interface TmsFolderTestCaseResolver {
 
   /**
-   * Returns the distinct IDs of the test cases in the given folders and all their subfolders.
+   * Returns the distinct IDs of the test cases in the given folders and all their subfolders, for
+   * adding them to a test plan ({@code rp.tms.add-by-folder.max-test-cases.plan}).
    *
    * @param projectId project ID
    * @param folderIds root folder IDs; {@code null} or empty resolves to an empty list
    * @return test case IDs ordered by ID
    * @throws com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException
    *     NOT_FOUND if a folder is not in the project; BAD_REQUEST_ERROR if the folders contain more
-   *     test cases than the configured limit
+   *     test cases than the test plan limit
    */
-  List<Long> resolve(long projectId, List<Long> folderIds);
+  List<Long> resolveForTestPlan(long projectId, List<Long> folderIds);
+
+  /**
+   * Returns the distinct IDs of the test cases in the given folders and all their subfolders, for
+   * adding them to a manual launch ({@code rp.tms.add-by-folder.max-test-cases.launch}).
+   *
+   * @param projectId project ID
+   * @param folderIds root folder IDs; {@code null} or empty resolves to an empty list
+   * @return test case IDs ordered by ID
+   * @throws com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException
+   *     NOT_FOUND if a folder is not in the project; BAD_REQUEST_ERROR if the folders contain more
+   *     test cases than the launch limit
+   */
+  List<Long> resolveForLaunch(long projectId, List<Long> folderIds);
 }

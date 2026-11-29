@@ -187,7 +187,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   public BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
       BatchAddTestCasesToPlanRQ request) {
     verifyTestPlanExists(projectId, testPlanId);
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolve(projectId, request.getFolderIds());
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
     return addTestCasesToPlan(projectId, testPlanId,
         request.getTestCaseIds() != null ? request.getTestCaseIds() : List.of(), folderTestCaseIds);
   }

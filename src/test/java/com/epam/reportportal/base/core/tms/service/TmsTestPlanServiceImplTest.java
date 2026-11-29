@@ -558,7 +558,7 @@ class TmsTestPlanServiceImplTest {
     var request = BatchAddTestCasesToPlanRQ.builder().folderIds(folderIds).build();
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(tmsFolderTestCaseResolver.resolve(projectId, folderIds)).thenReturn(List.of(10L, 20L, 30L));
+    when(tmsFolderTestCaseResolver.resolveForTestPlan(projectId, folderIds)).thenReturn(List.of(10L, 20L, 30L));
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of())).thenReturn(List.of());
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
     stubInsertReturnsAllIds();
@@ -583,7 +583,7 @@ class TmsTestPlanServiceImplTest {
         .build();
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L))).thenReturn(List.of(10L, 20L));
+    when(tmsFolderTestCaseResolver.resolveForTestPlan(projectId, List.of(7L))).thenReturn(List.of(10L, 20L));
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(10L))).thenReturn(List.of(10L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
     stubInsertReturnsAllIds();
@@ -607,7 +607,7 @@ class TmsTestPlanServiceImplTest {
     var request = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(7L)).build();
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L))).thenReturn(folderTestCaseIds);
+    when(tmsFolderTestCaseResolver.resolveForTestPlan(projectId, List.of(7L))).thenReturn(folderTestCaseIds);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of())).thenReturn(List.of());
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of());
     stubInsertReturnsAllIds();
@@ -631,7 +631,7 @@ class TmsTestPlanServiceImplTest {
         .build();
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L))).thenReturn(List.of(10L, 20L, 30L));
+    when(tmsFolderTestCaseResolver.resolveForTestPlan(projectId, List.of(7L))).thenReturn(List.of(10L, 20L, 30L));
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(40L, 50L))).thenReturn(List.of(40L, 50L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
     // 30 and 50 were added by a concurrent request after the validation, so the insert skips them
@@ -655,7 +655,7 @@ class TmsTestPlanServiceImplTest {
     var request = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(7L)).build();
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(tmsFolderTestCaseResolver.resolve(projectId, List.of(7L)))
+    when(tmsFolderTestCaseResolver.resolveForTestPlan(projectId, List.of(7L)))
         .thenThrow(new ReportPortalException(ErrorType.NOT_FOUND, "folder"));
 
     var exception = assertThrows(ReportPortalException.class,

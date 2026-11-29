@@ -20,6 +20,8 @@ public class ActuatorControllerTest extends BaseMvcTest {
   private static final String PRIVATE_SETTING = "server.info.test.private";
   private static final String PASSWORD_MIN_LENGTH = "server.password.min.length";
   private static final String PLUGIN_ID = "info-test-plugin";
+  private static final String TEST_PLAN_LIMIT = "tms.add-by-folder.max-test-cases.plan";
+  private static final String LAUNCH_LIMIT = "tms.add-by-folder.max-test-cases.launch";
 
   @Autowired
   private ServerSettingsRepository serverSettingsRepository;
@@ -52,6 +54,8 @@ public class ActuatorControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.build.description").doesNotExist())
         .andExpect(jsonPath("$.extensions.result['" + PASSWORD_MIN_LENGTH + "']").exists())
         .andExpect(jsonPath("$.extensions.result['" + PRIVATE_SETTING + "']").doesNotExist())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").doesNotExist())
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").doesNotExist())
         .andExpect(jsonPath("$.extensions.extension").doesNotExist())
         .andExpect(jsonPath("$.extensions.analyzers").doesNotExist())
         .andExpect(jsonPath("$.metadata").doesNotExist())
@@ -67,6 +71,11 @@ public class ActuatorControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.build.repo").exists())
         .andExpect(jsonPath("$.extensions.result['" + PASSWORD_MIN_LENGTH + "']").exists())
         .andExpect(jsonPath("$.extensions.result['" + PRIVATE_SETTING + "']").value("secret"))
+        // TMS limits are merged into the same map as the server settings, as JSON numbers
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").value(50000))
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(5000))
         .andExpect(jsonPath("$.extensions.extension[0]").value(PLUGIN_ID))
         .andExpect(jsonPath("$.extensions.analyzers").exists())
         .andExpect(jsonPath("$.metadata").exists())

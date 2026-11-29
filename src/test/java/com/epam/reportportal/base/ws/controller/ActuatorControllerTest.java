@@ -54,8 +54,11 @@ public class ActuatorControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.build.description").doesNotExist())
         .andExpect(jsonPath("$.extensions.result['" + PASSWORD_MIN_LENGTH + "']").exists())
         .andExpect(jsonPath("$.extensions.result['" + PRIVATE_SETTING + "']").doesNotExist())
-        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").doesNotExist())
-        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").doesNotExist())
+        // the UI reads /info before sign-in, so the TMS limits are allow-listed, still as JSON numbers
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").value(50000))
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(5000))
         .andExpect(jsonPath("$.extensions.extension").doesNotExist())
         .andExpect(jsonPath("$.extensions.analyzers").doesNotExist())
         .andExpect(jsonPath("$.metadata").doesNotExist())

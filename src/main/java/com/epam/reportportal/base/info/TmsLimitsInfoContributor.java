@@ -24,8 +24,8 @@ import org.springframework.stereotype.Component;
 /**
  * Publishes the effective limits on test cases added per request, so the UI checks a selection
  * against the server configuration instead of a hard-coded number. The values are integers under
- * {@code extensions.result}, next to the server settings; like the other server settings that are
- * not allow-listed in {@link AnonymousInfo}, they are shown to authenticated callers only.
+ * {@code extensions.result}, next to the server settings. They are allow-listed in
+ * {@link AnonymousInfo}: the UI reads {@code /info} once at startup, usually before sign-in.
  */
 @Component
 @RequiredArgsConstructor

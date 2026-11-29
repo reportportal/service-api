@@ -48,6 +48,8 @@ class AnonymousInfoTest {
               "server.analytics.all", "true",
               "server.details.instance", "c9d4b1f2-instance",
               "server.password.min.length", "10",
+              "tms.add-by-folder.max-test-cases.plan", 50000,
+              "tms.add-by-folder.max-test-cases.launch", 5000,
               "server.users.sso", "false",
               "server.session.expiration", "3600",
               "server.features.important.enabled", "true",
@@ -80,7 +82,9 @@ class AnonymousInfoTest {
     assertEquals(Map.of("result", Map.of(
             "server.analytics.all", "true",
             "server.details.instance", "c9d4b1f2-instance",
-            "server.password.min.length", "10")),
+            "server.password.min.length", "10",
+            "tms.add-by-folder.max-test-cases.plan", 50000,
+            "tms.add-by-folder.max-test-cases.launch", 5000)),
         anonymous.get("extensions"));
     assertEquals(Map.of("ga_measurement_id", "G-TEST", "instance_type", "SAAS"), anonymous.get("environment"));
     assertEquals(Map.of("flushingDataTrigger", Map.of()), anonymous.get("jobs"));
@@ -95,6 +99,26 @@ class AnonymousInfoTest {
     Map<String, Object> anonymous = AnonymousInfo.of(info);
 
     assertEquals(Map.of("result", Map.of("server.password.min.length", "10")), anonymous.get("extensions"));
+  }
+
+  @Test
+  void tmsLimitsAreKeptAsIntegersNextToAllowListedSettingsOnly() {
+    Map<String, Object> info = Map.of("extensions", Map.of(
+        "result", Map.of(
+            "server.password.min.length", "10",
+            "server.session.expiration", "3600",
+            TmsLimitsInfoContributor.TEST_PLAN_MAX_TEST_CASES_KEY, 50000,
+            TmsLimitsInfoContributor.LAUNCH_MAX_TEST_CASES_KEY, 5000,
+            "tms.some.future.limit", 1),
+        "extension", Set.of("jira")));
+
+    Map<String, Object> anonymous = AnonymousInfo.of(info);
+
+    assertEquals(Map.of("result", Map.of(
+            "server.password.min.length", "10",
+            TmsLimitsInfoContributor.TEST_PLAN_MAX_TEST_CASES_KEY, 50000,
+            TmsLimitsInfoContributor.LAUNCH_MAX_TEST_CASES_KEY, 5000)),
+        anonymous.get("extensions"));
   }
 
   @Test
@@ -114,7 +138,8 @@ class AnonymousInfoTest {
   @Test
   void allowListsAreExactlyWhatTheUiNeedsBeforeLogin() {
     assertEquals(Set.of("name", "version"), AnonymousInfo.BUILD_KEYS);
-    assertEquals(Set.of("server.analytics.all", "server.details.instance", "server.password.min.length"),
+    assertEquals(Set.of("server.analytics.all", "server.details.instance", "server.password.min.length",
+            "tms.add-by-folder.max-test-cases.plan", "tms.add-by-folder.max-test-cases.launch"),
         AnonymousInfo.SERVER_SETTINGS_KEYS);
     assertEquals(Set.of("ga_measurement_id", "instance_type"), AnonymousInfo.ENVIRONMENT_KEYS);
   }

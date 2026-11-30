@@ -17,6 +17,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanRepository;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -454,6 +455,31 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
     // Verify new milestone was created
     long finalCount = tmsMilestoneRepository.count();
     assertEquals(initialCount + 1, finalCount);
+  }
+
+  @Test
+  void duplicateMilestone_withoutType_shouldReturn400() throws Exception {
+    long initialCount = tmsMilestoneRepository.count();
+
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_FOR_DUPLICATION_ID + "/duplicate")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Duplicated Milestone without type\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.BAD_REQUEST_ERROR.getCode()));
+
+    assertEquals(initialCount, tmsMilestoneRepository.count());
+  }
+
+  @Test
+  void createMilestone_withoutType_shouldReturn400() throws Exception {
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Milestone without type\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.BAD_REQUEST_ERROR.getCode()));
   }
 
   @Test

@@ -140,6 +140,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_END_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_NAME_OR_TEST_PLAN_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_START_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_STATUS;
@@ -2410,7 +2411,21 @@ public enum FilterTarget {
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_MILESTONE_STATUS, TMS_MILESTONE.STATUS,
               String.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_MILESTONE_PROJECT_ID, TMS_MILESTONE.PROJECT_ID,
-              Long.class).get()
+              Long.class).get(),
+          // Milestone name and the names of its test plans, one per line. A correlated subquery
+          // instead of a join keeps one row per milestone, so paging and counts stay correct.
+          new CriteriaHolderBuilder().newBuilder(
+              CRITERIA_TMS_MILESTONE_NAME_OR_TEST_PLAN_NAME,
+              DSL.field("concat_ws(chr(10), {0}, ({1}))", String.class,
+                  TMS_MILESTONE.NAME,
+                  DSL.select(DSL.field("string_agg({0}, chr(10))", String.class,
+                          TMS_TEST_PLAN.NAME))
+                      .from(TMS_TEST_PLAN)
+                      .where(TMS_TEST_PLAN.MILESTONE_ID.eq(TMS_MILESTONE.ID)
+                          .and(TMS_TEST_PLAN.PROJECT_ID.eq(TMS_MILESTONE.PROJECT_ID)))
+              ).toString(),
+              String.class
+          ).get()
       )
   ) {
     @Override

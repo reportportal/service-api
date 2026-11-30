@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -65,9 +66,17 @@ public class QueryBuilder {
 
   /**
    * Key word for statistics criteria. Query builder works a little bit in another way with statistics criteria. It
-   * implements kind of pivot using PostgerSQL possibilities
+   * implements kind of pivot using PostgreSQL possibilities
    */
   public final static String STATISTICS_KEY = "statistics";
+
+  /**
+   * Allowed format of statistics criteria, e.g. {@code statistics$executions$total} or
+   * {@code statistics$defects$to_investigate$ti_1h7inqu51mgys}. Statistics criteria are dynamic (custom defect types),
+   * so they can't be checked against a predefined list and are validated against this strict allowlist instead.
+   */
+  private static final Pattern STATISTICS_CRITERIA_PATTERN = Pattern.compile(
+      "^" + Pattern.quote(STATISTICS_KEY) + "(\\$[A-Za-z0-9_-]+)+$");
   private final static Map<FilterTarget, List<JoinEntity>> STATISTICS_TARGET_MAPPING = ImmutableMap.<FilterTarget, List<JoinEntity>>builder()
       .put(
           FilterTarget.LAUNCH_TARGET,
@@ -106,6 +115,16 @@ public class QueryBuilder {
         || filterCondition.getSearchCriteria().startsWith(STATISTICS_KEY)
         || !criteria.getQueryCriteria().equals(criteria.getAggregateCriteria());
   };
+
+  /**
+   * Checks whether provided criteria is a well-formed statistics criteria.
+   *
+   * @param criteria Criteria to check
+   * @return {@code true} if criteria matches the statistics criteria format
+   */
+  public static boolean isValidStatisticsCriteria(String criteria) {
+    return criteria != null && STATISTICS_CRITERIA_PATTERN.matcher(criteria).matches();
+  }
 
   /**
    * JOOQ SQL query representation

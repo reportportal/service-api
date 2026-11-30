@@ -2007,9 +2007,9 @@ public enum FilterTarget {
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_DESCRIPTION, TMS_TEST_PLAN.DESCRIPTION,
               String.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_CREATED_AT, TMS_TEST_PLAN.CREATED_AT,
-              Instant.class).get(),
+              Timestamp.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_UPDATED_AT, TMS_TEST_PLAN.UPDATED_AT,
-              Instant.class).get(),
+              Timestamp.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_PROJECT_ID, TMS_TEST_PLAN.PROJECT_ID,
               Long.class).get(),
           new CriteriaHolderBuilder().newBuilder(

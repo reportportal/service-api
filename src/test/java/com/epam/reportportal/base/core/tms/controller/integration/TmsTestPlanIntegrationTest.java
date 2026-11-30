@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -134,6 +135,49 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(10));
+  }
+
+  @Test
+  void getTestPlansFilteredByCreatedAtAndUpdatedAtRangeIntegrationTest() throws Exception {
+    // Given all plans of the project created and updated in 2020, plan 4 in 2010
+    entityManager.createNativeQuery("UPDATE tms_test_plan SET created_at = '2020-01-01 00:00:00', "
+        + "updated_at = '2020-01-01 00:00:00' WHERE project_id = 1").executeUpdate();
+    entityManager.createNativeQuery("UPDATE tms_test_plan SET created_at = '2010-01-01 00:00:00', "
+        + "updated_at = '2010-01-01 00:00:00' WHERE id = 4").executeUpdate();
+    var year2015 = "1420070400000";
+    var year2009 = "1230768000000";
+    var year2011 = "1293840000000";
+
+    // lte and btw return only plan 4
+    for (var range : List.of(new String[]{"filter.lte.createdAt", year2015},
+        new String[]{"filter.lte.updatedAt", year2015},
+        new String[]{"filter.btw.createdAt", year2009 + "," + year2011})) {
+      mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+              .param(range[0], range[1])
+              .param("limit", "100")
+              .with(token(oAuthHelper.getSuperadminToken())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content.length()").value(1))
+          .andExpect(jsonPath("$.content[0].id").value(4));
+    }
+
+    // gte returns every plan but plan 4
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+            .param("filter.gte.createdAt", year2015)
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(
+            greaterThan(1)))
+        .andExpect(jsonPath("$.content[?(@.id == 4)]").isEmpty());
+
+    // and the sort by createdAt still works on the same column
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+            .param("sort", "createdAt,asc")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(4));
   }
 
   @Test

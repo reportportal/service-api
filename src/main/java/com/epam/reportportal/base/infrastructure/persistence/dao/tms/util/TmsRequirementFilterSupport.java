@@ -44,7 +44,8 @@ import org.jooq.impl.DSL;
  * Filtering of test cases by the Requirements field of their default version.
  *
  * <p>A value matches a test case when at least one requirement of the default version contains
- * it, ignoring case. Several values are combined with OR.
+ * it, ignoring case. Several values are combined with OR. A negated value ({@code !cnt}) keeps a
+ * test case when no requirement of the default version contains it.
  */
 public final class TmsRequirementFilterSupport {
 
@@ -55,7 +56,8 @@ public final class TmsRequirementFilterSupport {
    * resolver accepts the criteria and the folder query joins {@code tms_test_case}.
    *
    * <p>The list endpoints do not match on this joined text: {@link #withAnyRequirement} replaces
-   * the conditions with {@link AnyRequirementCondition}, which tests each requirement separately.
+   * the conditions, positive and negated, with {@link AnyRequirementCondition}, which tests each
+   * requirement separately.
    */
   public static final String DEFAULT_VERSION_REQUIREMENTS =
       "(SELECT string_agg(tms_req_value.value, chr(10))"
@@ -95,14 +97,8 @@ public final class TmsRequirementFilterSupport {
   }
 
   /**
-   * Replaces the positive "contains" conditions of a requirement criterion with one
-   * {@link AnyRequirementCondition}.
-   *
-   * <p>The filter resolver keeps only the first value of a repeated request parameter, so the
-   * values come from the request. The condition tests each requirement of the default version
-   * separately, so a value never matches across two requirements. Several values are combined
-   * with OR; the condition joins the other filter conditions with AND. Without a positive value
-   * the filter does not change.
+   * Same as {@link #withAnyRequirement(Filter, String, String[], String[])} without negated
+   * values from the request.
    *
    * @param filter    filter built from the request
    * @param criteria  filter criteria name, for example "requirement"
@@ -110,26 +106,52 @@ public final class TmsRequirementFilterSupport {
    * @return the filter to use
    */
   public static Filter withAnyRequirement(Filter filter, String criteria, String[] rawValues) {
+    return withAnyRequirement(filter, criteria, rawValues, null);
+  }
+
+  /**
+   * Replaces the "contains" conditions of a requirement criterion with
+   * {@link AnyRequirementCondition}s: one for the positive values, one for the negated values.
+   *
+   * <p>The filter resolver keeps only the first value of a repeated request parameter, so the
+   * values come from the request. The conditions test each requirement of the default version
+   * separately, so a value never matches across two requirements.
+   * <ul>
+   *   <li>Positive values are combined with OR: at least one requirement contains a value.</li>
+   *   <li>Negated values: no requirement contains any of the values. A test case without
+   *   requirements is kept.</li>
+   * </ul>
+   * The conditions join the other filter conditions with AND. Without a value the filter does not
+   * change.
+   *
+   * @param filter           filter built from the request
+   * @param criteria         filter criteria name, for example "requirement"
+   * @param rawValues        all values of the request parameter {@code filter.cnt.<criteria>}
+   * @param rawNegatedValues all values of the request parameter {@code filter.!cnt.<criteria>}
+   * @return the filter to use
+   */
+  public static Filter withAnyRequirement(Filter filter, String criteria, String[] rawValues,
+      String[] rawNegatedValues) {
     if (filter == null) {
       return null;
     }
-    var found = new ArrayList<String>();
-    collect(filter.getFilterConditions(), criteria, found);
-    if (rawValues != null) {
-      found.addAll(Arrays.asList(rawValues));
-    }
-    var values = normalize(found.toArray(String[]::new));
-    if (values.isEmpty()) {
+    var values = merge(filter, criteria, false, rawValues);
+    var negatedValues = merge(filter, criteria, true, rawNegatedValues);
+    if (values.isEmpty() && negatedValues.isEmpty()) {
       return filter;
     }
     List<ConvertibleCondition> conditions = new ArrayList<>();
     for (var condition : filter.getFilterConditions()) {
-      if (!isPositiveContains(condition, criteria)
-          && !(condition instanceof AnyRequirementCondition)) {
+      if (!isContains(condition, criteria) && !(condition instanceof AnyRequirementCondition)) {
         conditions.add(condition);
       }
     }
-    conditions.add(new AnyRequirementCondition(criteria, values));
+    if (!values.isEmpty()) {
+      conditions.add(new AnyRequirementCondition(criteria, values, false));
+    }
+    if (!negatedValues.isEmpty()) {
+      conditions.add(new AnyRequirementCondition(criteria, negatedValues, true));
+    }
     return filter.getId() == null
         ? new Filter(filter.getTarget().getClazz(), conditions)
         : new Filter(filter.getId(), filter.getTarget().getClazz(), conditions);
@@ -143,8 +165,27 @@ public final class TmsRequirementFilterSupport {
    * @return normalized values, never {@code null}
    */
   public static List<String> extractValues(Filter filter, String criteria) {
+    return merge(filter, criteria, false, null);
+  }
+
+  /**
+   * Collects the values of negated "contains" conditions ({@code !cnt}) of the criterion.
+   *
+   * @param filter   filter
+   * @param criteria filter criteria name
+   * @return normalized values, never {@code null}
+   */
+  public static List<String> extractNegatedValues(Filter filter, String criteria) {
+    return merge(filter, criteria, true, null);
+  }
+
+  private static List<String> merge(Filter filter, String criteria, boolean negative,
+      String[] rawValues) {
     var values = new ArrayList<String>();
-    collect(filter.getFilterConditions(), criteria, values);
+    collect(filter.getFilterConditions(), criteria, negative, values);
+    if (rawValues != null) {
+      values.addAll(Arrays.asList(rawValues));
+    }
     return normalize(values.toArray(String[]::new));
   }
 
@@ -173,41 +214,53 @@ public final class TmsRequirementFilterSupport {
   }
 
   private static void collect(List<ConvertibleCondition> conditions, String criteria,
-      List<String> values) {
+      boolean negative, List<String> values) {
     for (var condition : conditions) {
-      if (isPositiveContains(condition, criteria)) {
+      if (isContains(condition, criteria)
+          && ((FilterCondition) condition).isNegative() == negative) {
         values.add(((FilterCondition) condition).getValue());
       } else if (condition instanceof AnyRequirementCondition any
-          && Objects.equals(criteria, any.getCriteria())) {
+          && Objects.equals(criteria, any.getCriteria()) && any.isNegative() == negative) {
         values.addAll(any.getValues());
       } else if (condition instanceof CompositeFilterCondition composite) {
-        collect(composite.getConditions(), criteria, values);
+        collect(composite.getConditions(), criteria, negative, values);
       }
     }
   }
 
-  private static boolean isPositiveContains(ConvertibleCondition condition, String criteria) {
+  private static boolean isContains(ConvertibleCondition condition, String criteria) {
     return condition instanceof FilterCondition fc
         && Objects.equals(criteria, fc.getSearchCriteria())
-        && fc.getCondition() == Condition.CONTAINS
-        && !fc.isNegative();
+        && fc.getCondition() == Condition.CONTAINS;
   }
 
   /**
    * At least one requirement of the default version of the test case contains one of the values,
-   * ignoring case. Each requirement is tested separately.
+   * ignoring case. Each requirement is tested separately. Negated: no requirement contains any of
+   * the values ({@code NOT EXISTS}).
    */
   public static final class AnyRequirementCondition implements ConvertibleCondition {
 
     private final String criteria;
     private final List<String> values;
+    private final boolean negative;
 
     /**
      * @param criteria filter criteria name; it selects the joins of the query
      * @param values   normalized values, not empty
      */
     public AnyRequirementCondition(String criteria, List<String> values) {
+      this(criteria, values, false);
+    }
+
+    /**
+     * @param criteria filter criteria name; it selects the joins of the query
+     * @param values   normalized values, not empty
+     * @param negative {@code true}: no requirement contains any of the values
+     */
+    public AnyRequirementCondition(String criteria, List<String> values, boolean negative) {
       this.criteria = Objects.requireNonNull(criteria);
+      this.negative = negative;
       this.values = List.copyOf(values);
       if (this.values.isEmpty()) {
         throw new IllegalArgumentException("Requirement values must not be empty");
@@ -222,9 +275,14 @@ public final class TmsRequirementFilterSupport {
       return values;
     }
 
+    public boolean isNegative() {
+      return negative;
+    }
+
     @Override
     public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget) {
-      return Map.of(ConditionType.WHERE, anyRequirementContains(TMS_TEST_CASE.ID, values));
+      var any = anyRequirementContains(TMS_TEST_CASE.ID, values);
+      return Map.of(ConditionType.WHERE, negative ? DSL.not(any) : any);
     }
 
     @Override
@@ -238,7 +296,8 @@ public final class TmsRequirementFilterSupport {
      */
     @Override
     public List<FilterCondition> getAllConditions() {
-      return List.of(new FilterCondition(Condition.CONTAINS, false, values.getFirst(), criteria));
+      return List.of(
+          new FilterCondition(Condition.CONTAINS, negative, values.getFirst(), criteria));
     }
   }
 }

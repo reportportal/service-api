@@ -107,6 +107,8 @@ public class TmsTestFolderWithTestCaseCountRepository {
     Condition attributeKeysCondition = null;
     var requirements = TmsRequirementFilterSupport.extractValues(filter,
         CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT);
+    var excludedRequirements = TmsRequirementFilterSupport.extractNegatedValues(filter,
+        CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT);
 
     for (var condition : filter.getFilterConditions()) {
       if (condition instanceof FilterCondition fc) {
@@ -139,13 +141,15 @@ public class TmsTestFolderWithTestCaseCountRepository {
         || (priority != null && priorityCondition != null)
         || (attributes != null &&  attributesCondition != null)
         || (attributeKeys != null && attributeKeysCondition != null)
-        || !requirements.isEmpty()) {
+        || !requirements.isEmpty()
+        || !excludedRequirements.isEmpty()) {
       return new TestCaseFilterParams(
           name, nameCondition,
           priority, priorityCondition,
           attributes, attributesCondition,
           attributeKeys, attributeKeysCondition,
-          requirements
+          requirements,
+          excludedRequirements
       );
     } else {
       return null;
@@ -226,6 +230,10 @@ public class TmsTestFolderWithTestCaseCountRepository {
       query = query.and(TmsRequirementFilterSupport.anyRequirementContains(TMS_TEST_CASE.ID,
           testCaseFilterParams.requirements()));
     }
+    if (testCaseFilterParams != null && !testCaseFilterParams.excludedRequirements().isEmpty()) {
+      query = query.andNot(TmsRequirementFilterSupport.anyRequirementContains(TMS_TEST_CASE.ID,
+          testCaseFilterParams.excludedRequirements()));
+    }
 
     return query.fetchOne(0, Long.class);
   }
@@ -239,7 +247,8 @@ public class TmsTestFolderWithTestCaseCountRepository {
       Condition attributesCondition,
       List<String> attributeKeys,
       Condition attributeKeysCondition,
-      List<String> requirements
+      List<String> requirements,
+      List<String> excludedRequirements
   ) {
   }
 }

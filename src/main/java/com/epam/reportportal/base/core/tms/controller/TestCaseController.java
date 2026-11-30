@@ -69,6 +69,8 @@ public class TestCaseController {
 
   private static final String REQUIREMENT_FILTER_PARAM =
       "filter." + Condition.CNT + CRITERIA_TMS_TEST_CASE_REQUIREMENT;
+  private static final String NEGATED_REQUIREMENT_FILTER_PARAM =
+      "filter." + Condition.NEGATIVE_MARKER + Condition.CNT + CRITERIA_TMS_TEST_CASE_REQUIREMENT;
 
   private final TmsTestCaseService tmsTestCaseService;
 
@@ -128,7 +130,8 @@ public class TestCaseController {
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA_TMS_TEST_CASE_REQUIREMENT,
-            request.getParameterValues(REQUIREMENT_FILTER_PARAM)),
+            request.getParameterValues(REQUIREMENT_FILTER_PARAM),
+            request.getParameterValues(NEGATED_REQUIREMENT_FILTER_PARAM)),
         offsetRequest);
   }
 

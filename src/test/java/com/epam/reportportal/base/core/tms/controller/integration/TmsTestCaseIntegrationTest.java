@@ -5,6 +5,8 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -3372,6 +3374,65 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[0].id").value(5));
+  }
+
+  @Test
+  void getTestCasesByNegatedRequirement_NoRequirementContainsValue() throws Exception {
+    // TC4 (folder 4) has two requirements; TC7 (folder 4) has none
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    insertRequirement("REQ-F-7", "line A\nline B", 2);
+
+    // No single requirement of TC4 contains the value: TC4 is kept
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "first line\nsecond line")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", hasItems(4, 7)));
+
+    // A requirement of TC4 contains the value: TC4 is excluded, TC7 without requirements is kept
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "FIRST LINE")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()))
+        .andExpect(jsonPath("$.content[*].id", hasItem(7)));
+
+    // A requirement with a line break still matches its own text
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "LINE A\nline b")
+            .param("filter.eq.testFolderId", "5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 5)]", empty()));
+  }
+
+  @Test
+  void getFoldersByNegatedTestCaseRequirement_CountsMatchList() throws Exception {
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    int folder4Count = folderTestCaseCount(4, null);
+
+    assertEquals(folder4Count, folderTestCaseCount(4, "first line\nsecond line"));
+    assertEquals(folder4Count - 1, folderTestCaseCount(4, "first line"));
+  }
+
+  private int folderTestCaseCount(long folderId, String negatedRequirement) throws Exception {
+    var request = get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+        .param("page.size", "300")
+        .with(token(oAuthHelper.getSuperadminToken()));
+    if (negatedRequirement != null) {
+      request.param("filter.!cnt.testCaseRequirement", negatedRequirement);
+    }
+    var body = mockMvc.perform(request)
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    List<Integer> counts = com.jayway.jsonpath.JsonPath.read(body,
+        "$.content[?(@.id == " + folderId + ")].countOfTestCases");
+    assertEquals(1, counts.size());
+    return counts.getFirst();
   }
 
   @Test

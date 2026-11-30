@@ -54,6 +54,9 @@ public class TmsTestFolderController {
 
   private static final String TEST_CASE_REQUIREMENT_FILTER_PARAM =
       "filter." + Condition.CNT + CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
+  private static final String NEGATED_TEST_CASE_REQUIREMENT_FILTER_PARAM =
+      "filter." + Condition.NEGATIVE_MARKER + Condition.CNT
+          + CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 
   private final TmsTestFolderService tmsTestFolderService;
   private final ProjectExtractor projectExtractor;
@@ -247,7 +250,8 @@ public class TmsTestFolderController {
             .getProjectId(),
         TmsRequirementFilterSupport.withAnyRequirement(filter,
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT,
-            request.getParameterValues(TEST_CASE_REQUIREMENT_FILTER_PARAM)),
+            request.getParameterValues(TEST_CASE_REQUIREMENT_FILTER_PARAM),
+            request.getParameterValues(NEGATED_TEST_CASE_REQUIREMENT_FILTER_PARAM)),
         offsetRequest
     );
   }

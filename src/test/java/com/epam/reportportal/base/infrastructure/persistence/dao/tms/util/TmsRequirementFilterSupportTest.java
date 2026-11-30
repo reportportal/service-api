@@ -17,8 +17,10 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao.tms.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
@@ -94,6 +96,44 @@ class TmsRequirementFilterSupportTest {
         new FilterCondition(Condition.CONTAINS, false, "EPMRPP-1", CRITERIA));
 
     assertEquals(List.of("EPMRPP-1"), TmsRequirementFilterSupport.extractValues(filter, CRITERIA));
+  }
+
+  @Test
+  void withAnyRequirement_NegatedValues_ReplacedWithNegatedRequirementCondition() {
+    var priority = new FilterCondition(Condition.IN, false, "HIGH", "priority");
+    var filter = filter(priority,
+        new FilterCondition(Condition.CONTAINS, false, "EPMRPP-1", CRITERIA),
+        new FilterCondition(Condition.CONTAINS, true, "draft", CRITERIA));
+
+    var result = TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA,
+        new String[]{"EPMRPP-1"}, new String[]{"draft", "obsolete", " DRAFT "});
+
+    assertEquals(3, result.getFilterConditions().size());
+    assertSame(priority, result.getFilterConditions().get(0));
+    var any = assertInstanceOf(AnyRequirementCondition.class, result.getFilterConditions().get(1));
+    assertFalse(any.isNegative());
+    assertEquals(List.of("EPMRPP-1"), any.getValues());
+    var none = assertInstanceOf(AnyRequirementCondition.class,
+        result.getFilterConditions().get(2));
+    assertTrue(none.isNegative());
+    assertEquals(Operator.AND, none.getOperator());
+    assertEquals(List.of("draft", "obsolete"), none.getValues());
+    assertEquals(List.of("EPMRPP-1"), TmsRequirementFilterSupport.extractValues(result, CRITERIA));
+    assertEquals(List.of("draft", "obsolete"),
+        TmsRequirementFilterSupport.extractNegatedValues(result, CRITERIA));
+  }
+
+  @Test
+  void withAnyRequirement_OnlyNegatedValue_NoPositiveCondition() {
+    var filter = filter(new FilterCondition(Condition.CONTAINS, true, "draft", CRITERIA));
+
+    var result = TmsRequirementFilterSupport.withAnyRequirement(filter, CRITERIA, null, null);
+
+    assertEquals(1, result.getFilterConditions().size());
+    var none = assertInstanceOf(AnyRequirementCondition.class, result.getFilterConditions().get(0));
+    assertTrue(none.isNegative());
+    assertEquals(List.of("draft"), none.getValues());
+    assertEquals(List.of(), TmsRequirementFilterSupport.extractValues(result, CRITERIA));
   }
 
   private static Filter filter(ConvertibleCondition... conditions) {

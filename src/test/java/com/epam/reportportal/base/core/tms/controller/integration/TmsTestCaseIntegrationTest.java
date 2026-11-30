@@ -3419,9 +3419,30 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     assertEquals(folder4Count - 1, folderTestCaseCount(4, "first line"));
   }
 
+  @Test
+  void getFoldersByNegatedTestCaseRequirement_EmptyFolderNotPaginated() throws Exception {
+    insertRequirement("REQ-F-5", "first line", 1);
+    entityManager.createNativeQuery(
+            "INSERT INTO tms_test_folder (id, name, description, project_id)"
+                + " SELECT 9901, 'empty requirement folder', NULL, project_id"
+                + " FROM tms_test_folder WHERE id = 4")
+        .executeUpdate();
+
+    // The empty folder has the highest id: without the guard it fills the first page of size 1
+    // and is then dropped by the count filter, so the page is empty.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.!cnt.testCaseRequirement", "first line")
+            .param("sort", "id,DESC")
+            .param("limit", "1")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(org.hamcrest.Matchers.not(9901)));
+  }
+
   private int folderTestCaseCount(long folderId, String negatedRequirement) throws Exception {
     var request = get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-        .param("page.size", "300")
+        .param("limit", "300")
         .with(token(oAuthHelper.getSuperadminToken()));
     if (negatedRequirement != null) {
       request.param("filter.!cnt.testCaseRequirement", negatedRequirement);

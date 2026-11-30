@@ -237,7 +237,7 @@ public final class TmsRequirementFilterSupport {
   /**
    * At least one requirement of the default version of the test case contains one of the values,
    * ignoring case. Each requirement is tested separately. Negated: no requirement contains any of
-   * the values ({@code NOT EXISTS}).
+   * the values ({@code NOT EXISTS}); a folder without test cases does not match.
    */
   public static final class AnyRequirementCondition implements ConvertibleCondition {
 
@@ -282,7 +282,10 @@ public final class TmsRequirementFilterSupport {
     @Override
     public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget) {
       var any = anyRequirementContains(TMS_TEST_CASE.ID, values);
-      return Map.of(ConditionType.WHERE, negative ? DSL.not(any) : any);
+      // Folders join tms_test_case with a LEFT JOIN: an empty folder has no test case and must
+      // not pass the negated condition. Test cases without requirements still pass.
+      return Map.of(ConditionType.WHERE,
+          negative ? TMS_TEST_CASE.ID.isNotNull().andNot(any) : any);
     }
 
     @Override

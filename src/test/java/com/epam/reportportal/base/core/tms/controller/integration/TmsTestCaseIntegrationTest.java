@@ -3419,44 +3419,62 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     assertNull(positionOf(newId));
   }
 
+  private void batchMove(long folderId, Long... testCaseIds) throws Exception {
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(BatchPatchTestCasesRQ.builder()
+                .testCaseIds(List.of(testCaseIds)).testFolderId(folderId).build()))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+  }
+
   @Test
   @Sql(ORDER_FILL)
   @SqlMergeMode(MergeMode.MERGE)
-  void batchMoveToReorderedFolderGoesAfterOrderedTestCasesIntegrationTest() throws Exception {
+  void batchMoveToReorderedFolderGoesToEndIntegrationTest() throws Exception {
     reorder(60, BatchReorderTestCasesRQ.builder()
         .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
 
     // 604 moves in from folder 61; 601 is already in folder 60 and keeps its place
-    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch")
-            .contentType(APPLICATION_JSON)
-            .content(mapper.writeValueAsString(BatchPatchTestCasesRQ.builder()
-                .testCaseIds(List.of(604L, 601L)).testFolderId(60L).build()))
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
+    batchMove(60, 604L, 601L);
 
     expectCustomOrder(60, 603, 600, 601, 602, 604);
-    assertNull(positionOf(604));
+    assertEquals(5L, positionOf(604));
     assertEquals(3L, positionOf(601));
   }
 
   @Test
   @Sql(ORDER_FILL)
   @SqlMergeMode(MergeMode.MERGE)
-  void batchMoveToNotReorderedFolderKeepsCreationOrderIntegrationTest() throws Exception {
-    reorder(60, BatchReorderTestCasesRQ.builder()
-        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+  void batchMoveToNotReorderedFolderGoesToEndIntegrationTest() throws Exception {
+    // Folder 61 was never reordered; 600 and 602 are older than 604 but still go after it,
+    // in request order
+    batchMove(61, 602L, 600L);
 
-    // Folder 61 was never reordered: 603 (from folder 60) sorts by creation before 604
-    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch")
+    expectCustomOrder(61, 604, 602, 600);
+    assertEquals(1L, positionOf(604));
+    assertEquals(3L, positionOf(600));
+    expectCustomOrder(60, 601, 603);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void movedInTestCaseGoesBeforeTestCasesCreatedLaterIntegrationTest() throws Exception {
+    batchMove(61, 600L);
+
+    var testCaseRQ = new TmsTestCaseRQ();
+    testCaseRQ.setName("Order Case New");
+    testCaseRQ.setTestFolderId(61L);
+    var response = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
             .contentType(APPLICATION_JSON)
-            .content(mapper.writeValueAsString(BatchPatchTestCasesRQ.builder()
-                .testCaseIds(List.of(603L)).testFolderId(61L).build()))
+            .content(mapper.writeValueAsString(testCaseRQ))
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    var newId = mapper.readValue(response, TmsTestCaseRS.class).getId();
 
-    assertNull(positionOf(603));
-    expectCustomOrder(61, 603, 604);
-    expectCustomOrder(60, 600, 601, 602);
+    expectCustomOrder(61, 604, 600, newId.intValue());
   }
 
   @Test
@@ -3481,11 +3499,32 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             .contentType(APPLICATION_JSON)
             .content(mapper.writeValueAsString(move))
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-    // Moved test cases have no position: they join the unordered tail of the target folder,
-    // which is in creation order (603 is older than 604)
-    assertNull(positionOf(603));
-    expectCustomOrder(61, 603, 604);
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Order Case D renamed"));
+    // A moved test case goes strictly to the end of the target folder, also after the older
+    // test cases without a position
+    assertEquals(2L, positionOf(603));
+    expectCustomOrder(61, 604, 603);
+    expectCustomOrder(60, 600, 601, 602);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void putToAnotherFolderGoesToEndIntegrationTest() throws Exception {
+    var update = new TmsTestCaseRQ();
+    update.setName("Order Case A moved");
+    update.setPriority("HIGH");
+    update.setTestFolderId(61L);
+    mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/600")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(update))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Order Case A moved"));
+
+    expectCustomOrder(61, 604, 600);
+    assertEquals(2L, positionOf(600));
   }
 
   @Test

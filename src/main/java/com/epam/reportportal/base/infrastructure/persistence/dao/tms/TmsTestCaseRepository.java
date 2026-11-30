@@ -158,8 +158,8 @@ public interface TmsTestCaseRepository extends ReportPortalRepository<TmsTestCas
    * @param testFolderId the new test folder ID to assign. If null, the current test folder
    *                     assignment will remain unchanged.
    * @param priority     the new priority to assign
-   * <p>A test case that moves to another folder loses its position: in the target folder it comes
-   * after the ordered test cases, among the not ordered ones by creation.</p>
+   * <p>A test case that moves to another folder loses its position here. The service then puts
+   * it at the end of the target folder's custom order.</p>
    */
   @Modifying
   @Query(value = "UPDATE tms_test_case "

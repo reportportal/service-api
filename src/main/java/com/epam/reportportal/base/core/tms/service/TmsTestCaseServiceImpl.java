@@ -228,9 +228,12 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
                   after)
               .forEach(eventPublisher::publishEvent);
 
-          return tmsTestCaseMapper.convert(
+          var response = tmsTestCaseMapper.convert(
               existingTestCase, defaultVersion, lastTestCaseExecution
           );
+          // Last step: writing the custom order clears the persistence context
+          appendToCustomOrderIfMoved(projectId, existingTestCase, folderIdBefore);
+          return response;
         })
         .orElseGet(() -> create(membershipDetails, user, tmsTestCaseRQ));
   }
@@ -277,9 +280,12 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
                   after)
               .forEach(eventPublisher::publishEvent);
 
-          return tmsTestCaseMapper.convert(
+          var response = tmsTestCaseMapper.convert(
               existingTestCase, defaultVersion, lastTestCaseExecution
           );
+          // Last step: writing the custom order clears the persistence context
+          appendToCustomOrderIfMoved(projectId, existingTestCase, folderIdBefore);
+          return response;
         })
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, TEST_CASE_NOT_FOUND_BY_ID.formatted(testCaseId, projectId))
@@ -359,10 +365,16 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
         : null;
     if (nonNull(testFolderId)
         || nonNull(priority)) {
+      var movedInIds = nonNull(testFolderId)
+          ? findIdsOutsideFolder(projectId, testFolderId, testCaseIds)
+          : List.<Long>of();
       tmsTestCaseRepository.patch(projectId,
           testCaseIds,
           testFolderId,
           priority);
+      if (!movedInIds.isEmpty()) {
+        appendToCustomOrder(projectId, testFolderId, movedInIds);
+      }
     }
     return tmsTestCaseMapper.toBatchPatchTestCasesRS(
         testFolderId, patchRequest
@@ -427,14 +439,62 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   }
 
   /**
-   * A test case that moves to another folder has no place in that folder's custom order yet: it
-   * comes after the ordered test cases, among the not ordered ones by creation.
+   * A test case that moves to another folder loses its place in the custom order of the old
+   * folder. {@link #appendToCustomOrderIfMoved} then puts it at the end of the new folder.
    */
   private static void resetPositionIfFolderChanged(TmsTestCase testCase, Long folderIdBefore) {
-    if (nonNull(testCase.getTestFolder())
-        && !Objects.equals(folderIdBefore, testCase.getTestFolder().getId())) {
+    if (isMovedToAnotherFolder(testCase, folderIdBefore)) {
       testCase.setPosition(null);
     }
+  }
+
+  private static boolean isMovedToAnotherFolder(TmsTestCase testCase, Long folderIdBefore) {
+    return nonNull(testCase.getTestFolder())
+        && !Objects.equals(folderIdBefore, testCase.getTestFolder().getId());
+  }
+
+  /**
+   * Puts a test case that moved to another folder at the end of that folder's custom order. Call
+   * it as the last step: writing the order clears the persistence context.
+   */
+  private void appendToCustomOrderIfMoved(long projectId, TmsTestCase testCase,
+      Long folderIdBefore) {
+    if (isMovedToAnotherFolder(testCase, folderIdBefore)) {
+      appendToCustomOrder(projectId, testCase.getTestFolder().getId(),
+          List.of(testCase.getId()));
+    }
+  }
+
+  /**
+   * Returns the test cases of the request that are not in the folder yet, in request order.
+   */
+  private List<Long> findIdsOutsideFolder(long projectId, long testFolderId,
+      List<Long> testCaseIds) {
+    var idsInFolder = new HashSet<>(
+        tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, testFolderId));
+    return testCaseIds.stream()
+        .distinct()
+        .filter(id -> !idsInFolder.contains(id))
+        .toList();
+  }
+
+  /**
+   * Puts test cases that were moved in from other folders strictly at the end of the folder's
+   * custom order, after all test cases that were there before, ordered or not. The folder is
+   * renumbered, so the test cases without a position keep their place before the moved ones.
+   *
+   * @param projectId    the project ID
+   * @param testFolderId the folder the test cases were moved to
+   * @param movedInIds   the moved test cases, in the order they are appended
+   */
+  private void appendToCustomOrder(long projectId, long testFolderId, List<Long> movedInIds) {
+    var movedIn = new HashSet<>(movedInIds);
+    var newOrder = new ArrayList<Long>();
+    tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, testFolderId).stream()
+        .filter(id -> !movedIn.contains(id))
+        .forEach(newOrder::add);
+    newOrder.addAll(movedInIds);
+    tmsTestCaseRepository.updatePositions(projectId, testFolderId, newOrder);
   }
 
   @Override

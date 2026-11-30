@@ -32,7 +32,8 @@ public class TmsMilestoneAutoStatusServiceImpl implements TmsMilestoneAutoStatus
       milestone.setStatus(TmsMilestoneStatus.TESTING);
     }
 
-    if (milestone.getStatus() == TmsMilestoneStatus.TESTING
+    // The deadline completes from any status but Completed, Scheduled included.
+    if (milestone.getStatus() != TmsMilestoneStatus.COMPLETED
         && isDeadlineDayOver(milestone, startOfDay(nowUtc))) {
       milestone.setStatus(TmsMilestoneStatus.COMPLETED);
     }
@@ -45,7 +46,7 @@ public class TmsMilestoneAutoStatusServiceImpl implements TmsMilestoneAutoStatus
 
     var startedOnStartDate = tmsMilestoneRepository.startScheduledOnStartDate(nowUtc);
     var startedWithExecution = tmsMilestoneRepository.startScheduledWithExecutedTests();
-    var completed = tmsMilestoneRepository.completeTestingAfterDeadline(startOfDay(nowUtc));
+    var completed = tmsMilestoneRepository.completeAfterDeadline(startOfDay(nowUtc));
 
     var changed = startedOnStartDate + startedWithExecution + completed;
     if (changed > 0) {

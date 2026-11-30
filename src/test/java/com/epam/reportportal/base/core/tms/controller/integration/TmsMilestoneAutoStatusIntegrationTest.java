@@ -55,7 +55,7 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
   void applyToAll_shouldMoveOnlyMilestonesWhoseOptionsApply() {
     var changed = tmsMilestoneAutoStatusService.applyToAll(Instant.now());
 
-    assertEquals(3, changed);
+    assertEquals(4, changed);
     assertEquals(TmsMilestoneStatus.TESTING, statusOf(900));
     assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(901));
     assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(902));
@@ -66,6 +66,7 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
     assertEquals(TmsMilestoneStatus.COMPLETED, statusOf(907));
     assertEquals(TmsMilestoneStatus.TESTING, statusOf(908));
     assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(909));
+    assertEquals(TmsMilestoneStatus.COMPLETED, statusOf(910));
   }
 
   @Test

@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Scheduled Quartz job for the automatic milestone status: moves Scheduled milestones to Testing on
- * their start date or after their first execution, and Testing milestones to Completed when their
- * deadline day is over, according to the options stored on each milestone.
+ * their start date or after their first execution, and milestones that are not Completed to
+ * Completed when their deadline day is over, according to the options stored on each milestone.
  */
 @Service
 @DisallowConcurrentExecution

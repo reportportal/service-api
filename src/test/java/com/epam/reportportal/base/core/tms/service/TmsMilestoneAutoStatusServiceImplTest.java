@@ -140,9 +140,19 @@ class TmsMilestoneAutoStatusServiceImplTest {
   }
 
   @Test
-  void applyTo_CompleteAfterDeadline_WhenScheduled_ShouldKeepScheduled() {
+  void applyTo_CompleteAfterDeadline_WhenScheduled_ShouldMoveToCompleted() {
     var milestone = milestone(TmsMilestoneStatus.SCHEDULED, TODAY.minusDays(7),
         TODAY.minusDays(1));
+    milestone.setAutoCompleteAfterDeadline(true);
+
+    sut.applyTo(milestone, NOW);
+
+    assertEquals(TmsMilestoneStatus.COMPLETED, milestone.getStatus());
+  }
+
+  @Test
+  void applyTo_CompleteAfterDeadline_WhenScheduledAndDeadlineIsToday_ShouldKeepScheduled() {
+    var milestone = milestone(TmsMilestoneStatus.SCHEDULED, TODAY.minusDays(7), TODAY);
     milestone.setAutoCompleteAfterDeadline(true);
 
     sut.applyTo(milestone, NOW);
@@ -180,7 +190,7 @@ class TmsMilestoneAutoStatusServiceImplTest {
     when(tmsMilestoneRepository.startScheduledOnStartDate(LocalDateTime.of(2026, 11, 28, 10, 0)))
         .thenReturn(2);
     when(tmsMilestoneRepository.startScheduledWithExecutedTests()).thenReturn(1);
-    when(tmsMilestoneRepository.completeTestingAfterDeadline(TODAY)).thenReturn(3);
+    when(tmsMilestoneRepository.completeAfterDeadline(TODAY)).thenReturn(3);
 
     assertEquals(6, sut.applyToAll(NOW));
   }

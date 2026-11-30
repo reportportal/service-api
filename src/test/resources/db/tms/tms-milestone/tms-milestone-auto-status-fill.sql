@@ -11,7 +11,8 @@ VALUES (900, 'Start date reached', 'SCHEDULED', '2020-01-01 00:00:00', '2099-01-
        (906, 'Test to run only', 'SCHEDULED', '2099-01-01 00:00:00', '2099-02-01 00:00:00', 'SPRINT', 1, 'M-906', false, true, false),
        (907, 'Completed with all options', 'COMPLETED', '2020-01-01 00:00:00', '2099-01-01 00:00:00', 'RELEASE', 1, 'M-907', true, true, true),
        (908, 'Testing with start option', 'TESTING', '2020-01-01 00:00:00', '2099-01-01 00:00:00', 'SPRINT', 1, 'M-908', true, false, false),
-       (909, 'Test in progress only', 'SCHEDULED', '2099-01-01 00:00:00', '2099-02-01 00:00:00', 'SPRINT', 1, 'M-909', false, true, false);
+       (909, 'Test in progress only', 'SCHEDULED', '2099-01-01 00:00:00', '2099-02-01 00:00:00', 'SPRINT', 1, 'M-909', false, true, false),
+       (910, 'Scheduled with deadline over', 'SCHEDULED', '2020-01-01 00:00:00', '2020-01-31 00:00:00', 'RELEASE', 1, 'M-910', false, false, true);
 
 INSERT INTO tms_test_plan (id, "name", description, project_id, display_id, milestone_id)
 VALUES (905, 'Plan with executed test', 'Plan of milestone 905', 1, 'TP-905', 905),

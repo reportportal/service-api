@@ -40,7 +40,8 @@ public class TmsMilestoneRQ {
   private Boolean autoStartOnFirstExecution;
 
   /**
-   * Automatic status option: a Testing milestone moves to Completed when its deadline day is over.
+   * Automatic status option: a milestone that is not Completed (Scheduled included) moves to
+   * Completed when its deadline day is over.
    * {@code null} keeps the saved value on PATCH and means {@code false} on create.
    */
   private Boolean autoCompleteAfterDeadline;

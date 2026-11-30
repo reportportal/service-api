@@ -123,16 +123,16 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
   int startScheduledByLaunchId(@Param("launchId") Long launchId);
 
   /**
-   * Moves Testing milestones with the "complete after the deadline" option to Completed once their
-   * deadline day is over.
+   * Moves milestones with the "complete after the deadline" option to Completed once their deadline
+   * day is over, from any status that is not Completed (Scheduled included).
    *
    * @param startOfToday the start of the current day (UTC); a deadline before it is over
    * @return number of updated milestones
    */
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(value = "UPDATE tms_milestone SET status = 'COMPLETED' "
-      + "WHERE status = 'TESTING' AND auto_complete_after_deadline "
+      + "WHERE status <> 'COMPLETED' AND auto_complete_after_deadline "
       + "AND end_date IS NOT NULL AND end_date < :startOfToday",
       nativeQuery = true)
-  int completeTestingAfterDeadline(@Param("startOfToday") LocalDateTime startOfToday);
+  int completeAfterDeadline(@Param("startOfToday") LocalDateTime startOfToday);
 }

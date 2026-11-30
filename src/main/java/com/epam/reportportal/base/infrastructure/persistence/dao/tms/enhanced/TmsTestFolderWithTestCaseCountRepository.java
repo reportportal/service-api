@@ -5,6 +5,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTE_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRIORITY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_ATTRIBUTE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
@@ -16,6 +17,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Fi
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestFolderFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolderWithCountOfTestCases;
 import java.util.ArrayList;
@@ -106,6 +108,10 @@ public class TmsTestFolderWithTestCaseCountRepository {
     Condition attributesCondition = null;
     List<String> attributeKeys = null;
     Condition attributeKeysCondition = null;
+    var requirements = TmsRequirementFilterSupport.extractValues(filter,
+        CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT);
+    var excludedRequirements = TmsRequirementFilterSupport.extractNegatedValues(filter,
+        CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT);
 
     for (var condition : filter.getFilterConditions()) {
       if (condition instanceof FilterCondition fc) {
@@ -139,12 +145,16 @@ public class TmsTestFolderWithTestCaseCountRepository {
     if ((name != null && nameCondition != null)
         || (priority != null && priorityCondition != null)
         || (attributes != null &&  attributesCondition != null)
-        || (attributeKeys != null && attributeKeysCondition != null)) {
+        || (attributeKeys != null && attributeKeysCondition != null)
+        || !requirements.isEmpty()
+        || !excludedRequirements.isEmpty()) {
       return new TestCaseFilterParams(
           name, nameCondition,
           priority, priorityCondition,
           attributes, attributesCondition,
-          attributeKeys, attributeKeysCondition
+          attributeKeys, attributeKeysCondition,
+          requirements,
+          excludedRequirements
       );
     } else {
       return null;
@@ -224,6 +234,15 @@ public class TmsTestFolderWithTestCaseCountRepository {
       }
     }
 
+    if (testCaseFilterParams != null && !testCaseFilterParams.requirements().isEmpty()) {
+      query = query.and(TmsRequirementFilterSupport.anyRequirementContains(TMS_TEST_CASE.ID,
+          testCaseFilterParams.requirements()));
+    }
+    if (testCaseFilterParams != null && !testCaseFilterParams.excludedRequirements().isEmpty()) {
+      query = query.andNot(TmsRequirementFilterSupport.anyRequirementContains(TMS_TEST_CASE.ID,
+          testCaseFilterParams.excludedRequirements()));
+    }
+
     return query.fetchOne(0, Long.class);
   }
 
@@ -235,7 +254,9 @@ public class TmsTestFolderWithTestCaseCountRepository {
       List<Long> attributes,
       Condition attributesCondition,
       List<String> attributeKeys,
-      Condition attributeKeysCondition
+      Condition attributeKeysCondition,
+      List<String> requirements,
+      List<String> excludedRequirements
   ) {
   }
 }

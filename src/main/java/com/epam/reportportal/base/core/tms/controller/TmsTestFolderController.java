@@ -7,6 +7,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderExportFileType;
@@ -15,8 +16,10 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.service.TmsTestFolderService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.OffsetRequest;
@@ -54,6 +57,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Test Folder", description = "Tms Test Folder API collection")
 @RequiredArgsConstructor
 public class TmsTestFolderController {
+
+  private static final String TEST_CASE_REQUIREMENT_FILTER_PARAM =
+      "filter." + Condition.CNT + CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
+  private static final String NEGATED_TEST_CASE_REQUIREMENT_FILTER_PARAM =
+      "filter." + Condition.NEGATIVE_MARKER + Condition.CNT
+          + CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 
   private final TmsTestFolderService tmsTestFolderService;
   private final ProjectExtractor projectExtractor;
@@ -245,12 +254,16 @@ public class TmsTestFolderController {
         projectExtractor
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
-        TmsContentSearchFilterSupport.withAllValues(filter, request::getParameterValues,
+        TmsRequirementFilterSupport.withAnyRequirement(
+            TmsContentSearchFilterSupport.withAllValues(filter, request::getParameterValues,
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME,
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_DESCRIPTION,
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION,
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS,
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_EXPECTED_RESULT),
+            CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT,
+            request.getParameterValues(TEST_CASE_REQUIREMENT_FILTER_PARAM),
+            request.getParameterValues(NEGATED_TEST_CASE_REQUIREMENT_FILTER_PARAM)),
         offsetRequest
     );
   }

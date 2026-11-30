@@ -37,6 +37,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsStepsManualScenarioRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseAttributeRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRS;
 import com.epam.reportportal.base.core.tms.dto.UploadAttachmentRS;
@@ -3525,6 +3526,66 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
 
     expectCustomOrder(61, 604, 600);
     assertEquals(2L, positionOf(600));
+  }
+
+  private List<Integer> duplicateTestCases(long folderId, Long... testCaseIds) throws Exception {
+    var response = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch/duplicate")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(BatchDuplicateTestCasesRQ.builder()
+                    .testCaseIds(List.of(testCaseIds)).testFolderId(folderId).build()))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    return mapper.readValue(response, BatchDuplicateTestCasesRS.class).getTestCases().stream()
+        .map(testCase -> testCase.getId().intValue())
+        .toList();
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void duplicatedTestCaseGoesToEndOfCustomOrderIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+
+    var copies = duplicateTestCases(60, 600L);
+    expectCustomOrder(60, 603, 600, 601, 602, copies.get(0));
+
+    // Into another folder, also after a test case moved there before
+    batchMove(61, 601L);
+    var copiesInFolder61 = duplicateTestCases(61, 602L, 603L);
+    expectCustomOrder(61, 604, 601, copiesInFolder61.get(0), copiesInFolder61.get(1));
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void duplicatedFolderKeepsCustomOrderIntegrationTest() throws Exception {
+    // Custom order of folder 60: D, A, C, B (differs from creation order)
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(601L)).afterTestCaseId(602L).build(), 204);
+    expectCustomOrder(60, 603, 600, 602, 601);
+
+    var response = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/60/duplicate")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(
+                    TmsTestFolderRQ.builder().name("Order Folder copy").build()))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    var copiedFolderId = mapper.readTree(response).get("id").asLong();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderId", String.valueOf(copiedFolderId))
+            .param("sort", "position,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].name",
+            contains("Order Case D", "Order Case A", "Order Case C", "Order Case B")));
   }
 
   @Test

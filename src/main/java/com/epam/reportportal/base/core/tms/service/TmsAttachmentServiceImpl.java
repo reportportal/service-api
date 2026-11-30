@@ -124,6 +124,12 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
         .orElseThrow(() -> new ReportPortalException(ErrorType.NOT_FOUND,
             "Attachment not found: " + attachmentId));
 
+    // The link foreign keys cascade on delete, so a referenced attachment is refused explicitly
+    if (tmsAttachmentRepository.isAttachmentInUse(attachmentId)) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "Attachment " + attachmentId + " is in use and cannot be deleted");
+    }
+
     // DB row first: an attachment still referenced fails here and keeps its binary
     try {
       tmsAttachmentRepository.delete(attachment);

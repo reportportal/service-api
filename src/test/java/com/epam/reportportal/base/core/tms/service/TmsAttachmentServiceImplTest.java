@@ -332,6 +332,22 @@ class TmsAttachmentServiceImplTest {
   }
 
   @Test
+  void deleteAttachment_ShouldRefuseAndKeepRowAndBinary_WhenAttachmentIsLinked() {
+    // Given a linked attachment: the link FKs cascade, so nothing would fail on flush
+    when(tmsAttachmentRepository.findByIdAndProjectId(attachmentId, PROJECT_ID)).thenReturn(Optional.of(attachment));
+    when(tmsAttachmentRepository.isAttachmentInUse(attachmentId)).thenReturn(true);
+
+    // When/Then a client error is returned before anything is deleted
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.deleteAttachment(PROJECT_ID, attachmentId));
+
+    assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("is in use and cannot be deleted"));
+    verify(tmsAttachmentRepository, never()).delete(any(TmsAttachment.class));
+    verifyNoInteractions(tmsAttachmentDataStoreService);
+  }
+
+  @Test
   void deleteAttachment_ShouldSucceed_WhenDataStoreDeleteFails() {
     // Given the row is deleted but the binary delete fails
     when(tmsAttachmentRepository.findByIdAndProjectId(attachmentId, PROJECT_ID)).thenReturn(Optional.of(attachment));

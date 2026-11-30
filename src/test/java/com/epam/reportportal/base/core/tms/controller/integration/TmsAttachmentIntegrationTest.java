@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -244,6 +245,51 @@ class TmsAttachmentIntegrationTest extends BaseMvcTest {
     var attachment = tmsAttachmentRepository.findById(uploadResponse.getId());
     assertTrue(attachment.isPresent());
     assertEquals(specialFileName, attachment.get().getFileName());
+  }
+
+  @Test
+  @Sql("/db/tms/tms-test-plan/tms-test-plan-fill.sql")
+  void deleteTmsAttachment_ShouldReturnBadRequestAndKeepRow_WhenLinkedAndLinksCascade()
+      throws Exception {
+    // Given the link foreign keys of migration 232 (ON DELETE CASCADE), which the test schema
+    // does not have yet; DDL is transactional and rolled back with the test
+    for (var table : List.of("tms_text_manual_scenario_attachment", "tms_step_attachment",
+        "tms_manual_scenario_preconditions_attachment",
+        "tms_test_case_execution_comment_attachment")) {
+      entityManager.createNativeQuery("ALTER TABLE " + table
+          + " DROP CONSTRAINT " + table + "_fk_attachment, ADD CONSTRAINT " + table
+          + "_fk_attachment FOREIGN KEY (attachment_id) REFERENCES tms_attachment (id)"
+          + " ON DELETE CASCADE").executeUpdate();
+    }
+    // and an attachment linked to a text manual scenario
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_attachment (id, file_name, file_size, path_to_file, project_id) "
+            + "VALUES (9003, 'linked', 1, 'p/9003', 1)").executeUpdate();
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_text_manual_scenario_attachment (text_manual_scenario_id, attachment_id) "
+            + "VALUES (104, 9003)").executeUpdate();
+
+    // When deleting it, then it is refused as in use
+    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/attachment/9003")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(
+            containsString("Attachment 9003 is in use and cannot be deleted")));
+
+    // and the attachment and its link are kept
+    entityManager.clear();
+    assertTrue(tmsAttachmentRepository.findById(9003L).isPresent());
+    assertTrue(tmsAttachmentRepository.isAttachmentInUse(9003L));
+  }
+
+  @Test
+  @Sql("/db/tms/tms-test-plan/tms-test-plan-fill.sql")
+  void isAttachmentInUse_ReturnsFalse_WhenAttachmentHasNoLinks() {
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_attachment (id, file_name, file_size, path_to_file, project_id) "
+            + "VALUES (9004, 'unlinked', 1, 'p/9004', 1)").executeUpdate();
+
+    assertFalse(tmsAttachmentRepository.isAttachmentInUse(9004L));
   }
 
   // Helper method to upload test attachments

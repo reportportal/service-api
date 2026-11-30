@@ -45,6 +45,24 @@ public interface TmsAttachmentRepository extends ReportPortalRepository<TmsAttac
   int setExpirationForUnusedAttachments(@Param("expirationTime") Instant expirationTime);
 
   /**
+   * Checks whether an attachment is referenced by any step, text manual scenario, preconditions or
+   * test case execution comment. The link foreign keys cascade on delete (migration 232), so a
+   * referenced attachment must be detected before it is deleted.
+   *
+   * @param attachmentId attachment id
+   * @return {@code true} if at least one link references the attachment
+   */
+  @Query(value = "SELECT EXISTS (SELECT 1 FROM tms_step_attachment x WHERE x.attachment_id = :attachmentId) "
+      + "OR EXISTS (SELECT 1 FROM tms_text_manual_scenario_attachment x "
+      + "  WHERE x.attachment_id = :attachmentId) "
+      + "OR EXISTS (SELECT 1 FROM tms_manual_scenario_preconditions_attachment x "
+      + "  WHERE x.attachment_id = :attachmentId) "
+      + "OR EXISTS (SELECT 1 FROM tms_test_case_execution_comment_attachment x "
+      + "  WHERE x.attachment_id = :attachmentId)",
+      nativeQuery = true)
+  boolean isAttachmentInUse(@Param("attachmentId") Long attachmentId);
+
+  /**
    * Deletes an attachment only if it is still expired (linking an attachment clears its
    * expiration).
    *

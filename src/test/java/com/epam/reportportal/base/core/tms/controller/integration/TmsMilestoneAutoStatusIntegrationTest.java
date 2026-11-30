@@ -65,12 +65,14 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
     assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(906));
     assertEquals(TmsMilestoneStatus.COMPLETED, statusOf(907));
     assertEquals(TmsMilestoneStatus.TESTING, statusOf(908));
+    assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(909));
   }
 
   @Test
-  void existsExecutedTestByMilestoneId_shouldIgnoreTestsToRun() {
+  void existsExecutedTestByMilestoneId_shouldIgnoreTestsToRunAndInProgress() {
     assertTrue(tmsMilestoneRepository.existsExecutedTestByMilestoneId(905L));
     assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(906L));
+    assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(909L));
     assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(901L));
   }
 
@@ -161,13 +163,26 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void patchExecution_statusAndComment_shouldStartMilestoneAndSaveComment() throws Exception {
+  void patchExecution_inProgressWithComment_shouldSaveCommentAndKeepMilestoneScheduled()
+      throws Exception {
     mockMvc.perform(patch("/v1/project/superadmin_personal/launch/manual/906/test-case/execution/90906")
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"status\": \"IN_PROGRESS\", \"executionComment\": {\"comment\": \"started\"}}")
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.executionComment.comment").value("started"));
+
+    // In Progress is not an executed status
+    assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(906));
+  }
+
+  @Test
+  void patchExecution_skipped_shouldStartMilestone() throws Exception {
+    mockMvc.perform(patch("/v1/project/superadmin_personal/launch/manual/906/test-case/execution/90906")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"SKIPPED\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
 
     assertEquals(TmsMilestoneStatus.TESTING, statusOf(906));
   }

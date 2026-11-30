@@ -700,7 +700,8 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               }
               // Add the test case to test plan for PASSED or FAILED status
               addTestCaseToTestPlan(execution, request.getStatus());
-              if (targetStatus != StatusEnum.TO_RUN) {
+              // An execution counts as executed with any status except To Run and In Progress.
+              if (targetStatus != StatusEnum.TO_RUN && targetStatus != StatusEnum.IN_PROGRESS) {
                 tmsMilestoneAutoStatusService.onTestExecuted(execution.getLaunchId());
               }
               updated = true;

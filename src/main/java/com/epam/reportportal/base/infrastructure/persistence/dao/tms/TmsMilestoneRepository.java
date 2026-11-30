@@ -60,8 +60,8 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
   int deleteByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 
   /**
-   * Checks whether a test execution of any test plan of the milestone has a status other than
-   * {@code TO_RUN}.
+   * Checks whether a test execution of any test plan of the milestone has an executed status: any
+   * status except {@code TO_RUN} and {@code IN_PROGRESS}.
    *
    * @param milestoneId the milestone ID
    * @return true if at least one test of the milestone was executed
@@ -70,7 +70,7 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
       + "JOIN launch l ON l.test_plan_id = tp.id "
       + "JOIN tms_test_case_execution e ON e.launch_id = l.id "
       + "JOIN test_item_results r ON r.result_id = e.test_item_id "
-      + "WHERE tp.milestone_id = :milestoneId AND r.status <> 'TO_RUN')",
+      + "WHERE tp.milestone_id = :milestoneId AND r.status NOT IN ('TO_RUN', 'IN_PROGRESS'))",
       nativeQuery = true)
   boolean existsExecutedTestByMilestoneId(@Param("milestoneId") Long milestoneId);
 
@@ -90,7 +90,8 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
 
   /**
    * Moves Scheduled milestones with the "start with the first execution" option to Testing when a
-   * test execution of any of their test plans has a status other than {@code TO_RUN}.
+   * test execution of any of their test plans has an executed status: any status except
+   * {@code TO_RUN} and {@code IN_PROGRESS}.
    *
    * @return number of updated milestones
    */
@@ -101,7 +102,7 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
       + "JOIN launch l ON l.test_plan_id = tp.id "
       + "JOIN tms_test_case_execution e ON e.launch_id = l.id "
       + "JOIN test_item_results r ON r.result_id = e.test_item_id "
-      + "WHERE tp.milestone_id = m.id AND r.status <> 'TO_RUN')",
+      + "WHERE tp.milestone_id = m.id AND r.status NOT IN ('TO_RUN', 'IN_PROGRESS'))",
       nativeQuery = true)
   int startScheduledWithExecutedTests();
 

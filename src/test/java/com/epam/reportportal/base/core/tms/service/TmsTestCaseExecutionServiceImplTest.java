@@ -191,7 +191,8 @@ class TmsTestCaseExecutionServiceImplTest {
     assertNotNull(result);
     assertEquals(StatusEnum.IN_PROGRESS, testItem1.getItemResults().getStatus());
     verify(testItemRepository).save(testItem1);
-    verify(tmsMilestoneAutoStatusService).onTestExecuted(execution1.getLaunchId());
+    // In Progress is not an executed status: the milestone does not start
+    verifyNoInteractions(tmsMilestoneAutoStatusService);
     verifyNoInteractions(updateTestItemHandler);
     verifyNoInteractions(finishTestItemHandler);
     verifyNoInteractions(testCaseItemBuilder);
@@ -258,6 +259,7 @@ class TmsTestCaseExecutionServiceImplTest {
         eq(membershipDetails), eq(testItem1), any(UpdateTestItemRQ.class), eq(user));
     verifyNoInteractions(finishTestItemHandler);
     verifyNoInteractions(testCaseItemBuilder);
+    verify(tmsMilestoneAutoStatusService).onTestExecuted(execution1.getLaunchId());
   }
 
   // ==================== patch: execution not found ====================

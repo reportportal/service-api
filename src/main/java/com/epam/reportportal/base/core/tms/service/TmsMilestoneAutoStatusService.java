@@ -29,7 +29,8 @@ public interface TmsMilestoneAutoStatusService {
 
   /**
    * Moves the milestone of the launch's test plan from Scheduled to Testing when it has the "start
-   * with the first execution" option. Called when a test execution of the launch gets a status.
+   * with the first execution" option. Called when a test execution of the launch gets an executed
+   * status: any status except {@code TO_RUN} and {@code IN_PROGRESS}.
    *
    * @param launchId the launch ID
    */

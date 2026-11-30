@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder.STATISTICS_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_ACTION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_ACTIVITY_ORG_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_ACTIVITY_ORG_NAME;
@@ -2540,7 +2539,7 @@ public enum FilterTarget {
     creates criteria holder for statistics search criteria cause there
     can be custom statistics so we can't know it till this moment
    */
-    if (filterCriteria != null && filterCriteria.startsWith(STATISTICS_KEY)) {
+    if (QueryBuilder.isValidStatisticsCriteria(filterCriteria)) {
       return Optional.of(new CriteriaHolderBuilder().newBuilder(filterCriteria,
           DSL.coalesce(
               DSL.max(statisticsCounterField())

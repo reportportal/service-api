@@ -1000,6 +1000,7 @@ class TmsMilestoneServiceImplTest {
     sut.patch(projectId, milestoneId, milestoneRQ);
 
     verify(tmsMilestoneAutoStatusService).applyTo(eq(milestoneEntity), any());
+    verify(tmsMilestoneAutoStatusService, never()).onManualStatusChange(any(), any());
   }
 
   @Test
@@ -1021,5 +1022,6 @@ class TmsMilestoneServiceImplTest {
     sut.patch(projectId, milestoneId, milestoneRQ);
 
     verify(tmsMilestoneAutoStatusService, never()).applyTo(any(), any());
+    verify(tmsMilestoneAutoStatusService).onManualStatusChange(eq(milestoneEntity), any());
   }
 }

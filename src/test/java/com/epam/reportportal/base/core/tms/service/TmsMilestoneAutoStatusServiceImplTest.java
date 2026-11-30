@@ -1,6 +1,8 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -183,6 +185,48 @@ class TmsMilestoneAutoStatusServiceImplTest {
     sut.applyTo(milestone, NOW);
 
     assertEquals(TmsMilestoneStatus.COMPLETED, milestone.getStatus());
+  }
+
+  @Test
+  void onManualStatusChange_AfterAllEvents_ShouldTurnAllOptionsOff() {
+    var milestone = milestone(TmsMilestoneStatus.TESTING, TODAY.minusDays(7),
+        TODAY.minusDays(1));
+    milestone.setAutoStartOnStartDate(true);
+    milestone.setAutoStartOnFirstExecution(true);
+    milestone.setAutoCompleteAfterDeadline(true);
+    when(tmsMilestoneRepository.existsExecutedTestByMilestoneId(1L)).thenReturn(true);
+
+    sut.onManualStatusChange(milestone, NOW);
+
+    assertFalse(milestone.isAutoStartOnStartDate());
+    assertFalse(milestone.isAutoStartOnFirstExecution());
+    assertFalse(milestone.isAutoCompleteAfterDeadline());
+    assertEquals(TmsMilestoneStatus.TESTING, milestone.getStatus());
+  }
+
+  @Test
+  void onManualStatusChange_BeforeAllEvents_ShouldKeepAllOptionsOn() {
+    var milestone = milestone(TmsMilestoneStatus.TESTING, TODAY.plusDays(1), TODAY);
+    milestone.setAutoStartOnStartDate(true);
+    milestone.setAutoStartOnFirstExecution(true);
+    milestone.setAutoCompleteAfterDeadline(true);
+    when(tmsMilestoneRepository.existsExecutedTestByMilestoneId(1L)).thenReturn(false);
+
+    sut.onManualStatusChange(milestone, NOW);
+
+    assertTrue(milestone.isAutoStartOnStartDate());
+    assertTrue(milestone.isAutoStartOnFirstExecution());
+    assertTrue(milestone.isAutoCompleteAfterDeadline());
+  }
+
+  @Test
+  void onManualStatusChange_WithoutOptions_ShouldNotQueryExecutions() {
+    var milestone = milestone(TmsMilestoneStatus.SCHEDULED, TODAY.minusDays(7),
+        TODAY.minusDays(1));
+
+    sut.onManualStatusChange(milestone, NOW);
+
+    verify(tmsMilestoneRepository, never()).existsExecutedTestByMilestoneId(anyLong());
   }
 
   @Test

@@ -160,7 +160,66 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("SCHEDULED"))
-        .andExpect(jsonPath("$.autoStartOnStartDate").value(true));
+        .andExpect(jsonPath("$.autoStartOnStartDate").value(false));
+
+    // The start date event is spent: the job does not move the milestone back to Testing.
+    tmsMilestoneAutoStatusService.applyToAll(Instant.now());
+    assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(908));
+  }
+
+  @Test
+  void patchMilestone_manualStatusChangeAfterAutoComplete_shouldNotBeCompletedAgain()
+      throws Exception {
+    tmsMilestoneAutoStatusService.applyToAll(Instant.now());
+    assertEquals(TmsMilestoneStatus.COMPLETED, statusOf(903));
+
+    mockMvc.perform(patch(MILESTONE_URL + "/903")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"TESTING\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("TESTING"))
+        .andExpect(jsonPath("$.autoCompleteAfterDeadline").value(false));
+
+    tmsMilestoneAutoStatusService.applyToAll(Instant.now());
+    assertEquals(TmsMilestoneStatus.TESTING, statusOf(903));
+  }
+
+  @Test
+  void patchMilestone_manualStatusChangeBeforeDeadline_shouldStillCompleteAfterDeadline()
+      throws Exception {
+    mockMvc.perform(patch(MILESTONE_URL + "/904")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"SCHEDULED\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SCHEDULED"))
+        .andExpect(jsonPath("$.autoCompleteAfterDeadline").value(true));
+
+    // Deadline 2099-01-01: its day is over on 2099-01-02 (UTC).
+    tmsMilestoneAutoStatusService.applyToAll(Instant.parse("2099-01-02T00:05:00Z"));
+    assertEquals(TmsMilestoneStatus.COMPLETED, statusOf(904));
+  }
+
+  @Test
+  void patchMilestone_manualStatusChangeAfterFirstExecution_shouldNotStartAgain()
+      throws Exception {
+    mockMvc.perform(patch(MILESTONE_URL + "/905")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"COMPLETED\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.autoStartOnFirstExecution").value(false));
+
+    mockMvc.perform(patch(MILESTONE_URL + "/905")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"SCHEDULED\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SCHEDULED"));
+
+    tmsMilestoneAutoStatusService.applyToAll(Instant.now());
+    assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(905));
   }
 
   @Test

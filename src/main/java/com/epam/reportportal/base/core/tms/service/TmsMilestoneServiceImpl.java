@@ -117,9 +117,12 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
 
     tmsMilestoneMapper.patchEntity(projectId, milestoneRQ, milestone);
 
-    // A manual status change wins: the automatic rules are not applied to the same request.
+    // A manual status change always wins: the rules are not applied to this request, and the
+    // options whose event has already happened are turned off so the job does not set it back.
     if (milestone.getStatus() == statusBeforePatch) {
       tmsMilestoneAutoStatusService.applyTo(milestone, Instant.now());
+    } else {
+      tmsMilestoneAutoStatusService.onManualStatusChange(milestone, Instant.now());
     }
 
     var updatedMilestone = tmsMilestoneRepository.save(milestone);

@@ -40,6 +40,22 @@ public class TmsMilestoneAutoStatusServiceImpl implements TmsMilestoneAutoStatus
   }
 
   @Override
+  public void onManualStatusChange(TmsMilestone milestone, Instant now) {
+    var nowUtc = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+
+    // Each option fires once at its event; after a manual change its event is spent.
+    if (isStartDateReached(milestone, nowUtc)) {
+      milestone.setAutoStartOnStartDate(false);
+    }
+    if (hasExecutedTest(milestone)) {
+      milestone.setAutoStartOnFirstExecution(false);
+    }
+    if (isDeadlineDayOver(milestone, startOfDay(nowUtc))) {
+      milestone.setAutoCompleteAfterDeadline(false);
+    }
+  }
+
+  @Override
   @Transactional
   public int applyToAll(Instant now) {
     var nowUtc = LocalDateTime.ofInstant(now, ZoneOffset.UTC);

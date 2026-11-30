@@ -492,6 +492,40 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getFoldersByCriteriaWithNotEqualsTestPlanIdReturnsFoldersWithoutCasesOfThatPlan()
+      throws Exception {
+    // Plan 4 has cases in folders 3, 4, 5, 6, 19 and 20; the other 14 of the 20 folders have
+    // cases of other plans only (7, 8, 9, 21) or no cases at all (10-18, 22)
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.ne.testPlanId", "4")
+            .param("size", "500")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(14))
+        .andExpect(jsonPath("$.content[?(@.id == 22)]").isNotEmpty())
+        .andExpect(jsonPath("$.content[?(@.id == 12)]").isNotEmpty())
+        .andExpect(jsonPath("$.content[?(@.id == 7)]").isNotEmpty())
+        .andExpect(jsonPath("$.content[?(@.id == 5)]").isEmpty())
+        .andExpect(jsonPath("$.content[?(@.id == 20)]").isEmpty());
+  }
+
+  @Test
+  void getFoldersByCriteriaWithNotEqualsForeignTestPlanIdReturnsAllFolders() throws Exception {
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_test_plan (id, \"name\", project_id, display_id) "
+            + "VALUES (900, 'foreign_plan', 2, 'TP-900')").executeUpdate();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.ne.testPlanId", "900")
+            .param("size", "500")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(20))
+        .andExpect(jsonPath("$.content[?(@.id == 22)]").isNotEmpty())
+        .andExpect(jsonPath("$.content[?(@.id == 3)]").isNotEmpty());
+  }
+
+  @Test
   void getFoldersByCriteriaWithInvalidTestPlanIdIntegrationTest() throws Exception {
     mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
             .param("filter.eq.testPlanId", "invalid")

@@ -53,7 +53,8 @@ class TmsTestFolderWithTestCaseCountRepositoryTest {
 
   @Test
   void exclusionOfForeignTestPlan_StillQueriesProjectFolders() {
-    when(filterableRepository.findByFilter(any(Queryable.class), any(Pageable.class)))
+    when(filterableRepository.findByFilter(any(Queryable.class), any(Pageable.class),
+        any(org.jooq.Condition.class)))
         .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
     for (var filter : List.of(planFilter(Condition.NOT_EQUALS, false),
@@ -62,7 +63,8 @@ class TmsTestFolderWithTestCaseCountRepositoryTest {
     }
 
     verify(dsl, never()).fetchExists(any(Select.class));
-    verify(filterableRepository, times(2))
-        .findByFilter(any(Queryable.class), any(Pageable.class));
+    // the exclusion is applied as a separate condition (NOT EXISTS), see the integration test
+    verify(filterableRepository, times(2)).findByFilter(any(Queryable.class),
+        any(Pageable.class), any(org.jooq.Condition.class));
   }
 }

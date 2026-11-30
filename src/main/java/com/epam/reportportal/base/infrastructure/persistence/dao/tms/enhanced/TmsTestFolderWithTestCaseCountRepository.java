@@ -9,6 +9,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_ATTRIBUTE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_ATTRIBUTE;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_FOLDER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN_TEST_CASE;
 
@@ -47,9 +48,13 @@ public class TmsTestFolderWithTestCaseCountRepository {
       return new PageImpl<>(List.of(), pageable, 0);
     }
 
+    var excludedTestPlanIds = extractExcludedTestPlanIds(filter);
     var enhancedFilter = enhanceFilterWithProjectId(filter, projectId);
 
-    var folders = filterableRepository.findByFilter(enhancedFilter, pageable);
+    var folders = excludedTestPlanIds.isEmpty()
+        ? filterableRepository.findByFilter(enhancedFilter, pageable)
+        : filterableRepository.findByFilter(enhancedFilter, pageable,
+            noTestCaseInTestPlans(excludedTestPlanIds));
     var testCaseFilterParams = extractTestCaseFilterParams(filter);
 
     var result = folders
@@ -70,10 +75,12 @@ public class TmsTestFolderWithTestCaseCountRepository {
 
   private Filter enhanceFilterWithProjectId(Filter originalFilter, long projectId) {
     // The project always comes from the path: a caller-supplied projectId criterion is dropped
+    // A plan exclusion is applied separately (see noTestCaseInTestPlans), not through the join
     var conditions = new ArrayList<>(originalFilter.getFilterConditions()
         .stream()
         .filter(condition -> !(condition instanceof FilterCondition fc
-            && CRITERIA_TMS_TEST_FOLDER_PROJECT_ID.equals(fc.getSearchCriteria())))
+            && (CRITERIA_TMS_TEST_FOLDER_PROJECT_ID.equals(fc.getSearchCriteria())
+            || isTestPlanExclusion(fc))))
         .toList());
 
     conditions.add(new FilterCondition(
@@ -107,6 +114,37 @@ public class TmsTestFolderWithTestCaseCountRepository {
         .findFirst()
         .map(fc -> Long.valueOf(fc.getValue()))
         .orElse(null);
+  }
+
+  private static boolean isTestPlanExclusion(FilterCondition fc) {
+    return CRITERIA_TMS_TEST_FOLDER_TEST_PLAN_ID.equals(fc.getSearchCriteria())
+        && (fc.getCondition() == Condition.NOT_EQUALS) != fc.isNegative();
+  }
+
+  private List<Long> extractExcludedTestPlanIds(Filter filter) {
+    return filter
+        .getFilterConditions()
+        .stream()
+        .filter(condition -> condition instanceof FilterCondition)
+        .map(condition -> (FilterCondition) condition)
+        .filter(TmsTestFolderWithTestCaseCountRepository::isTestPlanExclusion)
+        .map(fc -> Long.valueOf(fc.getValue()))
+        .toList();
+  }
+
+  /**
+   * "Not in plan X" means the folder holds no test case of plan X. Through the plan-membership
+   * join a "ne" would drop folders without planned cases and keep folders with cases in X and in
+   * another plan.
+   */
+  private static org.jooq.Condition noTestCaseInTestPlans(List<Long> testPlanIds) {
+    return DSL.notExists(
+        DSL.selectOne()
+            .from(TMS_TEST_CASE)
+            .join(TMS_TEST_PLAN_TEST_CASE)
+            .on(TMS_TEST_PLAN_TEST_CASE.TEST_CASE_ID.eq(TMS_TEST_CASE.ID))
+            .where(TMS_TEST_CASE.TEST_FOLDER_ID.eq(TMS_TEST_FOLDER.ID))
+            .and(TMS_TEST_PLAN_TEST_CASE.TEST_PLAN_ID.in(testPlanIds)));
   }
 
   private TestCaseFilterParams extractTestCaseFilterParams(Filter filter) {

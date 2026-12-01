@@ -119,7 +119,7 @@ public enum Condition {
   },
 
   /**
-   * Contains operation. Case insensitive
+   * Contains operation. Case-insensitive
    */
   CONTAINS("cnt") {
     @Override
@@ -129,7 +129,7 @@ public enum Condition {
       this.validate(criteriaHolder, filter.getValue(), filter.isNegative(),
           INCORRECT_FILTER_PARAMETERS);
       return field(criteriaHolder.getAggregateCriteria()).likeIgnoreCase(
-              DSL.inline("%" + DSL.escape(filter.getValue(), '\\') + "%"))
+              DSL.val("%" + DSL.escape(filter.getValue(), '\\') + "%"))
           .and(field(criteriaHolder.getAggregateCriteria()).isNotNull());
     }
 
@@ -541,6 +541,11 @@ public enum Condition {
             formattedSupplier(
                 "Incorrect between filter format. Expected='value1,value2'. Provided filter is '{}'",
                 value)
+        );
+        expect(value, it -> !it.contains(TIMESTAMP_SEPARATOR)).verify(errorType,
+            formattedSupplier(
+                "Incorrect between filter format. Filter value should be separated by ',' or ';', "
+                    + "not both. Provided filter is '{}'", value)
         );
       } else if (value.contains(TIMESTAMP_SEPARATOR)) {
         final String[] values = value.split(TIMESTAMP_SEPARATOR);

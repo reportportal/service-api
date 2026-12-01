@@ -1,6 +1,7 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
@@ -536,6 +537,50 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void deleteManualLaunch_WithUserAttributes_ShouldSucceed() throws Exception {
+    assertEquals(3L, countLaunchAttributes(200L));
+
+    mockMvc.perform(
+            delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    entityManager.flush();
+    entityManager.clear();
+
+    assertTrue(launchRepository.findById(200L).isEmpty());
+    assertEquals(0L, countLaunchAttributes(200L));
+  }
+
+  @Test
+  void batchDeleteManualLaunches_WithUserAttributes_ShouldSucceed() throws Exception {
+    assertEquals(3L, countLaunchAttributes(200L));
+    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(200L)).build();
+
+    mockMvc.perform(
+            delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(batchDeleteRQ))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(0));
+
+    entityManager.flush();
+    entityManager.clear();
+
+    assertTrue(launchRepository.findById(200L).isEmpty());
+    assertEquals(0L, countLaunchAttributes(200L));
+  }
+
+  private long countLaunchAttributes(Long launchId) {
+    return ((Number) entityManager
+        .createNativeQuery("SELECT count(*) FROM launch_attribute WHERE launch_id = :launchId")
+        .setParameter("launchId", launchId)
+        .getSingleResult()).longValue();
+  }
+
+  @Test
   void deleteManualLaunch_NonExistent_ShouldReturnNotFound() throws Exception {
     mockMvc.perform(
             delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/999")
@@ -703,6 +748,26 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.content").isArray())
         .andExpect(jsonPath("$.content", hasSize(1)))
         .andExpect(jsonPath("$.content[0].countOfTestCases", equalTo(1)));
+  }
+
+  @Test
+  void getLaunchFolders_AfterExecutedTestSetBackToRun_ShouldKeepCount() throws Exception {
+    // execution 13 (PASSED) is one of the two executions in "Regression Tests" of launch 201
+    mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY
+                + "/launch/manual/201/test-case/execution/13")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(
+                    TmsTestCaseExecutionRQ.builder().status("TO_RUN").build()))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/201/folder")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.name == 'Regression Tests')].countOfTestCases",
+            contains(2)));
   }
 
   @Test

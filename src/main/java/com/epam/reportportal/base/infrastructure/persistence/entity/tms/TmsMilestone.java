@@ -71,7 +71,7 @@ public class TmsMilestone {
   private boolean autoCompleteAfterDeadline;
 
   @ManyToOne
-  @JoinColumn(name = "product_version_id", nullable = false)
+  @JoinColumn(name = "product_version_id")
   private TmsProductVersion productVersion;
 
   @OneToMany(mappedBy = "milestone")

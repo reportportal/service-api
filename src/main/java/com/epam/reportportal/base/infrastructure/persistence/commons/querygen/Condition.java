@@ -542,6 +542,11 @@ public enum Condition {
                 "Incorrect between filter format. Expected='value1,value2'. Provided filter is '{}'",
                 value)
         );
+        expect(value, it -> !it.contains(TIMESTAMP_SEPARATOR)).verify(errorType,
+            formattedSupplier(
+                "Incorrect between filter format. Filter value should be separated by ',' or ';', "
+                    + "not both. Provided filter is '{}'", value)
+        );
       } else if (value.contains(TIMESTAMP_SEPARATOR)) {
         final String[] values = value.split(TIMESTAMP_SEPARATOR);
 

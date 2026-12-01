@@ -244,6 +244,50 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.page.totalElements").exists());
   }
 
+  @Test
+  void getMilestonesByCriteria_sortedByCompleted_shouldPutCompletedMilestonesLast()
+      throws Exception {
+    // 104 is COMPLETED and has the newest start date of the three; 102 and 100 are SCHEDULED.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.in.id", "100,102,104")
+            .param("sort", "completed,asc")
+            .param("sort", "startDate,desc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(3))
+        .andExpect(jsonPath("$.content[0].id").value(102))
+        .andExpect(jsonPath("$.content[1].id").value(100))
+        .andExpect(jsonPath("$.content[2].id").value(104))
+        .andExpect(jsonPath("$.page.totalElements").value(3));
+  }
+
+  @Test
+  void getMilestonesByCriteria_sortedByCompleted_shouldPageInTheSameOrder() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.in.id", "100,102,104")
+            .param("sort", "completed,asc")
+            .param("sort", "startDate,desc")
+            .param("offset", "2")
+            .param("limit", "2")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(104))
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.page.totalPages").value(2));
+  }
+
+  @Test
+  void getMilestonesByCriteria_byCompleted_shouldFilterCompletedMilestones() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.in.id", "100,102,104")
+            .param("filter.eq.completed", "true")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(104));
+  }
+
   // ========== Patch Tests ==========
 
   @Test

@@ -1,7 +1,13 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.contains;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -3230,6 +3236,67 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getTestCasesSortedByPriorityRankDescIntegrationTest() throws Exception {
+    // Given - 100 HIGH, 101 MEDIUM, 102 LOW, 103 HIGH; equal ranks are ordered by id
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "priorityRank,DESC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(100, 103, 101, 102)));
+  }
+
+  @Test
+  void getTestCasesSortedByPriorityRankAscIntegrationTest() throws Exception {
+    // Alphabetical order would be HIGH, HIGH, LOW, MEDIUM
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "priorityRank,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].priority", contains("LOW", "MEDIUM", "HIGH", "HIGH")))
+        .andExpect(jsonPath("$.content[*].id", contains(102, 101, 100, 103)));
+  }
+
+  @Test
+  void getTestCasesSortedByPriorityRankWithPriorityFilterAndPagingIntegrationTest()
+      throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("filter.in.priority", "HIGH,LOW")
+            .param("sort", "priorityRank,DESC")
+            .param("offset", "1")
+            .param("limit", "2")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(103, 102)))
+        .andExpect(jsonPath("$.page.totalElements").value(3));
+  }
+
+  @Test
+  void getTestCasesSortedByLastExecutionDescIntegrationTest() throws Exception {
+    // Given - latest executions: 103 (2023-10-08), 101 (2023-10-07), 100 (2023-10-06), 102 none
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "lastExecutionAt,DESC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(103, 101, 100, 102)));
+  }
+
+  @Test
+  void getTestCasesSortedByLastExecutionAscIntegrationTest() throws Exception {
+    // A test case without executions counts as the oldest
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "lastExecutionAt,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(102, 100, 101, 103)))
+        .andExpect(jsonPath("$.page.totalElements").value(4));
+  }
+
+  @Test
   void getTestCaseByIdWithoutExecutionIntegrationTest() throws Exception {
     // Given - test case 102 has no executions
 
@@ -3261,5 +3328,212 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             jsonPath("$.description").value("Patched description for test case with execution"))
         .andExpect(
             jsonPath("$.lastExecutionAt").isNotEmpty()); // Should have the latest execution
+  }
+
+  // --- Filter by requirement (EPMRPP-123492) ---
+
+  /**
+   * Adds requirements: TC4 (folder 4, HIGH) a link with the id, TC7 (folder 4, LOW) the id in
+   * lower case, TC5 (folder 5, MEDIUM) another id, and the non-default version of TC18 the id.
+   */
+  private void insertRequirementFilterData() {
+    insertRequirement("REQ-F-1", "https://www.jira.example.com/browse/EPMRPP-123492", 1);
+    insertRequirement("REQ-F-2", "epmrpp-123492 login flow", 4);
+    insertRequirement("REQ-F-3", "EPMRPP-999", 2);
+    insertRequirement("REQ-F-4", "EPMRPP-123492", 16);
+  }
+
+  private void insertRequirement(String id, String value, long manualScenarioId) {
+    entityManager.createNativeQuery(
+            "INSERT INTO tms_manual_scenario_requirement (id, value, manual_scenario_id, number)"
+                + " VALUES (:id, :value, :scenarioId, 100)")
+        .setParameter("id", id)
+        .setParameter("value", value)
+        .setParameter("scenarioId", manualScenarioId)
+        .executeUpdate();
+  }
+
+  @Test
+  void getTestCasesByRequirement_ContainsIgnoringCase_DefaultVersionOnly() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "EPMRPP-123492")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 7)));
+  }
+
+  @Test
+  void getTestCasesByRequirement_SeveralValues_CombinedWithOr() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "EPMRPP-123492", " epmrpp-999 ", "", "EPMRPP-999")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(3))
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 5, 7)));
+  }
+
+  @Test
+  void getTestCasesByRequirement_CombinedWithPriorityAndFolder_WithAnd() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "EPMRPP-123492", "EPMRPP-999")
+            .param("filter.in.priority", "HIGH,MEDIUM")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(4));
+  }
+
+  @Test
+  void getTestCasesByRequirement_WildcardIsLiteral() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "%")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0));
+  }
+
+  @Test
+  void getTestCasesByRequirement_OnlyContainsAllowed() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.requirement", "EPMRPP-123492")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void getTestCasesByRequirement_ValueNeverSpansTwoRequirements() throws Exception {
+    // TC4 has two requirements; TC5 has one requirement with a line break
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    insertRequirement("REQ-F-7", "line A\nline B", 2);
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "first line\nsecond line")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.cnt.testCaseRequirement", "first line\nsecond line")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "LINE A\nline b")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(5));
+  }
+
+  @Test
+  void getTestCasesByNegatedRequirement_NoRequirementContainsValue() throws Exception {
+    // TC4 (folder 4) has two requirements; TC7 (folder 4) has none
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    insertRequirement("REQ-F-7", "line A\nline B", 2);
+
+    // No single requirement of TC4 contains the value: TC4 is kept
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "first line\nsecond line")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", hasItems(4, 7)));
+
+    // A requirement of TC4 contains the value: TC4 is excluded, TC7 without requirements is kept
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "FIRST LINE")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()))
+        .andExpect(jsonPath("$.content[*].id", hasItem(7)));
+
+    // A requirement with a line break still matches its own text
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "LINE A\nline b")
+            .param("filter.eq.testFolderId", "5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 5)]", empty()));
+  }
+
+  @Test
+  void getFoldersByNegatedTestCaseRequirement_CountsMatchList() throws Exception {
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    int folder4Count = folderTestCaseCount(4, null);
+
+    assertEquals(folder4Count, folderTestCaseCount(4, "first line\nsecond line"));
+    assertEquals(folder4Count - 1, folderTestCaseCount(4, "first line"));
+  }
+
+  @Test
+  void getFoldersByNegatedTestCaseRequirement_EmptyFolderNotPaginated() throws Exception {
+    insertRequirement("REQ-F-5", "first line", 1);
+    entityManager.createNativeQuery(
+            "INSERT INTO tms_test_folder (id, name, description, project_id)"
+                + " SELECT 9901, 'empty requirement folder', NULL, project_id"
+                + " FROM tms_test_folder WHERE id = 4")
+        .executeUpdate();
+
+    // The empty folder has the highest id: without the guard it fills the first page of size 1
+    // and is then dropped by the count filter, so the page is empty.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.!cnt.testCaseRequirement", "first line")
+            .param("sort", "id,DESC")
+            .param("limit", "1")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(org.hamcrest.Matchers.not(9901)));
+  }
+
+  private int folderTestCaseCount(long folderId, String negatedRequirement) throws Exception {
+    var request = get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+        .param("limit", "300")
+        .with(token(oAuthHelper.getSuperadminToken()));
+    if (negatedRequirement != null) {
+      request.param("filter.!cnt.testCaseRequirement", negatedRequirement);
+    }
+    var body = mockMvc.perform(request)
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    List<Integer> counts = com.jayway.jsonpath.JsonPath.read(body,
+        "$.content[?(@.id == " + folderId + ")].countOfTestCases");
+    assertEquals(1, counts.size());
+    return counts.getFirst();
+  }
+
+  @Test
+  void getFoldersByTestCaseRequirement_CountsMatchingTestCases() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.cnt.testCaseRequirement", "EPMRPP-123492")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)].countOfTestCases", contains(2)))
+        .andExpect(jsonPath("$.content[?(@.id == 5)]", empty()));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .param("filter.cnt.testCaseRequirement", "EPMRPP-123492", "EPMRPP-999")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)].countOfTestCases", contains(2)))
+        .andExpect(jsonPath("$.content[?(@.id == 5)].countOfTestCases", contains(1)));
   }
 }

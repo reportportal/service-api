@@ -203,10 +203,9 @@ tasks.register('generateModulithMetadata', JavaExec) {
             'time, so the app loads it from the classpath instead of repeating the scan on every startup.'
     mainClass.set('com.epam.reportportal.base.modulith.ApplicationModulesMetadataGenerator')
     classpath = files(sourceSets.main.java.classesDirectory) + configurations.runtimeClasspath
-    def outputFile = layout.buildDirectory.file(
-            'generated/spring-modulith/META-INF/spring-modulith/application-modules.json')
-    outputs.file(outputFile)
-    args = [outputFile.get().asFile.absolutePath]
+    def outputRoot = layout.buildDirectory.dir('generated/spring-modulith')
+    outputs.dir(outputRoot)
+    args = [outputRoot.get().asFile.absolutePath]
 }
 
 processResources.dependsOn tasks.named('generateModulithMetadata')

@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.ObjectUtils;
 
 public class TmsTmsTestCaseFieldProcessorImpl implements TmsTestCaseFieldProcessor {
 
@@ -53,61 +54,41 @@ public class TmsTmsTestCaseFieldProcessorImpl implements TmsTestCaseFieldProcess
     Object beforeValue = valueExtractor.apply(before);
     Object afterValue = valueExtractor.apply(after);
 
-    if (areValuesEqual(beforeValue, afterValue)) {
+    boolean isBeforeEmpty = ObjectUtils.isEmpty(beforeValue);
+    boolean isAfterEmpty = ObjectUtils.isEmpty(afterValue);
+
+    if ((isBeforeEmpty && isAfterEmpty) || areValuesEqual(beforeValue, afterValue)) {
       return Optional.empty();
     }
 
-    boolean isBeforeEmpty = isValueEmpty(beforeValue);
-    boolean isAfterEmpty = isValueEmpty(afterValue);
-
-    EventAction eventAction;
-    ActivityAction activityAction;
-
-    if (isBeforeEmpty && !isAfterEmpty) {
-      eventAction = EventAction.CREATE;
-      activityAction = createAction != null ? createAction : updateAction;
-    } else if (!isBeforeEmpty && isAfterEmpty) {
-      eventAction = EventAction.DELETE;
-      activityAction = deleteAction != null ? deleteAction : updateAction;
-    } else {
-      eventAction = EventAction.UPDATE;
-      activityAction = updateAction;
+    if (isBeforeEmpty) {
+      return buildEvent(after, EventAction.CREATE, ObjectUtils.firstNonNull(createAction, updateAction), beforeValue,
+          afterValue);
     }
-
-    if (activityAction == null) {
-      return Optional.empty();
+    if (isAfterEmpty) {
+      return buildEvent(after, EventAction.DELETE, ObjectUtils.firstNonNull(deleteAction, updateAction), beforeValue,
+          afterValue);
     }
-
-    return Optional.of(new TestCaseFieldChangedEvent(
-        after,
-        field.getValue(),
-        eventAction,
-        activityAction,
-        beforeValue,
-        afterValue,
-        null, null, null
-    ));
+    return buildEvent(after, EventAction.UPDATE, updateAction, beforeValue, afterValue);
   }
 
-  private boolean isValueEmpty(Object value) {
-    if (value == null) {
-      return true;
-    }
-    if (value instanceof String str) {
-      return str.isEmpty();
-    }
-    if (value instanceof java.util.Collection<?> col) {
-      return col.isEmpty();
-    }
-    return false;
+  private Optional<TestCaseFieldChangedEvent> buildEvent(TestCaseActivityResource after, EventAction eventAction,
+      ActivityAction activityAction, Object beforeValue, Object afterValue) {
+    return Optional.ofNullable(activityAction)
+        .map(action -> new TestCaseFieldChangedEvent(
+            after,
+            field.getValue(),
+            eventAction,
+            action,
+            beforeValue,
+            afterValue,
+            null, null, null
+        ));
   }
 
   private boolean areValuesEqual(Object beforeValue, Object afterValue) {
-    if (isValueEmpty(beforeValue) && isValueEmpty(afterValue)) {
-      return true;
-    }
-    if (beforeValue instanceof Collection && afterValue instanceof Collection) {
-      return CollectionUtils.isEqualCollection((Collection<?>) beforeValue, (Collection<?>) afterValue);
+    if (beforeValue instanceof Collection<?> beforeCol && afterValue instanceof Collection<?> afterCol) {
+      return CollectionUtils.isEqualCollection(beforeCol, afterCol);
     }
     return Objects.equals(beforeValue, afterValue);
   }

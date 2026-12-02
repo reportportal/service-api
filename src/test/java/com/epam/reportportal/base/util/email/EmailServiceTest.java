@@ -16,8 +16,12 @@
 
 package com.epam.reportportal.base.util.email;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.infrastructure.commons.template.TemplateEngine;
@@ -30,12 +34,16 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launc
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectIssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.statistics.StatisticsField;
 import com.google.common.collect.Sets;
+import jakarta.mail.Message.RecipientType;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mail.javamail.MimeMessagePreparator;
 
 /**
  * @author <a href="mailto:ivan_budayeu@epam.com">Ivan Budayeu</a>
@@ -66,6 +74,29 @@ class EmailServiceTest {
         Sets.newHashSet(projectIssueType));
 
     System.out.println(url);
+  }
+
+  /**
+   * An email integration with SMTP authentication off and no sender address (no "from" parameter) has neither a sender
+   * nor a username. The message is still prepared, without an explicit From header, instead of failing with a
+   * NullPointerException.
+   */
+  @Test
+  void messageWithoutSenderAndUsernameIsPrepared() {
+    when(templateEngine.merge(any(String.class), any(Map.class))).thenReturn("EMAIL MESSAGE");
+    EmailService service = spy(new EmailService(new Properties()));
+    service.setTemplateEngine(templateEngine);
+    MimeMessage[] sent = new MimeMessage[1];
+    doAnswer(invocation -> {
+      sent[0] = service.createMimeMessage();
+      ((MimeMessagePreparator) invocation.getArgument(0)).prepare(sent[0]);
+      return null;
+    }).when(service).send(any(MimeMessagePreparator.class));
+
+    assertDoesNotThrow(() -> service.sendRestorePasswordEmail("subject",
+        new String[] {"user@example.com"}, "http://localhost", "user"));
+    assertDoesNotThrow(() -> assertArrayEquals(new InternetAddress[] {new InternetAddress("user@example.com")},
+        sent[0].getRecipients(RecipientType.TO)));
   }
 
   private Launch getLaunch() {

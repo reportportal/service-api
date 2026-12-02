@@ -164,7 +164,7 @@ public class GetUserHandlerImpl implements GetUserHandler {
         throw new ReportPortalException(ErrorType.ACCESS_DENIED);
       }
     }
-    return projectRepository.findUserProjects(userName).stream()
+    return projectRepository.findUserProjects(EntityUtils.normalizeId(userName)).stream()
         .collect(toMap(Project::getName, it -> {
           UserResource.AssignedProject assignedProject = new UserResource.AssignedProject();
           ProjectUser projectUser = ProjectUtils.findUserConfigByLogin(it, userName);

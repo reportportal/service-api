@@ -3,6 +3,8 @@ package com.epam.reportportal.base.core.tms.controller.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -242,6 +244,50 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.page.totalElements").exists());
   }
 
+  @Test
+  void getMilestonesByCriteria_sortedByCompleted_shouldPutCompletedMilestonesLast()
+      throws Exception {
+    // 104 is COMPLETED and has the newest start date of the three; 102 and 100 are SCHEDULED.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.in.id", "100,102,104")
+            .param("sort", "completed,asc")
+            .param("sort", "startDate,desc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(3))
+        .andExpect(jsonPath("$.content[0].id").value(102))
+        .andExpect(jsonPath("$.content[1].id").value(100))
+        .andExpect(jsonPath("$.content[2].id").value(104))
+        .andExpect(jsonPath("$.page.totalElements").value(3));
+  }
+
+  @Test
+  void getMilestonesByCriteria_sortedByCompleted_shouldPageInTheSameOrder() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.in.id", "100,102,104")
+            .param("sort", "completed,asc")
+            .param("sort", "startDate,desc")
+            .param("offset", "2")
+            .param("limit", "2")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(104))
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.page.totalPages").value(2));
+  }
+
+  @Test
+  void getMilestonesByCriteria_byCompleted_shouldFilterCompletedMilestones() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.in.id", "100,102,104")
+            .param("filter.eq.completed", "true")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(104));
+  }
+
   // ========== Patch Tests ==========
 
   @Test
@@ -282,6 +328,68 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(MILESTONE_FOR_UPDATE_ID))
         .andExpect(jsonPath("$.name").value("Only Name Updated"));
+  }
+
+  private void patchRaw(Long milestoneId, String json) throws Exception {
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + milestoneId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void patchMilestone_explicitNullStartDate_shouldClearStartDateOnly() throws Exception {
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_FOR_PATCH_ID)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"TESTING\",\"startDate\":null}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("TESTING"))
+        .andExpect(jsonPath("$.startDate").doesNotExist())
+        .andExpect(jsonPath("$.endDate").exists());
+
+    var saved = tmsMilestoneRepository.findById(MILESTONE_FOR_PATCH_ID).orElseThrow();
+    assertNull(saved.getStartDate());
+    assertNotNull(saved.getEndDate());
+  }
+
+  @Test
+  void patchMilestone_explicitNullEndDate_shouldClearEndDateOnly() throws Exception {
+    patchRaw(MILESTONE_FOR_PATCH_ID, "{\"endDate\":null}");
+
+    var saved = tmsMilestoneRepository.findById(MILESTONE_FOR_PATCH_ID).orElseThrow();
+    assertNotNull(saved.getStartDate());
+    assertNull(saved.getEndDate());
+  }
+
+  @Test
+  void patchMilestone_bothDatesNull_shouldClearBoth() throws Exception {
+    patchRaw(MILESTONE_FOR_PATCH_ID, "{\"startDate\":null,\"endDate\":null}");
+
+    var saved = tmsMilestoneRepository.findById(MILESTONE_FOR_PATCH_ID).orElseThrow();
+    assertNull(saved.getStartDate());
+    assertNull(saved.getEndDate());
+  }
+
+  @Test
+  void patchMilestone_absentDates_shouldKeepDates() throws Exception {
+    patchRaw(MILESTONE_FOR_PATCH_ID, "{\"status\":\"COMPLETED\"}");
+
+    var saved = tmsMilestoneRepository.findById(MILESTONE_FOR_PATCH_ID).orElseThrow();
+    assertNotNull(saved.getStartDate());
+    assertNotNull(saved.getEndDate());
+  }
+
+  @Test
+  void patchMilestone_dateValue_shouldSetDate() throws Exception {
+    patchRaw(MILESTONE_FOR_PATCH_ID, "{\"startDate\":\"2026-01-01T00:00:00Z\"}");
+
+    var saved = tmsMilestoneRepository.findById(MILESTONE_FOR_PATCH_ID).orElseThrow();
+    assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0), saved.getStartDate());
+    assertNotNull(saved.getEndDate());
   }
 
   @Test

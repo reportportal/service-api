@@ -1,6 +1,7 @@
 package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_RETENTION_POLICY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_CREATION_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TEST_CASE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_COMPLETED;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
@@ -21,6 +22,8 @@ import com.google.common.collect.Lists;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.Sort;
 
 
@@ -192,5 +195,25 @@ class FilterConditionTest {
     // No lower() and no bound varchar: both fail on the tms_milestone_status enum.
     assertTrue(sql.contains("order by (\"public\".\"tms_milestone\".\"status\" = 'COMPLETED') asc, "
         + "\"tms_milestone\".\"start_date\" desc"), sql);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1,2;3;+03:00", "1;2,3;+03:00"})
+  void betweenWithBothSeparatorsIsRejectedAsIncorrectFilter(String value) {
+    FilterCondition filterCondition = new FilterCondition(Condition.BETWEEN, false, value,
+        CRITERIA_PROJECT_CREATION_DATE);
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> filterCondition.toCondition(FilterTarget.PROJECT_INFO));
+    assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1,2", "-1440;0;+03:00"})
+  void betweenWithOneSeparatorIsAccepted(String value) {
+    FilterCondition filterCondition = new FilterCondition(Condition.BETWEEN, false, value,
+        CRITERIA_PROJECT_CREATION_DATE);
+
+    assertFalse(filterCondition.toCondition(FilterTarget.PROJECT_INFO).isEmpty());
   }
 }

@@ -69,20 +69,12 @@ public class TmsTestFolderWithTestCaseCountRepository {
   private Filter enhanceFilterWithProjectId(Filter originalFilter, long projectId) {
     var conditions = new ArrayList<>(originalFilter.getFilterConditions());
 
-    var hasProjectIdFilter = conditions
-        .stream()
-        .anyMatch(condition -> condition instanceof FilterCondition &&
-            ((FilterCondition) condition).getSearchCriteria()
-                .equals(CRITERIA_TMS_TEST_FOLDER_PROJECT_ID));
-
-    if (!hasProjectIdFilter) {
-      conditions.add(new FilterCondition(
-          Condition.EQUALS,
-          false,
-          String.valueOf(projectId),
-          CRITERIA_TMS_TEST_FOLDER_PROJECT_ID
-      ));
-    }
+    conditions.add(new FilterCondition(
+        Condition.EQUALS,
+        false,
+        String.valueOf(projectId),
+        CRITERIA_TMS_TEST_FOLDER_PROJECT_ID
+    ));
 
     return new Filter(TmsTestFolder.class, conditions);
   }
@@ -210,7 +202,8 @@ public class TmsTestFolderWithTestCaseCountRepository {
         // Logic: Find Test Cases that have attributes matching the provided keys
         org.jooq.Condition keyCondition = null;
 
-        if (testCaseFilterParams.attributeKeysCondition() == Condition.IN) {
+        if (testCaseFilterParams.attributeKeysCondition() == Condition.IN
+            || testCaseFilterParams.attributeKeysCondition() == Condition.ANY) {
           keyCondition = TMS_ATTRIBUTE.KEY.in(testCaseFilterParams.attributeKeys());
         } else if (testCaseFilterParams.attributeKeysCondition() == Condition.EQUALS) {
           // Take first if multiple provided, or exact match

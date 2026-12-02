@@ -84,14 +84,14 @@ class TmsContentSearchFilterSupportTest {
   @Test
   void folderTestCaseConditions_ContainsOfContentCriteria_NegatedOnesAsNotContains() {
     var filter = new Filter(TmsTestFolder.class, new ArrayList<>(List.of(
-        new FilterCondition(Condition.CONTAINS, false, "step", "testCaseInstructions"),
-        new FilterCondition(Condition.CONTAINS, true, "negated", "testCaseExpectedResult"),
+        new FilterCondition(Condition.CONTAINS, false, "step", "test_case_instructions"),
+        new FilterCondition(Condition.CONTAINS, true, "negated", "test_case_expected_result"),
         new FilterCondition(Condition.CONTAINS, false, "folder", "name"),
-        new FilterCondition(Condition.IN, false, "HIGH", "testCasePriority"),
-        new FilterCondition(Condition.EQUALS, false, "Login", "testCaseName"),
+        new FilterCondition(Condition.IN, false, "HIGH", "test_case_priority"),
+        new FilterCondition(Condition.EQUALS, false, "Login", "test_case_name"),
         new CompositeFilterCondition(List.of(
-            new FilterCondition(Condition.CONTAINS, false, "ready", "testCasePrecondition"),
-            new FilterCondition(Condition.CONTAINS, false, "Login", "testCaseName"))))));
+            new FilterCondition(Condition.CONTAINS, false, "ready", "test_case_precondition"),
+            new FilterCondition(Condition.CONTAINS, false, "Login", "test_case_name"))))));
 
     var conditions = TmsContentSearchFilterSupport.folderTestCaseConditions(filter);
 

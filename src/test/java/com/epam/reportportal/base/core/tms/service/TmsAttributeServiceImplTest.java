@@ -20,8 +20,8 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsAttribut
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsAttributeFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttribute;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
-import jakarta.persistence.EntityExistsException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -94,17 +94,17 @@ class TmsAttributeServiceImplTest {
   }
 
   @Test
-  void shouldThrowEntityExistsExceptionWhenKeyAndValueAlreadyExistInProject() {
+  void shouldThrowConflictWhenKeyAndValueAlreadyExistInProject() {
     // Given
     when(tmsAttributeRepository.existsByProjectIdAndKeyAndValue(PROJECT_ID,
         attributeRequest.getKey(), attributeRequest.getValue())).thenReturn(true);
 
     // When & Then
     assertThatThrownBy(() -> tmsAttributeService.create(PROJECT_ID, attributeRequest))
-        .isInstanceOf(EntityExistsException.class)
-        .hasMessageContaining("TMS Attribute with key '" + attributeRequest.getKey()
-            + "' and value '" + attributeRequest.getValue()
-            + "' already exists in project '" + PROJECT_ID + "'");
+        .isInstanceOf(ReportPortalException.class)
+        .hasMessageContaining("'" + attributeRequest.getKey() + ":" + attributeRequest.getValue() + "' already exists")
+        .extracting(e -> ((ReportPortalException) e).getErrorType())
+        .isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS);
 
     verify(tmsAttributeRepository).existsByProjectIdAndKeyAndValue(PROJECT_ID,
         attributeRequest.getKey(), attributeRequest.getValue());
@@ -250,10 +250,10 @@ class TmsAttributeServiceImplTest {
 
     // When & Then
     assertThatThrownBy(() -> tmsAttributeService.patch(PROJECT_ID, attributeId, updatedRequest))
-        .isInstanceOf(EntityExistsException.class)
-        .hasMessageContaining("TMS Attribute with key '" + updatedRequest.getKey()
-            + "' and value '" + updatedRequest.getValue()
-            + "' already exists in project '" + PROJECT_ID + "'");
+        .isInstanceOf(ReportPortalException.class)
+        .hasMessageContaining("'" + updatedRequest.getKey() + ":" + updatedRequest.getValue() + "' already exists")
+        .extracting(e -> ((ReportPortalException) e).getErrorType())
+        .isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS);
 
     verify(tmsAttributeRepository).findByIdAndProject_Id(attributeId, PROJECT_ID);
     verify(tmsAttributeRepository).existsByProjectIdAndKeyAndValue(PROJECT_ID,

@@ -154,9 +154,14 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_FOLDER_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_FOLDER_ID_WITH_SUBFOLDERS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_LAST_EXECUTION_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_INSTRUCTIONS;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRECONDITION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRIORITY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRIORITY_RANK;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_REQUIREMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_SEARCH;
@@ -180,6 +185,13 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTES;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTE_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_DESCRIPTION;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_EXPECTED_RESULT;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_EXPECTED_RESULT;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_INSTRUCTIONS;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_PRECONDITION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRIORITY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport.DEFAULT_VERSION_REQUIREMENTS;
@@ -197,6 +209,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_DESCRIPTION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_SEARCH;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_UPDATED_AT;
@@ -1915,6 +1928,36 @@ public enum FilterTarget {
               Instant.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_CASE_UPDATED_AT, TMS_TEST_CASE.UPDATED_AT,
               Instant.class).get(),
+          // Priority by importance for sorting; "priority" itself sorts alphabetically
+          new CriteriaHolderBuilder().newBuilder(
+              CRITERIA_TMS_TEST_CASE_PRIORITY_RANK,
+              choose(TMS_TEST_CASE.PRIORITY)
+                  .when("BLOCKER", 5)
+                  .when("CRITICAL", 4)
+                  .when("HIGH", 3)
+                  .when("MEDIUM", 2)
+                  .when("LOW", 1)
+                  .otherwise(0)
+                  .toString(),
+              Long.class
+          ).get(),
+          // Start time of the latest execution (as lastExecutionAt in TmsTestCaseRS);
+          // a test case without executions counts as the oldest
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_CASE_LAST_EXECUTION_AT,
+                  TEST_ITEM.START_TIME,
+                  Instant.class,
+                  Lists.newArrayList(
+                      JoinEntity.of(TMS_TEST_CASE_EXECUTION, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_CASE.ID.eq(TMS_TEST_CASE_EXECUTION.TEST_CASE_ID)),
+                      JoinEntity.of(TEST_ITEM, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_CASE_EXECUTION.TEST_ITEM_ID.eq(TEST_ITEM.ITEM_ID))
+                  ))
+              .withAggregateCriteria(
+                  coalesce(DSL.max(TEST_ITEM.START_TIME),
+                      field("'-infinity'::timestamp", TEST_ITEM.START_TIME.getDataType()))
+                      .toString())
+              .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_CASE_FOLDER_ID, TMS_TEST_CASE.TEST_FOLDER_ID,
               Long.class).get(),
           // A folder and all its subfolders; the list endpoints replace the condition with
@@ -1972,6 +2015,28 @@ public enum FilterTarget {
                   )
               )
               .withAggregateCriteria(DSL.arrayAggDistinct(TMS_ATTRIBUTE.VALUE).toString())
+              .get(),
+          // Content of the default version; "contains", case-insensitive (EPMRPP-123497)
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_CASE_PRECONDITION,
+                  DEFAULT_VERSION_PRECONDITION,
+                  String.class
+              )
+              .withAllowedConditions(Condition.CONTAINS)
+              .get(),
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_CASE_INSTRUCTIONS,
+                  DEFAULT_VERSION_INSTRUCTIONS,
+                  String.class
+              )
+              .withAllowedConditions(Condition.CONTAINS)
+              .get(),
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT,
+                  DEFAULT_VERSION_EXPECTED_RESULT,
+                  String.class
+              )
+              .withAllowedConditions(Condition.CONTAINS)
               .get(),
           // Requirements of the default version; "contains", case-insensitive
           new CriteriaHolderBuilder().newBuilder(
@@ -2035,6 +2100,16 @@ public enum FilterTarget {
               CRITERIA_TMS_TEST_PLAN_SEARCH,
               TMS_TEST_PLAN.SEARCH_VECTOR,
               String.class
+          ).get(),
+          new CriteriaHolderBuilder().newBuilder(
+              CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME,
+              DSL.field("concat_ws(', ', {0}, {1})", String.class,
+                  TMS_TEST_PLAN.NAME, TMS_MILESTONE.NAME).toString(),
+              String.class,
+              Lists.newArrayList(
+                  JoinEntity.of(TMS_MILESTONE, JoinType.LEFT_OUTER_JOIN,
+                      TMS_TEST_PLAN.MILESTONE_ID.eq(TMS_MILESTONE.ID))
+              )
           ).get()
       )
   ) {
@@ -2138,6 +2213,47 @@ public enum FilterTarget {
               .withAggregateCriteria(
                   DSL.arrayAggDistinct(TMS_ATTRIBUTE.KEY).toString()
               )
+              .get(),
+          // Content of a test case in the folder; "contains", case-insensitive (EPMRPP-123497)
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_FOLDER_TEST_CASE_DESCRIPTION,
+                  TMS_TEST_CASE.DESCRIPTION,
+                  String.class,
+                  Lists.newArrayList(
+                      JoinEntity.of(TMS_TEST_CASE, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_FOLDER.ID.eq(TMS_TEST_CASE.TEST_FOLDER_ID))
+                  ))
+              .withAllowedConditions(Condition.CONTAINS)
+              .get(),
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION,
+                  DEFAULT_VERSION_PRECONDITION,
+                  String.class,
+                  Lists.newArrayList(
+                      JoinEntity.of(TMS_TEST_CASE, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_FOLDER.ID.eq(TMS_TEST_CASE.TEST_FOLDER_ID))
+                  ))
+              .withAllowedConditions(Condition.CONTAINS)
+              .get(),
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS,
+                  DEFAULT_VERSION_INSTRUCTIONS,
+                  String.class,
+                  Lists.newArrayList(
+                      JoinEntity.of(TMS_TEST_CASE, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_FOLDER.ID.eq(TMS_TEST_CASE.TEST_FOLDER_ID))
+                  ))
+              .withAllowedConditions(Condition.CONTAINS)
+              .get(),
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_FOLDER_TEST_CASE_EXPECTED_RESULT,
+                  DEFAULT_VERSION_EXPECTED_RESULT,
+                  String.class,
+                  Lists.newArrayList(
+                      JoinEntity.of(TMS_TEST_CASE, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_FOLDER.ID.eq(TMS_TEST_CASE.TEST_FOLDER_ID))
+                  ))
+              .withAllowedConditions(Condition.CONTAINS)
               .get(),
           // Requirements of the default version of a test case in the folder
           new CriteriaHolderBuilder().newBuilder(

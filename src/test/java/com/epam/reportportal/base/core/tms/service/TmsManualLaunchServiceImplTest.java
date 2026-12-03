@@ -6,6 +6,7 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.item.TestItemService;
@@ -30,6 +32,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteManualLaunchesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
@@ -37,6 +40,7 @@ import com.epam.reportportal.base.core.tms.mapper.TmsManualLaunchMapper;
 import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsManualLaunchFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -48,6 +52,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,6 +63,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
 class TmsManualLaunchServiceImplTest {
+
+  private static final int LAUNCH_MAX_TEST_CASES = 5;
 
   private final long projectId = 1L;
   private final long launchId = 100L;
@@ -91,6 +98,12 @@ class TmsManualLaunchServiceImplTest {
   private RetentionPolicyAttributeHandler retentionPolicyAttributeHandler;
   @Mock
   private PlatformTransactionManager transactionManager;
+  @Mock
+  private TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  @Mock
+  private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
+  @Mock
+  private TmsAddTestCasesLimits tmsAddTestCasesLimits;
   @InjectMocks
   private TmsManualLaunchServiceImpl sut;
   private MembershipDetails membershipDetails;
@@ -126,6 +139,7 @@ class TmsManualLaunchServiceImplTest {
     sut.setTmsTestCaseExecutionService(tmsTestCaseExecutionService);
     sut.setTmsTestCaseService(tmsTestCaseService);
     sut.setTransactionManager(transactionManager);
+    lenient().when(tmsAddTestCasesLimits.getLaunchMaxTestCases()).thenReturn(LAUNCH_MAX_TEST_CASES);
   }
 
   // -------------------------------------------------------------------------
@@ -225,6 +239,23 @@ class TmsManualLaunchServiceImplTest {
 
     verify(tmsManualLaunchMapper, never()).patch(any(), any());
     verify(launchRepository, never()).save(any());
+  }
+
+  @Test
+  void patchWithTestCaseIdsOverLaunchLimitThrowsBadRequestAndSavesNothing() {
+    var patchRq = new TmsManualLaunchRQ();
+    patchRq.setTestCaseIds(List.of(1L, 2L, 3L, 4L, 5L, 6L));
+
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.patch(projectId, user, launchId, patchRq));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verify(tmsManualLaunchMapper, never()).patch(any(), any());
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
   }
 
   // -------------------------------------------------------------------------
@@ -440,6 +471,197 @@ class TmsManualLaunchServiceImplTest {
     assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
   
     verify(tmsTestCaseExecutionService, never()).addTestCaseToLaunch(anyLong(), any(), anyLong());
+  }
+
+  // -------------------------------------------------------------------------
+  // ADD BY FOLDER
+  // -------------------------------------------------------------------------
+
+  @Test
+  void create_WithFolderIds_ShouldAddFolderTestCasesInsteadOfWholePlan() {
+    TmsManualLaunchTestPlanRQ planRQ = new TmsManualLaunchTestPlanRQ();
+    planRQ.setId(testPlanId);
+    createLaunchRQ.setTestPlan(planRQ);
+    createLaunchRQ.setFolderIds(List.of(7L));
+
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L))).thenReturn(List.of(10L, 20L));
+    when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
+        .thenReturn(launch);
+    when(launchRepository.save(launch)).thenReturn(launch);
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of());
+    var batchResult = successResult(List.of(10L, 20L));
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of(10L, 20L)))
+        .thenReturn(batchResult);
+    when(tmsManualLaunchMapper.convertToCreateTmsManualLaunchRS(launch, batchResult))
+        .thenReturn(createLaunchRS);
+
+    sut.create(projectId, user, createLaunchRQ);
+
+    verify(tmsTestPlanService, never()).getTestCaseIdsAddedToPlan(anyLong(), any());
+    verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, List.of(10L, 20L));
+  }
+
+  @Test
+  void create_WithEmptyFolder_ShouldNotFallBackToWholePlan() {
+    TmsManualLaunchTestPlanRQ planRQ = new TmsManualLaunchTestPlanRQ();
+    planRQ.setId(testPlanId);
+    createLaunchRQ.setTestPlan(planRQ);
+    createLaunchRQ.setFolderIds(List.of(7L));
+
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L))).thenReturn(List.of());
+    when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
+        .thenReturn(launch);
+    when(launchRepository.save(launch)).thenReturn(launch);
+
+    sut.create(projectId, user, createLaunchRQ);
+
+    verify(tmsTestPlanService, never()).getTestCaseIdsAddedToPlan(anyLong(), any());
+    verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, List.of());
+  }
+
+  @Test
+  void create_WhenFolderResolutionFails_ShouldNotSaveLaunch() {
+    createLaunchRQ.setFolderIds(List.of(7L));
+
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
+        .thenThrow(new ReportPortalException(BAD_REQUEST_ERROR, "limit"));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.create(projectId, user, createLaunchRQ));
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
+  void addTestCasesToLaunch_WithFolderIds_ShouldSkipAlreadyPresentAsSuccess() {
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(5L))
+        .folderIds(List.of(7L))
+        .build();
+
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
+        .thenReturn(List.of(5L, 10L, 20L, 30L));
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of(10L));
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of(5L, 20L, 30L)))
+        .thenReturn(successResult(List.of(5L, 20L, 30L)));
+
+    var result = sut.addTestCasesToLaunch(projectId, launchId, request);
+
+    assertEquals(4, result.getTotalCount());
+    assertEquals(4, result.getSuccessCount());
+    assertEquals(0, result.getFailureCount());
+    assertEquals(List.of(5L, 20L, 30L, 10L), result.getSuccessTestCaseIds());
+  }
+
+  @Test
+  void addTestCasesToLaunch_WithoutFolderIds_ShouldPassExplicitIdsUnchanged() {
+    var request = BatchAddTestCasesToLaunchRQ.builder().testCaseIds(List.of(5L, 6L)).build();
+    var batchResult = successResult(List.of(5L, 6L));
+
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of(5L, 6L)))
+        .thenReturn(batchResult);
+
+    assertEquals(batchResult, sut.addTestCasesToLaunch(projectId, launchId, request));
+    verifyNoInteractions(tmsTestCaseExecutionRepository);
+  }
+
+  @Test
+  void createWithExplicitIdsOverLaunchLimitThrowsBadRequestAndSavesNoLaunch() {
+    createLaunchRQ.setTestCaseIds(List.of(1L, 2L, 3L, 4L, 5L, 6L));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, null)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.create(projectId, user, createLaunchRQ));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Request contains 6 test cases, the limit per request is 5"));
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
+  void addTestCasesToLaunchWithIdsAndFoldersOverLaunchLimitTogetherThrowsBadRequest() {
+    // the folder alone is at the limit, one more explicit id goes over it
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(6L))
+        .folderIds(List.of(7L))
+        .build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
+        .thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.addTestCasesToLaunch(projectId, launchId, request));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Request contains 6 test cases, the limit per request is 5"));
+    verifyNoInteractions(tmsTestCaseExecutionService, tmsTestCaseExecutionRepository);
+  }
+
+  @Test
+  void addTestCasesToLaunchWithIdsRepeatingFolderTestCasesAtLaunchLimitAdds() {
+    // duplicates are counted once: 5 distinct test cases are within the limit
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(1L, 2L, 2L))
+        .folderIds(List.of(7L))
+        .build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, List.of(7L)))
+        .thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of());
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
+        List.of(1L, 2L, 2L, 3L, 4L, 5L)))
+        .thenReturn(successResult(List.of(1L, 2L, 3L, 4L, 5L)));
+
+    var result = sut.addTestCasesToLaunch(projectId, launchId, request);
+
+    assertEquals(5, result.getSuccessCount());
+  }
+
+  @Test
+  void addTestCasesToLaunchWithExplicitIdsOverLaunchLimitThrowsBadRequest() {
+    var request = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(1L, 2L, 3L, 4L, 5L, 6L))
+        .build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsFolderTestCaseResolver.resolveForLaunch(projectId, null)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.addTestCasesToLaunch(projectId, launchId, request));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
+  void addTestCasesToLaunch_WhenLaunchNotFound_ShouldNotResolveFolders() {
+    var request = BatchAddTestCasesToLaunchRQ.builder().folderIds(List.of(7L)).build();
+
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.empty());
+
+    assertThrows(ReportPortalException.class,
+        () -> sut.addTestCasesToLaunch(projectId, launchId, request));
+    verifyNoInteractions(tmsFolderTestCaseResolver);
+  }
+
+  private static BatchTestCaseOperationResultRS successResult(List<Long> testCaseIds) {
+    return BatchTestCaseOperationResultRS.builder()
+        .totalCount(testCaseIds.size())
+        .successCount(testCaseIds.size())
+        .failureCount(0)
+        .successTestCaseIds(testCaseIds)
+        .errors(List.of())
+        .build();
   }
 
   // -------------------------------------------------------------------------

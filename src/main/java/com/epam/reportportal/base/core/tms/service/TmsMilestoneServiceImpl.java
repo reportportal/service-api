@@ -39,7 +39,6 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
   @Override
   @Transactional
   public TmsMilestoneRS create(Long projectId, TmsMilestoneRQ milestoneRQ) {
-    validateType(milestoneRQ);
     var milestone = tmsMilestoneMapper.toEntity(projectId, milestoneRQ);
 
     // ProductVersion is nullable and not required for now
@@ -172,7 +171,6 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
     var projectId = membershipDetails.getProjectId();
     // Verify an original milestone exists
     var originalMilestone = findMilestoneByIdAndProjectId(projectId, milestoneId);
-    validateType(duplicateMilestoneRQ);
 
     // Create a new milestone with data from request
     var newMilestone = tmsMilestoneMapper.toEntity(projectId, duplicateMilestoneRQ);
@@ -186,19 +184,6 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
     return tmsMilestoneMapper.convertToDuplicateTmsMilestoneRS(
         savedMilestone, duplicateTestPlansRS
     );
-  }
-
-  /**
-   * A new milestone needs a type: the column is NOT NULL. PATCH requests may omit it, so the check is here and not on
-   * the request DTO.
-   *
-   * @param request the create or duplicate request
-   * @throws ReportPortalException if the type is missing
-   */
-  private static void validateType(TmsMilestoneRQ request) {
-    if (request.getType() == null) {
-      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Milestone type is required");
-    }
   }
 
   /**

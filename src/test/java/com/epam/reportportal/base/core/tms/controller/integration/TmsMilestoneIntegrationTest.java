@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -531,7 +532,8 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
             .content("{\"name\":\"Duplicated Milestone without type\"}")
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errorCode").value(ErrorType.BAD_REQUEST_ERROR.getCode()));
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()))
+        .andExpect(jsonPath("$.message").value(containsString("[Field 'type' should not be null.]")));
 
     assertEquals(initialCount, tmsMilestoneRepository.count());
   }
@@ -543,7 +545,8 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
             .content("{\"name\":\"Milestone without type\"}")
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errorCode").value(ErrorType.BAD_REQUEST_ERROR.getCode()));
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()))
+        .andExpect(jsonPath("$.message").value(containsString("[Field 'type' should not be null.]")));
   }
 
   @Test
@@ -600,6 +603,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
     // Given
     TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
     duplicateRQ.setName("Duplicate");
+    duplicateRQ.setType(TmsMilestoneType.RELEASE);
 
     String jsonContent = objectMapper.writeValueAsString(duplicateRQ);
 
@@ -610,6 +614,18 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void duplicateMilestone_whenOriginalNotFoundAndTypeMissing_shouldReturn400() throws Exception {
+    // The request body is validated before the original milestone is looked up
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + NON_EXISTENT_MILESTONE_ID + "/duplicate")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Duplicate\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()));
   }
 
   @Test

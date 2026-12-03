@@ -19,7 +19,6 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsMilestoneMapper;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -90,7 +89,6 @@ class TmsMilestoneServiceImplTest {
     // Given
     var milestoneRQ = new TmsMilestoneRQ();
     milestoneRQ.setName("Release 1.0");
-    milestoneRQ.setType(TmsMilestoneType.RELEASE);
 
     var milestoneEntity = new TmsMilestone();
     milestoneEntity.setName("Release 1.0");
@@ -128,7 +126,6 @@ class TmsMilestoneServiceImplTest {
     // Given
     var milestoneRQ = new TmsMilestoneRQ();
     milestoneRQ.setName("Sprint 1");
-    milestoneRQ.setType(TmsMilestoneType.RELEASE);
 
     var milestoneEntity = new TmsMilestone();
     milestoneEntity.setName("Sprint 1");
@@ -785,7 +782,6 @@ class TmsMilestoneServiceImplTest {
     // Given
     var duplicateMilestoneRQ = new TmsMilestoneRQ();
     duplicateMilestoneRQ.setName("Duplicated Release 1.0");
-    duplicateMilestoneRQ.setType(TmsMilestoneType.RELEASE);
 
     var originalMilestone = new TmsMilestone();
     originalMilestone.setId(milestoneId);
@@ -842,7 +838,6 @@ class TmsMilestoneServiceImplTest {
     // Given
     var duplicateMilestoneRQ = new TmsMilestoneRQ();
     duplicateMilestoneRQ.setName("Duplicated Release");
-    duplicateMilestoneRQ.setType(TmsMilestoneType.RELEASE);
 
     when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
         .thenReturn(Optional.empty());
@@ -863,7 +858,6 @@ class TmsMilestoneServiceImplTest {
     // Given
     var duplicateMilestoneRQ = new TmsMilestoneRQ();
     duplicateMilestoneRQ.setName("Duplicated Sprint");
-    duplicateMilestoneRQ.setType(TmsMilestoneType.RELEASE);
 
     var originalMilestone = new TmsMilestone();
     originalMilestone.setId(milestoneId);
@@ -916,7 +910,6 @@ class TmsMilestoneServiceImplTest {
     // Given
     var duplicateMilestoneRQ = new TmsMilestoneRQ();
     duplicateMilestoneRQ.setName("Duplicated Release");
-    duplicateMilestoneRQ.setType(TmsMilestoneType.RELEASE);
 
     var originalMilestone = new TmsMilestone();
     originalMilestone.setId(milestoneId);
@@ -966,31 +959,5 @@ class TmsMilestoneServiceImplTest {
     verify(tmsMilestoneRepository).save(newMilestoneEntity);
     verify(tmsMilestoneMapper).convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
         duplicateTestPlansRS);
-  }
-
-  @Test
-  void create_WhenTypeIsMissing_ShouldThrowBadRequest() {
-    var milestoneRQ = new TmsMilestoneRQ();
-    milestoneRQ.setName("Release 1.0");
-
-    var exception = assertThrows(ReportPortalException.class, () -> sut.create(projectId, milestoneRQ));
-
-    assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
-    verify(tmsMilestoneRepository, never()).save(any());
-  }
-
-  @Test
-  void duplicate_WhenTypeIsMissing_ShouldThrowBadRequest() {
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
-    duplicateMilestoneRQ.setName("Duplicated Release");
-    when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
-        .thenReturn(Optional.of(new TmsMilestone()));
-
-    var exception = assertThrows(ReportPortalException.class,
-        () -> sut.duplicate(membershipDetails, user, milestoneId, duplicateMilestoneRQ));
-
-    assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
-    verify(tmsMilestoneRepository, never()).save(any());
-    verify(tmsTestPlanService, never()).duplicateTestPlansInMilestone(any(), any(), anyLong(), anyLong());
   }
 }

@@ -7,6 +7,7 @@ import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
+import com.epam.reportportal.base.core.tms.validation.OnCreate;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -20,9 +21,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -62,7 +65,7 @@ public class TmsMilestoneController {
   )
   @ApiResponse(responseCode = "200", description = "Milestone created successfully")
   public TmsMilestoneRS createMilestone(@PathVariable String projectKey,
-      @Valid @RequestBody TmsMilestoneRQ milestoneRQ,
+      @Validated({Default.class, OnCreate.class}) @RequestBody TmsMilestoneRQ milestoneRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     var projectId = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
@@ -239,7 +242,7 @@ public class TmsMilestoneController {
   @ApiResponse(responseCode = "200", description = "Milestone duplicated successfully")
   public DuplicateTmsMilestoneRS duplicateMilestone(@PathVariable String projectKey,
       @PathVariable("id") Long milestoneId,
-      @Valid @RequestBody TmsMilestoneRQ duplicateMilestoneRQ,
+      @Validated({Default.class, OnCreate.class}) @RequestBody TmsMilestoneRQ duplicateMilestoneRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     var membershipDetails = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey));

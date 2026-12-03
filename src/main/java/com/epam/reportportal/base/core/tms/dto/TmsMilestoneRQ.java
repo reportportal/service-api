@@ -1,10 +1,12 @@
 package com.epam.reportportal.base.core.tms.dto;
 
+import com.epam.reportportal.base.core.tms.validation.OnCreate;
 import com.epam.reportportal.base.reporting.databind.MultiFormatDateDeserializer;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +20,10 @@ public class TmsMilestoneRQ {
 
   private String name;
 
+  /**
+   * Required when a milestone is created or duplicated; optional for PATCH.
+   */
+  @NotNull(groups = OnCreate.class)
   private TmsMilestoneType type;
 
   private TmsMilestoneStatus status;

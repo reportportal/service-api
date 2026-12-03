@@ -100,7 +100,8 @@ class TmsManualLaunchRetentionPolicyTest {
     service = new TmsManualLaunchServiceImpl(launchRepository, tmsManualLaunchFilterableRepository,
         tmsManualLaunchMapper, attributeService, testItemService, deleteLaunchHandler,
         testFolderItemService, tmsStepExecutionService, getUserHandler, tmsTestPlanService,
-        handler, tmsFolderTestCaseResolver, tmsTestCaseExecutionRepository);
+        handler, tmsFolderTestCaseResolver, tmsTestCaseExecutionRepository,
+        new TmsAddTestCasesLimits(50000, 5000));
     service.setTmsTestCaseExecutionService(tmsTestCaseExecutionService);
     lenient().when(launchRepository.save(any(Launch.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));

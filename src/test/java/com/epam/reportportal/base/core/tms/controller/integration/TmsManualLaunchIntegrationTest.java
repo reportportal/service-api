@@ -47,6 +47,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -709,6 +710,96 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void batchAddTestCasesToLaunchByIdsOverLimitReturnsBadRequestAndWritesNothing()
+      throws Exception {
+    seedFolderChain(90001L, 1, 5001, 900001L);
+    var batchAddRq = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(testCaseIdRange(900001L, 905001L))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200/test-case/batch")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(batchAddRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString(
+            "Request contains 5001 test cases, the limit per request is 5000")));
+
+    assertEquals(0L, countExecutionsBetween(200L, 900001L, 905001L));
+  }
+
+  @Test
+  void batchAddTestCasesToLaunchByIdsAndFolderOverLimitTogetherReturnsBadRequest()
+      throws Exception {
+    // the folder alone is exactly at the limit; one explicit id more goes over it
+    seedFolderChain(90001L, 1, 5000, 900001L);
+    var batchAddRq = BatchAddTestCasesToLaunchRQ.builder()
+        .testCaseIds(List.of(7L))
+        .folderIds(List.of(90001L))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200/test-case/batch")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(batchAddRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString(
+            "Request contains 5001 test cases, the limit per request is 5000")));
+
+    entityManager.clear();
+    assertThat(testCaseExecutionRepository.findTestCaseIdsByLaunchId(200L)).doesNotContain(7L);
+    assertEquals(0L, countExecutionsBetween(200L, 900001L, 905000L));
+  }
+
+  @Test
+  void createManualLaunchWithIdsOverLimitReturnsBadRequestAndCreatesNoLaunch()
+      throws Exception {
+    seedFolderChain(90001L, 1, 5001, 900001L);
+    var launchRq = CreateTmsManualLaunchRQ.builder()
+        .name("Launch over the limit")
+        .testCaseIds(testCaseIdRange(900001L, 905001L))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(launchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString(
+            "Request contains 5001 test cases, the limit per request is 5000")));
+
+    assertTrue(launchRepository.findAll().stream()
+        .noneMatch(launch -> "Launch over the limit".equals(launch.getName())));
+  }
+
+  @Test
+  void patchManualLaunchWithIdsOverLimitReturnsBadRequestAndChangesNothing()
+      throws Exception {
+    seedFolderChain(90001L, 1, 5001, 900001L);
+    var patchRq = TmsManualLaunchRQ.builder()
+        .name("Patched over the limit")
+        .testCaseIds(testCaseIdRange(900001L, 905001L))
+        .build();
+
+    mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(patchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString(
+            "Request contains 5001 test cases, the limit per request is 5000")));
+
+    entityManager.clear();
+    assertThat(launchRepository.findById(200L)).get()
+        .extracting("name").isNotEqualTo("Patched over the limit");
+    assertEquals(0L, countExecutionsBetween(200L, 900001L, 905001L));
+  }
+
+  @Test
   void batchAddTestCasesToLaunch_ByForeignFolder_ShouldReturnNotFound() throws Exception {
     // folder 5 belongs to project 2
     var batchAddRQ = BatchAddTestCasesToLaunchRQ.builder().folderIds(List.of(5L)).build();
@@ -791,6 +882,10 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
           .setParameter("toId", toId)
           .executeUpdate();
     }
+  }
+
+  private static List<Long> testCaseIdRange(long fromId, long toId) {
+    return LongStream.rangeClosed(fromId, toId).boxed().toList();
   }
 
   private long countExecutionsBetween(long launchId, long fromTestCaseId, long toTestCaseId) {

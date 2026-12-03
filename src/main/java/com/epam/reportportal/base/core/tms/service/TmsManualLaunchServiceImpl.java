@@ -77,6 +77,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
   private static final String TEST_CASE_NOT_FOUND_BY_ID = "Test case with id: %d for project: %d";
+  private static final String TOO_MANY_TEST_CASES =
+      "Request contains %d test cases, the limit per request is %d";
 
   private final LaunchRepository launchRepository;
   private final TmsManualLaunchFilterableRepository tmsManualLaunchFilterableRepository;
@@ -91,6 +93,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final RetentionPolicyAttributeHandler retentionPolicyAttributeHandler;
   private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
   private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
+  private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
 
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
   private TmsTestCaseService tmsTestCaseService;
@@ -125,6 +128,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
     var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
+    checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
 
     // Create Launch entity
     var launch = tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, request);
@@ -296,6 +300,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
+    checkLaunchLimit(request.getTestCaseIds(), List.of());
 
     // Patch launch fields
     tmsManualLaunchMapper.patch(existingLaunch, request);
@@ -368,6 +373,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
         );
 
     var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
+    checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
     return addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
   }
 
@@ -410,6 +416,25 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       result.setTotalCount(result.getTotalCount() + folderTestCaseIdsInLaunch.size());
     }
     return result;
+  }
+
+  /**
+   * Rejects a request that would add more distinct test cases to a launch than
+   * {@code rp.tms.add-by-folder.max-test-cases.launch}, counting explicit and folder-resolved IDs
+   * together, so the limit cannot be bypassed by sending IDs instead of (or next to) folders.
+   */
+  private void checkLaunchLimit(List<Long> testCaseIds, List<Long> folderTestCaseIds) {
+    var maxTestCases = tmsAddTestCasesLimits.getLaunchMaxTestCases();
+    var explicitTestCaseIds = testCaseIds != null ? testCaseIds : List.<Long>of();
+    if (explicitTestCaseIds.size() + folderTestCaseIds.size() <= maxTestCases) {
+      return;
+    }
+    var distinctTestCaseIds = new HashSet<>(explicitTestCaseIds);
+    distinctTestCaseIds.addAll(folderTestCaseIds);
+    if (distinctTestCaseIds.size() > maxTestCases) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          TOO_MANY_TEST_CASES.formatted(distinctTestCaseIds.size(), maxTestCases));
+    }
   }
 
   @Override

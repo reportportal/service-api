@@ -7,6 +7,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MILESTONE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -131,6 +132,38 @@ class FilterConditionTest {
     assertEquals(criteriaHolder.getQueryCriteria(), criteriaHolder.getAggregateCriteria());
     assertEquals(1, criteriaHolder.getJoinChain().size());
     assertEquals(TMS_MILESTONE, criteriaHolder.getJoinChain().get(0).getTable());
+  }
+
+  @Test
+  void tmsTestPlanNameOrMilestoneNameIsRejectedAsSortParameter() {
+    assertTrue(FilterTarget.TMS_TEST_PLAN_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)
+        .orElseThrow()
+        .isSortingDisabled());
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> QueryBuilder.newBuilder(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .with(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)));
+    assertEquals(ErrorType.INCORRECT_SORTING_PARAMETERS, exception.getErrorType());
+
+    ReportPortalException wrapperException = assertThrows(ReportPortalException.class,
+        () -> QueryBuilder.newBuilder(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .withWrapperSort(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)));
+    assertEquals(ErrorType.INCORRECT_SORTING_PARAMETERS, wrapperException.getErrorType());
+  }
+
+  @Test
+  void tmsTestPlanNameIsSortable() {
+    assertFalse(FilterTarget.TMS_TEST_PLAN_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_PLAN_NAME)
+        .orElseThrow()
+        .isSortingDisabled());
+
+    String sql = DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(QueryBuilder.newBuilder(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .with(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME))
+            .build());
+    assertTrue(sql.contains("order by lower("), sql);
   }
 
   @Test

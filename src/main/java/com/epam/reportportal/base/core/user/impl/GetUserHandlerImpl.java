@@ -31,6 +31,7 @@ import com.epam.reportportal.api.model.InstanceUserPage;
 import com.epam.reportportal.base.core.jasper.GetJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.core.user.GetUserHandler;
+import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -154,7 +155,7 @@ public class GetUserHandlerImpl implements GetUserHandler {
 
   @Override
   public Map<String, UserResource.AssignedProject> getUserProjects(String userName) {
-    return projectRepository.findUserProjects(userName).stream()
+    return projectRepository.findUserProjects(EntityUtils.normalizeId(userName)).stream()
         .collect(toMap(Project::getName, it -> {
           UserResource.AssignedProject assignedProject = new UserResource.AssignedProject();
           ProjectUser projectUser = ProjectUtils.findUserConfigByLogin(it, userName);

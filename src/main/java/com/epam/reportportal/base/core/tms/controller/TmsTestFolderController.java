@@ -2,6 +2,11 @@ package com.epam.reportportal.base.core.tms.controller;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_DESCRIPTION;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_EXPECTED_RESULT;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestFolderRS;
@@ -15,6 +20,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.model.Page;
@@ -254,7 +260,13 @@ public class TmsTestFolderController {
         projectExtractor
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
-        TmsRequirementFilterSupport.withAnyRequirement(filter,
+        TmsRequirementFilterSupport.withAnyRequirement(
+            TmsContentSearchFilterSupport.withAllValues(filter, request::getParameterValues,
+            CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME,
+            CRITERIA_TMS_TEST_FOLDER_TEST_CASE_DESCRIPTION,
+            CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION,
+            CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS,
+            CRITERIA_TMS_TEST_FOLDER_TEST_CASE_EXPECTED_RESULT),
             CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT,
             request.getParameterValues(TEST_CASE_REQUIREMENT_FILTER_PARAM),
             request.getParameterValues(NEGATED_TEST_CASE_REQUIREMENT_FILTER_PARAM)),

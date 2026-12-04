@@ -17,12 +17,17 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
 import static org.hamcrest.Matchers.contains;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.empty;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.api.model.FilterOperation;
+import com.epam.reportportal.api.model.SearchCriteriaRQ;
+import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -31,25 +36,30 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Search of test cases by precondition, instructions and expected result (EPMRPP-123497).
  *
  * <p>Fixture: TC4 (folder 4) has a text scenario "Execute test case 4 functionality" / "Test
- * should pass with high priority" and the precondition "System must be ready". TC18 (folder 6)
- * has a step-based default version (steps added here) and a non-default text version "Execute
- * draft version functionality" with the precondition "Draft version setup".
+ * should pass with high priority" and the precondition "System must be ready". TC18 (folder 6) has a step-based default
+ * version (steps added here) and a non-default text version "Execute draft version functionality" with the precondition
+ * "Draft version setup".
  */
 @Sql("/db/tms/tms-test-case/tms-test-case-fill.sql")
 class TmsTestCaseContentSearchIntegrationTest extends BaseMvcTest {
 
-  private static final String TEST_CASES_URL = "/v1/project/superadmin_personal/tms/test-case";
-  private static final String FOLDERS_URL = "/v1/project/superadmin_personal/tms/folder";
+  private static final String PROJECT_KEY = "superadmin_personal";
+  private static final String TEST_CASES_URL = "/v1/project/" + PROJECT_KEY + "/tms/test-case";
 
   @PersistenceContext
   private EntityManager entityManager;
+
+  @Autowired
+  private JsonMapper objectMapper;
 
   @BeforeEach
   void addStepsToDefaultVersionOfTestCase18() {
@@ -76,8 +86,16 @@ class TmsTestCaseContentSearchIntegrationTest extends BaseMvcTest {
     return get(TEST_CASES_URL).with(token(oAuthHelper.getSuperadminToken()));
   }
 
-  private MockHttpServletRequestBuilder folders() {
-    return get(FOLDERS_URL).with(token(oAuthHelper.getSuperadminToken()));
+  private MockHttpServletRequestBuilder folders(SearchCriteriaSearchCriteriaInner... criteria)
+      throws Exception {
+    var rq = new SearchCriteriaRQ();
+    for (var criterion : criteria) {
+      rq.addSearchCriteriaItem(criterion);
+    }
+    return post("/projects/" + PROJECT_KEY + "/test-folders/searches")
+        .contentType(APPLICATION_JSON)
+        .content(objectMapper.writeValueAsBytes(rq))
+        .with(token(oAuthHelper.getSuperadminToken()));
   }
 
   @Test
@@ -163,43 +181,59 @@ class TmsTestCaseContentSearchIntegrationTest extends BaseMvcTest {
   void onlyContainsAllowed() throws Exception {
     mockMvc.perform(testCases().param("filter.eq.instructions", "Enter the password"))
         .andExpect(status().isBadRequest());
-    mockMvc.perform(folders().param("filter.eq.testCaseExpectedResult", "Dashboard opens"))
+    mockMvc.perform(folders(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_expected_result")
+            .operation(FilterOperation.EQ)
+            .value("Dashboard opens")))
         .andExpect(status().isBadRequest());
   }
 
   @Test
   void folders_CountOnlyMatchingTestCases() throws Exception {
-    mockMvc.perform(folders().param("filter.cnt.testCaseInstructions", "enter the password"))
+    mockMvc.perform(folders(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_instructions")
+            .operation(FilterOperation.CNT)
+            .value("enter the password")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(1)))
-        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()));
+        .andExpect(jsonPath("$.items[?(@.id == 6)].count_of_test_cases", contains(1)))
+        .andExpect(jsonPath("$.items[?(@.id == 4)]", empty()));
 
-    mockMvc.perform(folders()
-            .param("filter.cnt.testCaseExpectedResult", "high priority")
-            .param("filter.cnt.testCasePrecondition", "system must be ready")
-            .param("filter.cnt.testCaseDescription", "test case 4"))
+    mockMvc.perform(folders(
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_expected_result").operation(FilterOperation.CNT)
+                .value("high priority"),
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_precondition").operation(FilterOperation.CNT)
+                .value("system must be ready"),
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_description").operation(FilterOperation.CNT)
+                .value("test case 4")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 4)].countOfTestCases", contains(1)))
-        .andExpect(jsonPath("$.content[?(@.id == 6)]", empty()));
+        .andExpect(jsonPath("$.items[?(@.id == 4)].count_of_test_cases", contains(1)))
+        .andExpect(jsonPath("$.items[?(@.id == 6)]", empty()));
 
-    mockMvc.perform(folders().param("filter.cnt.testCaseName", "Test Case", "complex"))
+    mockMvc.perform(folders(
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_name").operation(FilterOperation.CNT).value("Test Case"),
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_name").operation(FilterOperation.CNT).value("complex")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(1)))
-        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()));
+        .andExpect(jsonPath("$.items[?(@.id == 6)].count_of_test_cases", contains(1)))
+        .andExpect(jsonPath("$.items[?(@.id == 4)]", empty()));
   }
 
   /**
-   * A negated "contains" excludes the matching test case from the folder count, and the count
-   * equals the number of test cases that the test case list returns for the same negated filter.
-   * Test cases without a value (no steps, no precondition) are kept, as in the list.
+   * A negated "contains" excludes the matching test case from the folder count, and the count equals the number of test
+   * cases that the test case list returns for the same negated filter. Test cases without a value (no steps, no
+   * precondition) are kept, as in the list.
    */
   @ParameterizedTest
   @CsvSource({
-      "testCaseName, name, complex",
-      "testCaseDescription, description, complex scenario",
-      "testCasePrecondition, precondition, complex scenario setup",
-      "testCaseInstructions, instructions, enter the password",
-      "testCaseExpectedResult, expectedResult, dashboard opens"
+      "test_case_name, name, complex",
+      "test_case_description, description, complex scenario",
+      "test_case_precondition, precondition, complex scenario setup",
+      "test_case_instructions, instructions, enter the password",
+      "test_case_expected_result, expectedResult, dashboard opens"
   })
   void folders_NegatedContains_CountMatchesTestCaseList(String folderCriterion,
       String testCaseCriterion, String value) throws Exception {
@@ -209,9 +243,12 @@ class TmsTestCaseContentSearchIntegrationTest extends BaseMvcTest {
         .param("filter.!cnt." + testCaseCriterion, value));
     assertEquals(allInFolder - 1, listed);
 
-    mockMvc.perform(folders().param("filter.!cnt." + folderCriterion, value))
+    mockMvc.perform(folders(new SearchCriteriaSearchCriteriaInner()
+            .filterKey(folderCriterion)
+            .operation(FilterOperation.NOT_CNT)
+            .value(value)))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(listed)));
+        .andExpect(jsonPath("$.items[?(@.id == 6)].count_of_test_cases", contains(listed)));
   }
 
   @Test
@@ -221,11 +258,13 @@ class TmsTestCaseContentSearchIntegrationTest extends BaseMvcTest {
         .param("filter.cnt.name", "test case")
         .param("filter.!cnt.name", "complex"));
 
-    mockMvc.perform(folders()
-            .param("filter.cnt.testCaseName", "test case")
-            .param("filter.!cnt.testCaseName", "complex"))
+    mockMvc.perform(folders(
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_name").operation(FilterOperation.CNT).value("test case"),
+            new SearchCriteriaSearchCriteriaInner()
+                .filterKey("test_case_name").operation(FilterOperation.NOT_CNT).value("complex")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 6)].countOfTestCases", contains(listed)));
+        .andExpect(jsonPath("$.items[?(@.id == 6)].count_of_test_cases", contains(listed)));
   }
 
   private int totalTestCases(MockHttpServletRequestBuilder request) throws Exception {

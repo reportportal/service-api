@@ -51,6 +51,22 @@ class TmsTmsTestCaseFieldProcessorImplTest {
   }
 
   @Test
+  void shouldReturnEmptyWhenBeforeIsNullAndAfterIsEmptyString() {
+    var before = TestCaseActivityResource.builder().description(null).build();
+    var after = TestCaseActivityResource.builder().description("").build();
+
+    assertTrue(processor.process(before, after).isEmpty());
+  }
+
+  @Test
+  void shouldReturnEmptyWhenBeforeIsEmptyStringAndAfterIsNull() {
+    var before = TestCaseActivityResource.builder().description("").build();
+    var after = TestCaseActivityResource.builder().description(null).build();
+
+    assertTrue(processor.process(before, after).isEmpty());
+  }
+
+  @Test
   void shouldReturnCreateEventWhenBeforeIsEmptyAndAfterIsPresent() {
     var before = TestCaseActivityResource.builder().description(null).build();
     var after = TestCaseActivityResource.builder().description("new desc").build();
@@ -125,8 +141,11 @@ class TmsTmsTestCaseFieldProcessorImplTest {
     var afterEmpty = TestCaseActivityResource.builder().tags(Collections.emptyList()).build();
     assertTrue(collectionProcessor.process(beforeEmpty, afterEmpty).isEmpty());
 
-    // Null to Present -> Create Event
+    // Null to Empty -> No Event
     var beforeNull = TestCaseActivityResource.builder().tags(null).build();
+    assertTrue(collectionProcessor.process(beforeNull, afterEmpty).isEmpty());
+
+    // Null to Present -> Create Event
     var afterPresent = TestCaseActivityResource.builder().tags(List.of("tag1")).build();
     var createEventOpt = collectionProcessor.process(beforeNull, afterPresent);
     assertTrue(createEventOpt.isPresent());

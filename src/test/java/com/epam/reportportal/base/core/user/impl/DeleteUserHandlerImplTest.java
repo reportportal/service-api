@@ -65,6 +65,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
@@ -132,8 +134,41 @@ class DeleteUserHandlerImplTest {
             1L));
 
     verify(repository, times(1)).findById(2L);
-    verifyNoInteractions(dataStore);
+    // no transaction in this test, so the photo is removed at once
+    verify(dataStore).deleteUserPhoto(user);
     verify(tokenBlacklistService).revokeUserTokens(user);
+  }
+
+  @Test
+  void deleteUserRemovesThePhotoOnlyAfterCommit() {
+    User user = new User();
+    user.setId(2L);
+    user.setLogin("test");
+    user.setAttachment("photo-id");
+
+    doReturn(Optional.of(user)).when(repository).findById(2L);
+    when(organizationUserRepository.findNonPersonalOrganizationIdsByUserId(user.getId())).thenReturn(
+        Lists.newArrayList());
+    when(projectRepository.findAllByUserLogin(user.getLogin())).thenReturn(Lists.newArrayList());
+    when(organizationRepository.findByOwnerIdAndOrganizationType(user.getId(), OrganizationType.PERSONAL))
+        .thenReturn(Optional.empty());
+    when(emailNotificationStrategyMapping.get(any())).thenReturn(emailNotificationStrategy);
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      handler.deleteUser(
+          2L, getRpUser("admin", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR,
+              1L));
+
+      verify(repository).delete(user);
+      verifyNoInteractions(dataStore);
+
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(TransactionSynchronization::afterCommit);
+      verify(dataStore).deleteUserPhoto(user);
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
   }
 
   @Test
@@ -230,8 +265,10 @@ class DeleteUserHandlerImplTest {
             && projectEvent.getProjectId().equals(100L)));
     verify(applicationEventPublisher).publishEvent(isA(OrganizationDeletedEvent.class));
     verify(applicationEventPublisher).publishEvent(isA(UserDeletedEvent.class));
-    InOrder inOrder = inOrder(deleteProjectHandler, repository);
+    InOrder inOrder = inOrder(deleteProjectHandler, applicationEventPublisher, repository);
     inOrder.verify(deleteProjectHandler).deleteProject(project);
+    // the project deleted event follows the deletion, so a failed deletion publishes nothing
+    inOrder.verify(applicationEventPublisher).publishEvent(isA(ProjectDeletedEvent.class));
     inOrder.verify(repository).delete(user);
   }
 

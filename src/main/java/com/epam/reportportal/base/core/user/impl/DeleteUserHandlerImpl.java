@@ -28,8 +28,10 @@ import com.epam.reportportal.base.core.project.DeleteProjectHandler;
 import com.epam.reportportal.base.core.project.settings.notification.ProjectRecipientHandler;
 import com.epam.reportportal.base.core.remover.ContentRemover;
 import com.epam.reportportal.base.core.user.DeleteUserHandler;
+import com.epam.reportportal.base.infrastructure.persistence.binary.UserBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.util.AfterCommit;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
@@ -69,6 +71,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class DeleteUserHandlerImpl implements DeleteUserHandler {
+
+  private final UserBinaryDataService userBinaryDataService;
 
   private final UserRepository userRepository;
 
@@ -126,6 +130,10 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
     deletePersonalOrganizationProjects(user, loggedInUser);
 
     userRepository.delete(user);
+    // the avatar is referenced from the user row only, not from the attachment table, so it never
+    // reaches the attachment deletion queue: remove the files once the user deletion is committed
+    AfterCommit.run("delete the photo of user " + user.getId(),
+        () -> userBinaryDataService.deleteUserPhoto(user));
     tokenBlacklistService.revokeUserTokens(user);
     sendEmailAboutDeletion(user, loggedInUser);
 
@@ -221,10 +229,10 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
           projectRepository.findAllByOrganizationId(org.getId())
               .forEach(project -> {
                 List<Long> projectUserIds = projectUserRepository.findUserIdsByProjectId(project.getId());
+                deleteProjectHandler.deleteProject(project);
                 applicationEventPublisher.publishEvent(
                     new ProjectDeletedEvent(actorId, actorLogin, project.getId(), project.getName(), null,
                         projectUserIds));
-                deleteProjectHandler.deleteProject(project);
               });
 
           List<Long> orgUserIds = organizationUserRepository.findUserIdsByOrganizationId(org.getId());

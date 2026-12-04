@@ -10,6 +10,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCase
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTextManualScenarioAttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.FeatureFlag;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttachment;
+import com.epam.reportportal.base.infrastructure.persistence.util.AfterCommit;
 import com.epam.reportportal.base.infrastructure.persistence.util.FeatureFlagHandler;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -348,18 +349,19 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
 
   @Override
   public void deleteAllByProjectId(Long projectId) {
-    try {
-      if (featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)) {
-        var paths = tmsAttachmentRepository.findAllByProjectId(projectId).stream()
-            .flatMap(attachment -> Stream.of(attachment.getPathToFile(), attachment.getThumbnailPath()))
-            .filter(Objects::nonNull)
-            .toList();
-        tmsAttachmentDataStoreService.deleteAll(paths, projectId.toString());
-      } else {
-        tmsAttachmentDataStoreService.deleteContainer(projectId.toString());
-      }
-    } catch (Exception e) {
-      log.warn("Failed to delete TMS attachment storage for project {}: {}", projectId, e.getMessage());
+    // TMS attachments live in their own table and storage container, outside the attachment deletion
+    // queue: the paths are read now, while the rows still exist, and the files are removed only after
+    // the project deletion is committed
+    if (featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)) {
+      var paths = tmsAttachmentRepository.findAllByProjectId(projectId).stream()
+          .flatMap(attachment -> Stream.of(attachment.getPathToFile(), attachment.getThumbnailPath()))
+          .filter(Objects::nonNull)
+          .toList();
+      AfterCommit.run("delete TMS attachment files of project " + projectId,
+          () -> tmsAttachmentDataStoreService.deleteAll(paths, projectId.toString()));
+    } else {
+      AfterCommit.run("delete the TMS attachment container of project " + projectId,
+          () -> tmsAttachmentDataStoreService.deleteContainer(projectId.toString()));
     }
   }
 

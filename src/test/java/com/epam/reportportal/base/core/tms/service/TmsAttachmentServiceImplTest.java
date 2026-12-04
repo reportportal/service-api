@@ -50,6 +50,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @ExtendWith(MockitoExtension.class)
@@ -943,5 +945,49 @@ class TmsAttachmentServiceImplTest {
     sut.deleteAllByProjectId(PROJECT_ID);
 
     verify(tmsAttachmentDataStoreService).deleteContainer(PROJECT_ID.toString());
+  }
+
+  @Test
+  void deleteAllByProjectId_ShouldRemoveFilesOnlyAfterCommit() {
+    // Given an active transaction and single-bucket mode
+    when(featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)).thenReturn(true);
+    var attachment = new TmsAttachment();
+    attachment.setPathToFile("path/to/file1");
+    when(tmsAttachmentRepository.findAllByProjectId(PROJECT_ID)).thenReturn(List.of(attachment));
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      // When deleting the project's TMS attachments inside the transaction
+      sut.deleteAllByProjectId(PROJECT_ID);
+
+      // Then the paths are read now, but no file is removed before the commit
+      verify(tmsAttachmentRepository).findAllByProjectId(PROJECT_ID);
+      verifyNoInteractions(tmsAttachmentDataStoreService);
+
+      // And the files are removed after the commit
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(TransactionSynchronization::afterCommit);
+      verify(tmsAttachmentDataStoreService).deleteAll(List.of("path/to/file1"),
+          PROJECT_ID.toString());
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
+  }
+
+  @Test
+  void deleteAllByProjectId_ShouldRemoveContainerOnlyAfterCommit() {
+    when(featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)).thenReturn(false);
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      sut.deleteAllByProjectId(PROJECT_ID);
+      verifyNoInteractions(tmsAttachmentDataStoreService);
+
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(TransactionSynchronization::afterCommit);
+      verify(tmsAttachmentDataStoreService).deleteContainer(PROJECT_ID.toString());
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
   }
 }

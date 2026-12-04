@@ -40,6 +40,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.apache.opendal.Metadata;
 import org.apache.opendal.Operator;
@@ -166,7 +167,7 @@ class DataStoreClientTest {
   @ParameterizedTest
   @ValueSource(strings = {"prj/../x", "../x", "/../x", "prj/2024-1/..", "prj\\..\\x",
       "\\..\\x"})
-  @DisplayName("Save, load, load range and delete reject keys escaping the storage root")
+  @DisplayName("Save, load, load range, exists and delete reject keys escaping the storage root")
   void rejectsTraversalKeys(String filePath) {
     when(featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)).thenReturn(false);
 
@@ -175,6 +176,9 @@ class DataStoreClientTest {
     assertThrows(ReportPortalException.class, () -> dataStoreClient.load(filePath));
     assertThrows(ReportPortalException.class, () -> dataStoreClient.loadRange(filePath, 0, 1));
     assertThrows(ReportPortalException.class, () -> dataStoreClient.delete(filePath));
+    assertThrows(ReportPortalException.class, () -> dataStoreClient.exists(filePath));
+    // bulk deletion logs and skips such a key
+    dataStoreClient.deleteAll(List.of(filePath), DEFAULT_BUCKET_NAME);
     verifyNoInteractions(operator);
   }
 
@@ -191,6 +195,28 @@ class DataStoreClientTest {
     dataStoreClient.delete("etc/passwd");
 
     verify(operator, times(4)).delete(expected);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  @DisplayName("Exists checks the same object as the other operations for an absolute key")
+  void existsStripsLeadingSlashes(boolean singleBucket) {
+    when(featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)).thenReturn(singleBucket);
+    String expected = singleBucket ? "etc/passwd" : BUCKET_PREFIX + "etc" + BUCKET_POSTFIX + "/passwd";
+
+    assertTrue(dataStoreClient.exists("/etc/passwd"));
+
+    verify(operator).stat(expected);
+  }
+
+  @Test
+  @DisplayName("Bulk deletion strips leading slashes from the keys")
+  void deleteAllStripsLeadingSlashes() {
+    when(featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)).thenReturn(true);
+
+    dataStoreClient.deleteAll(List.of("/prj/file.png"), DEFAULT_BUCKET_NAME);
+
+    verify(operator).delete("prj/file.png");
   }
 
   @Test

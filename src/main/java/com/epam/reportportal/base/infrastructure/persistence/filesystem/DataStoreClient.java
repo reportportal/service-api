@@ -161,6 +161,7 @@ public class DataStoreClient implements DataStore {
     if (filePath == null) {
       return false;
     }
+    filePath = normalizePath(filePath);
     StoredFile storedFile = getStoredFile(filePath);
     String fullPath = getFullPath(storedFile);
     try {
@@ -194,8 +195,9 @@ public class DataStoreClient implements DataStore {
 
     for (String filePath : filePaths) {
       try {
-        String fullPath = featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET) ? filePath
-            : bucket + PATH_DELIMITER + filePath;
+        String normalizedPath = normalizePath(filePath);
+        String fullPath = featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET) ? normalizedPath
+            : bucket + PATH_DELIMITER + normalizedPath;
         operator.delete(fullPath);
       } catch (Exception e) {
         log.error("Unable to delete file '{}' from bucket '{}'", filePath, bucket, e);

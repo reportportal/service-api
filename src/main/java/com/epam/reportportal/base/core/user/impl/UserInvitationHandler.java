@@ -269,15 +269,14 @@ public class UserInvitationHandler {
    * someone else, or a deactivated account, does not receive the invitation.
    *
    * <p>This endpoint is public, so the password check is a login attempt: it is refused with
-   * {@link ErrorType#ADDRESS_LOCKED} while the client address, or the account's login from this address, is blocked by the login
-   * brute-force protection ({@link UiAuthenticationFailureEventHandler}), and every refusal is recorded there. Every
+   * {@link ErrorType#ADDRESS_LOCKED} while the client address is blocked by the login brute-force protection
+   * ({@link UiAuthenticationFailureEventHandler}), and every refusal is recorded there. Every
    * refusal also counts against the invitation, which is deleted after {@value #MAX_ACTIVATION_FAILURES} of them.
    * Wrong password, external account and inactive account get the same {@link InvitationActivationRefusedException},
    * after the same password-hash comparison.
    */
   private void verifyExistingAccountOwnership(UserCreationBid bid, User existingUser, String password) {
-    var login = existingUser.getLogin();
-    if (failureEventHandler.isBlocked(httpServletRequest, login)) {
+    if (failureEventHandler.isBlocked(httpServletRequest)) {
       throw new ReportPortalException(ErrorType.ADDRESS_LOCKED);
     }
 
@@ -286,7 +285,7 @@ public class UserInvitationHandler {
         && existingUser.getUserType() == UserType.INTERNAL
         && Boolean.TRUE.equals(existingUser.getActive());
     if (!owner) {
-      failureEventHandler.recordFailure(httpServletRequest, login);
+      failureEventHandler.recordFailure(httpServletRequest);
       recordActivationFailure(bid);
       throw new InvitationActivationRefusedException();
     }

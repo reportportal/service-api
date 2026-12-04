@@ -99,12 +99,12 @@ class InvitationControllerTest extends BaseMvcTest {
 
   @BeforeEach
   void useRealFailureCounter() {
-    when(uiAuthenticationFailureEventHandler.isBlocked(any(), any())).thenAnswer(
-        inv -> FAILURE_COUNTER.isBlocked(inv.getArgument(0, HttpServletRequest.class), inv.getArgument(1)));
+    when(uiAuthenticationFailureEventHandler.isBlocked(any())).thenAnswer(
+        inv -> FAILURE_COUNTER.isBlocked(inv.getArgument(0, HttpServletRequest.class)));
     doAnswer(inv -> {
-      FAILURE_COUNTER.recordFailure(inv.getArgument(0, HttpServletRequest.class), inv.getArgument(1));
+      FAILURE_COUNTER.recordFailure(inv.getArgument(0, HttpServletRequest.class));
       return null;
-    }).when(uiAuthenticationFailureEventHandler).recordFailure(any(), any());
+    }).when(uiAuthenticationFailureEventHandler).recordFailure(any());
   }
 
   @Test

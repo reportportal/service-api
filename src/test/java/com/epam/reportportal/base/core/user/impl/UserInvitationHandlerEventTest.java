@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -305,24 +304,24 @@ class UserInvitationHandlerEventTest {
     verify(userRepository, never()).save(any(User.class));
     verify(userCreationBidRepository, never()).deleteByUuid(anyString());
     verify(eventPublisher, never()).publishEvent(any());
-    verify(failureEventHandler).recordFailure(any(), eq("newuser@example.com"));
+    verify(failureEventHandler).recordFailure(any());
     verify(userCreationBidRepository).incrementActivationFailures(BID_UUID, INTERNAL_BID_TYPE);
     verify(userCreationBidRepository).deleteIfActivationFailuresReached(BID_UUID, INTERNAL_BID_TYPE,
         UserInvitationHandler.MAX_ACTIVATION_FAILURES);
   }
 
   @Test
-  void activateInvitationForExistingAccountWhenLoginIsBlockedShouldAnswerLikeLoginAndNotCheckPassword() {
+  void activateInvitationForExistingAccountWhenAddressIsBlockedShouldAnswerLikeLoginAndNotCheckPassword() {
     var bid = newBid(Instant.now());
     when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
     when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existingUser(UserType.INTERNAL)));
-    when(failureEventHandler.isBlocked(any(), eq("newuser@example.com"))).thenReturn(true);
+    when(failureEventHandler.isBlocked(any())).thenReturn(true);
 
     var ex = assertThrows(ReportPortalException.class, () -> handler.activate(activation(), BID_UUID));
 
     assertEquals(ErrorType.ADDRESS_LOCKED, ex.getErrorType());
     verify(passwordEncoder, never()).matches(any(), any());
-    verify(failureEventHandler, never()).recordFailure(any(), any());
+    verify(failureEventHandler, never()).recordFailure(any());
     verify(userCreationBidRepository, never()).incrementActivationFailures(anyString(), anyString());
     verify(organizationUserService, never()).saveOrganizationUser(any(), any(), anyString());
   }
@@ -341,7 +340,7 @@ class UserInvitationHandlerEventTest {
     assertInstanceOf(InvitationActivationRefusedException.class, ex);
     assertEquals(new InvitationActivationRefusedException().getMessage(), ex.getMessage());
     verify(organizationUserService, never()).saveOrganizationUser(any(), any(), anyString());
-    verify(failureEventHandler).recordFailure(any(), eq("newuser@example.com"));
+    verify(failureEventHandler).recordFailure(any());
     verify(userCreationBidRepository).incrementActivationFailures(BID_UUID, INTERNAL_BID_TYPE);
   }
 
@@ -359,7 +358,7 @@ class UserInvitationHandlerEventTest {
     verify(organizationUserService, never()).saveOrganizationUser(any(), any(), anyString());
     // same hash comparison as for an internal account, so the refusal takes as long
     verify(passwordEncoder).matches("Password123!", "dummy-hash");
-    verify(failureEventHandler).recordFailure(any(), eq("newuser@example.com"));
+    verify(failureEventHandler).recordFailure(any());
     verify(userCreationBidRepository).incrementActivationFailures(BID_UUID, INTERNAL_BID_TYPE);
   }
 

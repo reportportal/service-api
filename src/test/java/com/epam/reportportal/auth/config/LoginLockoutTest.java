@@ -128,7 +128,7 @@ class LoginLockoutTest {
   }
 
   @Test
-  void lockedOutUsernameCanStillLogInFromAnotherAddress() {
+  void blockedAddressDoesNotBlockTheUsernameFromAnotherAddress() {
     var manager = manager();
     assertBlockedAfterFourFailures(manager, "known");
 

@@ -32,7 +32,7 @@ import org.springframework.web.client.RestClient;
  */
 @Component
 @Slf4j
-public class AnalyzerInfoContributor implements ExtensionContributor {
+public class AnalyzerInfoContributor implements ExtensionContributor, AuthenticatedInfoOnly {
 
   private static final String ANALYZERS_KEY = "analyzers";
   private static final String ANALYZER_KEY = "analyzer";
@@ -53,10 +53,6 @@ public class AnalyzerInfoContributor implements ExtensionContributor {
 
   @Override
   public Map<String, ?> contribute() {
-    if (!InfoAudience.isAuthenticated()) {
-      // not shown to anonymous callers (see AnonymousInfo), so do not call the analyzer for them
-      return Map.of();
-    }
     try {
       Map<?, ?> analyzerRs = restClient.get()
           .uri(analyzerBaseUrl)

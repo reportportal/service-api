@@ -19,11 +19,14 @@ package com.epam.reportportal.base.info;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.info.Info;
+import org.springframework.boot.actuate.info.InfoContributor;
 import org.springframework.boot.actuate.info.InfoEndpoint;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -124,14 +127,14 @@ class AnonymousInfoTest {
     SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken("key", "anonymousUser",
         AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
 
-    Map<String, Object> info = new InfoEndpointWebExtension(endpoint()).info();
+    Map<String, Object> info = new InfoEndpointWebExtension(endpoint(), endpoint()).info();
 
     assertEquals(AnonymousInfo.of(FULL_INFO), info);
   }
 
   @Test
   void webExtensionReturnsSubsetWhenThereIsNoAuthentication() {
-    Map<String, Object> info = new InfoEndpointWebExtension(endpoint()).info();
+    Map<String, Object> info = new InfoEndpointWebExtension(endpoint(), endpoint()).info();
 
     assertEquals(AnonymousInfo.of(FULL_INFO), info);
   }
@@ -141,9 +144,59 @@ class AnonymousInfoTest {
     SecurityContextHolder.getContext().setAuthentication(
         UsernamePasswordAuthenticationToken.authenticated("user", null, List.of()));
 
-    Map<String, Object> info = new InfoEndpointWebExtension(endpoint()).info();
+    Map<String, Object> info = new InfoEndpointWebExtension(endpoint(), endpoint()).info();
 
     assertEquals(FULL_INFO, info);
+  }
+
+  @Test
+  void anonymousCallerDoesNotRunAuthenticatedOnlyContributors() {
+    List<String> ran = new ArrayList<>();
+    InfoContributor plain = builder -> {
+      ran.add("plain");
+      builder.withDetails(FULL_INFO);
+    };
+    InfoContributor jobs = new RemoteContributor(ran);
+    ExtensionContributor settings = () -> {
+      ran.add("settings");
+      return Map.of("result", Map.of("server.analytics.all", "true"));
+    };
+    ExtensionContributor analyzer = new RemoteExtensionContributor(ran);
+    List<InfoContributor> all = List.of(plain, jobs, new InfoContributorComposite(List.of(settings, analyzer)));
+    var extension = new InfoEndpointWebExtension(new InfoEndpoint(all),
+        new InfoEndpoint(InfoEndpointConfiguration.anonymousContributors(all)));
+
+    Map<String, Object> anonymous = extension.info();
+
+    assertEquals(List.of("plain", "settings"), ran);
+    assertEquals(Map.of("server.analytics.all", "true"), ((Map<?, ?>) anonymous.get("extensions")).get("result"));
+
+    ran.clear();
+    SecurityContextHolder.getContext().setAuthentication(
+        UsernamePasswordAuthenticationToken.authenticated("user", null, List.of()));
+    Map<String, Object> full = extension.info();
+
+    assertEquals(List.of("plain", "remote", "settings", "remote-extension"), ran);
+    assertEquals(Set.of("analyzer"), ((Map<?, ?>) full.get("extensions")).get("analyzers"));
+    assertEquals("remote", full.get("jobsInfo"));
+  }
+
+  private record RemoteContributor(List<String> ran) implements InfoContributor, AuthenticatedInfoOnly {
+
+    @Override
+    public void contribute(Info.Builder builder) {
+      ran.add("remote");
+      builder.withDetail("jobsInfo", "remote");
+    }
+  }
+
+  private record RemoteExtensionContributor(List<String> ran) implements ExtensionContributor, AuthenticatedInfoOnly {
+
+    @Override
+    public Map<String, ?> contribute() {
+      ran.add("remote-extension");
+      return Map.of("analyzers", Set.of("analyzer"));
+    }
   }
 
   private static InfoEndpoint endpoint() {

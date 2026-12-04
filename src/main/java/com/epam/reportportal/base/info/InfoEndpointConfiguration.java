@@ -16,7 +16,10 @@
 
 package com.epam.reportportal.base.info;
 
+import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.autoconfigure.endpoint.condition.ConditionalOnAvailableEndpoint;
+import org.springframework.boot.actuate.info.InfoContributor;
 import org.springframework.boot.actuate.info.InfoEndpoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,8 +31,27 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnAvailableEndpoint(endpoint = InfoEndpoint.class)
 public class InfoEndpointConfiguration {
 
+  /**
+   * @param infoEndpoint     the info endpoint with every contributor
+   * @param infoContributors every info contributor, in the order the info endpoint uses them
+   * @return the web extension serving the full info to authenticated and the subset to anonymous callers
+   */
   @Bean
-  public InfoEndpointWebExtension infoEndpointWebExtension(InfoEndpoint infoEndpoint) {
-    return new InfoEndpointWebExtension(infoEndpoint);
+  public InfoEndpointWebExtension infoEndpointWebExtension(InfoEndpoint infoEndpoint,
+      ObjectProvider<InfoContributor> infoContributors) {
+    return new InfoEndpointWebExtension(infoEndpoint,
+        new InfoEndpoint(anonymousContributors(infoContributors.orderedStream().toList())));
+  }
+
+  /**
+   * The contributors run for anonymous callers: all but the {@link AuthenticatedInfoOnly} ones, at both levels (info
+   * contributors and the extension contributors gathered by {@link InfoContributorComposite}).
+   */
+  static List<InfoContributor> anonymousContributors(List<InfoContributor> contributors) {
+    return contributors.stream()
+        .filter(contributor -> !(contributor instanceof AuthenticatedInfoOnly))
+        .map(contributor -> contributor instanceof InfoContributorComposite composite
+            ? composite.without(AuthenticatedInfoOnly.class) : contributor)
+        .toList();
   }
 }

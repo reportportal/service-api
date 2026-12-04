@@ -42,29 +42,30 @@ class InstanceBaseUrlStoreTest {
   @BeforeEach
   void setUp() {
     repository = mock(ServerSettingsRepository.class);
-    store = new InstanceBaseUrlStore(repository, mock(PlatformTransactionManager.class));
+    store = new InstanceBaseUrlStore(repository, mock(PlatformTransactionManager.class),
+        "https://rp.example.com, http://RP.example.com:8080,http://new.example.com, http://old.example.com");
   }
 
   @Test
   void remembersNewBaseUrl() {
     when(repository.findByKey(BASE_URL_KEY)).thenReturn(Optional.empty());
 
-    store.remember("http://rp.example.com");
+    store.remember("https://rp.example.com");
 
     ArgumentCaptor<ServerSettings> captor = ArgumentCaptor.forClass(ServerSettings.class);
     verify(repository).save(captor.capture());
     assertEquals(BASE_URL_KEY, captor.getValue().getKey());
-    assertEquals("http://rp.example.com", captor.getValue().getValue());
-    assertEquals(Optional.of("http://rp.example.com"), store.find());
+    assertEquals("https://rp.example.com", captor.getValue().getValue());
+    assertEquals(Optional.of("https://rp.example.com"), store.find());
   }
 
   @Test
   void writesOnlyWhenValueChanges() {
     when(repository.findByKey(BASE_URL_KEY)).thenReturn(Optional.empty());
 
-    store.remember("http://rp.example.com");
-    store.remember("http://rp.example.com");
-    store.remember("http://rp.example.com");
+    store.remember("https://rp.example.com");
+    store.remember("https://rp.example.com");
+    store.remember("https://rp.example.com");
 
     verify(repository, times(1)).findByKey(BASE_URL_KEY);
     verify(repository, times(1)).save(any());
@@ -94,7 +95,7 @@ class InstanceBaseUrlStoreTest {
   void swallowsStorageFailure() {
     when(repository.findByKey(BASE_URL_KEY)).thenThrow(new RuntimeException("db down"));
 
-    store.remember("http://rp.example.com");
+    store.remember("https://rp.example.com");
 
     verify(repository, never()).save(any());
   }
@@ -102,9 +103,47 @@ class InstanceBaseUrlStoreTest {
   @Test
   void findsStoredValueWhenCacheIsEmpty() {
     when(repository.findByKey(BASE_URL_KEY))
-        .thenReturn(Optional.of(new ServerSettings(BASE_URL_KEY, "http://rp.example.com")));
+        .thenReturn(Optional.of(new ServerSettings(BASE_URL_KEY, "https://rp.example.com")));
 
-    assertEquals(Optional.of("http://rp.example.com"), store.find());
+    assertEquals(Optional.of("https://rp.example.com"), store.find());
+  }
+
+  @Test
+  void doesNotStoreUntrustedOrigin() {
+    store.remember("http://evil.example.com");
+    store.remember("http://rp.example.com");
+    store.remember("https://rp.example.com:8443");
+
+    verify(repository, never()).findByKey(any());
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  void matchesOriginIgnoringCaseDefaultPortAndPath() {
+    when(repository.findByKey(BASE_URL_KEY)).thenReturn(Optional.empty());
+
+    store.remember("HTTPS://RP.example.com:443/reportportal");
+    store.remember("http://rp.example.com:8080");
+
+    verify(repository, times(2)).save(any());
+  }
+
+  @Test
+  void storesNothingWhenNoTrustedOriginsConfigured() {
+    InstanceBaseUrlStore unconfigured =
+        new InstanceBaseUrlStore(repository, mock(PlatformTransactionManager.class), "");
+
+    unconfigured.remember("https://rp.example.com");
+
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  void ignoresStoredValueWithUntrustedOrigin() {
+    when(repository.findByKey(BASE_URL_KEY))
+        .thenReturn(Optional.of(new ServerSettings(BASE_URL_KEY, "http://evil.example.com")));
+
+    assertTrue(store.find().isEmpty());
   }
 
   @Test

@@ -130,7 +130,10 @@ public class CreateUserHandlerImpl implements CreateUserHandler {
     }
 
     if (baseUrl == null) {
-      log.warn("Password recovery requested for user id={} from an untrusted host; e-mail not sent", user.get().getId());
+      // Same answer as for a sent e-mail, so the response does not reveal the configuration or the account; the
+      // missing rp.ui.base-url is reported at startup.
+      log.debug("Password recovery requested for user id={} but rp.ui.base-url is not set; e-mail not sent",
+          user.get().getId());
       return new OperationCompletionRS(EMAIL_HAS_BEEN_SENT);
     }
 

@@ -186,10 +186,8 @@ public class UserController {
   @PostMapping(value = "/password/restore")
   @ResponseStatus(OK)
   @Operation(summary = "Create a restore password request")
-  public OperationCompletionRS restorePassword(@RequestBody @Validated RestorePasswordRQ rq,
-      HttpServletRequest request) {
-    return createUserMessageHandler.createRestorePasswordBid(rq,
-        linkGenerator.composeTrustedBaseUrl(request).orElse(null));
+  public OperationCompletionRS restorePassword(@RequestBody @Validated RestorePasswordRQ rq) {
+    return createUserMessageHandler.createRestorePasswordBid(rq, linkGenerator.configuredUiBaseUrl().orElse(null));
   }
 
   @Transactional

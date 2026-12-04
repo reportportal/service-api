@@ -23,7 +23,6 @@ import static org.mockito.Mockito.mock;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class LinkGeneratorTest {
@@ -34,44 +33,24 @@ class LinkGeneratorTest {
   void setUp() {
     ReflectionTestUtils.setField(linkGenerator, "pathValue", "/");
     ReflectionTestUtils.setField(linkGenerator, "uiBaseUrl", "");
-    ReflectionTestUtils.setField(linkGenerator, "uiAllowedHosts", "");
-  }
-
-  private static MockHttpServletRequest requestFrom(String host) {
-    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/user/password/restore");
-    request.setScheme("https");
-    request.setServerName(host);
-    request.setServerPort(443);
-    return request;
   }
 
   @Test
-  void trustedBaseUrlUsesConfiguredUrlAndIgnoresRequestHost() {
-    ReflectionTestUtils.setField(linkGenerator, "uiBaseUrl", "https://rp.example.com/");
+  void configuredUiBaseUrlIsUsedWithoutTrailingSlash() {
+    ReflectionTestUtils.setField(linkGenerator, "uiBaseUrl", " https://rp.example.com/ ");
 
-    Optional<String> baseUrl = linkGenerator.composeTrustedBaseUrl(requestFrom("evil.example"));
-
-    assertEquals(Optional.of("https://rp.example.com"), baseUrl);
+    assertEquals(Optional.of("https://rp.example.com"), linkGenerator.configuredUiBaseUrl());
   }
 
   @Test
-  void trustedBaseUrlRejectsHostOutsideAllowList() {
-    ReflectionTestUtils.setField(linkGenerator, "uiAllowedHosts", "rp.example.com, rp.internal");
-
-    assertTrue(linkGenerator.composeTrustedBaseUrl(requestFrom("evil.example")).isEmpty());
+  void noUiBaseUrlMeansNoLinkRatherThanTheRequestHost() {
+    assertTrue(linkGenerator.configuredUiBaseUrl().isEmpty());
   }
 
   @Test
-  void trustedBaseUrlAcceptsAllowedHost() {
-    ReflectionTestUtils.setField(linkGenerator, "uiAllowedHosts", "rp.example.com, rp.internal");
-
-    assertEquals(Optional.of("https://rp.internal"),
-        linkGenerator.composeTrustedBaseUrl(requestFrom("rp.internal")));
-  }
-
-  @Test
-  void trustedBaseUrlFallsBackToRequestWhenNothingConfigured() {
-    assertEquals(Optional.of("https://rp.example.com"),
-        linkGenerator.composeTrustedBaseUrl(requestFrom("rp.example.com")));
+  void missingUiBaseUrlAtStartupDoesNotFail() {
+    linkGenerator.checkUiBaseUrl();
+    ReflectionTestUtils.setField(linkGenerator, "uiBaseUrl", "https://rp.example.com");
+    linkGenerator.checkUiBaseUrl();
   }
 }

@@ -1,6 +1,7 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -18,6 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.api.model.FilterOperation;
+import com.epam.reportportal.api.model.SearchCriteriaRQ;
+import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderExportFileType;
@@ -33,11 +38,16 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort.Direction;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -61,6 +71,9 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
 
   @Autowired
   private TmsTestPlanTestCaseRepository tmsTestPlanTestCaseRepository;
+
+  @Autowired
+  private JsonMapper objectMapper;
 
   @Test
   void createRootTestFolderIntegrationTest() throws Exception {
@@ -417,41 +430,60 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     Optional<TmsTestFolder> folder = tmsTestFolderRepository.findById(5L);
     assertTrue(folder.isPresent());
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, new SearchCriteriaRQ())
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content[?(@.id == %d)]", folder.get().getId()).exists())
-        .andExpect(jsonPath("$.content[?(@.id == %d)].name", folder.get().getId()).value(
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items[?(@.id == %d)]", folder.get().getId()).exists())
+        .andExpect(jsonPath("$.items[?(@.id == %d)].name", folder.get().getId()).value(
             folder.get().getName()))
-        .andExpect(jsonPath("$.content[?(@.id == %d)].description", folder.get().getId()).value(
+        .andExpect(jsonPath("$.items[?(@.id == %d)].description", folder.get().getId()).value(
             folder.get().getDescription()));
   }
 
   @Test
   void getFoldersByCriteriaWithTestPlanIdIntegrationTest() throws Exception {
-    // Assuming test plan 4 has some test cases linked to folders
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("testPlanId", "4")
+    // Test plan 4: TC 100,101→folder 3; 103→6; 109→4; 112→5; 115→19; 116→20
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_plan_id")
+            .operation(FilterOperation.EQ)
+            .value("4"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray());
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.total_count").value(6))
+        .andExpect(jsonPath("$.items[?(@.id == 3)].count_of_test_cases").value(2))
+        .andExpect(jsonPath("$.items[?(@.id == 4)].count_of_test_cases").value(1))
+        .andExpect(jsonPath("$.items[?(@.id == 5)].count_of_test_cases").value(1))
+        .andExpect(jsonPath("$.items[?(@.id == 6)].count_of_test_cases").value(1))
+        .andExpect(jsonPath("$.items[?(@.id == 19)].count_of_test_cases").value(1))
+        .andExpect(jsonPath("$.items[?(@.id == 20)].count_of_test_cases").value(1));
   }
 
   @Test
   void getFoldersByCriteriaWithNonExistentTestPlanIdIntegrationTest() throws Exception {
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.eq.testPlanId", "999")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_plan_id")
+            .operation(FilterOperation.EQ)
+            .value("999"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(0));
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items.length()").value(0));
   }
 
   @Test
   void getFoldersByCriteriaWithInvalidTestPlanIdIntegrationTest() throws Exception {
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.eq.testPlanId", "invalid")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_plan_id")
+            .operation(FilterOperation.EQ)
+            .value("invalid"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest());
   }
@@ -1343,55 +1375,74 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
   @Test
   void getFoldersByTestCaseNameFilterIntegrationTest() throws Exception {
     // Filter by test case name "TC100" which is in folder 3
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.cnt.testCaseName", "TC100")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_name")
+            .operation(FilterOperation.CNT)
+            .value("TC100"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].id").value(3));
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(3));
   }
 
   @Test
   void getFoldersByTestCasePriorityFilterIntegrationTest() throws Exception {
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.eq.testCasePriority", "HIGH")
-            .param("sort", "id,asc")
+    var rq = new SearchCriteriaRQ()
+        .sort("id")
+        .order(Direction.ASC)
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_priority")
+            .operation(FilterOperation.EQ)
+            .value("HIGH"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(8))
-        .andExpect(jsonPath("$.content[0].id").value(3))
-        .andExpect(jsonPath("$.content[1].id").value(4))
-        .andExpect(jsonPath("$.content[2].id").value(5))
-        .andExpect(jsonPath("$.content[3].id").value(6))
-        .andExpect(jsonPath("$.content[4].id").value(7))
-        .andExpect(jsonPath("$.content[5].id").value(8))
-        .andExpect(jsonPath("$.content[6].id").value(19))
-        .andExpect(jsonPath("$.content[7].id").value(20));
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items.length()").value(8))
+        .andExpect(jsonPath("$.items[0].id").value(3))
+        .andExpect(jsonPath("$.items[1].id").value(4))
+        .andExpect(jsonPath("$.items[2].id").value(5))
+        .andExpect(jsonPath("$.items[3].id").value(6))
+        .andExpect(jsonPath("$.items[4].id").value(7))
+        .andExpect(jsonPath("$.items[5].id").value(8))
+        .andExpect(jsonPath("$.items[6].id").value(19))
+        .andExpect(jsonPath("$.items[7].id").value(20));
   }
 
   @Test
   void getFoldersByTestCaseNameAndPriorityFilterIntegrationTest() throws Exception {
-
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.cnt.testCaseName", "TC1")
-            .param("filter.eq.testCasePriority", "MEDIUM")
-            .param("sort", "id,asc")
+    var rq = new SearchCriteriaRQ()
+        .sort("id").order(Direction.ASC)
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_name")
+            .operation(FilterOperation.CNT)
+            .value("TC1"))
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_priority")
+            .operation(FilterOperation.EQ)
+            .value("MEDIUM"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(8));
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items.length()").value(8));
   }
 
   @Test
   void getFoldersByNonExistentTestCaseNameFilterIntegrationTest() throws Exception {
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.cnt.testCaseName", "NonExistentTC")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_name")
+            .operation(FilterOperation.CNT)
+            .value("NonExistentTC"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(0));
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items.length()").value(0));
   }
 
   @Test
@@ -1399,13 +1450,149 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     // Folder 3 has 3 test cases: TC100(HIGH), TC101(MEDIUM), TC102(LOW)
     // Filter by priority HIGH -> count should be 1 (only TC100)
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.eq.id", "3")
-            .param("filter.eq.testCasePriority", "HIGH")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("id")
+            .operation(FilterOperation.EQ)
+            .value("3"))
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_priority")
+            .operation(FilterOperation.EQ)
+            .value("HIGH"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content[0].id").value(3))
-        .andExpect(jsonPath("$.content[0].countOfTestCases").value(1));
+        .andExpect(jsonPath("$.items").isArray())
+        .andExpect(jsonPath("$.items[0].id").value(3))
+        .andExpect(jsonPath("$.items[0].count_of_test_cases").value(1));
+  }
+
+  @Test
+  void searchFoldersByTagsWhenTagListExceedsUrlLimitShouldReturnMatchingFolders() throws Exception {
+    // Fixture: only TC100 of folder 3 carries the "component" key among folder 3's test cases
+    var tagKeys = Stream.concat(
+            IntStream.range(0, 1000).mapToObj("imported_label_%04d"::formatted),
+            Stream.of("component"))
+        .collect(Collectors.joining(","));
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_attribute_keys")
+            .operation(FilterOperation.ANY)
+            .value(tagKeys));
+    assertTrue(objectMapper.writeValueAsBytes(rq).length > 8 * 1024,
+        "the body must be bigger than the 8KB URL limit");
+
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[?(@.id == 3)].count_of_test_cases").value(1))
+        .andExpect(jsonPath("$.items[?(@.id == 5)].count_of_test_cases").value(1));
+  }
+
+  @Test
+  void searchFoldersByTagsWhenNoTagKeyMatchesShouldReturnEmptyPage() throws Exception {
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_attribute_keys")
+            .operation(FilterOperation.ANY)
+            .value("no_such_tag,another_missing_tag"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(0));
+  }
+
+  @Test
+  void searchFoldersByTagsWhenHasOperationShouldCountTestCasesWithTheKey() throws Exception {
+    // The tag filter of the Test Case Library sends HAS; only TC100 of folder 3 has "component"
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("id")
+            .operation(FilterOperation.EQ)
+            .value("3"))
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_attribute_keys")
+            .operation(FilterOperation.HAS)
+            .value("component"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(3))
+        .andExpect(jsonPath("$.items[0].count_of_test_cases").value(1));
+  }
+
+  @Test
+  void searchFoldersWhenPagingShouldReturnRequestedPageAndEchoParameters() throws Exception {
+    var rq = new SearchCriteriaRQ()
+        .sort("id")
+        .order(Direction.DESC)
+        .limit(2);
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(2))
+        .andExpect(jsonPath("$.items[0].id").value(greaterThan(1)))
+        .andExpect(jsonPath("$.limit").value(2))
+        .andExpect(jsonPath("$.offset").value(0))
+        .andExpect(jsonPath("$.sort").value("id"))
+        .andExpect(jsonPath("$.order").value("DESC"))
+        .andExpect(jsonPath("$.total_count").value(greaterThan(2)));
+  }
+
+  @Test
+  void searchFoldersWhenSortFieldIsUnknownShouldReturnBadRequest() throws Exception {
+    var rq = new SearchCriteriaRQ()
+        .sort("no_such_field")
+        .order(Direction.ASC)
+        .limit(10);
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void searchFoldersWhenFilterKeyIsUnknownShouldReturnBadRequest() throws Exception {
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("no_such_filter")
+            .operation(FilterOperation.EQ)
+            .value("1"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void searchFoldersWhenProjectIdFilterPointsToAnotherProjectShouldReturnEmptyPage() throws Exception {
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("project_id")
+            .operation(FilterOperation.EQ)
+            .value("9999"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(0));
+  }
+
+  @Test
+  void searchFoldersWhenProjectDoesNotExistShouldReturnNotFound() throws Exception {
+    mockMvc.perform(searchTestFolders("no_such_project", new SearchCriteriaRQ())
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void getFoldersWhenListingByGetShouldNotBeSupportedAnymore() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isMethodNotAllowed());
+  }
+
+  private MockHttpServletRequestBuilder searchTestFolders(String projectKey, SearchCriteriaRQ rq) {
+    return post("/projects/" + projectKey + "/test-folders/searches")
+        .contentType(APPLICATION_JSON)
+        .content(objectMapper.writeValueAsBytes(rq));
   }
 }

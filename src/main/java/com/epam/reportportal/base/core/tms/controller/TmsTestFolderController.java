@@ -10,13 +10,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.service.TmsTestFolderService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
-import com.epam.reportportal.base.model.Page;
-import com.epam.reportportal.base.util.OffsetRequest;
 import com.epam.reportportal.base.util.ProjectExtractor;
-import com.epam.reportportal.base.ws.resolver.FilterFor;
-import com.epam.reportportal.base.ws.resolver.PagingOffset;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -203,42 +197,6 @@ public class TmsTestFolderController {
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         folderId
-    );
-  }
-
-  /**
-   * Retrieves all test folders associated with a project.
-   *
-   * @param projectKey The key of the project.
-   * @return A list of data transfer objects ({@link TmsTestFolderRS}) representing the test
-   * folders.
-   */
-  @GetMapping
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  @Operation(
-      summary = "Get Test Folders by project key",
-      description = "Retrieves all test folders associated with a project"
-  )
-  @ApiResponses(value = {
-      @ApiResponse(
-          responseCode = "200",
-          description = "Test folders retrieved successfully"
-      ),
-      @ApiResponse(responseCode = "500", description = "Internal server error")
-  })
-  public Page<TmsTestFolderRS> getFoldersByCriteria(
-      @Parameter(description = "Project key", required = true)
-      @PathVariable("projectKey") String projectKey,
-      @FilterFor(TmsTestFolder.class) Filter filter,
-      @AuthenticationPrincipal ReportPortalUser user,
-      @Parameter(description = "Pagination parameters")
-      @PagingOffset(sortable = TmsTestFolder.class) OffsetRequest offsetRequest) {
-    return tmsTestFolderService.getFoldersByCriteria(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
-        filter,
-        offsetRequest
     );
   }
 

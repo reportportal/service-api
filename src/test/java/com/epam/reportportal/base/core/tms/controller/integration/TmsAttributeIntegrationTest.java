@@ -147,6 +147,7 @@ class TmsAttributeIntegrationTest extends BaseMvcTest {
             .contentType("application/json")
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isConflict())
         .andExpect(content().string(containsString("already exists")));
   }
 
@@ -164,6 +165,7 @@ class TmsAttributeIntegrationTest extends BaseMvcTest {
             .contentType("application/json")
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isConflict())
         .andExpect(content().string(containsString("already exists")));
   }
 
@@ -379,6 +381,7 @@ class TmsAttributeIntegrationTest extends BaseMvcTest {
             .contentType("application/json")
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isConflict())
         .andExpect(content().string(containsString("already exists")));
 
     // Verify that the original key-value is unchanged

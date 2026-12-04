@@ -319,7 +319,7 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
    * must agree with it. Global integrations and common commands are scoped by the requested project/organization, if
    * any; a global integration with no project/organization at all requires the caller to hold the command's required
    * role in at least one project or organization (or be an administrator), personal organizations and their projects
-   * not counting. The required
+   * not counting. A common command with neither a project nor an organization requires an administrator. The required
    * role is the one declared by the command ({@link AbstractExtensionCommand}), otherwise
    * {@link ProjectRole#EDITOR} on a project and {@link OrganizationRole#MEMBER} on an organization. Organization
    * managers pass project checks within their organization; administrators bypass role checks.
@@ -348,6 +348,13 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
       // a global integration is inherited by every project, and the contract has the caller send only its id, so
       // nothing scopes the request. The caller must still hold the command's required role somewhere.
       BusinessRule.expect(holdsRequiredRoleSomewhere(user, command), Boolean::booleanValue).verify(ACCESS_DENIED);
+    }
+
+    if (integration == null && projectId == null && orgId == null) {
+      // A common command with neither project_id nor org_id names no tenant whose roles could be checked.
+      BusinessRule.expect(isAdmin, Boolean::booleanValue)
+          .verify(ACCESS_DENIED, "A plugin command without a project or organization requires an administrator");
+      return;
     }
 
     if (projectId != null) {

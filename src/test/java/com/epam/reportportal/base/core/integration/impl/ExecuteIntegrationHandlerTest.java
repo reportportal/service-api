@@ -462,6 +462,53 @@ public class ExecuteIntegrationHandlerTest {
   }
 
 
+  private ExtensionCommand<Object> mockCommonCommand(String pluginName, String commandName) {
+    when(integrationTypeRepository.existsByPluginTypeAndName(PluginTypeEnum.BUILT_IN, pluginName)).thenReturn(false);
+    ExtensionCommand<Object> command = mock(ExtensionCommand.class);
+    ReportPortalExtensionPoint pluginInstance = mock(ReportPortalExtensionPoint.class);
+    when(pluginInstance.getCommonExtensionCommand(commandName)).thenReturn((ExtensionCommand) command);
+    when(pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)).thenReturn(Optional.of(pluginInstance));
+    return command;
+  }
+
+  @Test
+  void commonExtensionCommandWithoutProjectOrOrganizationIsDeniedForNonAdministrator() {
+    authenticate(UserRole.USER);
+    ExtensionCommand<Object> command = mockCommonCommand("epam", "synchronize");
+
+    ReportPortalException ex = assertThrows(ReportPortalException.class,
+        () -> executeIntegrationHandler.executeExtensionCommand("epam", "synchronize",
+            new PluginCommandRQ().putArgumentsItem("userId", 2)));
+
+    assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
+    assertTrue(ex.getMessage().contains("requires an administrator"));
+    verify(command, never()).executeCommand(any(PluginCommandRQ.class));
+  }
+
+  @Test
+  void commonExtensionCommandWithEmptyContextIsDeniedForNonAdministrator() {
+    authenticate(UserRole.USER);
+    ExtensionCommand<Object> command = mockCommonCommand("jira", "search");
+
+    ReportPortalException ex = assertThrows(ReportPortalException.class,
+        () -> executeIntegrationHandler.executeExtensionCommand("jira", "search",
+            request(new PluginCommandContext())));
+
+    assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
+    verify(command, never()).executeCommand(any(PluginCommandRQ.class));
+  }
+
+  @Test
+  void commonExtensionCommandWithoutProjectOrOrganizationIsAllowedForAdministrator() {
+    authenticate(UserRole.ADMINISTRATOR);
+    ExtensionCommand<Object> command = mockCommonCommand("epam", "synchronize");
+
+    executeIntegrationHandler.executeExtensionCommand("epam", "synchronize",
+        new PluginCommandRQ().putArgumentsItem("userId", 2));
+
+    verify(command).executeCommand(any(PluginCommandRQ.class));
+  }
+
   private void stubPluginAccessType(String pluginName, String accessType) {
     IntegrationType type = new IntegrationType();
     type.setName(pluginName);

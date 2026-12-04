@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
+import com.epam.reportportal.api.model.TestFolder;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRQ;
@@ -15,6 +16,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestF
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolderWithCountOfTestCases;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -28,8 +30,8 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.springframework.data.domain.Page;
 
 /**
- * Mapper for TmsTestFolder entity and related DTOs.
- * Handles conversion between entity and DTO representations without subfolder hierarchy.
+ * Mapper for TmsTestFolder entity and related DTOs. Handles conversion between entity and DTO representations without
+ * subfolder hierarchy.
  */
 @Mapper(config = CommonMapperConfig.class)
 public abstract class TmsTestFolderMapper {
@@ -46,6 +48,22 @@ public abstract class TmsTestFolderMapper {
   @Mapping(target = "countOfTestCases", ignore = true)
   @Mapping(target = "parentFolderId", source = "tmsTestFolder.parentTestFolder.id")
   public abstract TmsTestFolderRS convertFromTmsTestFolderToRS(TmsTestFolder tmsTestFolder);
+
+  /**
+   * Converts the test folder response DTO to the API model of the folder search endpoint.
+   *
+   * @param tmsTestFolderRS The test folder response DTO
+   * @return The API model of the test folder
+   */
+  public abstract TestFolder convertToApiModel(TmsTestFolderRS tmsTestFolderRS);
+
+  /**
+   * Converts test folder response DTOs to the API models of the folder search endpoint.
+   *
+   * @param tmsTestFolderRSs The test folder response DTOs
+   * @return The API models of the test folders
+   */
+  public abstract List<TestFolder> convertToApiModels(Collection<TmsTestFolderRS> tmsTestFolderRSs);
 
   /**
    * Converts TmsTestFolder entity with test case count to response DTO.
@@ -180,8 +198,8 @@ public abstract class TmsTestFolderMapper {
   /**
    * Converts ParentTmsTestFolderRQ to TmsTestFolder entity.
    *
-   * @param projectId          The ID of the project
-   * @param testFolderRQ       The folder request
+   * @param projectId    The ID of the project
+   * @param testFolderRQ The folder request
    * @return The test folder entity
    */
   @Mapping(target = "project.id", source = "projectId")
@@ -200,9 +218,9 @@ public abstract class TmsTestFolderMapper {
   /**
    * Converts test folder entity with statistics to duplicate response DTO.
    *
-   * @param folder                       The duplicated root folder
-   * @param countOfTestCases             Count of test cases in the folder
-   * @param folderDuplicationStatistics  Statistics of folder duplication
+   * @param folder                        The duplicated root folder
+   * @param countOfTestCases              Count of test cases in the folder
+   * @param folderDuplicationStatistics   Statistics of folder duplication
    * @param testCaseDuplicationStatistics Statistics of test case duplication
    * @return The duplicate test folder response DTO
    */
@@ -284,8 +302,7 @@ public abstract class TmsTestFolderMapper {
   );
 
   /**
-   * Maps parent folder ID to TmsTestFolder entity.
-   * Returns null if parentTestFolderId is null.
+   * Maps parent folder ID to TmsTestFolder entity. Returns null if parentTestFolderId is null.
    *
    * @param testFolderRQ The folder request
    * @return The parent folder entity with only an ID set, or null

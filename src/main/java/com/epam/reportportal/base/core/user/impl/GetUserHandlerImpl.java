@@ -47,6 +47,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.ProjectUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserExportProjection;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.user.UserResource;
@@ -154,7 +155,15 @@ public class GetUserHandlerImpl implements GetUserHandler {
 
 
   @Override
-  public Map<String, UserResource.AssignedProject> getUserProjects(String userName) {
+  public Map<String, UserResource.AssignedProject> getUserProjects(String userName,
+      ReportPortalUser currentUser) {
+    if (currentUser.getUserRole() != UserRole.ADMINISTRATOR) {
+      boolean self = EntityUtils.normalizeId(userName)
+          .equals(EntityUtils.normalizeId(currentUser.getUsername()));
+      if (!self) {
+        throw new ReportPortalException(ErrorType.ACCESS_DENIED);
+      }
+    }
     return projectRepository.findUserProjects(EntityUtils.normalizeId(userName)).stream()
         .collect(toMap(Project::getName, it -> {
           UserResource.AssignedProject assignedProject = new UserResource.AssignedProject();

@@ -24,6 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.auth.userdetails.UserAuthDataCacheEvictor;
 import com.epam.reportportal.base.core.auth.TokenBlacklistService;
 import com.epam.reportportal.base.core.events.domain.ChangeUserTypeEvent;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -34,6 +35,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.Collections;
 import java.util.Optional;
@@ -65,6 +67,9 @@ class UserMutationServiceImplTest {
 
   @Mock
   private PasswordEncoder passwordEncoder;
+
+  @Mock
+  private UserAuthDataCacheEvictor userAuthDataCacheEvictor;
 
   @InjectMocks
   private UserMutationServiceImpl userMutationService;
@@ -162,6 +167,53 @@ class UserMutationServiceImplTest {
 
       assertThat(user.getEmail()).isEqualTo("new@example.com");
       assertThat(user.getLogin()).isEqualTo("new@example.com");
+      verify(tokenBlacklistService).revokeUserTokens(user);
+      verify(userRepository).replaceOwnerLogin("user@example.com", "new@example.com");
+      verify(userAuthDataCacheEvictor).evictUser("ext-123", "user@example.com", "new@example.com");
+    }
+
+    @Test
+    @DisplayName("Should let an administrator change their own email")
+    void updateEmailWhenAdminSelfShouldUpdate() {
+      var adminSelf = getRpUser("user@example.com", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER,
+          ProjectRole.EDITOR, 1L);
+      when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
+      when(projectRepository.findUserProjects("user@example.com")).thenReturn(Collections.emptyList());
+
+      userMutationService.updateEmail(user, "new@example.com", adminSelf);
+
+      assertThat(user.getEmail()).isEqualTo("new@example.com");
+      assertThat(user.getLogin()).isEqualTo("new@example.com");
+    }
+
+    @Test
+    @DisplayName("Should reject a non-administrator changing their own email with ACCESS_DENIED")
+    void updateEmailWhenUserSelfShouldThrowAccessDenied() {
+      var self = getRpUser("user@example.com", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.EDITOR,
+          1L);
+
+      assertThatThrownBy(() -> userMutationService.updateEmail(user, "new@example.com", self))
+          .isInstanceOf(ReportPortalException.class)
+          .hasMessageContaining("Only an administrator can change the email")
+          .extracting(e -> ((ReportPortalException) e).getErrorType())
+          .isEqualTo(ErrorType.ACCESS_DENIED);
+
+      assertThat(user.getEmail()).isEqualTo("user@example.com");
+      assertThat(user.getLogin()).isEqualTo("user@example.com");
+      verify(userRepository, never()).findByEmail(any());
+      verify(tokenBlacklistService, never()).revokeUserTokens(any());
+    }
+
+    @Test
+    @DisplayName("Should accept the unchanged email from a non-administrator as a no-op")
+    void updateEmailWhenUserSendsSameEmailShouldNoOp() {
+      var self = getRpUser("user@example.com", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.EDITOR,
+          1L);
+
+      userMutationService.updateEmail(user, "User@Example.com", self);
+
+      assertThat(user.getEmail()).isEqualTo("user@example.com");
+      verify(tokenBlacklistService, never()).revokeUserTokens(any());
     }
   }
 

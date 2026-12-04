@@ -25,7 +25,9 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 public interface UserMutationService {
 
   /**
-   * Updates user email with validation and duplicate checking.
+   * Updates user email (and login) with validation and duplicate checking. Only an instance administrator may change an
+   * email, their own included; anyone else gets ACCESS_DENIED. Email equals login, so the change revokes all tokens
+   * previously issued to the user and moves the ownership of dashboards, widgets and filters to the new login. Sending the current email unchanged is a no-op for everyone.
    *
    * @param user     the user entity to update
    * @param rawEmail the new email address (will be normalized)

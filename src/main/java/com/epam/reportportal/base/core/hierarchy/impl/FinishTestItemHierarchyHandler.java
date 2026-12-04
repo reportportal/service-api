@@ -31,6 +31,8 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemReposit
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import java.util.List;
+import java.util.function.Function;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -67,23 +69,21 @@ public class FinishTestItemHierarchyHandler extends AbstractFinishHierarchyHandl
   }
 
   @Override
-  protected List<Long> getItemIds(boolean hasChildren, TestItem testItem) {
+  protected Function<Pageable, List<Long>> getItemIdsFunction(boolean hasChildren,
+      TestItem testItem, StatusEnum status) {
     return hasChildren ?
-        testItemRepository.findIdsByHasChildrenAndLaunchIdAndParentPathAndStatusOrderedByPathLevel(
-            testItem.getLaunchId(),
+        pageable -> testItemRepository.findIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel(
             testItem.getPath(),
-            StatusEnum.IN_PROGRESS
+            StatusEnum.IN_PROGRESS,
+            pageable.getPageSize(),
+            pageable.getOffset()
         ) :
-        testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndParentPathAndStatus(
-            testItem.getLaunchId(),
+        pageable -> testItemRepository.findIdsByNotHasChildrenAndParentPathAndStatus(
             testItem.getPath(),
-            StatusEnum.IN_PROGRESS
+            status,
+            pageable.getPageSize(),
+            pageable.getOffset()
         );
-  }
-
-  @Override
-  protected Long getLaunchId(TestItem testItem) {
-    return testItem.getLaunchId();
   }
 
 }

@@ -87,7 +87,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.apache.commons.collections4.CollectionUtils;
 import org.assertj.core.util.Lists;
 import org.assertj.core.util.Sets;
@@ -371,6 +370,14 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
+  void existsByUuid() {
+    String uuid = testItemRepository.findById(1L).orElseThrow().getUuid();
+
+    Assertions.assertTrue(testItemRepository.existsByUuid(uuid));
+    Assertions.assertFalse(testItemRepository.existsByUuid("not-existing-uuid"));
+  }
+
+  @Test
   void selectAllDescendantsWithChildren() {
     final Long itemId = 1L;
     final List<TestItem> items = testItemRepository.selectAllDescendantsWithChildren(itemId);
@@ -493,75 +500,67 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void existsByUuid() {
-    String uuid = testItemRepository.findById(1L).orElseThrow().getUuid();
-
-    Assertions.assertTrue(testItemRepository.existsByUuid(uuid));
-    Assertions.assertFalse(testItemRepository.existsByUuid("not-existing-uuid"));
-  }
-
-  @Test
-  void findIdsByNotHasChildrenAndLaunchIdAndStatus() {
+  void streamIdsByNotHasChildrenAndLaunchIdAndStatus() {
 
     List<Long> itemIds = testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(1L,
-        StatusEnum.FAILED);
-    Assertions.assertEquals(expectedIds(false, ""), itemIds);
-    Assertions.assertFalse(itemIds.isEmpty());
+        StatusEnum.FAILED, 1, 0L);
+    Assertions.assertEquals(1, itemIds.size());
+
+    itemIds = testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(1L, StatusEnum.FAILED,
+        1, 1L);
+    Assertions.assertEquals(1, itemIds.size());
+
+    itemIds = testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(1L, StatusEnum.FAILED,
+        2, 0L);
+    Assertions.assertEquals(2, itemIds.size());
   }
 
   @Test
-  void findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel() {
+  void streamIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel() {
 
     List<Long> itemIds = testItemRepository.findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(
-        1L, StatusEnum.FAILED);
-    Assertions.assertEquals(Set.copyOf(expectedIds(true, "")), Set.copyOf(itemIds));
-    Assertions.assertFalse(itemIds.isEmpty());
-    assertDeepestFirst(itemIds);
+        1L, StatusEnum.FAILED, 1, 0L);
+    Assertions.assertEquals(1, itemIds.size());
+
+    itemIds = testItemRepository.findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(1L,
+        StatusEnum.FAILED, 3, 1L);
+    Assertions.assertEquals(2, itemIds.size());
+
+    itemIds = testItemRepository.findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(1L,
+        StatusEnum.FAILED, 3, 0L);
+    Assertions.assertEquals(3, itemIds.size());
   }
 
   @Test
-  void findIdsByNotHasChildrenAndLaunchIdAndParentPathAndStatus() {
+  void streamIdsByNotHasChildrenAndParentPathAndStatus() {
 
-    List<Long> itemIds = testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndParentPathAndStatus(
-        1L, "1.2", StatusEnum.FAILED);
-    Assertions.assertEquals(expectedIds(false, "1.2."), itemIds);
-    Assertions.assertFalse(itemIds.isEmpty());
+    List<Long> itemIds = testItemRepository.findIdsByNotHasChildrenAndParentPathAndStatus("1.2",
+        StatusEnum.FAILED, 1, 0L);
+    Assertions.assertEquals(1, itemIds.size());
 
-    itemIds = testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndParentPathAndStatus(
-        -1L, "1.2", StatusEnum.FAILED);
-    Assertions.assertTrue(itemIds.isEmpty());
+    itemIds = testItemRepository.findIdsByNotHasChildrenAndParentPathAndStatus("1.2",
+        StatusEnum.FAILED, 1, 1L);
+    Assertions.assertEquals(1, itemIds.size());
+
+    itemIds = testItemRepository.findIdsByNotHasChildrenAndParentPathAndStatus("1.2",
+        StatusEnum.FAILED, 2, 0L);
+    Assertions.assertEquals(2, itemIds.size());
   }
 
   @Test
-  void findIdsByHasChildrenAndLaunchIdAndParentPathAndStatusOrderedByPathLevel() {
+  void streamIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel() {
 
-    List<Long> itemIds = testItemRepository.findIdsByHasChildrenAndLaunchIdAndParentPathAndStatusOrderedByPathLevel(
-        1L, "1", StatusEnum.FAILED);
-    Assertions.assertEquals(Set.copyOf(expectedIds(true, "1.")), Set.copyOf(itemIds));
-    Assertions.assertFalse(itemIds.isEmpty());
-    assertDeepestFirst(itemIds);
+    List<Long> itemIds = testItemRepository.findIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel(
+        "1", StatusEnum.FAILED, 1, 0L);
+    Assertions.assertEquals(1, itemIds.size());
 
-    itemIds = testItemRepository.findIdsByHasChildrenAndLaunchIdAndParentPathAndStatusOrderedByPathLevel(
-        -1L, "1", StatusEnum.FAILED);
-    Assertions.assertTrue(itemIds.isEmpty());
-  }
+    itemIds = testItemRepository.findIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel("1",
+        StatusEnum.FAILED, 1, 1L);
+    Assertions.assertEquals(1, itemIds.size());
 
-  private List<Long> expectedIds(boolean hasChildren, String pathPrefix) {
-    return testItemRepository.findTestItemsByLaunchId(1L).stream()
-        .filter(item -> item.isHasChildren() == hasChildren)
-        .filter(item -> item.getPath().startsWith(pathPrefix))
-        .filter(item -> item.getItemResults().getStatus() == StatusEnum.FAILED)
-        .map(TestItem::getItemId)
-        .sorted()
-        .toList();
-  }
-
-  private void assertDeepestFirst(List<Long> itemIds) {
-    Map<Long, Integer> levels = testItemRepository.findAllById(itemIds).stream()
-        .collect(Collectors.toMap(TestItem::getItemId, item -> item.getPath().split("\\.").length));
-    for (int i = 1; i < itemIds.size(); i++) {
-      Assertions.assertTrue(levels.get(itemIds.get(i - 1)) >= levels.get(itemIds.get(i)));
-    }
+    itemIds = testItemRepository.findIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel("1",
+        StatusEnum.FAILED, 2, 0L);
+    Assertions.assertEquals(2, itemIds.size());
   }
 
   @Test

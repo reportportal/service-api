@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -1510,5 +1511,79 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.executionComment").doesNotExist());
+  }
+
+  // --- Filter by a folder and its subfolders (EPMRPP-123493) ---
+
+  /**
+   * Nests the SUITE items (folders) of launch 203: 10008 > 10009 > 10010. Executions: 16, 17, 18
+   * in 10008, 19 in 10009, 20 in 10010.
+   */
+  private void nestLaunchFolders() {
+    entityManager.createNativeQuery(
+            "UPDATE test_item SET parent_id = 10008 WHERE item_id = 10009;"
+                + " UPDATE test_item SET parent_id = 10009 WHERE item_id = 10010;")
+        .executeUpdate();
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderWithSubfolders_AllDepths() throws Exception {
+    nestLaunchFolders();
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10008")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(5))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(16, 17, 18, 19, 20)));
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10009")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(19, 20)));
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderWithSubfolders_CombinedWithStatus() throws Exception {
+    nestLaunchFolders();
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10008")
+                .param("filter.eq.status", "PASSED")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(16, 18, 19)));
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderOfAnotherLaunch_Empty() throws Exception {
+    // 10005 is a folder of launch 201
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10005")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderWithSubfolders_OnlyEqWithANumber() throws Exception {
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.in.testFolderIdWithSubfolders", "10008,10009")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "x")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
   }
 }

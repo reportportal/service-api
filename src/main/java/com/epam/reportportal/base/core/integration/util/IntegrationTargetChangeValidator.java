@@ -38,11 +38,23 @@ import java.util.Set;
  * <p>A request that changes the target and does not name any secret parameter at all (neither a new
  * value nor an explicit blank to clear it) is rejected, so a forgotten secret is reported instead of
  * silently producing an integration without credentials.
+ *
+ * <p>Rule for plugin authors: name every integration parameter that decides where stored
+ * credentials are sent with one of the names in {@link #TARGET_PARAMS} (matched case-insensitively,
+ * at any nesting depth), e.g. {@code url} or {@code host}, and every secret with a name that
+ * {@link IntegrationParamsEncryptor#isSensitiveKey} recognises. A target parameter with any other
+ * name is not protected by this check.
  */
 public final class IntegrationTargetChangeValidator {
 
   /**
    * Lower-cased names of parameters that decide where credentials are sent.
+   *
+   * <p>shortcut: this is a name-based denylist of the parameter names the bundled and known plugins
+   * use. A plugin whose target parameter has another name (for example {@code server},
+   * {@code address} or {@code domain}) is not caught, and its stored secret survives a change of
+   * that parameter. The complete fix is a list of target parameters declared by each plugin; until
+   * then plugins must follow the naming rule in the class documentation.
    */
   static final Set<String> TARGET_PARAMS =
       Set.of("host", "url", "port", "protocol", "btsurl", "baseurl", "serverurl", "endpoint",

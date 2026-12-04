@@ -37,6 +37,14 @@ public class InfoContributorComposite implements InfoContributor {
 
   private final List<ExtensionContributor> infoContributors;
 
+  /**
+   * @param excluded type of the extension contributors to leave out
+   * @return a composite of the remaining extension contributors
+   */
+  public InfoContributorComposite without(Class<?> excluded) {
+    return new InfoContributorComposite(infoContributors.stream().filter(c -> !excluded.isInstance(c)).toList());
+  }
+
   @Override
   public void contribute(Info.Builder builder) {
     builder.withDetail(EXTENSIONS_KEY, infoContributors.stream()

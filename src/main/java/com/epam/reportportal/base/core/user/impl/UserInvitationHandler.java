@@ -63,6 +63,7 @@ import com.epam.reportportal.base.ws.converter.converters.InvitationConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -145,6 +146,7 @@ public class UserInvitationHandler {
             "Impossible to register user. UUID expired or already registered."));
 
     passwordPolicyService.validate(invitationActivation.getPassword());
+    validateNoDuplicates(bid.getMetadata());
 
     var createdUser = saveUser(invitationActivation, bid);
     publishUserCreatedEvent(createdUser);
@@ -161,16 +163,36 @@ public class UserInvitationHandler {
         .status(ACTIVATED);
   }
 
-  private void assignOrganizationsAndProjects(User createdUser, Metadata metadata,
-      User invitingUser) {
-    var orgs = metadata.getMetadata().entrySet()
+  private List<Map<String, Object>> getOrganizations(Metadata metadata) {
+    return metadata.getMetadata().entrySet()
         .stream()
         .filter(entry -> "organizations".equals(entry.getKey()))
         .map(Map.Entry::getValue)
         .flatMap(a -> ((List<Map<String, Object>>) a).stream())
         .toList();
+  }
 
-    orgs.forEach(org -> {
+  private void validateNoDuplicates(Metadata metadata) {
+    var orgIds = new HashSet<String>();
+    getOrganizations(metadata).forEach(org -> {
+      var orgId = String.valueOf(org.get("id"));
+      expect(orgIds.add(orgId), isEqual(true)).verify(BAD_REQUEST_ERROR,
+          formattedSupplier("Organization '{}' is specified more than once", orgId));
+
+      var projectIds = new HashSet<String>();
+      ofNullable((List<Map<String, Object>>) org.get("projects")).orElse(List.of())
+          .forEach(project -> {
+            var projectId = String.valueOf(project.get("id"));
+            expect(projectIds.add(projectId), isEqual(true)).verify(BAD_REQUEST_ERROR,
+                formattedSupplier("Project '{}' is specified more than once in organization '{}'",
+                    projectId, orgId));
+          });
+    });
+  }
+
+  private void assignOrganizationsAndProjects(User createdUser, Metadata metadata,
+      User invitingUser) {
+    getOrganizations(metadata).forEach(org -> {
       try {
         Long orgId = safeParseLong(org.get("id").toString());
         var organization = organizationRepositoryCustom.findById(orgId)

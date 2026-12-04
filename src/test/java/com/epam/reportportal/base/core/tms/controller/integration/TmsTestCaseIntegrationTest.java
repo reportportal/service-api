@@ -28,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.api.model.FilterOperation;
+import com.epam.reportportal.api.model.SearchCriteriaRQ;
+import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.base.core.tms.dto.DeleteTagsRQ;
 import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualScenarioAttachmentRQ;
@@ -70,8 +73,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort.Direction;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -3335,8 +3340,8 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   // --- Filter by requirement (EPMRPP-123492) ---
 
   /**
-   * Adds requirements: TC4 (folder 4, HIGH) a link with the id, TC7 (folder 4, LOW) the id in
-   * lower case, TC5 (folder 5, MEDIUM) another id, and the non-default version of TC18 the id.
+   * Adds requirements: TC4 (folder 4, HIGH) a link with the id, TC7 (folder 4, LOW) the id in lower case, TC5 (folder
+   * 5, MEDIUM) another id, and the non-default version of TC18 the id.
    */
   private void insertRequirementFilterData() {
     insertRequirement("REQ-F-1", "https://www.jira.example.com/browse/EPMRPP-123492", 1);
@@ -3426,11 +3431,13 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(0));
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.cnt.testCaseRequirement", "first line\nsecond line")
+    var rq = new SearchCriteriaRQ().addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+        .filterKey("test_case_requirement").operation(FilterOperation.CNT)
+        .value("first line\nsecond line"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()));
+        .andExpect(jsonPath("$.items[?(@.id == 4)]", empty()));
 
     mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
             .param("filter.cnt.requirement", "LINE A\nline b")
@@ -3494,28 +3501,30 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
 
     // The empty folder has the highest id: without the guard it fills the first page of size 1
     // and is then dropped by the count filter, so the page is empty.
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.!cnt.testCaseRequirement", "first line")
-            .param("sort", "id,DESC")
-            .param("limit", "1")
+    var rq = new SearchCriteriaRQ()
+        .sort("id").order(Direction.DESC).limit(1)
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_requirement").operation(FilterOperation.NOT_CNT).value("first line"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].id").value(org.hamcrest.Matchers.not(9901)));
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(org.hamcrest.Matchers.not(9901)));
   }
 
   private int folderTestCaseCount(long folderId, String negatedRequirement) throws Exception {
-    var request = get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-        .param("limit", "300")
-        .with(token(oAuthHelper.getSuperadminToken()));
+    var rq = new SearchCriteriaRQ();
     if (negatedRequirement != null) {
-      request.param("filter.!cnt.testCaseRequirement", negatedRequirement);
+      rq.addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+          .filterKey("test_case_requirement").operation(FilterOperation.NOT_CNT)
+          .value(negatedRequirement));
     }
-    var body = mockMvc.perform(request)
+    var responseBody = mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    List<Integer> counts = com.jayway.jsonpath.JsonPath.read(body,
-        "$.content[?(@.id == " + folderId + ")].countOfTestCases");
+    List<Integer> counts = com.jayway.jsonpath.JsonPath.read(responseBody,
+        "$.items[?(@.id == " + folderId + ")].count_of_test_cases");
     assertEquals(1, counts.size());
     return counts.getFirst();
   }
@@ -3524,19 +3533,30 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   void getFoldersByTestCaseRequirement_CountsMatchingTestCases() throws Exception {
     insertRequirementFilterData();
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.cnt.testCaseRequirement", "EPMRPP-123492")
+    var rq = new SearchCriteriaRQ().addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+        .filterKey("test_case_requirement").operation(FilterOperation.CNT).value("EPMRPP-123492"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 4)].countOfTestCases", contains(2)))
-        .andExpect(jsonPath("$.content[?(@.id == 5)]", empty()));
+        .andExpect(jsonPath("$.items[?(@.id == 4)].count_of_test_cases", contains(2)))
+        .andExpect(jsonPath("$.items[?(@.id == 5)]", empty()));
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.cnt.testCaseRequirement", "EPMRPP-123492", "EPMRPP-999")
+    var rqBoth = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_requirement").operation(FilterOperation.CNT).value("EPMRPP-123492"))
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_requirement").operation(FilterOperation.CNT).value("EPMRPP-999"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rqBoth)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 4)].countOfTestCases", contains(2)))
-        .andExpect(jsonPath("$.content[?(@.id == 5)].countOfTestCases", contains(1)));
+        .andExpect(jsonPath("$.items[?(@.id == 4)].count_of_test_cases", contains(2)))
+        .andExpect(jsonPath("$.items[?(@.id == 5)].count_of_test_cases", contains(1)));
+  }
+
+  private MockHttpServletRequestBuilder searchTestFolders(String projectKey, SearchCriteriaRQ rq) {
+    return post("/projects/" + projectKey + "/test-folders/searches")
+        .contentType(APPLICATION_JSON)
+        .content(mapper.writeValueAsBytes(rq));
   }
 
   // --- Filter by a folder and its subfolders (EPMRPP-123493) ---

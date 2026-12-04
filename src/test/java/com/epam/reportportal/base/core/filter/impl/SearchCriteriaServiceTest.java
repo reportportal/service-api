@@ -28,12 +28,14 @@ import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.api.model.SearchOperator;
 import com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilter;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Activity;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import java.util.List;
 import org.apache.commons.collections4.CollectionUtils;
 import org.jooq.Operator;
@@ -137,8 +139,29 @@ class SearchCriteriaServiceTest {
     assertInstanceOf(Filter.class, filter);
     List<ConvertibleCondition> conditions = filter.getFilterConditions();
     assertEquals(2, conditions.size());
-    assertEquals(Operator.AND, ((FilterCondition) conditions.get(0)).getOperator());
-    assertEquals(Operator.OR, ((FilterCondition) conditions.get(1)).getOperator());
+    assertEquals(Operator.AND, conditions.get(0).getOperator());
+    assertEquals(Operator.OR, conditions.get(1).getOperator());
+  }
+
+  @Test
+  void testCreateFilterBySearchCriteria_collectionOperations() {
+    searchCriteriaRQ.setSearchCriteria(List.of(
+        new SearchCriteriaSearchCriteriaInner("test_case_attribute_keys", null, FilterOperation.HAS,
+            "smoke,regression"),
+        new SearchCriteriaSearchCriteriaInner("test_case_attribute_keys", null, FilterOperation.ANY,
+            "api,ui")
+    ));
+
+    Queryable filter = searchCriteriaService.createFilterBySearchCriteria(searchCriteriaRQ,
+        TmsTestFolder.class);
+
+    var conditions = filter.getFilterConditions().stream()
+        .map(FilterCondition.class::cast)
+        .toList();
+    assertEquals(Condition.HAS, conditions.get(0).getCondition());
+    assertEquals("smoke,regression", conditions.get(0).getValue());
+    assertEquals(Condition.ANY, conditions.get(1).getCondition());
+    assertEquals("api,ui", conditions.get(1).getValue());
   }
 
   @Test

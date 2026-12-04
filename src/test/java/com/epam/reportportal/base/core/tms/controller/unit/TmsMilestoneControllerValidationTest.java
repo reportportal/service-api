@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.controller.TmsMilestoneController;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.exception.handler.GlobalExceptionHandler;
@@ -51,7 +51,8 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 
 /**
  * Milestone type is required when a milestone is created or duplicated, but optional for PATCH. The create and
- * duplicate endpoints validate the body with the OnCreate group; PATCH uses the default group only.
+ * duplicate endpoints take {@code TmsMilestoneCreateRQ}, where the type is {@code @NotNull}; PATCH takes
+ * {@code TmsMilestonePatchRQ}, where every property is optional.
  */
 class TmsMilestoneControllerValidationTest {
 
@@ -112,11 +113,11 @@ class TmsMilestoneControllerValidationTest {
   void patchMilestoneWithoutTypeIsAccepted() throws Exception {
     when(projectExtractor.extractMembershipDetails(any(), any()))
         .thenReturn(MembershipDetails.builder().withProjectId(10L).build());
-    when(tmsMilestoneService.patch(eq(10L), eq(1L), any(TmsMilestoneRQ.class))).thenReturn(new TmsMilestoneRS());
+    when(tmsMilestoneService.patch(eq(10L), eq(1L), any(TmsMilestonePatchRQ.class))).thenReturn(new TmsMilestoneRS());
 
     mockMvc.perform(patch("/v1/project/{projectKey}/tms/milestone/{id}", "project", 1)
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Renamed\"}"))
         .andExpect(status().isOk());
-    verify(tmsMilestoneService).patch(any(), eq(1L), any(TmsMilestoneRQ.class));
+    verify(tmsMilestoneService).patch(any(), eq(1L), any(TmsMilestonePatchRQ.class));
   }
 }

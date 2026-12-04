@@ -15,7 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
@@ -65,7 +66,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void createMilestone_shouldCreateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("New Milestone");
     milestoneRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     milestoneRQ.setType(TmsMilestoneType.valueOf("SPRINT"));
@@ -95,7 +96,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void createMilestone_withoutProductVersion_shouldCreateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("Milestone without Product Version");
     milestoneRQ.setStatus(TmsMilestoneStatus.valueOf("TESTING"));
     milestoneRQ.setType(TmsMilestoneType.valueOf("RELEASE"));
@@ -295,7 +296,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void patchMilestone_shouldUpdateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Milestone Name");
     milestoneRQ.setStatus(TmsMilestoneStatus.valueOf("COMPLETED"));
 
@@ -316,7 +317,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void patchMilestone_partialUpdate_shouldUpdateOnlyProvidedFields() throws Exception {
     // Given - only update name
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Only Name Updated");
 
     String jsonContent = objectMapper.writeValueAsString(milestoneRQ);
@@ -397,7 +398,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void patchMilestone_whenNotFound_shouldReturn404() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Name");
 
     String jsonContent = objectMapper.writeValueAsString(milestoneRQ);
@@ -494,7 +495,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_shouldDuplicateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Duplicated Milestone");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("RELEASE"));
@@ -553,7 +554,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   void duplicateMilestone_withTestPlans_shouldDuplicateTestPlans() throws Exception {
     // Given
     long milestoneId = 107L;  // Has 3 test plans
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Milestone Copy with Test Plans");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("TESTING"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("PLAN"));
@@ -601,7 +602,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_whenOriginalNotFound_shouldReturn404() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Duplicate");
     duplicateRQ.setType(TmsMilestoneType.RELEASE);
 
@@ -631,7 +632,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_emptyMilestone_shouldDuplicateWithoutTestPlans() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Empty Milestone Copy");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("SPRINT"));
@@ -656,7 +657,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   void duplicateMilestone_verifyIndependence_shouldCreateIndependentCopy() throws Exception {
     // Given
     Long originalMilestoneId = 108L;
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Independent Copy");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("FEATURE"));
@@ -673,7 +674,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andReturn();
 
     // Then - modify original and verify duplicate is not affected
-    TmsMilestoneRQ updateRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ updateRQ = new TmsMilestonePatchRQ();
     updateRQ.setName("Modified Original");
     String updateJson = objectMapper.writeValueAsString(updateRQ);
 
@@ -688,7 +689,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_withCustomFields_shouldUseCustomValues() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Custom Name");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("TESTING"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("SPRINT"));

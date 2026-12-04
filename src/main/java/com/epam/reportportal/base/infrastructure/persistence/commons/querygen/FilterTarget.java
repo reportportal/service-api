@@ -2106,7 +2106,10 @@ public enum FilterTarget {
                   JoinEntity.of(TMS_MILESTONE, JoinType.LEFT_OUTER_JOIN,
                       TMS_TEST_PLAN.MILESTONE_ID.eq(TMS_MILESTONE.ID))
               )
-          ).get()
+          )
+              // Filter only: the wrapper query of the sort has no Milestone join
+              .withSortingDisabled()
+              .get()
       )
   ) {
     @Override

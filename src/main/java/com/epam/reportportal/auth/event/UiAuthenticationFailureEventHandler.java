@@ -30,9 +30,13 @@ import org.springframework.security.authentication.event.AuthenticationFailureBa
 import org.springframework.stereotype.Component;
 
 /**
- * Counts failed logins per client address and per username and blocks further attempts for a short window once either
- * exceeds the limit. The client address is {@link HttpServletRequest#getRemoteAddr()}, i.e. whatever the servlet
- * container / forwarded-header handling resolved, never a raw request header.
+ * Counts failed logins per (client address, username) pair and per client address, and blocks further attempts for a
+ * short window once a count exceeds its limit: more than {@value #MAX_ATTEMPTS} failures for one username from one
+ * address block that username from that address only, more than {@value #MAX_ADDRESS_ATTEMPTS} failures from one
+ * address (any usernames) block the address. Failures from other addresses never block a username, so nobody can
+ * lock another user out by guessing their password from elsewhere. The client address is
+ * {@link HttpServletRequest#getRemoteAddr()}, i.e. whatever the servlet container / forwarded-header handling
+ * resolved, never a raw request header. The counters are in memory, i.e. per replica.
  *
  * @author Andrei_Ramanchuk
  */
@@ -42,19 +46,26 @@ public class UiAuthenticationFailureEventHandler implements
 
   private static final long MAXIMUM_SIZE = 5000;
   private static final long EXPIRATION_SECONDS = 30;
+  /** Failures allowed for one username from one address within the window. */
   private static final int MAX_ATTEMPTS = 3;
+  /**
+   * Failures allowed from one address within the window, over all usernames (as on develop). It is not higher than
+   * {@link #MAX_ATTEMPTS}, so in practice the address count blocks first; the pair count is what keeps failures from
+   * other addresses from blocking a username.
+   */
+  private static final int MAX_ADDRESS_ATTEMPTS = 3;
 
   @Inject
   private Provider<HttpServletRequest> request;
 
   private final LoadingCache<String, AtomicInteger> failures;
 
-  private final LoadingCache<String, AtomicInteger> usernameFailures;
+  private final LoadingCache<String, AtomicInteger> pairFailures;
 
   public UiAuthenticationFailureEventHandler() {
     super();
     failures = newFailureCache();
-    usernameFailures = newFailureCache();
+    pairFailures = newFailureCache();
   }
 
   private static LoadingCache<String, AtomicInteger> newFailureCache() {
@@ -71,20 +82,21 @@ public class UiAuthenticationFailureEventHandler implements
   /**
    * @param request  the login request
    * @param username the login being authenticated, may be {@code null}
-   * @return {@code true} if the client address or the username has too many recent failures
+   * @return {@code true} if the client address, or the username from this address, has too many recent failures
    */
   public boolean isBlocked(HttpServletRequest request, String username) {
-    return exceeded(failures.getIfPresent(getClientIP(request)))
-        || (username != null && exceeded(usernameFailures.getIfPresent(normalize(username))));
+    String address = getClientIP(request);
+    return exceeded(failures.getIfPresent(address), MAX_ADDRESS_ATTEMPTS)
+        || (username != null && exceeded(pairFailures.getIfPresent(pairKey(address, username)), MAX_ATTEMPTS));
   }
 
-  private static boolean exceeded(AtomicInteger attempts) {
-    return null != attempts && attempts.get() > MAX_ATTEMPTS;
+  private static boolean exceeded(AtomicInteger attempts, int limit) {
+    return null != attempts && attempts.get() > limit;
   }
 
   /**
    * Records a failed password check made outside the login endpoint (e.g. invitation activation for an existing
-   * account), so it counts towards the same per-address and per-username limits as a failed login.
+   * account), so it counts towards the same limits as a failed login.
    *
    * @param request  the request carrying the attempt
    * @param username the login of the account whose password was checked, may be {@code null}
@@ -94,10 +106,16 @@ public class UiAuthenticationFailureEventHandler implements
   }
 
   private void onAjaxFailure(HttpServletRequest request, String username) {
-    failures.getUnchecked(getClientIP(request)).incrementAndGet();
+    String address = getClientIP(request);
+    failures.getUnchecked(address).incrementAndGet();
     if (username != null) {
-      usernameFailures.getUnchecked(normalize(username)).incrementAndGet();
+      pairFailures.getUnchecked(pairKey(address, username)).incrementAndGet();
     }
+  }
+
+  /** The address cannot contain a line feed, so the key is unambiguous. */
+  private static String pairKey(String address, String username) {
+    return address + "\n" + normalize(username);
   }
 
   private static String getClientIP(HttpServletRequest request) {

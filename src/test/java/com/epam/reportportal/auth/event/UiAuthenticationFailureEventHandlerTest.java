@@ -68,19 +68,28 @@ class UiAuthenticationFailureEventHandlerTest {
   @Test
   void forwardedForHeaderCannotLockOutAnotherAddress() {
     for (int i = 0; i < 4; i++) {
-      fail(request("192.168.0.5", "192.168.0.7"), "user" + i);
+      fail(request("192.168.0.5", "192.168.0.7"), "victim");
     }
 
     assertFalse(handler.isBlocked(request("192.168.0.7", null), "victim"));
   }
 
   @Test
-  void repeatedFailuresForOneUsernameFromDifferentAddressesBlockThatUsername() {
+  void repeatedFailuresForOneUsernameBlockItFromThatAddressOnly() {
     for (int i = 0; i < 4; i++) {
-      fail(request("192.168.0." + i, null), "Victim");
+      fail(request("192.168.0.5", null), "Victim");
     }
 
-    assertTrue(handler.isBlocked(request("192.168.0.100", null), "victim"));
-    assertFalse(handler.isBlocked(request("192.168.0.100", null), "other"));
+    assertTrue(handler.isBlocked(request("192.168.0.5", null), "victim"));
+    assertFalse(handler.isBlocked(request("192.168.0.100", null), "victim"));
+  }
+
+  @Test
+  void failuresForOneUsernameFromManyAddressesDoNotLockTheUsernameOut() {
+    for (int i = 0; i < 20; i++) {
+      fail(request("192.168.0." + i, null), "admin");
+    }
+
+    assertFalse(handler.isBlocked(request("192.168.0.100", null), "admin"));
   }
 }

@@ -128,6 +128,20 @@ class LoginLockoutTest {
   }
 
   @Test
+  void lockedOutUsernameCanStillLogInFromAnotherAddress() {
+    var manager = manager();
+    assertBlockedAfterFourFailures(manager, "known");
+
+    request.setRemoteAddr("192.168.0.6");
+    when(passwordEncoder.matches(any(), any())).thenReturn(true);
+    assertEquals("known", manager.authenticate(login("known")).getName());
+
+    request.setRemoteAddr("192.168.0.5");
+    var ex = assertThrows(ReportPortalException.class, () -> manager.authenticate(login("known")));
+    assertEquals(ErrorType.ADDRESS_LOCKED, ex.getErrorType());
+  }
+
+  @Test
   void unknownUserIsCountedOnce() {
     assertBlockedAfterFourFailures(manager(), "ghost");
   }

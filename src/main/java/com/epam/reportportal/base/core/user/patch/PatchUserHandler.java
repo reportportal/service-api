@@ -46,8 +46,8 @@ import org.springframework.util.Assert;
  *   <li>Regular users may update only their own email and full name.</li>
  * </ul>
  *
- * <p>Email changes are further restricted by {@link UserMutationService#updateEmail}: JWT sessions only (no API
- * keys), and owners of externally managed accounts cannot change their own email.
+ * <p>Email changes are further restricted by {@link UserMutationService#updateEmail}: only an administrator may change
+ * an email, so a regular user's own email change is ACCESS_DENIED there.
  *
  * @author <a href="mailto:siarhei_hrabko@epam.com">Siarhei Hrabko</a>
  */

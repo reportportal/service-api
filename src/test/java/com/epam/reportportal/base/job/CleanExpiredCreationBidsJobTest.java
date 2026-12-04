@@ -45,16 +45,13 @@ class CleanExpiredCreationBidsJobTest {
 
   @ParameterizedTest
   @CsvSource({
-      // invitation TTL, email-change TTL, expected cutoff age
-      "PT24H, PT24H, PT24H",
-      "PT72H, PT24H, PT72H",
-      "PT24H, PT48H, PT48H",
-      "PT1H, PT2H, PT2H"
+      // invitation TTL, expected cutoff age
+      "PT24H, PT24H",
+      "PT72H, PT72H",
+      "PT1H, PT1H"
   })
-  void cutoffIsTheLongerOfTheInvitationAndEmailChangeTtls(Duration invitationTtl, Duration emailChangeTtl,
-      Duration expected) throws Exception {
+  void cutoffIsTheInvitationTtl(Duration invitationTtl, Duration expected) throws Exception {
     ReflectionTestUtils.setField(job, "invitationBidTtl", invitationTtl);
-    ReflectionTestUtils.setField(job, "emailChangeTtl", emailChangeTtl);
     when(repository.expireBidsOlderThan(any())).thenReturn(0);
 
     var before = Instant.now();

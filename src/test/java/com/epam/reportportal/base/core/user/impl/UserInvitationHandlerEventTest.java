@@ -136,7 +136,7 @@ class UserInvitationHandlerEventTest {
   }
 
   @Test
-  void getInvitationShouldNotExposePendingEmailChange() {
+  void getInvitationShouldNotExposeBidOfAnotherType() {
     when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.empty());
 
     var exception = assertThrows(ReportPortalException.class, () -> handler.getInvitation(BID_UUID));
@@ -146,7 +146,7 @@ class UserInvitationHandlerEventTest {
   }
 
   @Test
-  void activateShouldNotAcceptPendingEmailChangeToken() {
+  void activateShouldNotAcceptBidOfAnotherType() {
     when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.empty());
 
     var exception = assertThrows(ReportPortalException.class,

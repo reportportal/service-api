@@ -144,7 +144,7 @@ public class UserInvitationHandler {
    * @return the invitation corresponding to the given ID
    */
   public Invitation getInvitation(String invitationId) {
-    // Typed lookup: the same table also holds pending email changes (EmailChangeConfirmationService).
+    // Typed lookup: only internal invitation bids are invitations; other bid types in the table are not.
     var bid = userCreationBidRepository.findByUuidAndType(invitationId, INTERNAL_BID_TYPE)
         .orElseThrow(() -> new ReportPortalException(ErrorType.NOT_FOUND, "User invitation id"));
 

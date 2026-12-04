@@ -30,9 +30,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Deletes expired self-registration (creation bid) records: invitations ({@code rp.invitation.bid.ttl}) and pending
- * email changes ({@code rp.email.change.ttl}) share the table, so a row is deleted once it is older than the longer of
- * the two lifetimes. Each lifetime is still enforced exactly when its link is used.
+ * Deletes expired self-registration (creation bid) records: a row is deleted once it is older than the invitation
+ * lifetime ({@code rp.invitation.bid.ttl}), which is also enforced exactly when the link is used.
  *
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
  */
@@ -47,20 +46,10 @@ public class CleanExpiredCreationBidsJob implements Job {
   @Value("${rp.invitation.bid.ttl:PT24H}")
   private Duration invitationBidTtl = Duration.ofHours(24);
 
-  @Value("${rp.email.change.ttl:PT24H}")
-  private Duration emailChangeTtl = Duration.ofHours(24);
-
   @Override
   @Transactional
   public void execute(JobExecutionContext context) throws JobExecutionException {
-    int deletedCount = repository.expireBidsOlderThan(Instant.now().minus(retention()));
+    int deletedCount = repository.expireBidsOlderThan(Instant.now().minus(invitationBidTtl));
     LOGGER.info("Cleaning expired user creation bids finished. Deleted {} bids", deletedCount);
-  }
-
-  /**
-   * @return how long a bid is kept: the longer of the invitation and email-change lifetimes
-   */
-  Duration retention() {
-    return invitationBidTtl.compareTo(emailChangeTtl) >= 0 ? invitationBidTtl : emailChangeTtl;
   }
 }

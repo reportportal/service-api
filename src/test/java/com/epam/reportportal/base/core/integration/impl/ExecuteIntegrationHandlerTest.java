@@ -29,6 +29,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.OrganizationUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -286,6 +287,67 @@ public class ExecuteIntegrationHandlerTest {
         request(new PluginCommandContext().integrationId(INTEGRATION_ID).projectId(PROJECT_ID)));
 
     verify(command).executeCommand(any(Integration.class), any(PluginCommandRQ.class));
+  }
+
+  /**
+   * What the UI sends for a global integration on a project page: the integration id with the current project and its
+   * organization. A global integration belongs to no project, so the requested one is accepted and the caller's role
+   * there is checked.
+   */
+  @Test
+  void globalIntegrationWithProjectAndOrganizationContextWorksForProjectEditorOnly() {
+    ReportPortalUser user = authenticate(UserRole.USER);
+    ExtensionCommand<Object> command = mockBuiltinCommand(integration(EMAIL, null, null));
+    mockProject();
+    PluginCommandRQ rq = request(
+        new PluginCommandContext().integrationId(INTEGRATION_ID).projectId(PROJECT_ID).orgId(ORG_ID));
+
+    when(projectExtractor.findMembershipDetails(user, "project-key"))
+        .thenReturn(Optional.of(membership(OrganizationRole.MEMBER, ProjectRole.VIEWER)));
+    assertEquals(ErrorType.ACCESS_DENIED, assertThrows(ReportPortalException.class,
+        () -> executeIntegrationHandler.executeExtensionCommand(EMAIL, TEST_CONNECTION, rq)).getErrorType());
+    verify(command, never()).executeCommand(any(Integration.class), any(PluginCommandRQ.class));
+
+    when(projectExtractor.findMembershipDetails(user, "project-key"))
+        .thenReturn(Optional.of(membership(OrganizationRole.MEMBER, ProjectRole.EDITOR)));
+    executeIntegrationHandler.executeExtensionCommand(EMAIL, TEST_CONNECTION, rq);
+    verify(command).executeCommand(any(Integration.class), any(PluginCommandRQ.class));
+  }
+
+  /**
+   * What the UI sends for a global integration on an organization page: the integration id with the organization.
+   */
+  @Test
+  void globalIntegrationWithOrganizationContextWorksForOrganizationMember() {
+    ReportPortalUser user = authenticate(UserRole.USER);
+    ExtensionCommand<Object> command = mockBuiltinCommand(integration(EMAIL, null, null));
+    OrganizationUser member = new OrganizationUser();
+    member.setOrganizationRole(OrganizationRole.MEMBER);
+    when(organizationUserRepository.findByUserIdAndOrganization_Id(user.getUserId(), ORG_ID))
+        .thenReturn(Optional.of(member));
+
+    executeIntegrationHandler.executeExtensionCommand(EMAIL, TEST_CONNECTION,
+        request(new PluginCommandContext().integrationId(INTEGRATION_ID).orgId(ORG_ID)));
+
+    verify(command).executeCommand(any(Integration.class), any(PluginCommandRQ.class));
+  }
+
+  /**
+   * What the UI sends for the EPAM plugin's synchronize on the profile page: the current project. A command that
+   * declares no project role needs {@link ProjectRole#EDITOR} there.
+   */
+  @Test
+  void commonExtensionCommandWithProjectContextWorksForProjectEditor() {
+    ReportPortalUser user = authenticate(UserRole.USER);
+    ExtensionCommand<Object> command = mockCommonCommand("epam", "synchronize");
+    mockProject();
+    when(projectExtractor.findMembershipDetails(user, "project-key"))
+        .thenReturn(Optional.of(membership(OrganizationRole.MEMBER, ProjectRole.EDITOR)));
+
+    executeIntegrationHandler.executeExtensionCommand("epam", "synchronize",
+        request(new PluginCommandContext().projectId(PROJECT_ID).orgId(ORG_ID)).putArgumentsItem("userId", 2));
+
+    verify(command).executeCommand(any(PluginCommandRQ.class));
   }
 
   @Test

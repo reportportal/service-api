@@ -87,6 +87,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   private final NestedStepItemBuilder nestedStepItemBuilder;
   private final TestCaseItemBuilder testCaseItemBuilder;
   private final TmsManualScenarioMapper tmsManualScenarioMapper;
+  private final TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
 
   private TmsTestCaseService tmsTestCaseService;
   private TmsManualLaunchService tmsManualLaunchService;
@@ -699,6 +700,10 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               }
               // Add the test case to test plan for PASSED or FAILED status
               addTestCaseToTestPlan(execution, request.getStatus());
+              // An execution counts as executed with any status except To Run and In Progress.
+              if (targetStatus != StatusEnum.TO_RUN && targetStatus != StatusEnum.IN_PROGRESS) {
+                tmsMilestoneAutoStatusService.onTestExecuted(execution.getLaunchId());
+              }
               updated = true;
             }
           }

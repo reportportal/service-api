@@ -98,6 +98,9 @@ class TmsTestCaseExecutionServiceImplTest {
   @Mock
   private TmsManualScenarioMapper tmsManualScenarioMapper;
 
+  @Mock
+  private TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
+
   @InjectMocks
   private TmsTestCaseExecutionServiceImpl sut;
 
@@ -188,6 +191,8 @@ class TmsTestCaseExecutionServiceImplTest {
     assertNotNull(result);
     assertEquals(StatusEnum.IN_PROGRESS, testItem1.getItemResults().getStatus());
     verify(testItemRepository).save(testItem1);
+    // In Progress is not an executed status: the milestone does not start
+    verifyNoInteractions(tmsMilestoneAutoStatusService);
     verifyNoInteractions(updateTestItemHandler);
     verifyNoInteractions(finishTestItemHandler);
     verifyNoInteractions(testCaseItemBuilder);
@@ -216,6 +221,7 @@ class TmsTestCaseExecutionServiceImplTest {
     verifyNoInteractions(finishTestItemHandler);
     verifyNoInteractions(testCaseItemBuilder);
     verify(testItemRepository, never()).save(any());
+    verifyNoInteractions(tmsMilestoneAutoStatusService);
   }
 
   // ==================== patch: Active -> Terminal ====================
@@ -253,6 +259,7 @@ class TmsTestCaseExecutionServiceImplTest {
         eq(membershipDetails), eq(testItem1), any(UpdateTestItemRQ.class), eq(user));
     verifyNoInteractions(finishTestItemHandler);
     verifyNoInteractions(testCaseItemBuilder);
+    verify(tmsMilestoneAutoStatusService).onTestExecuted(execution1.getLaunchId());
   }
 
   // ==================== patch: execution not found ====================

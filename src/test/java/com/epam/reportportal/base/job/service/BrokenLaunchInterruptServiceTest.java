@@ -18,23 +18,29 @@ package com.epam.reportportal.base.job.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
 import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
+import com.epam.reportportal.base.core.launch.util.InstanceBaseUrlStore;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.Organization;
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -63,6 +69,12 @@ class BrokenLaunchInterruptServiceTest {
   @Mock
   private LaunchChangesHandler launchChangesHandler;
 
+  @Mock
+  private OrganizationRepository organizationRepository;
+
+  @Mock
+  private InstanceBaseUrlStore instanceBaseUrlStore;
+
   @InjectMocks
   private BrokenLaunchInterruptService brokenLaunchInterruptService;
 
@@ -81,6 +93,50 @@ class BrokenLaunchInterruptServiceTest {
     verify(statisticsService).acquireAdvisoryLock(launchId);
     verify(launchRepository).save(launch);
     verify(eventPublisher).publishEvent(any());
+  }
+
+  @Test
+  void finishEventCarriesRememberedBaseUrlAndOrgSlug() {
+    long launchId = 1L;
+    long orgId = 2L;
+    Launch launch = launch(launchId, StatusEnum.IN_PROGRESS);
+    Organization organization = new Organization();
+    organization.setSlug("my-org");
+
+    when(launchRepository.findById(launchId)).thenReturn(Optional.of(launch));
+    when(testItemRepository.hasItemsInStatusByLaunch(launchId, StatusEnum.IN_PROGRESS)).thenReturn(
+        false);
+    when(instanceBaseUrlStore.find()).thenReturn(Optional.of("http://rp.example.com"));
+    when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization));
+
+    brokenLaunchInterruptService.interruptIfStillBroken(launchId, orgId, Duration.ofDays(1));
+
+    ArgumentCaptor<LaunchFinishedEvent> captor = ArgumentCaptor.forClass(LaunchFinishedEvent.class);
+    verify(eventPublisher).publishEvent(captor.capture());
+    LaunchFinishedEvent event = captor.getValue();
+    assertEquals("http://rp.example.com", event.getBaseUrl());
+    assertEquals("my-org", event.getOrgSlug());
+    assertEquals(orgId, event.getOrganizationId());
+    assertEquals(launchId, event.getId());
+  }
+
+  @Test
+  void finishEventHasNoBaseUrlWhenNoneRemembered() {
+    long launchId = 1L;
+    Launch launch = launch(launchId, StatusEnum.IN_PROGRESS);
+
+    when(launchRepository.findById(launchId)).thenReturn(Optional.of(launch));
+    when(testItemRepository.hasItemsInStatusByLaunch(launchId, StatusEnum.IN_PROGRESS)).thenReturn(
+        false);
+    when(instanceBaseUrlStore.find()).thenReturn(Optional.empty());
+    when(organizationRepository.findById(2L)).thenReturn(Optional.empty());
+
+    brokenLaunchInterruptService.interruptIfStillBroken(launchId, 2L, Duration.ofDays(1));
+
+    ArgumentCaptor<LaunchFinishedEvent> captor = ArgumentCaptor.forClass(LaunchFinishedEvent.class);
+    verify(eventPublisher).publishEvent(captor.capture());
+    assertNull(captor.getValue().getBaseUrl());
+    assertNull(captor.getValue().getOrgSlug());
   }
 
   @Test

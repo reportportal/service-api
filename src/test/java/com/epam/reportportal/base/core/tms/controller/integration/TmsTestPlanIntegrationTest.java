@@ -1735,4 +1735,32 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.content.length()").value(0))
         .andExpect(jsonPath("$.page.totalElements").value(0));
   }
+
+  // --- Filter by a folder and its subfolders (EPMRPP-123493) ---
+
+  @Test
+  void getTestCasesAddedToPlan_FolderWithSubfolders_OnlyTestCasesOfThePlan() throws Exception {
+    // Test Plan 1 has test cases 4, 5, 6 in folders 4, 5, 6. Nest 4 > 5 > 6 and 4 > 7;
+    // folder 7 holds test cases of Test Plan 2 only.
+    entityManager.createNativeQuery(
+            "UPDATE tms_test_folder SET parent_id = 4 WHERE id IN (5, 7);"
+                + " UPDATE tms_test_folder SET parent_id = 5 WHERE id = 6;")
+        .executeUpdate();
+
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case",
+            SUPERADMIN_PROJECT_KEY, 1)
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 5, 6)));
+
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case",
+            SUPERADMIN_PROJECT_KEY, 1)
+            .param("filter.eq.testFolderIdWithSubfolders", "5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(5, 6)));
+  }
 }

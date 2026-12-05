@@ -1,12 +1,19 @@
 package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_RETENTION_POLICY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_CREATION_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TEST_CASE_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_COMPLETED;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MILESTONE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JRetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
@@ -15,6 +22,9 @@ import com.google.common.collect.Lists;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.data.domain.Sort;
 
 
 /**
@@ -112,6 +122,51 @@ class FilterConditionTest {
   }
 
   @Test
+  void tmsTestPlanNameOrMilestoneNameIsSupported() {
+    CriteriaHolder criteriaHolder = FilterTarget.TMS_TEST_PLAN_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)
+        .orElseThrow();
+
+    assertEquals(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME, criteriaHolder.getFilterCriteria());
+    assertEquals(String.class, criteriaHolder.getDataType());
+    assertEquals(criteriaHolder.getQueryCriteria(), criteriaHolder.getAggregateCriteria());
+    assertEquals(1, criteriaHolder.getJoinChain().size());
+    assertEquals(TMS_MILESTONE, criteriaHolder.getJoinChain().get(0).getTable());
+  }
+
+  @Test
+  void tmsTestPlanNameOrMilestoneNameIsRejectedAsSortParameter() {
+    assertTrue(FilterTarget.TMS_TEST_PLAN_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)
+        .orElseThrow()
+        .isSortingDisabled());
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> QueryBuilder.newBuilder(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .with(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)));
+    assertEquals(ErrorType.INCORRECT_SORTING_PARAMETERS, exception.getErrorType());
+
+    ReportPortalException wrapperException = assertThrows(ReportPortalException.class,
+        () -> QueryBuilder.newBuilder(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .withWrapperSort(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME)));
+    assertEquals(ErrorType.INCORRECT_SORTING_PARAMETERS, wrapperException.getErrorType());
+  }
+
+  @Test
+  void tmsTestPlanNameIsSortable() {
+    assertFalse(FilterTarget.TMS_TEST_PLAN_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_TEST_PLAN_NAME)
+        .orElseThrow()
+        .isSortingDisabled());
+
+    String sql = DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(QueryBuilder.newBuilder(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .with(Sort.by(CRITERIA_TMS_TEST_PLAN_NAME))
+            .build());
+    assertTrue(sql.contains("order by lower("), sql);
+  }
+
+  @Test
   void testCaseIdAllowsOnlyEqualsConditions() {
     CriteriaHolder criteriaHolder = FilterTarget.TEST_ITEM_TARGET
         .getCriteriaByFilter(CRITERIA_TEST_CASE_ID)
@@ -124,4 +179,41 @@ class FilterConditionTest {
             ErrorType.INCORRECT_FILTER_PARAMETERS));
   }
 
+  @Test
+  void tmsMilestoneCompletedSortsCompletedMilestonesLast() {
+    CriteriaHolder criteriaHolder = FilterTarget.TMS_MILESTONE_TARGET
+        .getCriteriaByFilter(CRITERIA_TMS_MILESTONE_COMPLETED)
+        .orElseThrow();
+    assertEquals(Boolean.class, criteriaHolder.getDataType());
+
+    String sql = DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(QueryBuilder.newBuilder(FilterTarget.TMS_MILESTONE_TARGET)
+            .with(Sort.by(Sort.Order.asc(CRITERIA_TMS_MILESTONE_COMPLETED),
+                Sort.Order.desc("startDate")))
+            .build());
+
+    // No lower() and no bound varchar: both fail on the tms_milestone_status enum.
+    assertTrue(sql.contains("order by (\"public\".\"tms_milestone\".\"status\" = 'COMPLETED') asc, "
+        + "\"tms_milestone\".\"start_date\" desc"), sql);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1,2;3;+03:00", "1;2,3;+03:00"})
+  void betweenWithBothSeparatorsIsRejectedAsIncorrectFilter(String value) {
+    FilterCondition filterCondition = new FilterCondition(Condition.BETWEEN, false, value,
+        CRITERIA_PROJECT_CREATION_DATE);
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> filterCondition.toCondition(FilterTarget.PROJECT_INFO));
+    assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1,2", "-1440;0;+03:00"})
+  void betweenWithOneSeparatorIsAccepted(String value) {
+    FilterCondition filterCondition = new FilterCondition(Condition.BETWEEN, false, value,
+        CRITERIA_PROJECT_CREATION_DATE);
+
+    assertFalse(filterCondition.toCondition(FilterTarget.PROJECT_INFO).isEmpty());
+  }
 }

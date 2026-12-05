@@ -5,6 +5,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTE_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRIORITY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_ATTRIBUTE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
@@ -15,12 +16,13 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Co
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestFolderFilterableRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolderWithCountOfTestCases;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -44,17 +46,19 @@ public class TmsTestFolderWithTestCaseCountRepository {
 
     var folders = filterableRepository.findByFilter(enhancedFilter, pageable);
     var testCaseFilterParams = extractTestCaseFilterParams(filter);
+    var contentSearchConditions = TmsContentSearchFilterSupport.folderTestCaseConditions(filter);
 
     var result = folders
         .getContent()
         .stream()
         .map(folder -> {
           var testCasesCount = getTestCasesCount(folder.getId(), extractTestPlanId(filter),
-              testCaseFilterParams);
+              testCaseFilterParams, contentSearchConditions);
           return new TmsTestFolderWithCountOfTestCases(folder, testCasesCount);
         })
         .filter(testFolder ->
-            testCaseFilterParams == null || testFolder.getCountOfTestCases() != 0L
+            (testCaseFilterParams == null && contentSearchConditions.isEmpty())
+                || testFolder.getCountOfTestCases() != 0L
         )
         .collect(Collectors.toList());
 
@@ -64,20 +68,12 @@ public class TmsTestFolderWithTestCaseCountRepository {
   private Filter enhanceFilterWithProjectId(Filter originalFilter, long projectId) {
     var conditions = new ArrayList<>(originalFilter.getFilterConditions());
 
-    var hasProjectIdFilter = conditions
-        .stream()
-        .anyMatch(condition -> condition instanceof FilterCondition &&
-            ((FilterCondition) condition).getSearchCriteria()
-                .equals(CRITERIA_TMS_TEST_FOLDER_PROJECT_ID));
-
-    if (!hasProjectIdFilter) {
-      conditions.add(new FilterCondition(
-          Condition.EQUALS,
-          false,
-          String.valueOf(projectId),
-          CRITERIA_TMS_TEST_FOLDER_PROJECT_ID
-      ));
-    }
+    conditions.add(new FilterCondition(
+        Condition.EQUALS,
+        false,
+        String.valueOf(projectId),
+        CRITERIA_TMS_TEST_FOLDER_PROJECT_ID
+    ));
 
     return new Filter(TmsTestFolder.class, conditions);
   }
@@ -103,10 +99,16 @@ public class TmsTestFolderWithTestCaseCountRepository {
     Condition attributesCondition = null;
     List<String> attributeKeys = null;
     Condition attributeKeysCondition = null;
+    var requirements = TmsRequirementFilterSupport.extractValues(filter,
+        CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT);
+    var excludedRequirements = TmsRequirementFilterSupport.extractNegatedValues(filter,
+        CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT);
 
     for (var condition : filter.getFilterConditions()) {
       if (condition instanceof FilterCondition fc) {
-        if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME.equals(fc.getSearchCriteria())) {
+        // "contains" on the name, also negated, is in TmsContentSearchFilterSupport
+        if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME.equals(fc.getSearchCriteria())
+            && fc.getCondition() != Condition.CONTAINS) {
           name = fc.getValue();
           nameCondition = fc.getCondition();
         } else if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRIORITY.equals(fc.getSearchCriteria())) {
@@ -121,36 +123,43 @@ public class TmsTestFolderWithTestCaseCountRepository {
             attributesCondition = fc.getCondition();
           }
         } else if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTE_KEY.equals(fc.getSearchCriteria())) {
-        // New logic for Attribute Keys
-        if (fc.getValue() != null && !fc.getValue().isEmpty()) {
-          attributeKeys = Arrays.stream(fc.getValue().split(","))
-              .map(String::trim)
-              .toList();
-          attributeKeysCondition = fc.getCondition();
+          // New logic for Attribute Keys
+          if (fc.getValue() != null && !fc.getValue().isEmpty()) {
+            attributeKeys = Arrays.stream(fc.getValue().split(","))
+                .map(String::trim)
+                .toList();
+            attributeKeysCondition = fc.getCondition();
+          }
         }
-      }
       }
     }
     if ((name != null && nameCondition != null)
         || (priority != null && priorityCondition != null)
-        || (attributes != null &&  attributesCondition != null)
-        || (attributeKeys != null && attributeKeysCondition != null)) {
+        || (attributes != null && attributesCondition != null)
+        || (attributeKeys != null && attributeKeysCondition != null)
+        || !requirements.isEmpty()
+        || !excludedRequirements.isEmpty()) {
       return new TestCaseFilterParams(
           name, nameCondition,
           priority, priorityCondition,
           attributes, attributesCondition,
-          attributeKeys, attributeKeysCondition
+          attributeKeys, attributeKeysCondition,
+          requirements,
+          excludedRequirements
       );
     } else {
       return null;
     }
   }
 
-  private long getTestCasesCount(Long folderId, Long testPlanId, TestCaseFilterParams testCaseFilterParams) {
+  private long getTestCasesCount(Long folderId, Long testPlanId,
+      TestCaseFilterParams testCaseFilterParams,
+      List<org.jooq.Condition> contentSearchConditions) {
     var query = dsl
         .selectCount()
         .from(TMS_TEST_CASE)
-        .where(TMS_TEST_CASE.TEST_FOLDER_ID.eq(folderId));
+        .where(TMS_TEST_CASE.TEST_FOLDER_ID.eq(folderId))
+        .and(DSL.and(contentSearchConditions));
 
     if (testPlanId != null) {
       query = query.and(DSL.exists(
@@ -186,13 +195,21 @@ public class TmsTestFolderWithTestCaseCountRepository {
                       TMS_TEST_CASE_ATTRIBUTE.ATTRIBUTE_ID,
                       DSL.val(testCaseFilterParams.attributes().toArray(new Long[0]))))
           ));
+        } else if (testCaseFilterParams.attributesCondition() == Condition.ANY) {
+          query = query.and(DSL.exists(
+              dsl.selectOne()
+                  .from(TMS_TEST_CASE_ATTRIBUTE)
+                  .where(TMS_TEST_CASE_ATTRIBUTE.TEST_CASE_ID.eq(TMS_TEST_CASE.ID))
+                  .and(TMS_TEST_CASE_ATTRIBUTE.ATTRIBUTE_ID.in(testCaseFilterParams.attributes()))
+          ));
         }
       }
       if (testCaseFilterParams.attributeKeys() != null && !testCaseFilterParams.attributeKeys().isEmpty()) {
         // Logic: Find Test Cases that have attributes matching the provided keys
         org.jooq.Condition keyCondition = null;
 
-        if (testCaseFilterParams.attributeKeysCondition() == Condition.IN) {
+        if (testCaseFilterParams.attributeKeysCondition() == Condition.IN
+            || testCaseFilterParams.attributeKeysCondition() == Condition.ANY) {
           keyCondition = TMS_ATTRIBUTE.KEY.in(testCaseFilterParams.attributeKeys());
         } else if (testCaseFilterParams.attributeKeysCondition() == Condition.EQUALS) {
           // Take first if multiple provided, or exact match
@@ -216,6 +233,15 @@ public class TmsTestFolderWithTestCaseCountRepository {
       }
     }
 
+    if (testCaseFilterParams != null && !testCaseFilterParams.requirements().isEmpty()) {
+      query = query.and(TmsRequirementFilterSupport.anyRequirementContains(TMS_TEST_CASE.ID,
+          testCaseFilterParams.requirements()));
+    }
+    if (testCaseFilterParams != null && !testCaseFilterParams.excludedRequirements().isEmpty()) {
+      query = query.andNot(TmsRequirementFilterSupport.anyRequirementContains(TMS_TEST_CASE.ID,
+          testCaseFilterParams.excludedRequirements()));
+    }
+
     return query.fetchOne(0, Long.class);
   }
 
@@ -227,7 +253,10 @@ public class TmsTestFolderWithTestCaseCountRepository {
       List<Long> attributes,
       Condition attributesCondition,
       List<String> attributeKeys,
-      Condition attributeKeysCondition
+      Condition attributeKeysCondition,
+      List<String> requirements,
+      List<String> excludedRequirements
   ) {
+
   }
 }

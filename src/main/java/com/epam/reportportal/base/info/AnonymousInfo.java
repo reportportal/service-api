@@ -22,8 +22,8 @@ import java.util.Set;
 
 /**
  * The part of {@code /info} that a caller who is not signed in may see: what the web UI needs to draw the login,
- * registration and password restore pages and to start analytics before sign-in. Everything else stays for
- * authenticated callers.
+ * registration and password restore pages and to start analytics before sign-in, and the limits it reads once at
+ * startup. Everything else stays for authenticated callers.
  *
  * <p>This is an allow-list. Keys and nesting are those of the full response, so a client written for the full
  * response reads the subset without changes; whatever is not listed here, including a key a future contributor or
@@ -45,7 +45,7 @@ public final class AnonymousInfo {
   static final Set<String> BUILD_KEYS = Set.of("name", "version");
 
   /**
-   * Server settings a signed-out user needs.
+   * Server settings, and other entries of {@code extensions.result}, a signed-out user needs.
    */
   static final Set<String> SERVER_SETTINGS_KEYS = Set.of(
       // analytics (and the consent it depends on) starts before sign-in
@@ -53,7 +53,11 @@ public final class AnonymousInfo {
       // instance id sent with every analytics event, the login page's included
       "server.details.instance",
       // registration and password restore forms validate the password length
-      "server.password.min.length"
+      "server.password.min.length",
+      // the UI reads /info once at startup, usually before sign-in, and does not re-read it afterwards, so the
+      // add-by-folder limits must be in the anonymous response for the UI to check a selection against them
+      TmsLimitsInfoContributor.TEST_PLAN_MAX_TEST_CASES_KEY,
+      TmsLimitsInfoContributor.LAUNCH_MAX_TEST_CASES_KEY
   );
 
   /**

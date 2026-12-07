@@ -468,7 +468,7 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
    * POSIX view falls back to the default mode.
    */
   private Path tempFile(String registryId, String version) throws IOException {
-    return PluginArtifacts.createOwnerOnlyTempFile(Path.of(pluginsTempPath),
+    return PluginArtifacts.createStagingFile(Path.of(pluginsTempPath),
         "rp-marketplace-" + registryId + "-" + version + "-");
   }
 
@@ -477,7 +477,7 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
       return;
     }
     try {
-      Files.deleteIfExists(file);
+      PluginArtifacts.deleteStagingFile(file);
     } catch (IOException e) {
       LOGGER.warn("Could not delete the downloaded marketplace artifact '{}': {}", file,
           e.getMessage());

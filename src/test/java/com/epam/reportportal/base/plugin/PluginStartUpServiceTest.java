@@ -19,6 +19,8 @@ package com.epam.reportportal.base.plugin;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.marketplace.MarketplaceArtifactFetcher;
+import com.epam.reportportal.base.core.marketplace.PluginArtifacts;
 import com.epam.reportportal.base.core.marketplace.exception.RegistryUnreachableException;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
@@ -247,6 +250,50 @@ class PluginStartUpServiceTest {
     assertDoesNotThrow(() -> pinned(PINNED_URL, pinnedSha).loadPlugins());
 
     assertNothingInstalled();
+    assertNoLeftovers();
+  }
+
+  // ---- the staged download is protected from the temp-directory sweep -----------------------
+
+  @Test
+  void stagedDownloadIsMarkedInUseUntilItIsDeleted() throws IOException {
+    var staged = new Path[1];
+    var inUseDuringFetch = new boolean[1];
+    doAnswer(invocation -> {
+      staged[0] = invocation.getArgument(1);
+      inUseDuringFetch[0] = PluginArtifacts.isStagingFileInUse(staged[0].getFileName().toString());
+      Files.write(staged[0], PINNED_JAR);
+      return null;
+    }).when(fetcher).fetch(eq(PINNED_URL), any(Path.class));
+    var inUseDuringUpload = new boolean[1];
+    when(pluginBox.uploadPlugin(anyString(), any(InputStream.class))).thenAnswer(inv -> {
+      inUseDuringUpload[0] = PluginArtifacts.isStagingFileInUse(
+          staged[0].getFileName().toString());
+      inv.getArgument(1, InputStream.class).readAllBytes();
+      return new IntegrationType();
+    });
+
+    pinned(PINNED_URL, pinnedSha).loadPlugins();
+
+    assertTrue(inUseDuringFetch[0]);
+    assertTrue(inUseDuringUpload[0]);
+    assertFalse(PluginArtifacts.isStagingFileInUse(staged[0].getFileName().toString()));
+    assertNoLeftovers();
+  }
+
+  @Test
+  void stagedDownloadIsReleasedWhenTheChecksumFails() throws IOException {
+    var staged = new Path[1];
+    doAnswer(invocation -> {
+      staged[0] = invocation.getArgument(1);
+      Files.write(staged[0], "tampered".getBytes(StandardCharsets.UTF_8));
+      return null;
+    }).when(fetcher).fetch(eq(PINNED_URL), any(Path.class));
+
+    pinned(PINNED_URL, pinnedSha).loadPlugins();
+
+    assertNothingInstalled();
+    assertFalse(PluginArtifacts.isStagingFileInUse(staged[0].getFileName().toString()));
     assertNoLeftovers();
   }
 }

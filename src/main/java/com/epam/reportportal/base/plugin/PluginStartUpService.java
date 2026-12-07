@@ -170,7 +170,7 @@ public class PluginStartUpService {
 
     Path downloaded = null;
     try {
-      downloaded = PluginArtifacts.createOwnerOnlyTempFile(Path.of(pluginsTempPath),
+      downloaded = PluginArtifacts.createStagingFile(Path.of(pluginsTempPath),
           "rp-default-" + pluginId + "-" + pluginVersion + "-");
       fetcher.fetch(pluginUrl, downloaded);
       var actual = PluginArtifacts.sha256(downloaded);
@@ -236,12 +236,10 @@ public class PluginStartUpService {
   }
 
   private static void deleteQuietly(Path file) {
-    if (file != null) {
-      try {
-        Files.deleteIfExists(file);
-      } catch (IOException e) {
-        LOGGER.warn("Could not delete the staged plugin artifact '{}': {}", file, e.getMessage());
-      }
+    try {
+      PluginArtifacts.deleteStagingFile(file);
+    } catch (IOException e) {
+      LOGGER.warn("Could not delete the staged plugin artifact '{}': {}", file, e.getMessage());
     }
   }
 

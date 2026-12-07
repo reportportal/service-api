@@ -19,6 +19,7 @@ package com.epam.reportportal.base.job;
 import static java.util.Optional.ofNullable;
 
 import com.epam.reportportal.base.core.configs.Conditions;
+import com.epam.reportportal.base.core.marketplace.PluginArtifacts;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
 import com.epam.reportportal.base.core.plugin.Plugin;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
@@ -92,7 +93,8 @@ public class CleanOutdatedPluginsJob {
     try (Stream<Path> pathStream = Files.walk(tempPluginsPath)) {
       pathStream.filter(Files::isRegularFile)
           .forEach(path -> ofNullable(path.getFileName()).ifPresent(fileName -> {
-            if (!pluginBox.isInUploadingState(fileName.toString())) {
+            if (!pluginBox.isInUploadingState(fileName.toString())
+                && !PluginArtifacts.isStagingFileInUse(fileName.toString())) {
               try {
                 Files.deleteIfExists(path);
                 LOGGER.debug(

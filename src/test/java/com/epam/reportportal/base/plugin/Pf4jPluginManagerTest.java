@@ -17,11 +17,13 @@
 package com.epam.reportportal.base.plugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -45,9 +47,12 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Optional;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.pf4j.PluginManager;
 import org.pf4j.PluginRuntimeException;
 import org.pf4j.PluginState;
@@ -352,6 +357,80 @@ class Pf4jPluginManagerTest {
     List<Plugin> plugins = pluginBox.getPlugins();
     assertNotNull(plugins);
     assertEquals(1L, plugins.size());
+  }
+
+  @Test
+  void uploadOverDisabledPluginKeepsTheReplacementUnloaded() throws IOException {
+    IntegrationType disabled = IntegrationTestUtil.getJiraIntegrationType();
+    disabled.setEnabled(false);
+    when(integrationTypeRepository.findByName(NEW_JIRA_PLUGIN_ID)).thenReturn(
+        Optional.of(disabled));
+
+    uploadNewJira();
+
+    ArgumentCaptor<IntegrationType> saved = ArgumentCaptor.forClass(IntegrationType.class);
+    InOrder order = inOrder(pluginManager, integrationTypeRepository);
+    // the validation unload in copyPlugin, then the start that reads the extension params
+    order.verify(pluginManager).unloadPlugin(NEW_JIRA_PLUGIN_ID);
+    order.verify(pluginManager).startPlugin(NEW_JIRA_PLUGIN_ID);
+    order.verify(integrationTypeRepository).save(saved.capture());
+    order.verify(pluginManager).unloadPlugin(NEW_JIRA_PLUGIN_ID);
+    verify(pluginManager, times(2)).unloadPlugin(NEW_JIRA_PLUGIN_ID);
+    assertFalse(saved.getValue().isEnabled());
+  }
+
+  @Test
+  void uploadOverEnabledPluginLeavesTheReplacementRunning() throws IOException {
+    IntegrationType enabled = IntegrationTestUtil.getJiraIntegrationType();
+    enabled.setEnabled(true);
+    when(integrationTypeRepository.findByName(NEW_JIRA_PLUGIN_ID)).thenReturn(
+        Optional.of(enabled));
+
+    uploadNewJira();
+
+    ArgumentCaptor<IntegrationType> saved = ArgumentCaptor.forClass(IntegrationType.class);
+    verify(integrationTypeRepository).save(saved.capture());
+    assertTrue(saved.getValue().isEnabled());
+    verify(pluginManager, times(1)).unloadPlugin(NEW_JIRA_PLUGIN_ID);
+  }
+
+  @Test
+  void uploadOfNewPluginLeavesItRunning() throws IOException {
+    when(integrationTypeRepository.findByName(NEW_JIRA_PLUGIN_ID)).thenReturn(Optional.empty());
+
+    uploadNewJira();
+
+    ArgumentCaptor<IntegrationType> saved = ArgumentCaptor.forClass(IntegrationType.class);
+    verify(integrationTypeRepository).save(saved.capture());
+    assertTrue(saved.getValue().isEnabled());
+    verify(pluginManager, times(1)).unloadPlugin(NEW_JIRA_PLUGIN_ID);
+  }
+
+  /**
+   * The happy-path upload of {@code plugin.jar} carrying {@code new_jira:1.0}, as in
+   * {@link #uploadPlugin()}.
+   */
+  private void uploadNewJira() throws IOException {
+    PluginInfo pluginInfo = new PluginInfo(NEW_JIRA_PLUGIN_ID, NEW_JIRA_PLUGIN_VERSION);
+    when(pluginLoader.extractPluginInfo(
+        Paths.get(PLUGINS_TEMP_PATH, NEW_PLUGIN_FILE_NAME))).thenReturn(pluginInfo);
+    when(pluginLoader.resolvePluginDetails(pluginInfo)).thenReturn(
+        IntegrationTestUtil.getJiraIntegrationType().getDetails());
+    when(pluginManager.loadPlugin(Paths.get(PLUGINS_TEMP_PATH, NEW_PLUGIN_FILE_NAME))).thenReturn(
+        NEW_JIRA_PLUGIN_ID);
+    // nothing of that id is loaded before the upload (a disabled plugin is not), the new one after
+    when(pluginManager.getPlugin(NEW_JIRA_PLUGIN_ID)).thenReturn(null, newPlugin);
+    when(newPlugin.getPluginId()).thenReturn(NEW_JIRA_PLUGIN_ID);
+    when(pluginLoader.validatePluginExtensionClasses(newPlugin)).thenReturn(true);
+    when(pluginManager.unloadPlugin(NEW_JIRA_PLUGIN_ID)).thenReturn(true);
+    String pluginFileName = NEW_JIRA_PLUGIN_ID + "-" + NEW_JIRA_PLUGIN_VERSION + ".jar";
+    when(pluginLoader.saveToDataStore(any(), any())).thenReturn(pluginFileName);
+    when(pluginManager.loadPlugin(Paths.get(PLUGINS_PATH, pluginFileName))).thenReturn(
+        NEW_JIRA_PLUGIN_ID);
+    when(integrationTypeRepository.save(any(IntegrationType.class))).then(i -> i.getArgument(0));
+    Files.createFile(Paths.get(PLUGINS_TEMP_PATH, NEW_PLUGIN_FILE_NAME));
+
+    pluginBox.uploadPlugin(NEW_PLUGIN_FILE_NAME, fileStream);
   }
 
   private PluginInfo getPluginInfo() {

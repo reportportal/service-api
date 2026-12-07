@@ -777,7 +777,11 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
 
           boolean enabledState = oldIntegrationType.map(IntegrationType::isEnabled).orElse(true);
           integrationTypeBuilder.setEnabled(enabledState);
-          return integrationTypeRepository.save(integrationTypeBuilder.get());
+          IntegrationType saved = integrationTypeRepository.save(integrationTypeBuilder.get());
+          if (!enabledState) {
+            stopDisabledReplacement(newLoadedPluginId);
+          }
+          return saved;
 
         })
         .orElseThrow(() -> new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
@@ -785,6 +789,20 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
                 newPluginFileName).get()
         ));
 
+  }
+
+  /**
+   * A new version uploaded over a disabled plugin keeps the disabled flag, and must not keep running
+   * either. It is started only so its extension parameters can be read; once the record is saved it
+   * is unloaded, as a disabled plugin is at startup. If the unload fails, the plugin cleaning job
+   * unloads it on its next pass.
+   */
+  private void stopDisabledReplacement(String pluginId) {
+    if (pluginManager.unloadPlugin(pluginId)) {
+      destroyDependency(pluginId);
+    } else {
+      LOGGER.warn("Plugin '{}' is disabled but could not be unloaded after the upload", pluginId);
+    }
   }
 
   private void deletePreviousPluginFile(IntegrationType oldIntegrationType, String newFileId) {

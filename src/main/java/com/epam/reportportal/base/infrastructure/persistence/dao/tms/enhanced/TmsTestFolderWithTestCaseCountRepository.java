@@ -25,7 +25,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestF
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -185,19 +184,19 @@ public class TmsTestFolderWithTestCaseCountRepository {
             attributesCondition = fc.getCondition();
           }
         } else if (CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTE_KEY.equals(fc.getSearchCriteria())) {
-        // New logic for Attribute Keys
-        if (fc.getValue() != null && !fc.getValue().isEmpty()) {
-          attributeKeys = Arrays.stream(fc.getValue().split(","))
-              .map(String::trim)
-              .toList();
-          attributeKeysCondition = fc.getCondition();
+          // New logic for Attribute Keys
+          if (fc.getValue() != null && !fc.getValue().isEmpty()) {
+            attributeKeys = Arrays.stream(fc.getValue().split(","))
+                .map(String::trim)
+                .toList();
+            attributeKeysCondition = fc.getCondition();
+          }
         }
-      }
       }
     }
     if ((name != null && nameCondition != null)
         || (priority != null && priorityCondition != null)
-        || (attributes != null &&  attributesCondition != null)
+        || (attributes != null && attributesCondition != null)
         || (attributeKeys != null && attributeKeysCondition != null)
         || !requirements.isEmpty()
         || !excludedRequirements.isEmpty()) {
@@ -258,13 +257,21 @@ public class TmsTestFolderWithTestCaseCountRepository {
                       TMS_TEST_CASE_ATTRIBUTE.ATTRIBUTE_ID,
                       DSL.val(testCaseFilterParams.attributes().toArray(new Long[0]))))
           ));
+        } else if (testCaseFilterParams.attributesCondition() == Condition.ANY) {
+          query = query.and(DSL.exists(
+              dsl.selectOne()
+                  .from(TMS_TEST_CASE_ATTRIBUTE)
+                  .where(TMS_TEST_CASE_ATTRIBUTE.TEST_CASE_ID.eq(TMS_TEST_CASE.ID))
+                  .and(TMS_TEST_CASE_ATTRIBUTE.ATTRIBUTE_ID.in(testCaseFilterParams.attributes()))
+          ));
         }
       }
       if (testCaseFilterParams.attributeKeys() != null && !testCaseFilterParams.attributeKeys().isEmpty()) {
         // Logic: Find Test Cases that have attributes matching the provided keys
         org.jooq.Condition keyCondition = null;
 
-        if (testCaseFilterParams.attributeKeysCondition() == Condition.IN) {
+        if (testCaseFilterParams.attributeKeysCondition() == Condition.IN
+            || testCaseFilterParams.attributeKeysCondition() == Condition.ANY) {
           keyCondition = TMS_ATTRIBUTE.KEY.in(testCaseFilterParams.attributeKeys());
         } else if (testCaseFilterParams.attributeKeysCondition() == Condition.EQUALS) {
           // Take first if multiple provided, or exact match
@@ -312,5 +319,6 @@ public class TmsTestFolderWithTestCaseCountRepository {
       List<String> requirements,
       List<String> excludedRequirements
   ) {
+
   }
 }

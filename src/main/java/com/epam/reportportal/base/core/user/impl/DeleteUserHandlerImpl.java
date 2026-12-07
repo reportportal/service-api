@@ -130,8 +130,9 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
     deletePersonalOrganizationProjects(user, loggedInUser);
 
     userRepository.delete(user);
-    // the avatar is referenced from the user row only, not from the attachment table, so it never
-    // reaches the attachment deletion queue: remove the files once the user deletion is committed
+    // userContentRemover (UserPhotoRemover) has already put the photo and thumbnail keys into the
+    // attachment deletion queue in this transaction, so the storage clean-up job removes them even if
+    // this removal fails; this only removes the files sooner, and only once the deletion commits
     AfterCommit.run("delete the photo of user " + user.getId(),
         () -> userBinaryDataService.deleteUserPhoto(user));
     tokenBlacklistService.revokeUserTokens(user);

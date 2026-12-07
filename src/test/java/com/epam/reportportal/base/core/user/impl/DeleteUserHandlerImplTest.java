@@ -160,7 +160,10 @@ class DeleteUserHandlerImplTest {
           2L, getRpUser("admin", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR,
               1L));
 
-      verify(repository).delete(user);
+      // the photo keys are queued for deletion in the transaction, before the user row is deleted
+      InOrder inOrder = inOrder(userContentRemover, repository);
+      inOrder.verify(userContentRemover).remove(user);
+      inOrder.verify(repository).delete(user);
       verifyNoInteractions(dataStore);
 
       TransactionSynchronizationManager.getSynchronizations()

@@ -1,7 +1,7 @@
 [submodule "api-registry"]
 	path = api-registry
 	url = https://github.com/reportportal/api-registry
-	branch = feature/organizations
+	branch = develop
 [submodule "migrations"]
 	path = migrations
 	url = https://github.com/reportportal/migrations

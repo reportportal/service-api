@@ -488,18 +488,22 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void getFoldersByCriteriaWithForeignProjectIdFilterReturnsOnlyOwnFolders() throws Exception {
+  void getFoldersByCriteriaWithForeignProjectIdFilterReturnsEmptyPage() throws Exception {
+    // Project 2 has a folder: a project_id criterion must not replace the project of the path
     entityManager.createNativeQuery(
         "INSERT INTO tms_test_folder (id, project_id, \"name\", \"index\") "
             + "VALUES (900, 2, 'foreign_folder', 0)").executeUpdate();
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.eq.projectId", "2")
-            .param("size", "500")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("project_id")
+            .operation(FilterOperation.EQ)
+            .value("2"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[?(@.id == 900)]").isEmpty())
-        .andExpect(jsonPath("$.content[?(@.id == 3)]").isNotEmpty());
+        .andExpect(jsonPath("$.items.length()").value(0))
+        .andExpect(jsonPath("$.total_count").value(0));
   }
 
   @Test
@@ -512,11 +516,15 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         "INSERT INTO tms_test_plan_test_case (test_plan_id, test_case_id) VALUES (900, 100)")
         .executeUpdate();
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.eq.testPlanId", "900")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_plan_id")
+            .operation(FilterOperation.EQ)
+            .value("900"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content.length()").value(0));
+        .andExpect(jsonPath("$.items.length()").value(0));
   }
 
   @Test
@@ -524,17 +532,20 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
       throws Exception {
     // Plan 4 has cases in folders 3, 4, 5, 6, 19 and 20; the other 14 of the 20 folders have
     // cases of other plans only (7, 8, 9, 21) or no cases at all (10-18, 22)
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.ne.testPlanId", "4")
-            .param("size", "500")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_plan_id")
+            .operation(FilterOperation.NE)
+            .value("4"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.page.totalElements").value(14))
-        .andExpect(jsonPath("$.content[?(@.id == 22)]").isNotEmpty())
-        .andExpect(jsonPath("$.content[?(@.id == 12)]").isNotEmpty())
-        .andExpect(jsonPath("$.content[?(@.id == 7)]").isNotEmpty())
-        .andExpect(jsonPath("$.content[?(@.id == 5)]").isEmpty())
-        .andExpect(jsonPath("$.content[?(@.id == 20)]").isEmpty());
+        .andExpect(jsonPath("$.total_count").value(14))
+        .andExpect(jsonPath("$.items[?(@.id == 22)]").isNotEmpty())
+        .andExpect(jsonPath("$.items[?(@.id == 12)]").isNotEmpty())
+        .andExpect(jsonPath("$.items[?(@.id == 7)]").isNotEmpty())
+        .andExpect(jsonPath("$.items[?(@.id == 5)]").isEmpty())
+        .andExpect(jsonPath("$.items[?(@.id == 20)]").isEmpty());
   }
 
   @Test
@@ -543,14 +554,17 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         "INSERT INTO tms_test_plan (id, \"name\", project_id, display_id) "
             + "VALUES (900, 'foreign_plan', 2, 'TP-900')").executeUpdate();
 
-    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
-            .param("filter.ne.testPlanId", "900")
-            .param("size", "500")
+    var rq = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_plan_id")
+            .operation(FilterOperation.NE)
+            .value("900"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.page.totalElements").value(20))
-        .andExpect(jsonPath("$.content[?(@.id == 22)]").isNotEmpty())
-        .andExpect(jsonPath("$.content[?(@.id == 3)]").isNotEmpty());
+        .andExpect(jsonPath("$.total_count").value(20))
+        .andExpect(jsonPath("$.items[?(@.id == 22)]").isNotEmpty())
+        .andExpect(jsonPath("$.items[?(@.id == 3)]").isNotEmpty());
   }
 
   @Test

@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao.tms.enhanced;
 
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_PLAN_ID;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -37,7 +38,8 @@ class TmsTestFolderWithTestCaseCountRepositoryTest {
 
   private static Filter planFilter(Condition condition, boolean negative) {
     return new Filter(TmsTestFolder.class, List.of(
-        new FilterCondition(condition, negative, String.valueOf(FOREIGN_PLAN_ID), "testPlanId")));
+        new FilterCondition(condition, negative, String.valueOf(FOREIGN_PLAN_ID),
+        CRITERIA_TMS_TEST_FOLDER_TEST_PLAN_ID)));
   }
 
   @Test

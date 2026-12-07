@@ -78,13 +78,13 @@ public class TmsTestFolderWithTestCaseCountRepository {
   }
 
   private Filter enhanceFilterWithProjectId(Filter originalFilter, long projectId) {
-    // The project always comes from the path: a caller-supplied projectId criterion is dropped
+    // The project of the path is always added: a caller-supplied project_id criterion is ANDed
+    // with it, so one that points to another project gives an empty page
     // A plan exclusion is applied separately (see noTestCaseInTestPlans), not through the join
     var conditions = new ArrayList<>(originalFilter.getFilterConditions()
         .stream()
         .filter(condition -> !(condition instanceof FilterCondition fc
-            && (CRITERIA_TMS_TEST_FOLDER_PROJECT_ID.equals(fc.getSearchCriteria())
-            || isTestPlanExclusion(fc))))
+            && isTestPlanExclusion(fc)))
         .toList());
 
     conditions.add(new FilterCondition(

@@ -29,9 +29,9 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 /**
- * Shared logic for the Mobitru attribute handlers (launch and test item). Encapsulates the
- * recording key recognition and the creation of a {@code mobitru} system log together with the
- * external attachment load event for a single recording attribute.
+ * Shared logic for the Mobitru attribute handlers (launch and test item). Encapsulates the recording key recognition
+ * and the creation of a {@code mobitru} system log together with the external attachment load event for a single
+ * recording attribute.
  */
 @Service
 @RequiredArgsConstructor
@@ -40,7 +40,7 @@ public class MobitruAttachmentService {
   public static final String MOBILE_RECORDING_ID_KEY = "mobitru_mobile_recording_id";
   public static final String PLAYWRIGHT_RECORDING_ID_KEY = "mobitru_playwright_recording_id";
   public static final String SELENIUM_RECORDING_ID_KEY = "mobitru_selenium_recording_id";
-  public static final String PLUGIN_ID = "mobitru";
+  public static final String PLUGIN_ID = "plugin-other-mobitru";
 
   private static final String LOAD_ATTACHMENT_COMMAND = "loadExternalAttachment";
   private static final String LOG_TYPE_NAME = "mobitru";
@@ -52,8 +52,8 @@ public class MobitruAttachmentService {
   private final ExternalAttachmentLoadProducer externalAttachmentLoadProducer;
 
   /**
-   * Extracts the non-empty Mobitru recording attributes from the given attribute set, preserving
-   * the original key so it can be forwarded to the plugin.
+   * Extracts the non-empty Mobitru recording attributes from the given attribute set, preserving the original key so it
+   * can be forwarded to the plugin.
    *
    * @param attributes Merged attributes of a launch or test item (may be {@code null}/empty)
    * @return Recording attributes to process, never {@code null}
@@ -72,8 +72,8 @@ public class MobitruAttachmentService {
   }
 
   /**
-   * Writes a {@code mobitru} system log attached to the launch and publishes the external
-   * attachment load event for the given recording.
+   * Writes a {@code mobitru} system log attached to the launch and publishes the external attachment load event for the
+   * given recording.
    */
   public void attachToLaunch(Launch launch, RecordingAttribute attribute) {
     Long logId = systemLogService.writeLaunchLog(launch, LOG_TYPE_NAME,
@@ -83,8 +83,8 @@ public class MobitruAttachmentService {
   }
 
   /**
-   * Writes a {@code mobitru} system log attached to the test item and publishes the external
-   * attachment load event for the given recording.
+   * Writes a {@code mobitru} system log attached to the test item and publishes the external attachment load event for
+   * the given recording.
    */
   public void attachToTestItem(TestItem testItem, Launch launch, RecordingAttribute attribute) {
     Long logId = systemLogService.writeTestItemLog(testItem, launch, LOG_TYPE_NAME,
@@ -95,8 +95,7 @@ public class MobitruAttachmentService {
   }
 
   /**
-   * A recognized Mobitru recording attribute: its key and non-empty value (the external record
-   * id).
+   * A recognized Mobitru recording attribute: its key and non-empty value (the external record id).
    */
   public record RecordingAttribute(String key, String value) {
 

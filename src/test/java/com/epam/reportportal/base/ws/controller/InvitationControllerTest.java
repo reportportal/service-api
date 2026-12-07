@@ -228,6 +228,36 @@ class InvitationControllerTest extends BaseMvcTest {
   }
 
   @Test
+  void activateInvitationWithDuplicatedProjectsAssignsHighestRole() throws Exception {
+    var rq = getInvitationRequest(OrgRole.MEMBER, ProjectRole.VIEWER);
+    var projects = rq.getOrganizations().getFirst().getProjects();
+    projects.add(new UserProjectInfo().id(1L).projectRole(ProjectRole.EDITOR));
+    projects.add(new UserProjectInfo().id(1L).projectRole(ProjectRole.VIEWER));
+
+    var invitationAsString = mockMvc.perform(post(INVITATIONS_ENDPOINT)
+            .content(objectMapper.writeValueAsBytes(rq))
+            .contentType(APPLICATION_JSON)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isCreated())
+        .andReturn()
+        .getResponse().getContentAsString();
+    var invitation = objectMapper.readValue(invitationAsString, Invitation.class);
+
+    var activatedAsString = mockMvc.perform(put(INVITATIONS_ENDPOINT + "/" + invitation.getId())
+            .content(objectMapper.writeValueAsBytes(activationRq))
+            .contentType(APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse().getContentAsString();
+    var activated = objectMapper.readValue(activatedAsString, Invitation.class);
+
+    var projectUser = projectUserRepository
+        .findProjectUserByUserIdAndProjectId(activated.getUserId(), 1L)
+        .orElseThrow();
+    assertEquals(ProjectRole.EDITOR.getValue(), projectUser.getProjectRole().name());
+  }
+
+  @Test
   void activateManagerViewerInvitation() throws Exception {
     var rq = getInvitationRequest(OrgRole.MANAGER, ProjectRole.VIEWER);
 

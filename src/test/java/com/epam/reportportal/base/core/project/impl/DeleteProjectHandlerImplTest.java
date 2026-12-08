@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -65,6 +66,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
@@ -259,6 +262,43 @@ class DeleteProjectHandlerImplTest {
 
     assertEquals(response.getResultMessage(),
         "Project with id = '" + project.getId() + "' has been successfully deleted.");
+  }
+
+  @Test
+  void deleteProjectRemovesLogStorageDocumentsOnlyAfterCommit() {
+    Project project = getProjectWithAnalyzerAttributes(1L, false);
+    when(issueTypeRepository.getDefaultIssueTypes()).thenReturn(new ArrayList<>());
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      handler.deleteProject(project);
+
+      verify(projectRepository).delete(project);
+      verify(logService, never()).deleteLogMessageByProject(1L);
+
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(TransactionSynchronization::afterCommit);
+      verify(logService).deleteLogMessageByProject(1L);
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
+  }
+
+  @Test
+  void deleteProjectKeepsLogStorageDocumentsAfterRollback() {
+    Project project = getProjectWithAnalyzerAttributes(1L, false);
+    when(issueTypeRepository.getDefaultIssueTypes()).thenReturn(new ArrayList<>());
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      handler.deleteProject(project);
+
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+      verify(logService, never()).deleteLogMessageByProject(1L);
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
   }
 
   private Project getProjectWithAnalyzerAttributes(Long projectId, boolean indexingRunning) {

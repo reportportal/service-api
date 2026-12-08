@@ -75,16 +75,49 @@ public class AttachmentStreamResponseFactory {
   /**
    * Creates a response for an input stream that was already bounded to the resolved range.
    *
+   * <p>The returned body owns the stream and closes it after writing; if the response cannot be
+   * built, the stream is closed here.</p>
+   *
    * @param binaryData attachment data
    * @param range      resolved storage range
    * @return streaming response
    */
   public ResponseEntity<StreamingResponseBody> toStreamingResponse(BinaryData binaryData,
       AttachmentStreamRange range) {
+    try {
+      return createRangeResponse(binaryData, range);
+    } catch (RuntimeException e) {
+      close(binaryData.getInputStream());
+      throw e;
+    }
+  }
+
+  /**
+   * Creates a streaming HTTP response for the requested attachment range.
+   *
+   * <p>The returned body owns the stream and closes it after writing; if the response cannot be
+   * built, the stream is closed here.</p>
+   *
+   * @param binaryData attachment data
+   * @param request    HTTP request
+   * @return streaming response
+   */
+  public ResponseEntity<StreamingResponseBody> toStreamingResponse(BinaryData binaryData,
+      HttpServletRequest request) {
+    try {
+      return createResponse(binaryData, request);
+    } catch (RuntimeException e) {
+      close(binaryData.getInputStream());
+      throw e;
+    }
+  }
+
+  private ResponseEntity<StreamingResponseBody> createRangeResponse(BinaryData binaryData,
+      AttachmentStreamRange range) {
     final var binaryStream = binaryData.getInputStream();
     if (range.type() == AttachmentStreamRange.Type.UNSATISFIABLE) {
-      close(binaryStream);
       var headers = createHeaders(binaryData);
+      close(binaryStream);
       headers.set(HttpHeaders.CONTENT_RANGE, "bytes */" + range.totalLength());
       return ResponseEntity.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE).headers(headers)
           .build();
@@ -115,14 +148,7 @@ public class AttachmentStreamResponseFactory {
             : HttpStatus.OK).headers(headers).body(responseBody);
   }
 
-  /**
-   * Creates a streaming HTTP response for the requested attachment range.
-   *
-   * @param binaryData attachment data
-   * @param request    HTTP request
-   * @return streaming response
-   */
-  public ResponseEntity<StreamingResponseBody> toStreamingResponse(BinaryData binaryData,
+  private ResponseEntity<StreamingResponseBody> createResponse(BinaryData binaryData,
       HttpServletRequest request) {
     final var binaryStream = binaryData.getInputStream();
     if (binaryStream == null) {
@@ -133,12 +159,7 @@ public class AttachmentStreamResponseFactory {
 
     headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
 
-    Optional.ofNullable(binaryData.getContentType()).map(MediaType::parseMediaType)
-        .ifPresent(headers::setContentType);
-
-    Optional.ofNullable(binaryData.getFileName())
-        .map(n -> ContentDisposition.builder("inline").filename(sanitizeFileName(n)).build())
-        .ifPresent(headers::setContentDisposition);
+    applyContentHeaders(headers, binaryData);
 
     var fileLength = binaryData.getLength();
     var requestHeader = request.getHeader(HttpHeaders.RANGE);
@@ -205,12 +226,48 @@ public class AttachmentStreamResponseFactory {
   private HttpHeaders createHeaders(BinaryData binaryData) {
     var headers = new HttpHeaders();
     headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
-    Optional.ofNullable(binaryData.getContentType()).map(MediaType::parseMediaType)
-        .ifPresent(headers::setContentType);
-    Optional.ofNullable(binaryData.getFileName())
-        .map(n -> ContentDisposition.builder("inline").filename(sanitizeFileName(n)).build())
-        .ifPresent(headers::setContentDisposition);
+    applyContentHeaders(headers, binaryData);
     return headers;
+  }
+
+  /**
+   * The content type is client-supplied, so only types that cannot execute script in the browser
+   * are rendered inline; everything else is forced to download.
+   */
+  private void applyContentHeaders(HttpHeaders headers, BinaryData binaryData) {
+    var mediaType = Optional.ofNullable(binaryData.getContentType()).map(MediaType::parseMediaType);
+    mediaType.ifPresent(headers::setContentType);
+
+    var disposition = mediaType.filter(AttachmentStreamResponseFactory::isInlineSafe).isPresent()
+        ? "inline" : "attachment";
+    Optional.ofNullable(binaryData.getFileName())
+        .map(n -> ContentDisposition.builder(disposition).filename(sanitizeFileName(n)).build())
+        .ifPresentOrElse(headers::setContentDisposition, () -> {
+          if ("attachment".equals(disposition)) {
+            headers.set(HttpHeaders.CONTENT_DISPOSITION, disposition);
+          }
+        });
+
+    headers.set("X-Content-Type-Options", "nosniff");
+    // A sandboxed document cannot load the browser's built-in PDF viewer, which would leave inline PDFs blank
+    if (mediaType.filter(AttachmentStreamResponseFactory::isPdf).isEmpty()) {
+      headers.set("Content-Security-Policy", "sandbox");
+    }
+  }
+
+  private static boolean isPdf(MediaType type) {
+    return "application".equals(type.getType()) && "pdf".equals(type.getSubtype());
+  }
+
+  private static boolean isInlineSafe(MediaType type) {
+    var main = type.getType();
+    var subtype = type.getSubtype();
+    if ("image".equals(main)) {
+      return !"svg+xml".equalsIgnoreCase(subtype) && !"svg".equalsIgnoreCase(subtype);
+    }
+    return "video".equals(main) || "audio".equals(main)
+        || isPdf(type)
+        || ("text".equals(main) && "plain".equals(subtype));
   }
 
   private void close(InputStream inputStream) {

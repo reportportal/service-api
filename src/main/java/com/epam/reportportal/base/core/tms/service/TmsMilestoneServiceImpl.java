@@ -1,7 +1,8 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsMilestoneMapper;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -38,7 +39,7 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
 
   @Override
   @Transactional
-  public TmsMilestoneRS create(Long projectId, TmsMilestoneRQ milestoneRQ) {
+  public TmsMilestoneRS create(Long projectId, TmsMilestoneCreateRQ milestoneRQ) {
     var milestone = tmsMilestoneMapper.toEntity(projectId, milestoneRQ);
 
     // ProductVersion is nullable and not required for now
@@ -107,7 +108,7 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
 
   @Override
   @Transactional
-  public TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestoneRQ milestoneRQ) {
+  public TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestonePatchRQ milestoneRQ) {
     var milestone = findMilestoneByIdAndProjectId(projectId, milestoneId);
 
     tmsMilestoneMapper.patchEntity(projectId, milestoneRQ, milestone);
@@ -167,7 +168,7 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
   @Transactional
   public DuplicateTmsMilestoneRS duplicate(MembershipDetails membershipDetails,
       ReportPortalUser user, Long milestoneId,
-      TmsMilestoneRQ duplicateMilestoneRQ) {
+      TmsMilestoneCreateRQ duplicateMilestoneRQ) {
     var projectId = membershipDetails.getProjectId();
     // Verify an original milestone exists
     var originalMilestone = findMilestoneByIdAndProjectId(projectId, milestoneId);

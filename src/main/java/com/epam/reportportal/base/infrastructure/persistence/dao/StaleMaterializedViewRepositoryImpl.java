@@ -33,12 +33,20 @@ public class StaleMaterializedViewRepositoryImpl implements StaleMaterializedVie
 
   @Override
   public StaleMaterializedView insert(StaleMaterializedView view) {
+    // the same view can be registered twice in one transaction (deleting a user removes the content
+    // of the user's widgets and then of the widgets of the user's personal projects), so an existing
+    // registration is kept
     Long id = dsl.insertInto(STALE_MATERIALIZED_VIEW)
         .columns(STALE_MATERIALIZED_VIEW.NAME, STALE_MATERIALIZED_VIEW.CREATION_DATE)
         .values(view.getName(), view.getCreationDate())
+        .onConflict(STALE_MATERIALIZED_VIEW.NAME)
+        .doNothing()
         .returningResult(STALE_MATERIALIZED_VIEW.ID)
-        .fetchOne()
-        .into(Long.class);
+        .fetchOptional(STALE_MATERIALIZED_VIEW.ID)
+        .orElseGet(() -> dsl.select(STALE_MATERIALIZED_VIEW.ID)
+            .from(STALE_MATERIALIZED_VIEW)
+            .where(STALE_MATERIALIZED_VIEW.NAME.eq(view.getName()))
+            .fetchOne(STALE_MATERIALIZED_VIEW.ID));
     view.setId(id);
     return view;
   }

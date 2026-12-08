@@ -1,5 +1,8 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.in;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.equalTo;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -3635,5 +3638,98 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     return post("/projects/" + projectKey + "/test-folders/searches")
         .contentType(APPLICATION_JSON)
         .content(mapper.writeValueAsBytes(rq));
+  }
+
+  // --- Filter by a folder and its subfolders (EPMRPP-123493) ---
+
+  /**
+   * Nests the flat fixture folders of project 1: 4 > 5 > 6. Folder 7 stays a root folder.
+   * Folder 4 has 7 test cases, folder 5 has 9, folder 6 has 8.
+   */
+  private void nestTestCaseFolders() {
+    entityManager.createNativeQuery(
+            "UPDATE tms_test_folder SET parent_id = 4 WHERE id = 5;"
+                + " UPDATE tms_test_folder SET parent_id = 5 WHERE id = 6;")
+        .executeUpdate();
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_FolderAndAllSubfoldersAtAnyDepth() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(24))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(in(List.of(4, 5, 6)))))
+        .andExpect(jsonPath("$.content[*].id", hasItems(4, 5, 6, 17, 45)));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "5")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(17))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(in(List.of(5, 6)))));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_LeafFolder_SameAsTestFolderId() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "6")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(8))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(equalTo(6))));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_CombinedWithPriorityAndPaging() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("filter.in.priority", "HIGH")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(6))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 10, 17, 26, 27, 34)));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("offset", "20")
+            .param("limit", "10")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(24))
+        .andExpect(jsonPath("$.content.length()").value(4));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_FolderOfAnotherProject_Empty() throws Exception {
+    // Folder 9 belongs to project 2
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "9")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_OnlyEqWithANumber() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.testFolderIdWithSubfolders", "4,5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "abc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
   }
 }

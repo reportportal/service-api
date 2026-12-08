@@ -146,13 +146,31 @@ class UserInvitationHandlerEventTest {
 
   @Test
   void activateShouldNotAcceptBidOfAnotherType() {
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.empty());
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.empty());
 
     var exception = assertThrows(ReportPortalException.class,
         () -> handler.activate(new InvitationActivation(), BID_UUID));
 
     assertEquals(ErrorType.INCORRECT_REQUEST, exception.getErrorType());
     verify(userCreationBidRepository, never()).deleteByUuid(anyString());
+  }
+
+  /**
+   * Activation loads the bid with a row lock, so a concurrent activation or refusal of the same invitation waits and
+   * then sees the bid as that request left it (or no bid when it was deleted) instead of acting on a stale copy.
+   */
+  @Test
+  void activateShouldLoadBidWithRowLock() {
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.empty());
+
+    var ex = assertThrows(ReportPortalException.class, () -> handler.activate(activation(), BID_UUID));
+
+    assertEquals(ErrorType.INCORRECT_REQUEST, ex.getErrorType());
+    verify(userCreationBidRepository).findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE);
+    verify(userCreationBidRepository, never()).findByUuidAndType(anyString(), anyString());
+    verify(userRepository, never()).findByEmail(anyString());
   }
 
   @Test
@@ -203,7 +221,7 @@ class UserInvitationHandlerEventTest {
     project.setName("Test Project");
     project.setOrganizationId(100L);
 
-    when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate("baf08d9f-72ea-46f6-81ef-3950a34deae9",
         INTERNAL_BID_TYPE))
         .thenReturn(Optional.of(bid));
     when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
@@ -240,7 +258,7 @@ class UserInvitationHandlerEventTest {
         Map.of("id", "100", "role", "MEMBER", "projects", List.of())
     ))));
 
-    when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate("baf08d9f-72ea-46f6-81ef-3950a34deae9",
         INTERNAL_BID_TYPE))
         .thenReturn(Optional.of(bid));
 
@@ -269,7 +287,7 @@ class UserInvitationHandlerEventTest {
         ))
     ))));
 
-    when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate("baf08d9f-72ea-46f6-81ef-3950a34deae9",
         INTERNAL_BID_TYPE))
         .thenReturn(Optional.of(bid));
 
@@ -293,7 +311,7 @@ class UserInvitationHandlerEventTest {
     bid.setLastModified(Instant.now());
     bid.setMetadata(new Metadata(Map.of("organizations", List.of())));
 
-    when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate("baf08d9f-72ea-46f6-81ef-3950a34deae9",
         INTERNAL_BID_TYPE))
         .thenReturn(Optional.of(bid));
     doThrow(new ReportPortalException(ErrorType.INCORRECT_REQUEST,
@@ -311,7 +329,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateExpiredInvitationShouldThrowAndNotCreateUser() {
     var bid = newBid(Instant.now().minus(25, ChronoUnit.HOURS));
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
 
     var ex = assertThrows(ReportPortalException.class, () -> handler.activate(activation(), BID_UUID));
 
@@ -323,7 +342,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationWithoutIssueTimeShouldBeTreatedAsExpired() {
     var bid = newBid(null);
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
 
     assertThrows(ReportPortalException.class, () -> handler.activate(activation(), BID_UUID));
     verify(userRepository, never()).save(any(User.class));
@@ -332,7 +352,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationWhenSsoEnabledSinceIssueShouldThrowAndNotCreateUser() {
     var bid = newBid(Instant.now());
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
     var sso = new ServerSettings();
     sso.setKey(SERVER_USERS_SSO);
     sso.setValue("true");
@@ -348,7 +369,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationForExistingAccountWithWrongPasswordShouldNotAttachAssignments() {
     var bid = newBid(Instant.now());
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
     var existing = existingUser(UserType.INTERNAL);
     when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existing));
     when(passwordEncoder.matches("Password123!", "existing-hash")).thenReturn(false);
@@ -370,7 +392,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationForExistingAccountWhenAddressIsBlockedShouldAnswerLikeLoginAndNotCheckPassword() {
     var bid = newBid(Instant.now());
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
     when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existingUser(UserType.INTERNAL)));
     when(failureEventHandler.isBlocked(any())).thenReturn(true);
 
@@ -386,7 +409,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationForInactiveAccountWithItsPasswordShouldBeRefusedLikeWrongPassword() {
     var bid = newBid(Instant.now());
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
     var existing = existingUser(UserType.INTERNAL);
     existing.setActive(false);
     when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existing));
@@ -404,7 +428,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationForExistingExternalAccountShouldNotAttachAssignments() {
     var bid = newBid(Instant.now());
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
     var existing = existingUser(UserType.SAML);
     when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existing));
     when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
@@ -434,7 +459,8 @@ class UserInvitationHandlerEventTest {
   @Test
   void activateInvitationForExistingAccountWithItsPasswordShouldAttachAssignmentsWithoutCreatingUser() {
     var bid = newBid(Instant.now());
-    when(userCreationBidRepository.findByUuidAndType(BID_UUID, INTERNAL_BID_TYPE)).thenReturn(Optional.of(bid));
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
     var existing = existingUser(UserType.INTERNAL);
     when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existing));
     when(passwordEncoder.matches("Password123!", "existing-hash")).thenReturn(true);

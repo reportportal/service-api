@@ -184,8 +184,10 @@ public class UserInvitationHandler {
    * @return Operation result
    */
   public Invitation activate(InvitationActivation invitationActivation, String invitationId) {
+    // Row lock until the activation transaction ends: a concurrent activation or refusal of the same invitation waits,
+    // then sees the bid as that request left it (failure count, or deleted) instead of acting on a stale copy.
     UserCreationBid bid = userCreationBidRepository
-        .findByUuidAndType(invitationId, INTERNAL_BID_TYPE)
+        .findByUuidAndTypeForUpdate(invitationId, INTERNAL_BID_TYPE)
         .filter(found -> !isExpired(found))
         .orElseThrow(() -> new ReportPortalException(INCORRECT_REQUEST,
             "Impossible to register user. UUID expired or already registered."));

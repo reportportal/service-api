@@ -35,6 +35,19 @@ public interface UserCreationBidRepository extends ReportPortalRepository<UserCr
   Optional<UserCreationBid> findByUuidAndType(@Param("uuid") String uuid,
       @Param("type") String type);
 
+  /**
+   * Same as {@link #findByUuidAndType(String, String)}, but locks the bid row until the transaction ends
+   * ({@code SELECT ... FOR UPDATE}). Activations of one invitation run one after another: a request that waits for the
+   * lock sees the bid as the other request left it, or no bid when that request deleted it.
+   *
+   * @param uuid the bid uuid
+   * @param type the bid type stored in {@code metadata.metadata.type}
+   * @return the locked bid, or empty when there is none
+   */
+  @Query(value = "SELECT bid.* FROM user_creation_bid bid WHERE bid.uuid = :uuid"
+      + " AND (bid.metadata -> 'metadata'->>'type' = :type) FOR UPDATE", nativeQuery = true)
+  Optional<UserCreationBid> findByUuidAndTypeForUpdate(@Param("uuid") String uuid, @Param("type") String type);
+
   @Modifying
   @Query(value = "DELETE FROM UserCreationBid u WHERE  u.lastModified < :date")
   int expireBidsOlderThan(@Param("date") Instant date);

@@ -42,7 +42,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class MobitruLaunchAttributeHandlerTest {
 
-  private static final String PLUGIN_ID = "mobitru";
+  private static final String PLUGIN_ID = "plugin-other-mobitru";
   private static final String LOAD_EXTERNAL_ATTACHMENT_COMMAND = "loadExternalAttachment";
   private static final String LOG_TYPE_NAME = "mobitru";
   private static final String LOG_MESSAGE = "Mobitru video. RecordId: %s";

@@ -53,6 +53,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -508,18 +510,29 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
     assertTrue(launch.isEmpty());
   }
 
+  /**
+   * Batch delete runs every launch in its own REQUIRES_NEW transaction, so this test runs without
+   * the test-managed transaction and uses committed data of its own (cleaned up afterwards).
+   */
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @Sql("/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-fill.sql")
+  @Sql(scripts = "/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-clean.sql",
+      executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
   void batchDeleteManualLaunches_InProgress_ShouldSucceed() throws Exception {
-    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(202L)).build();
+    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder()
+        .launchIds(List.of(9202L, 99999L)).build();
 
     mockMvc.perform(
             delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
                 .contentType(APPLICATION_JSON)
                 .content(mapper.writeValueAsString(batchDeleteRQ))
                 .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(1));
 
-    var launch = launchRepository.findById(202L);
+    var launch = launchRepository.findById(9202L);
     assertTrue(launch.isEmpty());
   }
 
@@ -539,10 +552,18 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
     assertEquals(0L, countLaunchAttributes(200L));
   }
 
+  /**
+   * Like the in-progress batch delete test, runs outside the test-managed transaction on committed
+   * data, since batch delete removes each launch in its own REQUIRES_NEW transaction.
+   */
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @Sql("/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-fill.sql")
+  @Sql(scripts = "/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-clean.sql",
+      executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
   void batchDeleteManualLaunches_WithUserAttributes_ShouldSucceed() throws Exception {
-    assertEquals(3L, countLaunchAttributes(200L));
-    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(200L)).build();
+    assertEquals(3L, countLaunchAttributes(9203L));
+    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(9203L)).build();
 
     mockMvc.perform(
             delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
@@ -553,11 +574,8 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.successCount").value(1))
         .andExpect(jsonPath("$.failureCount").value(0));
 
-    entityManager.flush();
-    entityManager.clear();
-
-    assertTrue(launchRepository.findById(200L).isEmpty());
-    assertEquals(0L, countLaunchAttributes(200L));
+    assertTrue(launchRepository.findById(9203L).isEmpty());
+    assertEquals(0L, countLaunchAttributes(9203L));
   }
 
   private long countLaunchAttributes(Long launchId) {
@@ -1333,6 +1351,35 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
         BatchDeleteTestCaseExecutionsResultRS.class
     );
     assertThat(response.getSuccessExecutionIds()).containsExactlyInAnyOrder(10L, 11L);
+  }
+
+  @Test
+  void batchDeleteTestCaseExecutions_WhenTestItemWasDeleted_ShouldDeleteExecution()
+      throws Exception {
+    // test_item_id is ON DELETE SET NULL: simulate an execution whose test item is gone
+    entityManager.createNativeQuery(
+            "UPDATE tms_test_case_execution SET test_item_id = NULL WHERE id = 10")
+        .executeUpdate();
+    entityManager.clear();
+
+    var batchDeleteRQ = BatchDeleteTestCaseExecutionsRQ.builder()
+        .executionIds(List.of(10L))
+        .build();
+
+    mockMvc.perform(
+            delete("/v1/project/" + SUPERADMIN_PROJECT_KEY
+                + "/launch/manual/200/test-case/execution")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(batchDeleteRQ))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(0));
+
+    var remaining = ((Number) entityManager
+        .createNativeQuery("SELECT COUNT(*) FROM tms_test_case_execution WHERE id = 10")
+        .getSingleResult()).longValue();
+    assertThat(remaining).isZero();
   }
 
   @Test

@@ -32,6 +32,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.AddressException;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketException;
@@ -245,7 +246,10 @@ public class MailServiceFactory {
    */
   public static ReportPortalException toConfigurationError(Exception e) {
     String reason;
-    if (e instanceof MailAuthenticationException || hasCause(e, AuthenticationFailedException.class)) {
+    if (hasCause(e, AddressException.class)) {
+      // Raised locally while building the message (e.g. no sender address configured), before any SMTP exchange.
+      reason = "The sender email address is missing or invalid. Check the sender address of the integration.";
+    } else if (e instanceof MailAuthenticationException || hasCause(e, AuthenticationFailedException.class)) {
       reason = "Authentication failed. Check the username and password.";
     } else if (hasCause(e, ConnectException.class) || hasCause(e, UnknownHostException.class)
         || hasCause(e, NoRouteToHostException.class) || hasCause(e, SocketException.class)

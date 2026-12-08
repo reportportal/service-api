@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.integration.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,6 +35,7 @@ import com.epam.reportportal.base.util.email.MailServiceFactory;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.AddressException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailSendException;
 import java.net.ConnectException;
 import java.util.stream.Stream;
@@ -230,5 +233,19 @@ class EmailServerIntegrationServiceTest {
   void authenticationFailureMessageNamesCredentials() {
     var ex = MailServiceFactory.toConfigurationError(new MailAuthenticationException("Authentication failed"));
     assertTrue(ex.getMessage().contains("Authentication failed. Check the username and password."), ex.getMessage());
+  }
+
+  /**
+   * A missing or invalid sender address is rejected locally, before any SMTP exchange: the message names the sender
+   * address and does not claim the mail server rejected anything.
+   */
+  @Test
+  void missingSenderAddressIsReportedAsLocalAddressProblem() {
+    for (Exception e : new Exception[] {new AddressException("Sender email address is not exist"),
+        new MailParseException(new AddressException("Illegal address"))}) {
+      var ex = MailServiceFactory.toConfigurationError(e);
+      assertTrue(ex.getMessage().contains("The sender email address is missing or invalid."), ex.getMessage());
+      assertFalse(ex.getMessage().contains("rejected"), ex.getMessage());
+    }
   }
 }

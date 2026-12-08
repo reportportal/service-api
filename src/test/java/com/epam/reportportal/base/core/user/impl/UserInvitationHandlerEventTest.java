@@ -233,6 +233,7 @@ class UserInvitationHandlerEventTest {
     UserCreationBid bid = new UserCreationBid();
     bid.setUuid("baf08d9f-72ea-46f6-81ef-3950a34deae9");
     bid.setEmail("newuser@example.com");
+    bid.setLastModified(Instant.now());
     bid.setMetadata(new Metadata(Map.of("organizations", List.of(
         Map.of("id", "100", "role", "MEMBER", "projects", List.of()),
         Map.of("id", "100", "role", "MANAGER", "projects", List.of()),
@@ -260,6 +261,7 @@ class UserInvitationHandlerEventTest {
     UserCreationBid bid = new UserCreationBid();
     bid.setUuid("baf08d9f-72ea-46f6-81ef-3950a34deae9");
     bid.setEmail("newuser@example.com");
+    bid.setLastModified(Instant.now());
     bid.setMetadata(new Metadata(Map.of("organizations", List.of(
         Map.of("id", "100", "role", "MEMBER", "projects", List.of(
             Map.of("id", "200", "role", "VIEWER"),
@@ -289,6 +291,7 @@ class UserInvitationHandlerEventTest {
     bid.setUuid("baf08d9f-72ea-46f6-81ef-3950a34deae9");
     bid.setEmail("newuser@example.com");
     bid.setLastModified(Instant.now());
+    bid.setMetadata(new Metadata(Map.of("organizations", List.of())));
 
     when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
         INTERNAL_BID_TYPE))

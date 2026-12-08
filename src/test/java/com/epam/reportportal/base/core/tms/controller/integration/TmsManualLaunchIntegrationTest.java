@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -53,6 +54,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -508,18 +511,29 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
     assertTrue(launch.isEmpty());
   }
 
+  /**
+   * Batch delete runs every launch in its own REQUIRES_NEW transaction, so this test runs without
+   * the test-managed transaction and uses committed data of its own (cleaned up afterwards).
+   */
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @Sql("/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-fill.sql")
+  @Sql(scripts = "/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-clean.sql",
+      executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
   void batchDeleteManualLaunches_InProgress_ShouldSucceed() throws Exception {
-    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(202L)).build();
+    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder()
+        .launchIds(List.of(9202L, 99999L)).build();
 
     mockMvc.perform(
             delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
                 .contentType(APPLICATION_JSON)
                 .content(mapper.writeValueAsString(batchDeleteRQ))
                 .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(1));
 
-    var launch = launchRepository.findById(202L);
+    var launch = launchRepository.findById(9202L);
     assertTrue(launch.isEmpty());
   }
 
@@ -539,10 +553,18 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
     assertEquals(0L, countLaunchAttributes(200L));
   }
 
+  /**
+   * Like the in-progress batch delete test, runs outside the test-managed transaction on committed
+   * data, since batch delete removes each launch in its own REQUIRES_NEW transaction.
+   */
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @Sql("/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-fill.sql")
+  @Sql(scripts = "/db/tms/tms-manual-launch/tms-manual-launch-batch-delete-clean.sql",
+      executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
   void batchDeleteManualLaunches_WithUserAttributes_ShouldSucceed() throws Exception {
-    assertEquals(3L, countLaunchAttributes(200L));
-    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(200L)).build();
+    assertEquals(3L, countLaunchAttributes(9203L));
+    var batchDeleteRQ = BatchDeleteManualLaunchesRQ.builder().launchIds(List.of(9203L)).build();
 
     mockMvc.perform(
             delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
@@ -553,11 +575,8 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.successCount").value(1))
         .andExpect(jsonPath("$.failureCount").value(0));
 
-    entityManager.flush();
-    entityManager.clear();
-
-    assertTrue(launchRepository.findById(200L).isEmpty());
-    assertEquals(0L, countLaunchAttributes(200L));
+    assertTrue(launchRepository.findById(9203L).isEmpty());
+    assertEquals(0L, countLaunchAttributes(9203L));
   }
 
   private long countLaunchAttributes(Long launchId) {
@@ -1336,6 +1355,35 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void batchDeleteTestCaseExecutions_WhenTestItemWasDeleted_ShouldDeleteExecution()
+      throws Exception {
+    // test_item_id is ON DELETE SET NULL: simulate an execution whose test item is gone
+    entityManager.createNativeQuery(
+            "UPDATE tms_test_case_execution SET test_item_id = NULL WHERE id = 10")
+        .executeUpdate();
+    entityManager.clear();
+
+    var batchDeleteRQ = BatchDeleteTestCaseExecutionsRQ.builder()
+        .executionIds(List.of(10L))
+        .build();
+
+    mockMvc.perform(
+            delete("/v1/project/" + SUPERADMIN_PROJECT_KEY
+                + "/launch/manual/200/test-case/execution")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(batchDeleteRQ))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(0));
+
+    var remaining = ((Number) entityManager
+        .createNativeQuery("SELECT COUNT(*) FROM tms_test_case_execution WHERE id = 10")
+        .getSingleResult()).longValue();
+    assertThat(remaining).isZero();
+  }
+
+  @Test
   void batchDeleteTestCaseExecutions_SomeNonExistent_ShouldReturnPartialSuccess() throws Exception {
     var batchDeleteRQ = BatchDeleteTestCaseExecutionsRQ.builder()
         .executionIds(List.of(10L, 999L))
@@ -1510,5 +1558,79 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.executionComment").doesNotExist());
+  }
+
+  // --- Filter by a folder and its subfolders (EPMRPP-123493) ---
+
+  /**
+   * Nests the SUITE items (folders) of launch 203: 10008 > 10009 > 10010. Executions: 16, 17, 18
+   * in 10008, 19 in 10009, 20 in 10010.
+   */
+  private void nestLaunchFolders() {
+    entityManager.createNativeQuery(
+            "UPDATE test_item SET parent_id = 10008 WHERE item_id = 10009;"
+                + " UPDATE test_item SET parent_id = 10009 WHERE item_id = 10010;")
+        .executeUpdate();
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderWithSubfolders_AllDepths() throws Exception {
+    nestLaunchFolders();
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10008")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(5))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(16, 17, 18, 19, 20)));
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10009")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(19, 20)));
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderWithSubfolders_CombinedWithStatus() throws Exception {
+    nestLaunchFolders();
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10008")
+                .param("filter.eq.status", "PASSED")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(16, 18, 19)));
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderOfAnotherLaunch_Empty() throws Exception {
+    // 10005 is a folder of launch 201
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "10005")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
+  @Test
+  void getLaunchTestCaseExecutions_FolderWithSubfolders_OnlyEqWithANumber() throws Exception {
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.in.testFolderIdWithSubfolders", "10008,10009")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/203/test-case/execution")
+                .param("filter.eq.testFolderIdWithSubfolders", "x")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
   }
 }

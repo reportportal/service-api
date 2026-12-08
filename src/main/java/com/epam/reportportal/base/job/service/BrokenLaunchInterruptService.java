@@ -29,6 +29,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launc
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.Organization;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -105,7 +106,9 @@ public class BrokenLaunchInterruptService {
   private void publishFinishEvent(Launch launch, Long organizationId) {
     // No request here: take the base URL remembered from API requests, so notifications get a launch link
     String baseUrl = instanceBaseUrlStore.find().orElse(null);
-    String orgSlug = organizationRepository.findById(organizationId).map(Organization::getSlug)
+    String orgSlug = Optional.ofNullable(organizationId)
+        .flatMap(organizationRepository::findById)
+        .map(Organization::getSlug)
         .orElse(null);
     final LaunchFinishedEvent launchFinishedEvent =
         new LaunchFinishedEvent(launch, baseUrl, organizationId, orgSlug);

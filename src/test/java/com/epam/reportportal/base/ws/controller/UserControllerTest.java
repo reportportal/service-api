@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.ws.controller;
 
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JStaleMaterializedView.STALE_MATERIALIZED_VIEW;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,7 +36,13 @@ import com.epam.reportportal.api.model.SearchCriteriaRQ;
 import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.base.core.user.ApiKeyHandler;
 import com.epam.reportportal.base.infrastructure.model.ValidationConstraints;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.WidgetRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.OrganizationType;
+import com.epam.reportportal.base.infrastructure.persistence.entity.widget.Widget;
+import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetType;
 import com.epam.reportportal.base.model.ApiKeyRQ;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.user.ChangePasswordRQ;
@@ -43,7 +50,9 @@ import com.epam.reportportal.base.model.user.EditUserRQ;
 import com.epam.reportportal.base.model.user.ResetPasswordRQ;
 import com.epam.reportportal.base.model.user.RestorePasswordRQ;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import java.util.List;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,6 +82,14 @@ class UserControllerTest extends BaseMvcTest {
   private JsonMapper objectMapper;
   @Autowired
   private UserRepository userRepository;
+  @Autowired
+  private WidgetRepository widgetRepository;
+  @Autowired
+  private OrganizationRepository organizationRepository;
+  @Autowired
+  private ProjectRepository projectRepository;
+  @Autowired
+  private DSLContext dsl;
 
   @Test
   void deleteUserNegative() throws Exception {
@@ -85,6 +102,30 @@ class UserControllerTest extends BaseMvcTest {
   void deleteUserPositive() throws Exception {
     mockMvc.perform(delete(USERS_URL + "2").with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  @Sql({"/db/user/user-fill.sql", "/db/user/user-personal-project-widget.sql"})
+  void deleteUserWithRenderingWidgetInPersonalProject() throws Exception {
+    String login = userRepository.findById(2L).orElseThrow().getLogin();
+    List<String> healthCheck = List.of(WidgetType.COMPONENT_HEALTH_CHECK_TABLE.getType());
+    // the widget is reached both through its owner and through the personal project, so its view is
+    // registered as stale twice in the deletion transaction
+    assertEquals(List.of(100L), widgetRepository.findAllByOwnerAndWidgetTypeIn(login, healthCheck)
+        .stream().map(Widget::getId).toList());
+    assertEquals(List.of(100L), widgetRepository.findAllByProjectIdAndWidgetTypeIn(100L, healthCheck)
+        .stream().map(Widget::getId).toList());
+    assertEquals(100L, organizationRepository.findByOwnerIdAndOrganizationType(2L,
+        OrganizationType.PERSONAL).orElseThrow().getId());
+
+    mockMvc.perform(delete(USERS_URL + "2").with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    Assertions.assertTrue(userRepository.findById(2L).isEmpty());
+    Assertions.assertTrue(projectRepository.findById(100L).isEmpty());
+    assertEquals(List.of("widget_100_100"), dsl.select(STALE_MATERIALIZED_VIEW.NAME)
+        .from(STALE_MATERIALIZED_VIEW)
+        .fetch(STALE_MATERIALIZED_VIEW.NAME));
   }
 
   @Test

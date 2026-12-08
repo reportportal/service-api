@@ -18,10 +18,13 @@ package com.epam.reportportal.base.util.email;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.infrastructure.commons.template.TemplateEngine;
@@ -43,6 +46,7 @@ import java.util.Map;
 import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mail.javamail.MimeMessagePreparator;
 
 /**
@@ -97,6 +101,44 @@ class EmailServiceTest {
         new String[] {"user@example.com"}, "http://localhost", "user"));
     assertDoesNotThrow(() -> assertArrayEquals(new InternetAddress[] {new InternetAddress("user@example.com")},
         sent[0].getRecipients(RecipientType.TO)));
+  }
+
+  /**
+   * The password-restore link is built only from {@code rp.ui.base-url}; the mail integration's {@code rpHost} must not
+   * replace its scheme, host or port. Other e-mails keep the {@code rpHost} override.
+   */
+  @Test
+  void restorePasswordLinkIsNotRewrittenByIntegrationRpHost() {
+    when(templateEngine.merge(any(String.class), any(Map.class))).thenReturn("EMAIL MESSAGE");
+    EmailService service = preparingSpy();
+    service.setRpHost("https://legacy.example:8443");
+
+    service.sendRestorePasswordEmail("subject", new String[] {"user@example.com"},
+        "https://public.example/ui/#login?reset=abc", "user");
+    service.sendCreateUserConfirmationEmail("subject", new String[] {"user@example.com"},
+        "https://public.example/ui/#login");
+
+    assertEquals("https://public.example/ui/#login?reset=abc",
+        mergedModel("restore-password-template.ftl").get("url"));
+    assertEquals("https://legacy.example:8443/ui/#login",
+        mergedModel("registration-template.ftl").get("url"));
+  }
+
+  @SuppressWarnings("unchecked")
+  private Map<String, Object> mergedModel(String template) {
+    ArgumentCaptor<Map<String, Object>> model = ArgumentCaptor.forClass(Map.class);
+    verify(templateEngine).merge(eq(template), model.capture());
+    return model.getValue();
+  }
+
+  private EmailService preparingSpy() {
+    EmailService service = spy(new EmailService(new Properties()));
+    service.setTemplateEngine(templateEngine);
+    doAnswer(invocation -> {
+      ((MimeMessagePreparator) invocation.getArgument(0)).prepare(service.createMimeMessage());
+      return null;
+    }).when(service).send(any(MimeMessagePreparator.class));
+    return service;
   }
 
   private Launch getLaunch() {

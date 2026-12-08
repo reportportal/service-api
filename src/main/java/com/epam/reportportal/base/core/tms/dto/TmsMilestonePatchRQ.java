@@ -11,10 +11,14 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
+/**
+ * Body of the milestone PATCH request. Every property is optional: an absent property keeps the
+ * current value, and an explicit {@code null} {@code startDate} or {@code endDate} clears that date.
+ */
 @Data
 @NoArgsConstructor
 @Valid
-public class TmsMilestoneRQ {
+public class TmsMilestonePatchRQ {
 
   private String name;
 
@@ -43,7 +47,7 @@ public class TmsMilestoneRQ {
   // Disabled so Jackson binds through the setters (which record presence), not this constructor.
   @JsonCreator(mode = JsonCreator.Mode.DISABLED)
   @Builder
-  public TmsMilestoneRQ(String name, TmsMilestoneType type, TmsMilestoneStatus status,
+  public TmsMilestonePatchRQ(String name, TmsMilestoneType type, TmsMilestoneStatus status,
       Instant startDate, Instant endDate) {
     this.name = name;
     this.type = type;

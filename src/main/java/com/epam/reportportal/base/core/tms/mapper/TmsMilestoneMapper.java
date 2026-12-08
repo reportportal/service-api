@@ -2,7 +2,8 @@ package com.epam.reportportal.base.core.tms.mapper;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
@@ -31,10 +32,10 @@ public abstract class TmsMilestoneMapper {
   protected TmsDisplayIdService tmsDisplayIdService;
 
   /**
-   * Maps TmsMilestoneRQ to TmsMilestone entity.
+   * Maps TmsMilestoneCreateRQ to TmsMilestone entity.
    *
    * @param projectId   project id
-   * @param milestoneRQ the milestone request
+   * @param milestoneRQ the milestone create request
    * @return mapped TmsMilestone entity
    */
   @Mapping(target = "id", ignore = true)
@@ -44,7 +45,7 @@ public abstract class TmsMilestoneMapper {
   @Mapping(target = "status", source = "milestoneRQ.status", qualifiedByName = "mapStatusWithDefault",
       nullValueCheckStrategy = NullValueCheckStrategy.ON_IMPLICIT_CONVERSION)
   @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateMilestoneDisplayId(projectId))")
-  public abstract TmsMilestone toEntity(Long projectId, TmsMilestoneRQ milestoneRQ);
+  public abstract TmsMilestone toEntity(Long projectId, TmsMilestoneCreateRQ milestoneRQ);
 
   /**
    * Maps TmsMilestone entity to TmsMilestoneRS response.
@@ -72,7 +73,7 @@ public abstract class TmsMilestoneMapper {
   }
 
   /**
-   * Patches TmsMilestone entity with non-null values from TmsMilestoneRQ. Only updates fields that
+   * Patches TmsMilestone entity with non-null values from TmsMilestonePatchRQ. Only updates fields that
    * are not null in the request, except {@code startDate} and {@code endDate}, which are cleared
    * when the request carries them as an explicit {@code null}.
    *
@@ -87,17 +88,17 @@ public abstract class TmsMilestoneMapper {
   @Mapping(target = "project.id", source = "projectId")
   @Mapping(target = "status", source = "milestoneRQ.status", qualifiedByName = "mapStatus")
   @Mapping(target = "displayId", ignore = true)
-  public abstract void patchEntity(Long projectId, TmsMilestoneRQ milestoneRQ,
+  public abstract void patchEntity(Long projectId, TmsMilestonePatchRQ milestoneRQ,
       @MappingTarget TmsMilestone milestone);
 
   /**
    * Clears the dates that the request explicitly set to {@code null}; an absent date is kept.
    *
-   * @param milestoneRQ the milestone request
-   * @param milestone   the mapped milestone entity
+   * @param milestoneRQ the milestone patch request
+   * @param milestone   the patched milestone entity
    */
   @AfterMapping
-  protected void clearExplicitlyNulledDates(TmsMilestoneRQ milestoneRQ,
+  protected void clearExplicitlyNulledDates(TmsMilestonePatchRQ milestoneRQ,
       @MappingTarget TmsMilestone milestone) {
     if (milestoneRQ.isStartDateSpecified() && milestoneRQ.getStartDate() == null) {
       milestone.setStartDate(null);

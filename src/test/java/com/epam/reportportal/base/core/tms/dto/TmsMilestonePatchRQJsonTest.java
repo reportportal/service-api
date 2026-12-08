@@ -25,13 +25,13 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-class TmsMilestoneRQJsonTest {
+class TmsMilestonePatchRQJsonTest {
 
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   @Test
   void absentDates_areNotSpecified() {
-    var rq = mapper.readValue("{\"name\":\"m\"}", TmsMilestoneRQ.class);
+    var rq = mapper.readValue("{\"name\":\"m\"}", TmsMilestonePatchRQ.class);
 
     assertFalse(rq.isStartDateSpecified());
     assertFalse(rq.isEndDateSpecified());
@@ -41,7 +41,7 @@ class TmsMilestoneRQJsonTest {
 
   @Test
   void explicitNullDates_areSpecifiedAndNull() {
-    var rq = mapper.readValue("{\"startDate\":null,\"endDate\":null}", TmsMilestoneRQ.class);
+    var rq = mapper.readValue("{\"startDate\":null,\"endDate\":null}", TmsMilestonePatchRQ.class);
 
     assertTrue(rq.isStartDateSpecified());
     assertTrue(rq.isEndDateSpecified());
@@ -51,7 +51,7 @@ class TmsMilestoneRQJsonTest {
 
   @Test
   void onlyOneDateNull_flagsAreIndependent() {
-    var rq = mapper.readValue("{\"startDate\":null}", TmsMilestoneRQ.class);
+    var rq = mapper.readValue("{\"startDate\":null}", TmsMilestonePatchRQ.class);
 
     assertTrue(rq.isStartDateSpecified());
     assertFalse(rq.isEndDateSpecified());
@@ -60,7 +60,7 @@ class TmsMilestoneRQJsonTest {
   @Test
   void dateValues_areParsedAndSpecified() {
     var rq = mapper.readValue(
-        "{\"startDate\":\"2025-04-01T00:00:00Z\",\"endDate\":1751241599000}", TmsMilestoneRQ.class);
+        "{\"startDate\":\"2025-04-01T00:00:00Z\",\"endDate\":1751241599000}", TmsMilestonePatchRQ.class);
 
     assertTrue(rq.isStartDateSpecified());
     assertTrue(rq.isEndDateSpecified());
@@ -70,7 +70,7 @@ class TmsMilestoneRQJsonTest {
 
   @Test
   void builder_doesNotMarkDatesAsSpecified() {
-    var rq = TmsMilestoneRQ.builder().name("m").startDate(Instant.now()).build();
+    var rq = TmsMilestonePatchRQ.builder().name("m").startDate(Instant.now()).build();
 
     assertFalse(rq.isStartDateSpecified());
     assertFalse(rq.isEndDateSpecified());
@@ -78,7 +78,7 @@ class TmsMilestoneRQJsonTest {
 
   @Test
   void flags_areNotSerialized() {
-    var json = mapper.writeValueAsString(new TmsMilestoneRQ());
+    var json = mapper.writeValueAsString(new TmsMilestonePatchRQ());
 
     assertFalse(json.contains("Specified"));
   }

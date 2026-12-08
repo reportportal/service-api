@@ -17,7 +17,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsMilestoneMapper;
@@ -87,7 +88,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void create_WhenValidRequest_ShouldCreateMilestoneSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("Release 1.0");
 
     var milestoneEntity = new TmsMilestone();
@@ -124,7 +125,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void create_WhenMilestoneWithoutProductVersion_ShouldCreateSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("Sprint 1");
 
     var milestoneEntity = new TmsMilestone();
@@ -480,7 +481,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void patch_WhenMilestoneExists_ShouldUpdateSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Release 1.0");
 
     var existingMilestone = new TmsMilestone();
@@ -529,7 +530,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void patch_WhenMilestoneNotFound_ShouldThrowException() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Release");
 
     when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
@@ -548,7 +549,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void patch_WhenMilestoneExistsWithNoTestPlans_ShouldUpdateSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Sprint");
 
     var existingMilestone = new TmsMilestone();
@@ -780,7 +781,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenMilestoneExists_ShouldDuplicateSuccessfully() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Release 1.0");
 
     var originalMilestone = new TmsMilestone();
@@ -836,7 +837,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenOriginalMilestoneNotFound_ShouldThrowException() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Release");
 
     when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
@@ -856,7 +857,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenNoTestPlansInOriginalMilestone_ShouldDuplicateMilestoneOnly() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Sprint");
 
     var originalMilestone = new TmsMilestone();
@@ -908,7 +909,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenTestPlanDuplicationPartiallyFails_ShouldStillCreateMilestone() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Release");
 
     var originalMilestone = new TmsMilestone();

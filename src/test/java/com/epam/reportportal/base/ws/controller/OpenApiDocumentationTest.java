@@ -23,6 +23,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import java.util.Map;
@@ -93,6 +95,28 @@ class OpenApiDocumentationTest extends BaseMvcTest {
         assertTrue(responses.has("default"), "No default response in: " + operation.path("operationId"));
       }
     }
+  }
+
+  @Test
+  void milestoneTypeIsRequiredOnlyForCreateAndDuplicate() {
+    String milestonePath = "/v1/project/{projectKey}/tms/milestone";
+    String createRef = "#/components/schemas/" + TmsMilestoneCreateRQ.class.getName();
+    String patchRef = "#/components/schemas/" + TmsMilestonePatchRQ.class.getName();
+
+    assertEquals(createRef, requestBodyRef(milestonePath, "post"));
+    assertEquals(createRef, requestBodyRef(milestonePath + "/{id}/duplicate", "post"));
+    assertEquals(patchRef, requestBodyRef(milestonePath + "/{id}", "patch"));
+
+    JsonNode schemas = apiDocs.at("/components/schemas");
+    JsonNode createRequired = schemas.get(TmsMilestoneCreateRQ.class.getName()).path("required");
+    assertEquals(1, createRequired.size());
+    assertEquals("type", createRequired.get(0).asString());
+    assertTrue(schemas.get(TmsMilestonePatchRQ.class.getName()).path("required").isMissingNode());
+  }
+
+  private String requestBodyRef(String path, String method) {
+    return apiDocs.path("paths").path(path).path(method)
+        .at("/requestBody/content/application~1json/schema/$ref").asString();
   }
 
   private JsonNode launchOperation() {

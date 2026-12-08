@@ -6,6 +6,7 @@ import com.epam.reportportal.base.infrastructure.persistence.binary.tms.TmsAttac
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsAttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.FeatureFlag;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttachment;
+import com.epam.reportportal.base.infrastructure.persistence.util.AfterCommit;
 import com.epam.reportportal.base.infrastructure.persistence.util.FeatureFlagHandler;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -270,24 +271,24 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
     log.debug("Duplicating TMS attachment with ID: {}", originalAttachment.getId());
 
     try {
-      // Step 1: Load original file from data store
-      var originalFileStream = tmsAttachmentDataStoreService.load(originalAttachment.getPathToFile())
-          .orElseThrow(() -> new ReportPortalException(ErrorType.NOT_FOUND,
-              "Original attachment file not found: " + originalAttachment.getPathToFile()));
-
-      // Step 2: Generate new unique filename to avoid conflicts
+      // Step 1: Generate new unique filename to avoid conflicts
       var newFileName = generateDuplicateFileName(originalAttachment.getFileName());
 
-      // Step 3: Save file copy to data store
-      var newFileId = tmsAttachmentDataStoreService.save(newFileName, originalFileStream);
+      // Step 2: Load original file from data store and save its copy
+      String newFileId;
+      try (var originalFileStream = tmsAttachmentDataStoreService
+          .load(originalAttachment.getPathToFile())
+          .orElseThrow(() -> new ReportPortalException(ErrorType.NOT_FOUND,
+              "Original attachment file not found: " + originalAttachment.getPathToFile()))) {
+        newFileId = tmsAttachmentDataStoreService.save(newFileName, originalFileStream);
+      }
 
-      // Step 3.1: Duplicate thumbnail if exists
+      // Step 3: Duplicate thumbnail if exists
       String newThumbnailId = null;
       if (originalAttachment.getThumbnailPath() != null) {
-        try {
-          var thumbnailStream = tmsAttachmentDataStoreService.load(originalAttachment.getThumbnailPath())
-              .orElse(null);
-
+        try (var thumbnailStream = tmsAttachmentDataStoreService
+            .load(originalAttachment.getThumbnailPath())
+            .orElse(null)) {
           if (thumbnailStream != null) {
             String newThumbnailName = "thumbnail_" + newFileName;
             newThumbnailId = tmsAttachmentDataStoreService.save(newThumbnailName, thumbnailStream);
@@ -346,18 +347,19 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
 
   @Override
   public void deleteAllByProjectId(Long projectId) {
-    try {
-      if (featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)) {
-        var paths = tmsAttachmentRepository.findAllByProjectId(projectId).stream()
-            .flatMap(attachment -> Stream.of(attachment.getPathToFile(), attachment.getThumbnailPath()))
-            .filter(Objects::nonNull)
-            .toList();
-        tmsAttachmentDataStoreService.deleteAll(paths, projectId.toString());
-      } else {
-        tmsAttachmentDataStoreService.deleteContainer(projectId.toString());
-      }
-    } catch (Exception e) {
-      log.warn("Failed to delete TMS attachment storage for project {}: {}", projectId, e.getMessage());
+    // TMS attachments live in their own table and storage container, outside the attachment deletion
+    // queue: the paths are read now, while the rows still exist, and the files are removed only after
+    // the project deletion is committed
+    if (featureFlagHandler.isEnabled(FeatureFlag.SINGLE_BUCKET)) {
+      var paths = tmsAttachmentRepository.findAllByProjectId(projectId).stream()
+          .flatMap(attachment -> Stream.of(attachment.getPathToFile(), attachment.getThumbnailPath()))
+          .filter(Objects::nonNull)
+          .toList();
+      AfterCommit.run("delete TMS attachment files of project " + projectId,
+          () -> tmsAttachmentDataStoreService.deleteAll(paths, projectId.toString()));
+    } else {
+      AfterCommit.run("delete the TMS attachment container of project " + projectId,
+          () -> tmsAttachmentDataStoreService.deleteContainer(projectId.toString()));
     }
   }
 

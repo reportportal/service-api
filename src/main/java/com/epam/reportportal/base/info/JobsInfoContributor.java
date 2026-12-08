@@ -34,7 +34,7 @@ import org.springframework.web.client.RestClient;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class JobsInfoContributor implements InfoContributor {
+public class JobsInfoContributor implements InfoContributor, AuthenticatedInfoOnly {
 
   private final RestClient restClient;
 

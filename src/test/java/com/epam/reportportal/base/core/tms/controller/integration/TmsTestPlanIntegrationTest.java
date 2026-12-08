@@ -347,6 +347,45 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getTestPlansByCriteria_sortByNameOrMilestoneName_shouldReturnBadRequest() throws Exception {
+    // nameOrMilestoneName is a filter-only criterion
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+            .param("sort", "nameOrMilestoneName,asc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(40012));
+  }
+
+  @Test
+  void getTestPlansByCriteria_byNameOrMilestoneName_sortedByNameDesc_shouldReturnSortedPlans()
+      throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+            .param("filter.cnt.nameOrMilestoneName", "Test Plan 30")
+            .param("sort", "name,desc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(4))
+        .andExpect(jsonPath("$.content[0].id").value(303))
+        .andExpect(jsonPath("$.content[1].id").value(302))
+        .andExpect(jsonPath("$.content[2].id").value(301))
+        .andExpect(jsonPath("$.content[3].id").value(300));
+  }
+
+  @Test
+  void getTestPlansByCriteria_sortByNameAsc_shouldReturnSortedPlans() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+            .param("filter.cnt.name", "Test Plan 30")
+            .param("sort", "name,asc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(4))
+        .andExpect(jsonPath("$.content[0].id").value(300))
+        .andExpect(jsonPath("$.content[1].id").value(301))
+        .andExpect(jsonPath("$.content[2].id").value(302))
+        .andExpect(jsonPath("$.content[3].id").value(303));
+  }
+
+  @Test
   void updateTestPlanIntegrationTest() throws Exception {
     TmsTestPlanAttributeRQ attribute = new TmsTestPlanAttributeRQ();
     attribute.setValue("value5");

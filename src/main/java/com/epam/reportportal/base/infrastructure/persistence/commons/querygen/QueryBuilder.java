@@ -277,6 +277,7 @@ public class QueryBuilder {
 
     ofNullable(sort).ifPresent(s -> s.get().forEach(order -> {
       CriteriaHolder criteria = filterTarget.getCriteriaByFilter(order.getProperty())
+          .filter(it -> !it.isSortingDisabled())
           .orElseThrow(() -> new ReportPortalException(ErrorType.INCORRECT_SORTING_PARAMETERS,
               order.getProperty()));
       Pair<String, Sort.Direction> sorting = Pair.of(criteria.getFilterCriteria(),
@@ -338,6 +339,7 @@ public class QueryBuilder {
   public QueryBuilder withWrapperSort(Sort sort) {
     ofNullable(sort).ifPresent(s -> StreamSupport.stream(s.spliterator(), false).forEach(order -> {
       CriteriaHolder criteria = filterTarget.getCriteriaByFilter(order.getProperty())
+          .filter(it -> !it.isSortingDisabled())
           .orElseThrow(() -> new ReportPortalException(ErrorType.INCORRECT_SORTING_PARAMETERS,
               order.getProperty()));
       if (criteria.getFilterCriteria().startsWith(STATISTICS_KEY)) {

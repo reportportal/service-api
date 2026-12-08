@@ -225,6 +225,60 @@ class UserInvitationHandlerEventTest {
   }
 
   @Test
+  void activateInvitationWithDuplicatedOrganizationsShouldThrowBadRequest() {
+    InvitationActivation activation = new InvitationActivation();
+    activation.setFullName("Test User");
+    activation.setPassword("Password123!");
+
+    UserCreationBid bid = new UserCreationBid();
+    bid.setUuid("baf08d9f-72ea-46f6-81ef-3950a34deae9");
+    bid.setEmail("newuser@example.com");
+    bid.setMetadata(new Metadata(Map.of("organizations", List.of(
+        Map.of("id", "100", "role", "MEMBER", "projects", List.of()),
+        Map.of("id", "100", "role", "MANAGER", "projects", List.of()),
+        Map.of("id", "100", "role", "MEMBER", "projects", List.of())
+    ))));
+
+    when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
+        INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
+
+    var ex = assertThrows(ReportPortalException.class,
+        () -> handler.activate(activation, "baf08d9f-72ea-46f6-81ef-3950a34deae9"));
+
+    assertEquals(ErrorType.BAD_REQUEST_ERROR, ex.getErrorType());
+    verify(userRepository, never()).save(any(User.class));
+    verify(organizationUserService, never()).saveOrganizationUser(any(), any(), anyString());
+  }
+
+  @Test
+  void activateInvitationWithDuplicatedProjectsShouldThrowBadRequest() {
+    InvitationActivation activation = new InvitationActivation();
+    activation.setFullName("Test User");
+    activation.setPassword("Password123!");
+
+    UserCreationBid bid = new UserCreationBid();
+    bid.setUuid("baf08d9f-72ea-46f6-81ef-3950a34deae9");
+    bid.setEmail("newuser@example.com");
+    bid.setMetadata(new Metadata(Map.of("organizations", List.of(
+        Map.of("id", "100", "role", "MEMBER", "projects", List.of(
+            Map.of("id", "200", "role", "VIEWER"),
+            Map.of("id", "200", "role", "EDITOR")
+        ))
+    ))));
+
+    when(userCreationBidRepository.findByUuidAndType("baf08d9f-72ea-46f6-81ef-3950a34deae9",
+        INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
+
+    var ex = assertThrows(ReportPortalException.class,
+        () -> handler.activate(activation, "baf08d9f-72ea-46f6-81ef-3950a34deae9"));
+
+    assertEquals(ErrorType.BAD_REQUEST_ERROR, ex.getErrorType());
+    verify(userRepository, never()).save(any(User.class));
+  }
+
+  @Test
   void activateInvitationWhenPasswordViolatesPolicyShouldThrowAndNotCreateUser() {
     // given
     InvitationActivation activation = new InvitationActivation();

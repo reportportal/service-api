@@ -37,6 +37,7 @@ import static java.util.function.Predicate.isEqual;
 import com.epam.reportportal.api.model.Invitation;
 import com.epam.reportportal.api.model.InvitationActivation;
 import com.epam.reportportal.api.model.InvitationRequest;
+import com.epam.reportportal.api.model.UserProjectInfo;
 import com.epam.reportportal.auth.event.UiAuthenticationFailureEventHandler;
 import com.epam.reportportal.base.auth.authenticator.UserAuthenticator;
 import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
@@ -69,7 +70,10 @@ import com.epam.reportportal.base.ws.converter.converters.InvitationConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -127,6 +131,7 @@ public class UserInvitationHandler {
     log.debug("User '{}' is trying to create invitation for user '{}'",
         getPrincipal().getUsername(),
         invitationRq.getEmail());
+    mergeDuplicatedProjects(invitationRq);
     var userOptional = userRepository.findByEmail(NORMALIZE_EMAIL.apply(invitationRq.getEmail()));
     if (userOptional.isPresent()) {
       return userOptional
@@ -135,6 +140,24 @@ public class UserInvitationHandler {
     } else {
       return userInvitationService.sendInvitation(invitationRq);
     }
+  }
+
+  /**
+   * Collapses repeated projects within each organization into a single entry with the highest
+   * requested project role.
+   */
+  private void mergeDuplicatedProjects(InvitationRequest invitationRq) {
+    invitationRq.getOrganizations().forEach(org -> {
+      var merged = new LinkedHashMap<Long, UserProjectInfo>();
+      org.getProjects().forEach(project -> merged.merge(project.getId(), project,
+          (existing, candidate) -> hasHigherRole(candidate, existing) ? candidate : existing));
+      org.setProjects(new ArrayList<>(merged.values()));
+    });
+  }
+
+  private boolean hasHigherRole(UserProjectInfo candidate, UserProjectInfo existing) {
+    return ProjectRole.valueOf(candidate.getProjectRole().getValue())
+        .higherThan(ProjectRole.valueOf(existing.getProjectRole().getValue()));
   }
 
   /**
@@ -170,6 +193,7 @@ public class UserInvitationHandler {
     if (isSsoEnabled()) {
       throw new ReportPortalException(ACCESS_DENIED, "Cannot accept invitation if SSO enabled.");
     }
+    validateNoDuplicates(bid.getMetadata());
 
     var email = NORMALIZE_EMAIL.apply(bid.getEmail());
     var existingUser = userRepository.findByEmail(email);
@@ -195,16 +219,36 @@ public class UserInvitationHandler {
         .status(ACTIVATED);
   }
 
-  private void assignOrganizationsAndProjects(User createdUser, Metadata metadata,
-      User invitingUser) {
-    var orgs = metadata.getMetadata().entrySet()
+  private List<Map<String, Object>> getOrganizations(Metadata metadata) {
+    return metadata.getMetadata().entrySet()
         .stream()
         .filter(entry -> "organizations".equals(entry.getKey()))
         .map(Map.Entry::getValue)
         .flatMap(a -> ((List<Map<String, Object>>) a).stream())
         .toList();
+  }
 
-    orgs.forEach(org -> {
+  private void validateNoDuplicates(Metadata metadata) {
+    var orgIds = new HashSet<String>();
+    getOrganizations(metadata).forEach(org -> {
+      var orgId = String.valueOf(org.get("id"));
+      expect(orgIds.add(orgId), isEqual(true)).verify(BAD_REQUEST_ERROR,
+          formattedSupplier("Organization '{}' is specified more than once", orgId));
+
+      var projectIds = new HashSet<String>();
+      ofNullable((List<Map<String, Object>>) org.get("projects")).orElse(List.of())
+          .forEach(project -> {
+            var projectId = String.valueOf(project.get("id"));
+            expect(projectIds.add(projectId), isEqual(true)).verify(BAD_REQUEST_ERROR,
+                formattedSupplier("Project '{}' is specified more than once in organization '{}'",
+                    projectId, orgId));
+          });
+    });
+  }
+
+  private void assignOrganizationsAndProjects(User createdUser, Metadata metadata,
+      User invitingUser) {
+    getOrganizations(metadata).forEach(org -> {
       try {
         Long orgId = safeParseLong(org.get("id").toString());
         var organization = organizationRepositoryCustom.findById(orgId)

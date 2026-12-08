@@ -37,6 +37,8 @@ import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketException;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +53,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailSendException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -245,39 +248,65 @@ public class MailServiceFactory {
    * @return exception to throw
    */
   public static ReportPortalException toConfigurationError(Exception e) {
+    List<Throwable> failures = failures(e);
     String reason;
-    if (hasCause(e, AddressException.class)) {
+    if (hasCause(failures, AddressException.class)) {
       // Raised locally while building the message (e.g. no sender address configured), before any SMTP exchange.
       reason = "The sender email address is missing or invalid. Check the sender address of the integration.";
-    } else if (e instanceof MailAuthenticationException || hasCause(e, AuthenticationFailedException.class)) {
+    } else if (e instanceof MailAuthenticationException
+        || hasCause(failures, AuthenticationFailedException.class)) {
       reason = "Authentication failed. Check the username and password.";
-    } else if (hasCause(e, ConnectException.class) || hasCause(e, UnknownHostException.class)
-        || hasCause(e, NoRouteToHostException.class) || hasCause(e, SocketException.class)
-        || hasCause(e, java.net.SocketTimeoutException.class)
+    } else if (hasCause(failures, ConnectException.class) || hasCause(failures, UnknownHostException.class)
+        || hasCause(failures, NoRouteToHostException.class) || hasCause(failures, SocketException.class)
+        || hasCause(failures, java.net.SocketTimeoutException.class)
         || (e.getMessage() != null && e.getMessage().startsWith("Mail server connection failed"))) {
       reason = "Unable to connect to the mail server. Check the host, port and security settings.";
     } else {
-      reason = "The mail server rejected the message: " + reasonPhrase(e);
+      reason = "The mail server rejected the message: " + reasonPhrase(failures);
     }
     return new ReportPortalException(EMAIL_CONFIGURATION_IS_INCORRECT,
         "Please, check your configuration. " + reason);
   }
 
-  private static boolean hasCause(Throwable e, Class<? extends Throwable> type) {
-    for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
-      if (type.isInstance(t)) {
-        return true;
+  /**
+   * The failure and, for a {@link MailSendException} raised after the connection was made, the per-message delivery
+   * exceptions: Spring keeps those in {@link MailSendException#getMessageExceptions()}, not in the cause chain.
+   */
+  private static List<Throwable> failures(Exception e) {
+    List<Throwable> failures = new ArrayList<>();
+    failures.add(e);
+    if (e instanceof MailSendException sendException) {
+      failures.addAll(Arrays.asList(sendException.getMessageExceptions()));
+    }
+    return failures;
+  }
+
+  private static boolean hasCause(List<Throwable> failures, Class<? extends Throwable> type) {
+    for (Throwable failure : failures) {
+      for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+        if (type.isInstance(t)) {
+          return true;
+        }
       }
     }
     return false;
   }
 
-  /** First line of the innermost {@link MessagingException} message, truncated. */
-  private static String reasonPhrase(Throwable e) {
+  /**
+   * First line of the innermost {@link MessagingException} message of the first failure that has one, truncated.
+   * {@link MailSendException#getMessage()} is not used: it concatenates every nested exception with full server
+   * replies.
+   */
+  private static String reasonPhrase(List<Throwable> failures) {
     String message = null;
-    for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
-      if (t instanceof MessagingException && t.getMessage() != null) {
-        message = t.getMessage();
+    for (Throwable failure : failures) {
+      for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+        if (t instanceof MessagingException && t.getMessage() != null) {
+          message = t.getMessage();
+        }
+      }
+      if (message != null) {
+        break;
       }
     }
     if (message == null) {

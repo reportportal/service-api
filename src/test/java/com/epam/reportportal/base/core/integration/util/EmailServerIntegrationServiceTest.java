@@ -36,6 +36,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.AddressException;
+import java.net.SocketTimeoutException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -247,5 +248,44 @@ class EmailServerIntegrationServiceTest {
       assertTrue(ex.getMessage().contains("The sender email address is missing or invalid."), ex.getMessage());
       assertFalse(ex.getMessage().contains("rejected"), ex.getMessage());
     }
+  }
+
+  /**
+   * After a successful connection Spring reports delivery failures through
+   * {@link MailSendException#MailSendException(Map)} (no cause): the SMTP reason phrase is taken from the
+   * failed-message exceptions, first line only.
+   */
+  @Test
+  void smtpRejectionInFailedMessagesIsReported() {
+    Map<Object, Exception> failed = new HashMap<>();
+    failed.put("message", new MessagingException("554 5.7.1 Relay access denied\nmail.example.com ESMTP banner"));
+
+    var ex = MailServiceFactory.toConfigurationError(new MailSendException(failed));
+
+    assertTrue(ex.getMessage().contains("The mail server rejected the message: 554 5.7.1 Relay access denied"),
+        ex.getMessage());
+    assertFalse(ex.getMessage().contains("unknown error"), ex.getMessage());
+    assertFalse(ex.getMessage().contains("banner"), ex.getMessage());
+  }
+
+  @Test
+  void connectionFailureInFailedMessagesIsReportedAsConnectionProblem() {
+    Map<Object, Exception> failed = new HashMap<>();
+    failed.put("message",
+        new MessagingException("Exception reading response", new SocketTimeoutException("Read timed out")));
+
+    var ex = MailServiceFactory.toConfigurationError(new MailSendException(failed));
+
+    assertTrue(ex.getMessage().contains("Unable to connect to the mail server"), ex.getMessage());
+  }
+
+  @Test
+  void authenticationFailureInFailedMessagesIsReportedAsAuthenticationProblem() {
+    Map<Object, Exception> failed = new HashMap<>();
+    failed.put("message", new AuthenticationFailedException("535 5.7.8 Authentication credentials invalid"));
+
+    var ex = MailServiceFactory.toConfigurationError(new MailSendException(failed));
+
+    assertTrue(ex.getMessage().contains("Authentication failed. Check the username and password."), ex.getMessage());
   }
 }

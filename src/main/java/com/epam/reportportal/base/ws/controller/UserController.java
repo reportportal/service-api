@@ -221,7 +221,7 @@ public class UserController {
   @ResponseStatus(OK)
   public Map<String, UserResource.AssignedProject> getUserProjects(@PathVariable String userName,
       @AuthenticationPrincipal ReportPortalUser currentUser) {
-    return getUserHandler.getUserProjects(userName);
+    return getUserHandler.getUserProjects(userName, currentUser);
   }
 
   @Transactional(readOnly = true)

@@ -37,6 +37,8 @@ import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.item.UpdateTestItemRQ;
 import com.epam.reportportal.base.reporting.FinishTestItemRQ;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -68,6 +70,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
 
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
+  private static final int ADD_TO_LAUNCH_PARTITION_SIZE = 1000;
 
   private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsTestCaseExecutionFilterableRepository tmsTestCaseExecutionFilterableRepository;
@@ -88,6 +91,9 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
 
   private TmsTestCaseService tmsTestCaseService;
   private TmsManualLaunchService tmsManualLaunchService;
+
+  @PersistenceContext
+  private EntityManager entityManager;
 
   @Autowired
   public void setTmsTestCaseService(
@@ -349,9 +355,15 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
     Map<Long, String> testItemNamesByIds = new HashMap<>();
 
     // Partition testCaseIds into chunks of 1000 to batch load test case data and avoid N+1 queries
-    var testCaseIdsPartition = ListUtils.partition(testCaseIds, 1000);
+    var testCaseIdsPartition = ListUtils.partition(testCaseIds, ADD_TO_LAUNCH_PARTITION_SIZE);
+    var executionsInPersistenceContext = 0;
 
     for (var partition : testCaseIdsPartition) {
+      if (executionsInPersistenceContext > 0) {
+        releasePersistenceContext(suiteItemsByIds);
+        executionsInPersistenceContext = 0;
+      }
+
       // Find IDs that are valid and not already added to the launch
       var testCaseIdsInPartition = partition
           .stream()
@@ -396,6 +408,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
         // Create execution; any failure fails the whole request (one transaction)
         createExecution(projectId, testCase, launch, suiteItemsByIds, testItemNamesByIds, existingExecutionTestCaseIds);
         successfulIds.add(testCaseId);
+        executionsInPersistenceContext++;
 
         log.debug("Successfully added test case {} to launch {}", testCaseId, launch.getId());
       }
@@ -413,6 +426,20 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
         launch.getId(), result.getTotalCount(), result.getSuccessCount(), result.getFailureCount());
 
     return result;
+  }
+
+  /**
+   * Writes the pending changes of the previous partition (items, executions, the
+   * {@code has_children} flags of the SUITE items) and clears the persistence context. Without it
+   * the context keeps every item of the request, and the auto-flush before each query in
+   * {@link #createExecution} walks all of them, which makes a large add quadratic in time and
+   * linear in heap. The SUITE items cached for the request are detached by the clear, so the cache
+   * is emptied as well and the next partition looks them up again as managed entities.
+   */
+  private void releasePersistenceContext(Map<Long, TestItem> suiteItemsByIds) {
+    entityManager.flush();
+    entityManager.clear();
+    suiteItemsByIds.clear();
   }
 
   @Override

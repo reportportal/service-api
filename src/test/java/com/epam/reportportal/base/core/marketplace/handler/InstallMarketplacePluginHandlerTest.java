@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -51,6 +52,7 @@ import com.epam.reportportal.base.core.marketplace.exception.RegistryResponseExc
 import com.epam.reportportal.base.core.marketplace.exception.RegistryUnreachableException;
 import com.epam.reportportal.base.core.marketplace.exception.VersionBlockedException;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
+import com.epam.reportportal.base.core.plugin.PluginStateChangedMessage;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ServerSettingsRepository;
@@ -891,12 +893,29 @@ class InstallMarketplacePluginHandlerTest {
 
     handler().install(PLUGIN_ID, new MarketplaceInstallRQ("1.4.2"), user);
 
-    var event = ArgumentCaptor.forClass(PluginUploadedEvent.class);
-    verify(eventPublisher).publishEvent(event.capture());
-    assertEquals(42L, event.getValue().getPluginActivityResource().getId());
-    assertEquals("jira", event.getValue().getPluginActivityResource().getName());
-    assertEquals(7L, event.getValue().getUserId());
-    assertEquals("admin", event.getValue().getUserLogin());
+    var uploaded = published(PluginUploadedEvent.class);
+    assertEquals(42L, uploaded.getPluginActivityResource().getId());
+    assertEquals("jira", uploaded.getPluginActivityResource().getName());
+    assertEquals(7L, uploaded.getUserId());
+    assertEquals("admin", uploaded.getUserLogin());
+  }
+
+  @Test
+  void happyPathBroadcastsThePluginStateChangeSoOtherInstancesLoadItImmediately() {
+    registryServes(version("public", ">=25.1", sha256(JAR), false, null));
+    publicPluginAt("https://cdn.example/jira-1.4.2.jar");
+
+    handler().install(PLUGIN_ID, new MarketplaceInstallRQ("1.4.2"), user);
+
+    assertEquals("jira", published(PluginStateChangedMessage.class).getPluginId());
+  }
+
+  private <T> T published(Class<T> type) {
+    var events = ArgumentCaptor.forClass(Object.class);
+    verify(eventPublisher, atLeastOnce()).publishEvent(events.capture());
+    var matching = events.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
+    assertEquals(1, matching.size(), "exactly one " + type.getSimpleName() + " is published");
+    return matching.getFirst();
   }
 
   @Test

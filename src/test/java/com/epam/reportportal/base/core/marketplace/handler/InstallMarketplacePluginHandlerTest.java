@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -893,11 +892,12 @@ class InstallMarketplacePluginHandlerTest {
 
     handler().install(PLUGIN_ID, new MarketplaceInstallRQ("1.4.2"), user);
 
-    var uploaded = published(PluginUploadedEvent.class);
-    assertEquals(42L, uploaded.getPluginActivityResource().getId());
-    assertEquals("jira", uploaded.getPluginActivityResource().getName());
-    assertEquals(7L, uploaded.getUserId());
-    assertEquals("admin", uploaded.getUserLogin());
+    var event = ArgumentCaptor.forClass(PluginUploadedEvent.class);
+    verify(eventPublisher).publishEvent(event.capture());
+    assertEquals(42L, event.getValue().getPluginActivityResource().getId());
+    assertEquals("jira", event.getValue().getPluginActivityResource().getName());
+    assertEquals(7L, event.getValue().getUserId());
+    assertEquals("admin", event.getValue().getUserLogin());
   }
 
   @Test
@@ -907,15 +907,9 @@ class InstallMarketplacePluginHandlerTest {
 
     handler().install(PLUGIN_ID, new MarketplaceInstallRQ("1.4.2"), user);
 
-    assertEquals("jira", published(PluginStateChangedMessage.class).getPluginId());
-  }
-
-  private <T> T published(Class<T> type) {
-    var events = ArgumentCaptor.forClass(Object.class);
-    verify(eventPublisher, atLeastOnce()).publishEvent(events.capture());
-    var matching = events.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
-    assertEquals(1, matching.size(), "exactly one " + type.getSimpleName() + " is published");
-    return matching.getFirst();
+    var message = ArgumentCaptor.forClass(PluginStateChangedMessage.class);
+    verify(eventPublisher).publishEvent(message.capture());
+    assertEquals("jira", message.getValue().getPluginId());
   }
 
   @Test

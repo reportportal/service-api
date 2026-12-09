@@ -28,6 +28,7 @@ import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
 import com.epam.reportportal.base.core.events.domain.ProjectBulkDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
+import com.epam.reportportal.base.core.group.GroupAccessCacheEvictor;
 import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.core.project.DeleteProjectHandler;
 import com.epam.reportportal.base.core.remover.ContentRemover;
@@ -99,6 +100,7 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
   private final TmsAttachmentService tmsAttachmentService;
 
   private final ProjectUserRepository projectUserRepository;
+  private final GroupAccessCacheEvictor groupAccessCacheEvictor;
 
   @Override
   public OperationCompletionRS deleteProject(Long projectId, ReportPortalUser user) {
@@ -205,6 +207,7 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
     tmsAttachmentService.deleteAllByProjectId(project.getId());
     projectContentRemover.remove(project);
     projectRepository.delete(project);
+    groupAccessCacheEvictor.evictAll();
     // the log storage documents cannot be restored by a rollback, so they are removed only once the
     // project deletion and everything that follows it in the transaction have committed
     Long projectId = project.getId();

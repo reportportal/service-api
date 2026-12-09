@@ -1,5 +1,8 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.in;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.equalTo;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -66,6 +69,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -2350,6 +2354,33 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void duplicateTestCaseWithRequirements_CopyGetsNewRequirementIds() throws Exception {
+    var originalId = createTextTestCaseWithTwoRequirements(7L);
+    var originalRequirements = findRequirementsOfTestCase(originalId);
+
+    var duplicateRequest = BatchDuplicateTestCasesRQ.builder()
+        .testFolderId(10L)
+        .testCaseIds(List.of(originalId))
+        .build();
+    var result = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch/duplicate")
+                .contentType("application/json")
+                .content(mapper.writeValueAsString(duplicateRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn();
+    var copyId = mapper.readValue(result.getResponse().getContentAsString(),
+        BatchDuplicateTestCasesRS.class).getTestCases().getFirst().getId();
+
+    assertNotEquals(originalId, copyId);
+    assertRequirementsCopied(originalRequirements, findRequirementsOfTestCase(copyId));
+    // The original keeps its requirements unchanged
+    var originalAfter = findRequirementsOfTestCase(originalId);
+    assertEquals(originalRequirements.get(0)[0], originalAfter.get(0)[0]);
+    assertEquals(originalRequirements.get(1)[0], originalAfter.get(1)[0]);
+  }
+
+  @Test
   void duplicateSingleTestCaseIntegrationTest() throws Exception {
     // Given
     List<Long> testCaseIds = List.of(6L);
@@ -3334,6 +3365,59 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             jsonPath("$.lastExecutionAt").isNotEmpty()); // Should have the latest execution
   }
 
+  private Long createTextTestCaseWithTwoRequirements(Long folderId) throws Exception {
+    var manualScenarioRQ = TmsTextManualScenarioRQ.builder()
+        .manualScenarioType(TmsManualScenarioType.TEXT)
+        .requirements(List.of(
+            TmsRequirementRQ.builder().id(UUID.randomUUID().toString()).value("req-value-1")
+                .build(),
+            TmsRequirementRQ.builder().id(UUID.randomUUID().toString()).value("req-value-2")
+                .build()))
+        .instructions("instructions")
+        .expectedResult("expected")
+        .build();
+    var testCaseRQ = TmsTestCaseRQ.builder()
+        .name("Test case with requirements " + UUID.randomUUID())
+        .testFolderId(folderId)
+        .manualScenario(manualScenarioRQ)
+        .build();
+
+    var result = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .contentType("application/json")
+            .content(mapper.writeValueAsString(testCaseRQ))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn();
+    return mapper.readValue(result.getResponse().getContentAsString(),
+        TmsTestCaseRS.class).getId();
+  }
+
+  /**
+   * Returns (id, value) of the requirements of a test case, ordered by number.
+   */
+  @SuppressWarnings("unchecked")
+  private List<Object[]> findRequirementsOfTestCase(Long testCaseId) {
+    entityManager.flush();
+    return entityManager.createNativeQuery(
+            "SELECT r.id, r.value FROM tms_manual_scenario_requirement r "
+                + "JOIN tms_manual_scenario ms ON ms.id = r.manual_scenario_id "
+                + "JOIN tms_test_case_version v ON v.id = ms.test_case_version_id "
+                + "WHERE v.test_case_id = :testCaseId ORDER BY r.number")
+        .setParameter("testCaseId", testCaseId)
+        .getResultList();
+  }
+
+  private void assertRequirementsCopied(List<Object[]> original, List<Object[]> copy) {
+    assertEquals(2, original.size());
+    assertEquals(2, copy.size());
+    for (int i = 0; i < 2; i++) {
+      assertEquals(original.get(i)[1], copy.get(i)[1]);
+      assertNotEquals(original.get(i)[0], copy.get(i)[0]);
+    }
+    assertEquals("req-value-1", original.get(0)[1]);
+    assertEquals("req-value-2", original.get(1)[1]);
+  }
+
   // --- Filter by requirement (EPMRPP-123492) ---
 
   /**
@@ -3554,5 +3638,98 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     return post("/projects/" + projectKey + "/test-folders/searches")
         .contentType(APPLICATION_JSON)
         .content(mapper.writeValueAsBytes(rq));
+  }
+
+  // --- Filter by a folder and its subfolders (EPMRPP-123493) ---
+
+  /**
+   * Nests the flat fixture folders of project 1: 4 > 5 > 6. Folder 7 stays a root folder.
+   * Folder 4 has 7 test cases, folder 5 has 9, folder 6 has 8.
+   */
+  private void nestTestCaseFolders() {
+    entityManager.createNativeQuery(
+            "UPDATE tms_test_folder SET parent_id = 4 WHERE id = 5;"
+                + " UPDATE tms_test_folder SET parent_id = 5 WHERE id = 6;")
+        .executeUpdate();
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_FolderAndAllSubfoldersAtAnyDepth() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(24))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(in(List.of(4, 5, 6)))))
+        .andExpect(jsonPath("$.content[*].id", hasItems(4, 5, 6, 17, 45)));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "5")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(17))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(in(List.of(5, 6)))));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_LeafFolder_SameAsTestFolderId() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "6")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(8))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(equalTo(6))));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_CombinedWithPriorityAndPaging() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("filter.in.priority", "HIGH")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(6))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 10, 17, 26, 27, 34)));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("offset", "20")
+            .param("limit", "10")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(24))
+        .andExpect(jsonPath("$.content.length()").value(4));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_FolderOfAnotherProject_Empty() throws Exception {
+    // Folder 9 belongs to project 2
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "9")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_OnlyEqWithANumber() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.testFolderIdWithSubfolders", "4,5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "abc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
   }
 }

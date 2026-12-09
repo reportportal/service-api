@@ -16,6 +16,7 @@ import com.epam.reportportal.base.core.tms.service.TmsTestPlanService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsFolderSubtreeFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
@@ -257,12 +258,13 @@ public class TmsTestPlanController {
       @FilterFor(TmsTestCase.class) Filter filter,
       @PagingOffset(sortable = TmsTestCase.class) OffsetRequest offsetRequest,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var projectId = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
+        .getProjectId();
     return tmsTestPlanService.getTestCasesAddedToPlan(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
+        projectId,
         testPlanId,
-        filter,
+        TmsFolderSubtreeFilterSupport.withTestFolderSubtree(filter, projectId),
         offsetRequest
     );
   }

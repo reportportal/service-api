@@ -115,6 +115,21 @@ class FilterConditionTest {
         inSql);
   }
 
+  @Test
+  void containsBindsEscapedPatternAsParameter() {
+    org.jooq.Condition condition = FilterCondition.builder()
+        .withCondition(Condition.CONTAINS)
+        .withSearchCriteria("name")
+        .withValue("100%_a'b\\c")
+        .build()
+        .toCondition(FilterTarget.LAUNCH_TARGET)
+        .get(ConditionType.WHERE);
+
+    org.jooq.Query query = DSL.using(SQLDialect.POSTGRES).selectOne().where(condition);
+    assertEquals(java.util.List.of("%100\\%\\_a'b\\\\c%"), query.getBindValues());
+    assertFalse(query.getSQL().contains("100"));
+  }
+
   private static String render(FilterCondition filterCondition) {
     return DSL.using(SQLDialect.POSTGRES)
         .renderInlined(filterCondition.toCondition(FilterTarget.LAUNCH_TARGET)

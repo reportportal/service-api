@@ -35,4 +35,14 @@ public interface UserService {
    * @return the {@link User} with the given id
    */
   User findById(Long userId);
+
+  /**
+   * Locks the user row until the end of the current transaction, then loads the user. A concurrent edit of the same user
+   * waits for this one, and this one reads the values committed before it, so neither saves stale values over the
+   * other.
+   *
+   * @param userId identifier of the user; must not be {@code null}
+   * @return the {@link User} with the given id
+   */
+  User findByIdForUpdate(Long userId);
 }

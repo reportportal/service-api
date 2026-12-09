@@ -45,4 +45,10 @@ public class UserServiceImpl implements UserService {
         .orElseThrow(() -> new ReportPortalException(USER_NOT_FOUND,
             Suppliers.formattedSupplier("User with id '{}' not found", userId).get()));
   }
+
+  @Override
+  public User findByIdForUpdate(Long userId) {
+    userRepository.findIdByIdForUpdate(userId);
+    return findById(userId);
+  }
 }

@@ -18,9 +18,12 @@ package com.epam.reportportal.base.core.launch.util;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -42,6 +45,9 @@ public class LinkGenerator {
 
   @Value("${server.servlet.context-path:/api}")
   private String pathValue;
+
+  @Value("${rp.ui.base-url:}")
+  private String uiBaseUrl;
 
   public LinkGenerator(InstanceBaseUrlStore instanceBaseUrlStore) {
     this.instanceBaseUrlStore = instanceBaseUrlStore;
@@ -103,5 +109,31 @@ public class LinkGenerator {
         .toASCIIString();
     instanceBaseUrlStore.remember(baseUrl);
     return baseUrl;
+  }
+
+  /**
+   * Logs once at startup when {@code rp.ui.base-url} is missing: without it password-restore e-mails are not sent.
+   */
+  @EventListener(ApplicationReadyEvent.class)
+  public void checkUiBaseUrl() {
+    if (StringUtils.isBlank(uiBaseUrl)) {
+      log.error("rp.ui.base-url (RP_UI_BASE_URL) is not set: password-restore e-mails are not sent. Set it to the"
+          + " public URL of this instance, e.g. https://rp.example.com");
+    }
+  }
+
+  /**
+   * The base URL for links e-mailed from unauthenticated flows (password restore). Only the configured
+   * {@code rp.ui.base-url} is used: the request host ({@code Host}, {@code X-Forwarded-Host}) is chosen by the caller,
+   * so a link built from it could point at an attacker's server.
+   *
+   * @return the configured base URL without a trailing slash, or empty when {@code rp.ui.base-url} is not set
+   */
+  public Optional<String> configuredUiBaseUrl() {
+    if (StringUtils.isBlank(uiBaseUrl)) {
+      log.debug("rp.ui.base-url is not set; no e-mail link is built");
+      return Optional.empty();
+    }
+    return Optional.of(StringUtils.removeEnd(uiBaseUrl.trim(), "/"));
   }
 }

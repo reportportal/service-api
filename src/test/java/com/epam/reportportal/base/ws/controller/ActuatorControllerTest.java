@@ -17,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 public class ActuatorControllerTest extends BaseMvcTest {
 
+  private static final String TEST_PLAN_LIMIT = "tms.add-by-folder.max-test-cases.plan";
+  private static final String LAUNCH_LIMIT = "tms.add-by-folder.max-test-cases.launch";
   private static final String PRIVATE_SETTING = "server.info.test.private";
   private static final String PASSWORD_MIN_LENGTH = "server.password.min.length";
   private static final String PLUGIN_ID = "info-test-plugin";
@@ -38,6 +40,28 @@ public class ActuatorControllerTest extends BaseMvcTest {
     mockMvc.perform(get("/prometheus")
             .with(token(oAuthHelper.getDefaultToken())))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void anonymousInfoContainsTmsLimitsAsNumbers() throws Exception {
+    // the UI reads /info once at startup, usually before sign-in
+    mockMvc.perform(get("/info"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").value(50000))
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(5000));
+  }
+
+  @Test
+  void authenticatedInfoContainsTmsLimitsNextToServerSettings() throws Exception {
+    // TMS limits are merged into the same map as the server settings, as JSON numbers
+    mockMvc.perform(get("/info").with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").value(50000))
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").isNumber())
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(5000));
   }
 
   @Test

@@ -127,10 +127,26 @@ VALUES (400, 'Execute test case 400', 'Expected result for TC400'),
        (405, 'Execute test case 405', 'Expected result for TC405'),
        (406, 'Execute test case 406', 'Expected result for TC406');
 
+-- Milestones and test plans for the name-or-test-plan-name search
+INSERT INTO tms_milestone (id, "name", status, start_date, end_date, "type", project_id, display_id)
+VALUES (110, 'Milestone 110 Checkout', 'TESTING',
+        '2026-04-01 00:00:00.000', '2026-06-30 23:59:59.000', 'SPRINT', 1, 'M-10'),
+       (111, 'Milestone 111 Quokka release', 'SCHEDULED',
+        '2026-07-01 00:00:00.000', '2026-09-30 23:59:59.000', 'RELEASE', 1, 'M-11'),
+       (112, 'Milestone 112 Quokka other project', 'SCHEDULED',
+        '2026-07-01 00:00:00.000', '2026-09-30 23:59:59.000', 'RELEASE', 2, 'M-1');
+
+INSERT INTO tms_test_plan (id, "name", description, project_id, display_id, milestone_id)
+VALUES (410, 'Quokka smoke A', 'Matches the search', 1, 'TP-11', 110),
+       (411, 'QUOKKA smoke B', 'Matches the search, other case', 1, 'TP-12', 110),
+       (412, 'Payments regression', 'Does not match', 1, 'TP-13', 110),
+       (413, 'Quokka plan without milestone', 'Not in a milestone', 1, 'TP-14', NULL),
+       (414, 'Quokka plan in other project', 'Other project', 2, 'TP-1', 112);
+
 -- Project sequences
 INSERT INTO tms_project_sequence (project_id, entity_type, current_value)
-VALUES (1, 'MILESTONE', 9),
-       (1, 'TEST_PLAN',  10),
+VALUES (1, 'MILESTONE', 11),
+       (1, 'TEST_PLAN',  14),
        (1, 'TEST_CASE',  7);
 
 -- Update sequences

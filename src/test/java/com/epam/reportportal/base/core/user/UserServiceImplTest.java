@@ -54,6 +54,7 @@ class UserServiceImplTest {
     var order = inOrder(userRepository);
     order.verify(userRepository).findIdByIdForUpdate(2L);
     order.verify(userRepository).findById(2L);
+    order.verify(userRepository).refresh(user);
   }
 
   @Test

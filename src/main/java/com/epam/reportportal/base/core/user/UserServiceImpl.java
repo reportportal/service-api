@@ -49,6 +49,10 @@ public class UserServiceImpl implements UserService {
   @Override
   public User findByIdForUpdate(Long userId) {
     userRepository.findIdByIdForUpdate(userId);
-    return findById(userId);
+    var user = findById(userId);
+    // The request may already hold this user (the owner permission check loads it before the handler), and findById
+    // returns that copy as it was read before the lock. Refresh it so the caller works on the committed row.
+    userRepository.refresh(user);
+    return user;
   }
 }

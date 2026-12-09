@@ -41,6 +41,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.WidgetRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.OrganizationType;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.widget.Widget;
 import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetType;
 import com.epam.reportportal.base.model.ApiKeyRQ;
@@ -83,6 +84,12 @@ class UserControllerTest extends BaseMvcTest {
   @Autowired
   private UserRepository userRepository;
   @Autowired
+  private com.epam.reportportal.base.auth.userdetails.DefaultUserDetailsService userDetailsService;
+  @Autowired
+  @org.springframework.beans.factory.annotation.Qualifier("caffeineCacheManager")
+  private org.springframework.cache.CacheManager cacheManager;
+
+  @Autowired
   private WidgetRepository widgetRepository;
   @Autowired
   private OrganizationRepository organizationRepository;
@@ -90,6 +97,12 @@ class UserControllerTest extends BaseMvcTest {
   private ProjectRepository projectRepository;
   @Autowired
   private DSLContext dsl;
+
+  @org.junit.jupiter.api.AfterEach
+  void clearUserAuthDataCache() {
+    // the test transaction is rolled back but the cache is not: do not leak entries into other tests
+    cacheManager.getCache("userAuthDataCache").clear();
+  }
 
   @Test
   void deleteUserNegative() throws Exception {
@@ -351,8 +364,74 @@ class UserControllerTest extends BaseMvcTest {
   }
 
   @Test
+  void ownEmailChangeByNonAdministratorIsForbidden() throws Exception {
+    final String newEmail = "default-new@reportportal.internal";
+    EditUserRQ rq = new EditUserRQ();
+    rq.setFullName("Renamed Default");
+    rq.setEmail(newEmail);
+    mockMvc.perform(put(USERS_URL + DEFAULT_USERNAME).with(token(oAuthHelper.getDefaultToken()))
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value(containsString("Only an administrator can change the email")));
+
+    var user = userRepository.findByLogin(DEFAULT_USERNAME).orElseThrow();
+    assertEquals(DEFAULT_USERNAME, user.getEmail());
+    Assertions.assertTrue(userRepository.findByEmail(newEmail).isEmpty());
+  }
+
+  @Test
+  void ownProfileEditWithUnchangedEmailByNonAdministratorIsAllowed() throws Exception {
+    EditUserRQ rq = new EditUserRQ();
+    rq.setFullName("Renamed Default");
+    rq.setEmail(DEFAULT_USERNAME);
+    mockMvc.perform(put(USERS_URL + DEFAULT_USERNAME).with(token(oAuthHelper.getDefaultToken()))
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isOk());
+
+    assertEquals("Renamed Default", userRepository.findByLogin(DEFAULT_USERNAME).orElseThrow().getFullName());
+  }
+
+  @Test
+  void emailChangeByAdministratorIsAppliedAndOldLoginIsNotServedFromCache() throws Exception {
+    final String newEmail = "default-new@reportportal.internal";
+    // password login resolves the account through this (cached, keyed by login) lookup: prime the cache for the old
+    // login, as a login attempt right before the change would
+    Assertions.assertEquals(DEFAULT_USERNAME, userDetailsService.loadUserByUsername(DEFAULT_USERNAME).getUsername());
+
+    EditUserRQ rq = new EditUserRQ();
+    rq.setEmail(newEmail);
+    mockMvc.perform(put(USERS_URL + DEFAULT_USERNAME).with(token(oAuthHelper.getSuperadminToken()))
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isOk());
+
+    var changed = userRepository.findByEmail(newEmail).orElseThrow();
+    assertEquals(newEmail, changed.getLogin());
+    Assertions.assertThrows(org.springframework.security.core.userdetails.UsernameNotFoundException.class,
+        () -> userDetailsService.loadUserByUsername(DEFAULT_USERNAME));
+    Assertions.assertEquals(newEmail, userDetailsService.loadUserByUsername(newEmail).getUsername());
+  }
+
+  @Test
   void getUserProjects() throws Exception {
-    mockMvc.perform(get(USERS_URL + "default/projects").with(token(oAuthHelper.getDefaultToken())))
+    mockMvc.perform(get(USERS_URL + DEFAULT_USERNAME + "/projects").with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @Sql("/db/user/user-viewer.sql")
+  void getUserProjectsOfAnotherUserIsForbidden() throws Exception {
+    String otherUserToken = oAuthHelper.createAccessToken("customeremail@domain.com", "1q2w3e", UserRole.USER);
+    mockMvc.perform(get(USERS_URL + DEFAULT_USERNAME + "/projects").with(token(otherUserToken)))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @Sql("/db/user/user-viewer.sql")
+  void getUserProjectsOfAnotherUserByAdministrator() throws Exception {
+    mockMvc.perform(get(USERS_URL + "customeremail@domain.com/projects").with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
   }
 

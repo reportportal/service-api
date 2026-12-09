@@ -159,6 +159,14 @@ class UserRepositoryTest extends BaseMvcTest {
   }
 
   @Test
+  void findIdByIdForUpdate() {
+    Long id = userRepository.findByLogin("han_solo").orElseThrow().getId();
+
+    assertEquals(Optional.of(id), userRepository.findIdByIdForUpdate(id));
+    assertTrue(userRepository.findIdByIdForUpdate(-1L).isEmpty());
+  }
+
+  @Test
   void findDisplayNamesByIds() {
     // given
     List<Long> userIds = List.of(1L, 2L);

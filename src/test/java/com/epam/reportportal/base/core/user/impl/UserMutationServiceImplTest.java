@@ -20,6 +20,7 @@ import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -101,6 +102,7 @@ class UserMutationServiceImplTest {
       user.setUserType(UserType.LDAP);
       user.setEmail("ldap@example.com");
       user.setLogin("ldap@example.com");
+      when(userRepository.findIdByLoginForUpdate("ldap@example.com")).thenReturn(Optional.of(1L));
       when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
       when(projectRepository.findUserProjects("ldap@example.com")).thenReturn(
           Collections.emptyList());
@@ -137,6 +139,7 @@ class UserMutationServiceImplTest {
     @Test
     @DisplayName("Should reject duplicate email")
     void updateEmailWhenDuplicateShouldThrow() {
+      when(userRepository.findIdByLoginForUpdate("user@example.com")).thenReturn(Optional.of(1L));
       var existingUser = new User();
       existingUser.setId(99L);
       when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.of(existingUser));
@@ -145,6 +148,34 @@ class UserMutationServiceImplTest {
           () -> userMutationService.updateEmail(user, "new@example.com", adminEditor))
           .isInstanceOf(ReportPortalException.class)
           .hasMessageContaining("already exists");
+    }
+
+    @Test
+    @DisplayName("Should fail when a concurrent change already moved the login")
+    void updateEmailWhenLoginChangedConcurrentlyShouldThrowUserNotFound() {
+      when(userRepository.findIdByLoginForUpdate("user@example.com")).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> userMutationService.updateEmail(user, "new@example.com", adminEditor))
+          .isInstanceOf(ReportPortalException.class)
+          .extracting(e -> ((ReportPortalException) e).getErrorType())
+          .isEqualTo(ErrorType.USER_NOT_FOUND);
+      verify(userRepository, never()).replaceOwnerLogin(any(), any());
+      verify(tokenBlacklistService, never()).revokeUserTokens(any());
+      assertThat(user.getLogin()).isEqualTo("user@example.com");
+    }
+
+    @Test
+    @DisplayName("Should lock the user row before moving the ownership")
+    void updateEmailWhenValidShouldLockUserBeforeMovingOwnership() {
+      when(userRepository.findIdByLoginForUpdate("user@example.com")).thenReturn(Optional.of(1L));
+      when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
+      when(projectRepository.findUserProjects("user@example.com")).thenReturn(Collections.emptyList());
+
+      userMutationService.updateEmail(user, "new@example.com", adminEditor);
+
+      var order = inOrder(userRepository);
+      order.verify(userRepository).findIdByLoginForUpdate("user@example.com");
+      order.verify(userRepository).replaceOwnerLogin("user@example.com", "new@example.com");
     }
 
     @Test
@@ -159,6 +190,7 @@ class UserMutationServiceImplTest {
     @Test
     @DisplayName("Should update email and sync login")
     void updateEmailWhenValidShouldUpdateEmailAndLogin() {
+      when(userRepository.findIdByLoginForUpdate("user@example.com")).thenReturn(Optional.of(1L));
       when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
       when(projectRepository.findUserProjects("user@example.com")).thenReturn(
           Collections.emptyList());
@@ -175,6 +207,7 @@ class UserMutationServiceImplTest {
     @Test
     @DisplayName("Should let an administrator change their own email")
     void updateEmailWhenAdminSelfShouldUpdate() {
+      when(userRepository.findIdByLoginForUpdate("user@example.com")).thenReturn(Optional.of(1L));
       var adminSelf = getRpUser("user@example.com", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER,
           ProjectRole.EDITOR, 1L);
       when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());

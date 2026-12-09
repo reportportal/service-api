@@ -48,6 +48,9 @@ public interface UserRepository extends ReportPortalRepository<User, Long>, User
   @Query(value = "SELECT id FROM users WHERE users.login = :username FOR UPDATE", nativeQuery = true)
   Optional<Long> findIdByLoginForUpdate(@Param("username") String login);
 
+  @Query(value = "SELECT id FROM users WHERE users.id = :id FOR UPDATE", nativeQuery = true)
+  Optional<Long> findIdByIdForUpdate(@Param("id") Long id);
+
   Optional<User> findByEmail(String email);
 
   /**

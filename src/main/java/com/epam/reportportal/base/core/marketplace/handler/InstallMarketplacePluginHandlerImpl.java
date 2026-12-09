@@ -18,9 +18,11 @@ package com.epam.reportportal.base.core.marketplace.handler;
 
 import com.epam.reportportal.base.core.events.domain.PluginUploadedEvent;
 import com.epam.reportportal.base.core.marketplace.CompatibilityRange;
+import com.epam.reportportal.base.core.marketplace.EffectiveRange;
 import com.epam.reportportal.base.core.marketplace.MarketplaceArtifactFetcher;
 import com.epam.reportportal.base.core.marketplace.MarketplaceClient;
 import com.epam.reportportal.base.core.marketplace.MarketplaceLicence;
+import com.epam.reportportal.base.core.marketplace.PluginArtifacts;
 import com.epam.reportportal.base.core.marketplace.ProductVersion;
 import com.epam.reportportal.base.core.marketplace.exception.LicenceFailure;
 import com.epam.reportportal.base.core.marketplace.exception.LicenceRejectedException;
@@ -44,16 +46,11 @@ import com.epam.reportportal.base.model.marketplace.MarketplaceInstallResource;
 import com.epam.reportportal.base.model.marketplace.MarketplaceVersionDetail;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
-import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,14 +77,6 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
   private static final String MARKETPLACE_PLUGIN_ID_KEY = "marketplacePluginId";
   private static final String MARKETPLACE_VERSION_KEY = "marketplaceVersion";
   private static final String PREMIUM = "premium";
-
-  /**
-   * Both identifiers become part of a file name under the plugins temp directory, so neither may
-   * carry a separator or a dot segment. The registry's own id grammar is stricter still; this only
-   * has to stop what the caller sends from leaving the directory.
-   */
-  private static final Pattern SAFE_IDENTIFIER =
-      Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,126}");
 
   private final MarketplaceClient client;
   private final MarketplaceArtifactFetcher fetcher;
@@ -135,7 +124,7 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
       ReportPortalUser user) {
     var version = request == null ? null : StringUtils.trimToEmpty(request.version());
     safe(registryId, "plugin id");
-    safe(version, "version");
+    safeVersion(version);
 
     // 1. What the registry says about this exact version. Not cached: a block or a removal that
     // landed a minute ago has to be seen now, and so does the checksum.
@@ -251,9 +240,16 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
    * registry is called, so a probe cannot be turned into a request either.
    */
   private static void safe(String value, String what) {
-    if (value == null || !SAFE_IDENTIFIER.matcher(value).matches()) {
+    if (!PluginArtifacts.isSafeIdentifier(value)) {
       throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
           "marketplace " + what + " '" + value + "'");
+    }
+  }
+
+  private static void safeVersion(String value) {
+    if (!PluginArtifacts.isSafeVersion(value)) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "marketplace version '" + value + "'");
     }
   }
 
@@ -264,25 +260,78 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
    */
   private void verifyCompatible(String registryId, String version,
       MarketplaceVersionDetail detail) {
-    var declared = detail.compatibility() == null ? null : detail.compatibility().reportportal();
+    // The author's range cut by any operator ceiling; the author's alone from an older registry.
+    var ceiling = StringUtils.trimToNull(detail.compatibilityCeiling());
+    var effective = EffectiveRange.of(detail.effectiveCompatibility(), detail.compatibility(),
+        ceiling);
+    var declared = detail.compatibility() == null ? null
+        : StringUtils.trimToNull(detail.compatibility().reportportal());
+    if (effective == null && ceiling != null && declared != null) {
+      var reason = StringUtils.trimToNull(detail.compatibilityCeilingReason());
+      throw new ReportPortalException(ErrorType.MARKETPLACE_COMPATIBILITY_UNKNOWN,
+          "the marketplace limited " + registryId + " " + version + " to ReportPortal "
+              + plainCeiling(ceiling) + " but didn't send enough details to check it."
+              + " To be safe, it wasn't installed."
+              + (reason == null ? "" : " Their reason: " + reason));
+    }
+    if (effective == null) {
+      // also a ceiling over an empty author range, which the registry would not accept today
+      throw new ReportPortalException(ErrorType.MARKETPLACE_COMPATIBILITY_UNKNOWN,
+          registryId + " " + version + " doesn't say which versions of ReportPortal it works with."
+              + " To be safe, it wasn't installed.");
+    }
     if (!productVersion.isKnown()) {
       throw new ReportPortalException(ErrorType.MARKETPLACE_COMPATIBILITY_UNKNOWN,
           "the ReportPortal release this instance runs is unknown (rp.product.version is not set),"
-              + " so '" + registryId + ":" + version + "' cannot be checked against its declared"
-              + " range '" + declared + "'");
+              + " so '" + registryId + ":" + version + "' cannot be checked against its"
+              + " compatibility range '" + effective + "'");
     }
-    var range = CompatibilityRange.parse(declared);
+    var range = CompatibilityRange.parse(effective);
     if (range.isEmpty()) {
       throw new ReportPortalException(ErrorType.MARKETPLACE_COMPATIBILITY_UNKNOWN,
-          "'" + registryId + ":" + version + "' declares the compatibility range '" + declared
+          "'" + registryId + ":" + version + "' has the compatibility range '" + effective
               + "', which cannot be read, so it is not installed on a guess");
     }
     var failed = range.get().failedBounds(productVersion.value());
     if (!failed.isEmpty()) {
       throw new ReportPortalException(ErrorType.MARKETPLACE_PLUGIN_INCOMPATIBLE,
-          "this instance runs ReportPortal " + productVersion.value() + ", '" + registryId + ":"
-              + version + "' requires '" + declared + "' and fails " + String.join(", ", failed));
+          incompatible(registryId, version, detail, effective, failed));
     }
+  }
+
+  /**
+   * Names the ceiling and quotes the operator only when the ceiling is what refused: the running
+   * release is inside the author's range but outside the effective one.
+   */
+  private String incompatible(String registryId, String version, MarketplaceVersionDetail detail,
+      String effective, List<String> failed) {
+    var running = productVersion.value();
+    var ceiling = StringUtils.trimToNull(detail.compatibilityCeiling());
+    var declared = detail.compatibility() == null ? null : detail.compatibility().reportportal();
+    var authorAllows = CompatibilityRange.parse(declared).map(r -> r.matches(running))
+        .orElse(false);
+    if (ceiling != null && authorAllows) {
+      var reason = StringUtils.trimToNull(detail.compatibilityCeilingReason());
+      return registryId + " " + version + " only works with ReportPortal " + plainCeiling(ceiling)
+          + ", and this server runs " + running + ". The marketplace set this limit."
+          + (reason == null ? "" : " Their reason: " + reason);
+    }
+    return "this instance runs ReportPortal " + running + ", '" + registryId + ":" + version
+        + "' requires '" + effective + "' and fails " + String.join(", ", failed);
+  }
+
+  /**
+   * A ceiling as a reader would say it: {@code <27.0} is "versions below 27.0", {@code <=27.0}
+   * is "27.0 or earlier".
+   */
+  private static String plainCeiling(String ceiling) {
+    if (ceiling.startsWith("<=")) {
+      return ceiling.substring(2).trim() + " or earlier";
+    }
+    if (ceiling.startsWith("<")) {
+      return "versions below " + ceiling.substring(1).trim();
+    }
+    return ceiling;
   }
 
   /**
@@ -297,28 +346,12 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
           "the registry published no sha256 for '" + registryId + ":" + version + "', so the"
               + " download cannot be verified");
     }
-    var actual = sha256(artifact);
+    var actual = PluginArtifacts.sha256(artifact);
     if (!expected.toLowerCase(Locale.ROOT).equals(actual)) {
       throw new ReportPortalException(ErrorType.MARKETPLACE_CHECKSUM_MISMATCH,
           "'" + registryId + ":" + version + "' downloaded as sha256 " + actual + ", the registry"
               + " published " + expected.toLowerCase(Locale.ROOT) + "; nothing was installed");
     }
-  }
-
-  private static String sha256(Path artifact) throws IOException {
-    MessageDigest digest;
-    try {
-      digest = MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 is not available", e);
-    }
-    try (InputStream in = Files.newInputStream(artifact)) {
-      var buffer = new byte[8192];
-      for (int read = in.read(buffer); read > 0; read = in.read(buffer)) {
-        digest.update(buffer, 0, read);
-      }
-    }
-    return HexFormat.of().formatHex(digest.digest());
   }
 
   /**
@@ -435,14 +468,8 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
    * POSIX view falls back to the default mode.
    */
   private Path tempFile(String registryId, String version) throws IOException {
-    var directory = Files.createDirectories(Path.of(pluginsTempPath));
-    var prefix = "rp-marketplace-" + registryId + "-" + version + "-";
-    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-      var ownerOnly = PosixFilePermissions.asFileAttribute(
-          PosixFilePermissions.fromString("rw-------"));
-      return Files.createTempFile(directory, prefix, ".jar", ownerOnly);
-    }
-    return Files.createTempFile(directory, prefix, ".jar");
+    return PluginArtifacts.createStagingFile(Path.of(pluginsTempPath),
+        "rp-marketplace-" + registryId + "-" + version + "-");
   }
 
   private static void delete(Path file) {
@@ -450,7 +477,7 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
       return;
     }
     try {
-      Files.deleteIfExists(file);
+      PluginArtifacts.deleteStagingFile(file);
     } catch (IOException e) {
       LOGGER.warn("Could not delete the downloaded marketplace artifact '{}': {}", file,
           e.getMessage());

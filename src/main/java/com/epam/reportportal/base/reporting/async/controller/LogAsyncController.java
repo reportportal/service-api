@@ -35,6 +35,7 @@ import com.epam.reportportal.base.reporting.BatchSaveOperatingRS;
 import com.epam.reportportal.base.reporting.Constants;
 import com.epam.reportportal.base.reporting.EntryCreatedAsyncRS;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
+import com.epam.reportportal.base.util.LogSanitizer;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter;
 import io.swagger.v3.oas.annotations.Hidden;
@@ -176,7 +177,9 @@ public class LogAsyncController {
         }
         response.addResponse(new BatchElementCreatedRS(responseItem.getId()));
       } catch (Exception e) {
-        LOGGER.error("Unable to save log from the batch request", e);
+        // The exception text can carry raw request values: log it with CR and LF escaped, stack trace included.
+        LOGGER.error("Unable to save log from the batch request: {}",
+            LogSanitizer.singleLine(ExceptionUtils.getStackTrace(e)));
         response.addResponse(new BatchElementCreatedRS(ExceptionUtils.getMessage(e), null));
       }
     }

@@ -23,6 +23,7 @@ import static com.epam.reportportal.base.infrastructure.rules.commons.validation
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.ACCESS_DENIED;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.USER_ALREADY_EXISTS;
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.USER_NOT_FOUND;
 import static com.epam.reportportal.base.util.email.EmailRulesValidator.NORMALIZE_EMAIL;
 
 import com.epam.reportportal.base.auth.userdetails.UserAuthDataCacheEvictor;
@@ -75,6 +76,14 @@ public class UserMutationServiceImpl implements UserMutationService {
     // flow that is not in place, so only an administrator may change an email (their own included).
     expect(editor != null && editor.getUserRole() == UserRole.ADMINISTRATOR, Boolean.TRUE::equals)
         .verify(ACCESS_DENIED, "Only an administrator can change the email.");
+
+    // Lock the user row by the login read for this request. Ownership below moves from that login, so a concurrent
+    // change that committed first (the row no longer matches it) must fail this one instead of leaving owned objects
+    // under a stale login.
+    userRepository.findIdByLoginForUpdate(user.getLogin())
+        .filter(user.getId()::equals)
+        .orElseThrow(() -> new ReportPortalException(USER_NOT_FOUND, user.getLogin(),
+            "It was changed by another request, reload it and retry."));
 
     checkEmailUniqueness(email);
 

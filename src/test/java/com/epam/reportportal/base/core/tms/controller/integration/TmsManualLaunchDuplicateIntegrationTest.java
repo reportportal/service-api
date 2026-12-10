@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlMergeMode;
@@ -154,13 +156,18 @@ class TmsManualLaunchDuplicateIntegrationTest extends BaseMvcTest {
     assertEquals(Set.of(4L, 6L, 7L, 10L), executionRepository.findTestCaseIdsByLaunchId(newLaunchId));
   }
 
-  @Test
-  void duplicateWithBlankNewTestPlanNameReturnsBadRequest() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {
+      // a supplied but blank name
+      "{\"name\":\"   \",\"milestoneId\":1}",
+      // an attribute with neither an id nor a key
+      "{\"name\":\"Sprint 13\",\"milestoneId\":1,\"attributes\":[{}]}"
+  })
+  void duplicateWithInvalidNewTestPlanReturnsBadRequest(String testPlan) throws Exception {
     var launchCount = launchRepository.count();
     var testPlanCount = testPlanRepository.count();
 
-    duplicate(SOURCE_LAUNCH_ID, "{\"name\":\"Copy\",\"testPlan\":{\"name\":\"   \","
-        + "\"milestoneId\":1}}")
+    duplicate(SOURCE_LAUNCH_ID, "{\"name\":\"Copy\",\"testPlan\":" + testPlan + "}")
         .andExpect(status().isBadRequest());
 
     assertEquals(launchCount, launchRepository.count());

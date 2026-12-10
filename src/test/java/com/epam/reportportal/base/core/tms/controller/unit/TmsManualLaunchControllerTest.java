@@ -2,6 +2,7 @@ package com.epam.reportportal.base.core.tms.controller.unit;
 
 import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
@@ -13,12 +14,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.base.core.tms.TmsExecutionStatus;
 import com.epam.reportportal.base.core.tms.controller.TmsManualLaunchController;
 import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestCaseCountRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
@@ -32,6 +36,7 @@ import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
 import com.epam.reportportal.base.ws.resolver.OffsetArgumentResolver;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -121,6 +126,37 @@ public class TmsManualLaunchControllerTest {
         .andExpect(status().isOk());
 
     verify(tmsManualLaunchService).create(eq(projectId), eq(user), any());
+  }
+
+  @Test
+  void duplicateManualLaunchPassesTheFilterToTheService() throws Exception {
+    given(tmsManualLaunchService.duplicate(eq(projectId), eq(user), eq(launchId), any()))
+        .willReturn(CreateTmsManualLaunchRS.builder().id(7L).build());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/launch/manual/{launchId}/duplicate",
+            projectKey, launchId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Copy\",\"testCaseFilter\":{\"statuses\":[\"FAILED\"],"
+                + "\"priorities\":[]}}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(7));
+
+    verify(tmsManualLaunchService).duplicate(eq(projectId), eq(user), eq(launchId), argThat(
+        rq -> "Copy".equals(rq.getName()) && rq.getTestCaseFilter().getStatuses().size() == 1
+            && rq.getTestCaseFilter().getPriorities().isEmpty()));
+  }
+
+  @Test
+  void countManualLaunchTestCasesReturnsTheCounts() throws Exception {
+    given(tmsManualLaunchService.countTestCases(projectId, launchId))
+        .willReturn(TmsManualLaunchTestCaseCountRS.builder()
+            .statuses(Map.of(TmsExecutionStatus.FAILED, 2L))
+            .build());
+
+    mockMvc.perform(get("/v1/project/{projectKey}/launch/manual/{launchId}/test-case/count",
+            projectKey, launchId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.statuses.FAILED").value(2));
   }
 
   @Test

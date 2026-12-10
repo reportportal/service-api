@@ -25,6 +25,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -309,6 +310,18 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   public boolean addTestCaseToTestPlan(Long projectId, Long testPlanId, Long testCaseId) {
     return tmsTestPlanTestCaseRepository.insertTestPlanTestCaseInProject(projectId, testPlanId,
         testCaseId) == 1;
+  }
+
+  @Override
+  @Transactional
+  public int addMissingTestCasesToTestPlan(Long projectId, Long testPlanId,
+      Collection<Long> testCaseIds) {
+    var addedCount = 0;
+    for (var chunk : ListUtils.partition(List.copyOf(testCaseIds), INSERT_CHUNK_SIZE)) {
+      addedCount += tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId,
+          testPlanId, chunk).size();
+    }
+    return addedCount;
   }
 
   @Override

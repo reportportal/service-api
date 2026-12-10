@@ -342,10 +342,26 @@ class TmsManualLaunchServiceImplTest {
         TmsManualLaunchTestPlanRQ.builder().name("   ").build(),
         TmsManualLaunchTestPlanRQ.builder().description("").build(),
         TmsManualLaunchTestPlanRQ.builder().id(300L).attributes(List.of()).build(),
-        // a null attribute would fail with 500 in the attribute service
-        TmsManualLaunchTestPlanRQ.builder().name("Plan").milestoneId(MILESTONE_ID)
-            .attributes(Collections.singletonList(null)).build()
+        // attributes without an id and a key would fail with 500 in the attribute service
+        newTestPlanWithAttribute(null),
+        newTestPlanWithAttribute(new TmsTestPlanAttributeRQ()),
+        newTestPlanWithAttribute(attribute(null, "  ", "qa")),
+        newTestPlanWithAttribute(attribute(null, null, "qa"))
     );
+  }
+
+  private static TmsManualLaunchTestPlanRQ newTestPlanWithAttribute(
+      TmsTestPlanAttributeRQ attribute) {
+    return TmsManualLaunchTestPlanRQ.builder().name("Plan").milestoneId(MILESTONE_ID)
+        .attributes(Collections.singletonList(attribute)).build();
+  }
+
+  private static TmsTestPlanAttributeRQ attribute(Long id, String key, String value) {
+    var attribute = new TmsTestPlanAttributeRQ();
+    attribute.setId(id);
+    attribute.setKey(key);
+    attribute.setValue(value);
+    return attribute;
   }
 
   private void stubNewTestPlanCreation() {
@@ -399,6 +415,18 @@ class TmsManualLaunchServiceImplTest {
     verify(tmsTestPlanService, never()).verifyTestPlanExists(anyLong(), any());
     // as with an existing plan, test cases join the plan when they are executed
     verify(tmsTestPlanService, never()).addMissingTestCasesToTestPlan(anyLong(), any(), any());
+  }
+
+  @Test
+  void createWithNewTestPlanAttributeGivenByIdOnlyShouldCreateThePlan() {
+    createLaunchRQ.setTestPlan(newTestPlanWithAttribute(attribute(5L, null, null)));
+    stubCreateLaunch();
+    stubNewTestPlanCreation();
+
+    sut.create(projectId, user, createLaunchRQ);
+
+    verify(tmsTestPlanService).create(eq(projectId), any());
+    assertEquals(NEW_TEST_PLAN_ID, launch.getTestPlanId());
   }
 
   @Test

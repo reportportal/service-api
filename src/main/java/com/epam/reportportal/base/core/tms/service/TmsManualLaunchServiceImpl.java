@@ -18,6 +18,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanAttributeRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteManualLaunchesRQ;
@@ -87,8 +88,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String NEW_TEST_PLAN_WITHOUT_NAME = "New test plan must have a name";
   private static final String NEW_TEST_PLAN_WITHOUT_MILESTONE =
       "New test plan must have a milestone";
-  private static final String NEW_TEST_PLAN_NULL_ATTRIBUTE =
-      "Attributes of a new test plan must not contain null entries";
+  private static final String NEW_TEST_PLAN_INVALID_ATTRIBUTE =
+      "Every attribute of a new test plan must have an id or a key";
 
   private final LaunchRepository launchRepository;
   private final TmsManualLaunchFilterableRepository tmsManualLaunchFilterableRepository;
@@ -741,8 +742,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   /**
    * Rejects a test plan that has both an id and new-plan fields, or new-plan fields without a name
-   * or a milestone, or with a null attribute. An empty test plan (no id, no new-plan fields) is
-   * valid: it means no plan.
+   * or a milestone, or with an attribute that has neither an id nor a key. An empty test plan (no
+   * id, no new-plan fields) is valid: it means no plan.
    */
   private static void validateTestPlan(TmsManualLaunchTestPlanRQ testPlan) {
     if (testPlan == null || !testPlan.hasNewTestPlanFields()) {
@@ -757,11 +758,19 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     if (testPlan.getMilestoneId() == null) {
       throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_WITHOUT_MILESTONE);
     }
-    // stream, not contains(null): immutable lists throw on contains(null)
-    if (testPlan.getAttributes() != null
-        && testPlan.getAttributes().stream().anyMatch(Objects::isNull)) {
-      throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_NULL_ATTRIBUTE);
+    if (testPlan.getAttributes() != null && testPlan.getAttributes().stream()
+        .anyMatch(TmsManualLaunchServiceImpl::isInvalidAttribute)) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_INVALID_ATTRIBUTE);
     }
+  }
+
+  /**
+   * An attribute references an existing one by id or names one by key (as
+   * {@code ItemAttributeMapper.isValidAttribute}); anything else would fail later with 500.
+   */
+  private static boolean isInvalidAttribute(TmsTestPlanAttributeRQ attribute) {
+    return attribute == null
+        || (attribute.getId() == null && StringUtils.isBlank(attribute.getKey()));
   }
 
   /**

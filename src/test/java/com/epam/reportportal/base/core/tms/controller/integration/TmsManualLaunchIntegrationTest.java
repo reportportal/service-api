@@ -54,6 +54,8 @@ import java.util.List;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
@@ -643,21 +645,24 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
     assertFalse(findTestPlanTestCaseIds(1L).contains(4L));
   }
 
-  @Test
-  void createManualLaunchWithNullNewTestPlanAttributeShouldReturnBadRequest() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "{}", "{\"key\":\"  \",\"value\":\"qa\"}",
+      "{\"value\":\"qa\"}"})
+  void createManualLaunchWithNewTestPlanAttributeWithoutIdOrKeyShouldReturnBadRequest(
+      String attribute) throws Exception {
     seedMilestone(95001L, 1L);
 
     mockMvc.perform(
             post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
                 .contentType(APPLICATION_JSON)
-                .content("{\"name\":\"Launch with a null attribute\",\"testPlan\":"
-                    + "{\"name\":\"Plan with a null attribute\",\"milestoneId\":95001,"
-                    + "\"attributes\":[null]}}")
+                .content("{\"name\":\"Launch with an invalid attribute\",\"testPlan\":"
+                    + "{\"name\":\"Plan with an invalid attribute\",\"milestoneId\":95001,"
+                    + "\"attributes\":[" + attribute + "]}}")
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value(containsString("must not contain null entries")));
+        .andExpect(jsonPath("$.message").value(containsString("must have an id or a key")));
 
-    assertEquals(0L, countTestPlansNamed("Plan with a null attribute"));
+    assertEquals(0L, countTestPlansNamed("Plan with an invalid attribute"));
   }
 
   @Test

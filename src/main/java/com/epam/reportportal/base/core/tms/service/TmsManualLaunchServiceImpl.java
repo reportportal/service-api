@@ -7,11 +7,16 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.core.launch.attribute.impl.RetentionPolicyAttributeHandler;
+import com.epam.reportportal.base.core.tms.TmsExecutionStatus;
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
 import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsManualLaunchRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsLaunchTestCaseFilterRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestCaseCountRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
@@ -45,8 +50,10 @@ import com.epam.reportportal.base.reporting.ItemAttributesRQ;
 import com.epam.reportportal.base.util.OffsetRequest;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +91,12 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       "Request contains %d test cases, the limit per request is %d";
   private static final String TEST_PLAN_ID_WITH_NEW_PLAN_FIELDS =
       "Test plan must have either an id or the fields of a new test plan, not both";
+  private static final String QUICK_LAUNCH_CANNOT_BE_DUPLICATED =
+      "Quick launch %d cannot be duplicated";
+  // The system attribute of a Quick launch (EPMRPP-116282, TmsQuickLaunch once it is merged)
+  private static final String QUICK_LAUNCH_ATTRIBUTE_KEY = "quickLaunch";
+  // Placeholder for an IN list that is not applied: an empty IN list is not valid SQL
+  private static final List<String> NOT_FILTERED = List.of("");
   private static final String NEW_TEST_PLAN_WITHOUT_NAME = "New test plan must have a name";
   private static final String NEW_TEST_PLAN_WITHOUT_MILESTONE =
       "New test plan must have a milestone";
@@ -130,6 +143,66 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   @Transactional
   public CreateTmsManualLaunchRS create(Long projectId, ReportPortalUser user,
       CreateTmsManualLaunchRQ request) {
+    return createLaunch(projectId, user, request, null);
+  }
+
+  @Override
+  @Transactional
+  public CreateTmsManualLaunchRS duplicate(Long projectId, ReportPortalUser user, Long launchId,
+      DuplicateTmsManualLaunchRQ request) {
+    var sourceLaunch = launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId)
+        .orElseThrow(() -> new ReportPortalException(
+            NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId)));
+    if (isQuickLaunch(sourceLaunch)) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          QUICK_LAUNCH_CANNOT_BE_DUPLICATED.formatted(launchId));
+    }
+
+    var testCaseIds = findTestCaseIdsToCopy(launchId, request.getTestCaseFilter());
+    var createRequest = CreateTmsManualLaunchRQ.builder()
+        .name(request.getName())
+        .description(request.getDescription())
+        .attributes(request.getAttributes())
+        .testPlan(request.getTestPlan())
+        .build();
+    log.debug("Duplicating manual launch: {} with {} test cases in project: {}", launchId,
+        testCaseIds.size(), projectId);
+    return createLaunch(projectId, user, createRequest, testCaseIds);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public TmsManualLaunchTestCaseCountRS countTestCases(Long projectId, Long launchId) {
+    if (launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId).isEmpty()) {
+      throw new ReportPortalException(NOT_FOUND,
+          LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId));
+    }
+    var statuses = new EnumMap<TmsExecutionStatus, Long>(TmsExecutionStatus.class);
+    Arrays.stream(TmsExecutionStatus.values()).forEach(status -> statuses.put(status, 0L));
+    tmsTestCaseExecutionRepository.findTestCaseExecutionCountsByLaunchId(launchId).stream()
+        .filter(row -> row.getStatus() != null && row.getCount() != null)
+        .forEach(row -> findEnum(TmsExecutionStatus.class, row.getStatus())
+            .ifPresent(status -> statuses.merge(status, row.getCount(), Long::sum)));
+
+    var priorities = new EnumMap<TmsTestCasePriority, Long>(TmsTestCasePriority.class);
+    Arrays.stream(TmsTestCasePriority.values()).forEach(priority -> priorities.put(priority, 0L));
+    tmsTestCaseExecutionRepository.countByLaunchIdGroupByPriority(launchId)
+        .forEach(row -> findEnum(TmsTestCasePriority.class, row.getPriority())
+            .ifPresent(priority -> priorities.merge(priority, row.getCount(), Long::sum)));
+
+    return TmsManualLaunchTestCaseCountRS.builder()
+        .statuses(statuses)
+        .priorities(priorities)
+        .build();
+  }
+
+  /**
+   * Creates a manual launch. Without {@code copiedTestCaseIds} the test cases come from the request:
+   * its IDs and folders, or the whole test plan when both are empty. With them, exactly these test
+   * cases are added, so an empty list gives an empty launch.
+   */
+  private CreateTmsManualLaunchRS createLaunch(Long projectId, ReportPortalUser user,
+      CreateTmsManualLaunchRQ request, List<Long> copiedTestCaseIds) {
     log.debug("Creating manual launch for project: {}", projectId);
 
     validateTestPlan(request.getTestPlan());
@@ -137,7 +210,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
     var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
-    checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
+    checkLaunchLimit(copiedTestCaseIds != null ? copiedTestCaseIds : request.getTestCaseIds(),
+        folderTestCaseIds);
 
     // A new test plan is created in the same transaction: if the launch fails, the plan is rolled back
     var testPlanId = resolveTestPlanId(projectId, request.getTestPlan());
@@ -161,8 +235,9 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     launch = launchRepository.save(launch);
 
     // Add test cases to launch if present; the whole test plan only when no ids and no folders
-    var addTestCasesResult =
-        CollectionUtils.isEmpty(request.getTestCaseIds()) && CollectionUtils.isEmpty(
+    var addTestCasesResult = copiedTestCaseIds != null
+        ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, copiedTestCaseIds)
+        : CollectionUtils.isEmpty(request.getTestCaseIds()) && CollectionUtils.isEmpty(
             request.getFolderIds())
             ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
                 resolveTestCaseIdsToAdd(projectId, request.getTestCaseIds(), testPlanId))
@@ -735,6 +810,50 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       return Collections.emptyList();
     }
     return tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId);
+  }
+
+  /**
+   * Finds the test cases of the launch to copy. No filter: all of them. A filter with both groups
+   * empty: none. Otherwise a group with nothing in it does not filter.
+   */
+  private List<Long> findTestCaseIdsToCopy(Long launchId, TmsLaunchTestCaseFilterRQ filter) {
+    if (filter == null) {
+      return tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId).stream()
+          .sorted()
+          .toList();
+    }
+    var statuses = namesOf(filter.getStatuses());
+    var priorities = namesOf(filter.getPriorities());
+    if (statuses.isEmpty() && priorities.isEmpty()) {
+      return List.of();
+    }
+    return tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchIdAndFilter(launchId,
+        !statuses.isEmpty(), statuses.isEmpty() ? NOT_FILTERED : statuses,
+        !priorities.isEmpty(), priorities.isEmpty() ? NOT_FILTERED : priorities);
+  }
+
+  private static List<String> namesOf(List<? extends Enum<?>> values) {
+    return values == null ? List.of() : values.stream()
+        .filter(Objects::nonNull)
+        .map(Enum::name)
+        .distinct()
+        .toList();
+  }
+
+  private static <E extends Enum<E>> Optional<E> findEnum(Class<E> type, String name) {
+    return Arrays.stream(type.getEnumConstants())
+        .filter(value -> value.name().equalsIgnoreCase(name))
+        .findFirst();
+  }
+
+  /**
+   * Whether the launch is a Quick launch (EPMRPP-116282): it has the {@code quickLaunch} system
+   * attribute. Mirrors {@code TmsQuickLaunch.isQuickLaunch}, which can replace it once merged.
+   */
+  private static boolean isQuickLaunch(Launch launch) {
+    return launch.getAttributes() != null && launch.getAttributes().stream()
+        .anyMatch(attribute -> Boolean.TRUE.equals(attribute.isSystem())
+            && QUICK_LAUNCH_ATTRIBUTE_KEY.equals(attribute.getKey()));
   }
 
   /**

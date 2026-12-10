@@ -3,7 +3,6 @@ package com.epam.reportportal.base.core.tms.dto.batch;
 import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.validation.ValidTestFolderIdForBatchDuplicateTestCase;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,10 +15,12 @@ import lombok.NoArgsConstructor;
 @Builder
 @Valid
 @ValidTestFolderIdForBatchDuplicateTestCase
-public class BatchDuplicateTestCasesRQ {
+public class BatchDuplicateTestCasesRQ implements TmsTestCaseIdsOrSelection {
 
-  @NotEmpty(message = "Test case IDs list cannot be empty")
   private List<Long> testCaseIds;
+
+  @Valid
+  private TmsBatchSelectionRQ selection;
 
   private Long testFolderId;
 

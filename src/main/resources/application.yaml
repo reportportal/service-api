@@ -248,6 +248,13 @@ rp:
       max-test-cases:
         plan: 50000
         launch: 5000
+    # Max test cases of one "select all" batch request: delete, move, change priority and tags
+    # (edit; below the bind-parameter limit of their IN lists) and duplicate (copies every case,
+    # like adding to a launch)
+    select-all:
+      max-test-cases:
+        edit: 20000
+        duplicate: 5000
     # TMS sync: Jira HTTP retry (exponential backoff from initial to max interval; Retry-After is honored)
     sync:
       jira:

@@ -43,8 +43,11 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseIdsOrSelection;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseActivityResourceMapper;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseMapper;
 import com.epam.reportportal.base.core.tms.mapper.exporter.TmsTestCaseExporter;
@@ -97,6 +100,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TmsTestCaseServiceImplTest {
 
+  private static final List<Long> SELECTED_TEST_CASE_IDS = List.of(7L, 8L);
+
   private static final String TEST_FOLDER_NOT_FOUND_BY_ID =
       "Test Folder with id: %d for project: %d";
 
@@ -147,6 +152,9 @@ class TmsTestCaseServiceImplTest {
 
   @Mock
   private TmsTestCaseActivityResourceMapper tmsTestCaseActivityResourceMapper;
+
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @Mock
   private HttpServletResponse response;
@@ -201,6 +209,13 @@ class TmsTestCaseServiceImplTest {
     lenient().when(membershipDetails.getProjectId()).thenReturn(projectId);
     lenient().when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(anyLong(), anyList()))
         .thenAnswer(invocation -> invocation.getArgument(1));
+    // Without a selection the resolver returns the IDs of the request
+    lenient().when(tmsTestCaseSelectionResolver.resolveForEdit(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
+    lenient().when(tmsTestCaseSelectionResolver.resolveForDuplicate(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
 
     lenient().when(tmsTestCaseActivityResourceMapper.buildActivityResource(any(), any()))
         .thenReturn(mock(TestCaseActivityResource.class));
@@ -3294,5 +3309,73 @@ class TmsTestCaseServiceImplTest {
         () -> sut.getTestCaseInTestPlan(projectId, testPlanId, testCaseId1));
     verify(tmsTestPlanTestCaseRepository).findTestCaseIdsByTestPlanId(testPlanId);
     verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  private static TmsBatchSelectionRQ selectAll() {
+    return TmsBatchSelectionRQ.builder().selectAll(true).excludedIds(List.of(9L)).build();
+  }
+
+  @Test
+  void delete_WithSelection_ShouldDeleteResolvedTestCases() {
+    var request = BatchDeleteTestCasesRQ.builder().selection(selectAll()).build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+
+    sut.delete(membershipDetails, user, request);
+
+    verify(tmsTestCaseAttributeService).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestCaseVersionService).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(projectId, SELECTED_TEST_CASE_IDS);
+  }
+
+  @Test
+  void patch_WithSelection_ShouldPatchAndReturnResolvedTestCases() {
+    var request = BatchPatchTestCasesRQ.builder().selection(selectAll()).priority("HIGH").build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsTestCaseMapper.toBatchPatchTestCasesRS(null, request))
+        .thenReturn(BatchPatchTestCasesRS.builder().priority("HIGH").build());
+
+    var response = sut.patch(projectId, request);
+
+    verify(tmsTestCaseRepository).patch(eq(projectId), eq(SELECTED_TEST_CASE_IDS), isNull(),
+        any());
+    assertEquals(SELECTED_TEST_CASE_IDS, response.getTestCaseIds());
+  }
+
+  @Test
+  void patchTestCaseAttributes_WithSelection_ShouldPatchResolvedTestCases() {
+    var request = BatchPatchTestCaseAttributesRQ.builder()
+        .selection(selectAll())
+        .attributeKeysToAdd(Set.of("smoke"))
+        .build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsAttributeService.resolveTagIdsByKeys(projectId, Set.of("smoke")))
+        .thenReturn(List.of(3L));
+
+    sut.patchTestCaseAttributes(projectId, request);
+
+    verify(tmsTestCaseAttributeService).addAttributesToTestCases(SELECTED_TEST_CASE_IDS,
+        List.of(3L));
+  }
+
+  @Test
+  void duplicate_WithSelection_ShouldValidateResolvedTestCases() {
+    var request = BatchDuplicateTestCasesRQ.builder()
+        .selection(selectAll())
+        .testFolderId(testFolderId)
+        .build();
+    when(tmsTestCaseSelectionResolver.resolveForDuplicate(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId,
+        SELECTED_TEST_CASE_IDS)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.duplicate(membershipDetails, user, request));
+
+    assertEquals(NOT_FOUND, exception.getErrorType());
+    verify(tmsTestFolderService, never()).resolveTargetFolderId(anyLong(), any(), any());
   }
 }

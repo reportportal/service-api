@@ -5,6 +5,7 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO
 import com.epam.reportportal.base.core.tms.dto.GetAttributesByTestCaseIdsRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsAttributeRS;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseAttributeService;
+import com.epam.reportportal.base.core.tms.service.TmsTestCaseSelectionResolver;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttribute;
@@ -38,13 +39,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class TmsTestCaseAttributeController {
 
   private final TmsTestCaseAttributeService tmsTestCaseAttributeService;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
   private final ProjectExtractor projectExtractor;
 
   /**
    * Retrieves unique TMS attributes assigned to the specified test cases with pagination.
    *
    * @param projectKey    The key of the project.
-   * @param request       Request body containing list of test case IDs.
+   * @param request       Request body containing list of test case IDs or a selection.
    * @param offsetRequest Pagination and sorting parameters.
    * @param user          Authenticated user.
    * @return A paginated list of unique TMS attributes.
@@ -54,10 +56,13 @@ public class TmsTestCaseAttributeController {
   @Operation(
       summary = "Get attributes by test case IDs",
       description = "Retrieves unique TMS attributes assigned to the specified test cases "
-          + "with pagination and sorting support."
+          + "with pagination and sorting support. The test cases are given by IDs or by a "
+          + "\"select all\" selection of the Test Case Library list."
   )
   @ApiResponse(responseCode = "200", description = "Attributes retrieved successfully")
-  @ApiResponse(responseCode = "400", description = "Bad request - test case IDs must not be empty")
+  @ApiResponse(responseCode = "400",
+      description = "Bad request - neither or both of test case IDs and a selection, or a "
+          + "selection over rp.tms.select-all.max-test-cases.edit (default 20000)")
   public Page<TmsAttributeRS> getAttributesByTestCaseIds(
       @PathVariable String projectKey,
       @RequestBody @Valid GetAttributesByTestCaseIdsRQ request,
@@ -67,6 +72,7 @@ public class TmsTestCaseAttributeController {
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
         .getProjectId();
     return tmsTestCaseAttributeService.getAttributesByTestCaseIds(
-        projectId, request.getTestCaseIds(), offsetRequest);
+        projectId, tmsTestCaseSelectionResolver.resolveForEdit(projectId, request),
+        offsetRequest);
   }
 }

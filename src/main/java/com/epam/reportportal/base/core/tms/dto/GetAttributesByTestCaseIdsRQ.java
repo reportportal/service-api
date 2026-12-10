@@ -1,6 +1,8 @@
 package com.epam.reportportal.base.core.tms.dto;
 
-import jakarta.validation.constraints.NotEmpty;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseIdsOrSelection;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,8 +13,10 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class GetAttributesByTestCaseIdsRQ {
+public class GetAttributesByTestCaseIdsRQ implements TmsTestCaseIdsOrSelection {
 
-  @NotEmpty(message = "Test case IDs must not be empty")
   private List<Long> testCaseIds;
+
+  @Valid
+  private TmsBatchSelectionRQ selection;
 }

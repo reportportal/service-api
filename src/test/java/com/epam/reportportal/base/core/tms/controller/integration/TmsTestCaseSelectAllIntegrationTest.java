@@ -28,12 +28,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.GetAttributesByTestCaseIdsRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
@@ -80,6 +83,14 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
       "filter.eq.testFolderIdWithSubfolders", List.of(String.valueOf(ROOT)),
       "filter.cnt.name", List.of("Select all login"));
   private static final String SEEDED = " BETWEEN 920001 AND 920016";
+  private static final String EXECUTIONS_OF_LAUNCH =
+      "SELECT COUNT(*) FROM tms_test_case_execution WHERE launch_id = ";
+  // The parameters the Test Plan page sends for a folder
+  private static final Map<String, List<String>> PLAN_FILTER =
+      Map.of("filter.eq.testFolderId", List.of(String.valueOf(ROOT)));
+  // The parameters the executions of a launch send for a search
+  private static final Map<String, List<String>> EXECUTION_FILTER =
+      Map.of("filter.cnt.name", List.of("Select all login"));
   // The parameters the Test Case Library sends for a folder, a priority and a tag
   private static final Map<String, List<String>> LIBRARY_FILTER = Map.of(
       "filter.eq.testFolderId", List.of(String.valueOf(ROOT)),
@@ -123,13 +134,18 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
     return expectedCount(LIST_FILTER, 12L, 3);
   }
 
-  /**
-   * The test cases a batch action must change: the total of the list request with the same
-   * parameters, checked on its first page, without the excluded test case.
-   */
   private long expectedCount(Map<String, List<String>> filter, long total, int pages)
       throws Exception {
-    var request = get(TEST_CASE_URL).param("limit", "5");
+    return expectedCount(TEST_CASE_URL, filter, total, pages);
+  }
+
+  /**
+   * The items a batch action must change: the total of the list request with the same
+   * parameters, checked on its first page, without the excluded item.
+   */
+  private long expectedCount(String listUrl, Map<String, List<String>> filter, long total,
+      int pages) throws Exception {
+    var request = get(listUrl).param("limit", "5");
     filter.forEach((name, values) -> request.param(name, values.toArray(String[]::new)));
     mockMvc.perform(request.with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
@@ -255,6 +271,92 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
     var launchId = mapper.readTree(body).get("id").asLong();
     assertEquals(expected, count("SELECT COUNT(*) FROM tms_test_case_execution WHERE launch_id = "
         + launchId));
+  }
+
+  /**
+   * Puts the seeded test cases into the test plan, so the list of the plan for ROOT (as the Test
+   * Plan page sends it) has the 10 test cases of ROOT itself, on 2 pages of 5.
+   */
+  private long expectedTestPlanCount() throws Exception {
+    entityManager.createNativeQuery("INSERT INTO tms_test_plan_test_case (test_plan_id, "
+            + "test_case_id) SELECT " + TEST_PLAN_ID + ", g FROM generate_series(920001, 920016) g")
+        .executeUpdate();
+    return expectedCount(PROJECT_URL + "/tms/test-plan/" + TEST_PLAN_ID + "/test-case",
+        PLAN_FILTER, 10L, 2);
+  }
+
+  private static TmsBatchSelectionRQ selectAllOfTestPlan(boolean uncoveredOnly) {
+    var selection = selectAll(PLAN_FILTER);
+    selection.setTestPlanId(TEST_PLAN_ID);
+    selection.setUncoveredOnly(uncoveredOnly);
+    return selection;
+  }
+
+  @Test
+  void removeFromTestPlanWithSelectionShouldRemoveTheListOfThePlan() throws Exception {
+    var expected = expectedTestPlanCount();
+
+    perform(delete(PROJECT_URL + "/tms/test-plan/" + TEST_PLAN_ID + "/test-case/batch"),
+        BatchRemoveTestCasesFromPlanRQ.builder().selection(selectAll(PLAN_FILTER)).build())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(expected));
+
+    flushAndClear();
+    assertEquals(16L - expected, count("SELECT COUNT(*) FROM tms_test_plan_test_case "
+        + "WHERE test_plan_id = " + TEST_PLAN_ID + " AND test_case_id" + SEEDED));
+  }
+
+  @Test
+  void addToLaunchFromTestPlanWithUncoveredOnlyShouldSkipCoveredTestCases() throws Exception {
+    var expected = expectedTestPlanCount();
+    var firstLaunchId = createLaunchOfTestPlan(selectAllOfTestPlan(false));
+    assertEquals(expected, count(EXECUTIONS_OF_LAUNCH + firstLaunchId));
+    // Two test cases pass in the launch of the plan: they are covered now
+    entityManager.createNativeQuery("UPDATE test_item_results SET status = 'PASSED' "
+        + "WHERE result_id IN (SELECT test_item_id FROM tms_test_case_execution "
+        + "WHERE launch_id = " + firstLaunchId + " AND test_case_id IN (920001, 920002))")
+        .executeUpdate();
+
+    var secondLaunchId = createLaunchOfTestPlan(selectAllOfTestPlan(true));
+
+    assertEquals(expected - 2, count(EXECUTIONS_OF_LAUNCH + secondLaunchId));
+  }
+
+  private long createLaunchOfTestPlan(TmsBatchSelectionRQ selection) throws Exception {
+    var testPlan = new TmsManualLaunchTestPlanRQ();
+    testPlan.setId(TEST_PLAN_ID);
+    var body = perform(post(PROJECT_URL + "/launch/manual"), CreateTmsManualLaunchRQ.builder()
+        .name("Select all plan launch")
+        .testPlan(testPlan)
+        .selection(selection)
+        .build())
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    flushAndClear();
+    return mapper.readTree(body).get("id").asLong();
+  }
+
+  @Test
+  void deleteExecutionsWithSelectionShouldDeleteTheListOfTheLaunch() throws Exception {
+    var launchUrl = PROJECT_URL + "/launch/manual/" + LAUNCH_WITHOUT_EXECUTIONS;
+    perform(post(launchUrl + "/test-case/batch"),
+        BatchAddTestCasesToLaunchRQ.builder().selection(selectAll()).build())
+        .andExpect(status().isOk());
+    flushAndClear();
+    var expected = expectedCount(launchUrl + "/test-case/execution", EXECUTION_FILTER, 11L, 3);
+    var excludedExecutionId = count("SELECT id FROM tms_test_case_execution WHERE launch_id = "
+        + LAUNCH_WITHOUT_EXECUTIONS + " AND test_case_id = 920001");
+    var selection = selectAll(EXECUTION_FILTER);
+    selection.setExcludedIds(List.of(excludedExecutionId));
+
+    perform(delete(launchUrl + "/test-case/execution"),
+        BatchDeleteTestCaseExecutionsRQ.builder().selection(selection).build())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(expected));
+
+    flushAndClear();
+    assertEquals(excludedExecutionId, count("SELECT id FROM tms_test_case_execution "
+        + "WHERE launch_id = " + LAUNCH_WITHOUT_EXECUTIONS + " AND test_case_id" + SEEDED));
   }
 
   static Stream<Arguments> invalidSelections() {

@@ -224,7 +224,7 @@ openApiGenerate {
 
 processResources {
     dependsOn(gitInfo)
-    filesMatching('application.properties') {
+    filesMatching('application.yaml') {
         expand(project.properties)
     }
 }

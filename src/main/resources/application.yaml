@@ -1,0 +1,483 @@
+#
+# Copyright 2026 EPAM Systems
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# NOTE: this file is processed by Gradle `processResources` with `expand(project.properties)`.
+# A dollar-brace placeholder is substituted at build time; prefix it with a backslash to leave it
+# for Spring to resolve at runtime.
+
+spring:
+  main:
+    allow-bean-definition-overriding: true
+    #TODO: fix circular references
+    allow-circular-references: true
+  batch:
+    jdbc:
+      initialize-schema: always
+  jooq:
+    sql-dialect: POSTGRES
+  ## Profiles list
+  profiles:
+    active: \${rp.profiles:default}
+  web:
+    locale: en_US
+    locale-resolver: fixed
+  application:
+    name: api
+    ## Quartz properties
+    quartz:
+      #org.quartz.jobStore.class: org.quartz.impl.jdbcjobstore.JobStoreTX
+      org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
+      org.quartz.jobStore.dataSource: dataSource
+      org.quartz.jobStore.tablePrefix: quartz.scheduler_
+      org.quartz.threadPool.threadCount: '1'
+      org.quartz.jobStore.isClustered: 'true'
+      org.quartz.jobStore.clusterCheckinInterval: '180000'
+      org.quartz.scheduler.instanceId: >-
+        \${spring.application.name}:\${vcap.application.instance_id:\${spring.application.instance_id:\${random.value}}}
+      org.quartz.scheduler.instanceName: reportportal
+      org.quartz.scheduler.classLoadHelper.class: com.epam.reportportal.base.core.configs.ReportPortalClassLoadHelper
+  jackson:
+    default-property-inclusion: non_null
+  ## JPA properties
+  jpa:
+    properties:
+      hibernate:
+        jdbc:
+          lob:
+            non_contextual_creation: true
+          # DB columns are TIMESTAMP (no time zone) holding UTC wall-clock time
+          time_zone: UTC
+          batch_size: 25
+        type:
+          preferred_instant_jdbc_type: TIMESTAMP
+        order_inserts: true
+        order_updates: true
+    hibernate:
+      ddl-auto: none
+  ## Spring RabbitMQ properties
+  rabbitmq:
+    addresses: \${rp.amqp.addresses}
+  mvc:
+    forwarded-headers:
+      use-forwarded-prefix: true
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+  servlet:
+    multipart:
+      enabled: true
+      resolve-lazily: true
+      file-size-threshold: 128MB
+      max-file-size: 128MB
+      max-request-size: 128MB
+      max-filesize: 64MB
+  threads:
+    virtual:
+      enabled: true
+
+info:
+  build:
+    name: API Service
+    description: ReportPortal API Service
+    version: '${version}${buildNumber}'
+    branch: '${branch}'
+    repo: '${repo}'
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      # Metrics
+      exposure:
+        include: prometheus, metrics, info, health
+  endpoint:
+    health:
+      show-details: when-authorized
+  #security.sessions=never
+  #security.basic.enabled=false
+  server:
+    base-path: /admin
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+        step: 5s
+  metrics:
+    tags:
+      version: '${version}'
+      application: api
+
+## Spring server properties
+server:
+  tomcat:
+    connection-timeout: 30s
+  port: 8585
+  servlet:
+    context-path: /
+  forward-headers-strategy: FRAMEWORK
+  shutdown: graceful
+
+logging:
+  level:
+    org.hibernate: info
+    org.hibernate.stat: info
+    org.springframework.security: info
+    org.springframework.web.bind: fatal
+    com.epam.reportportal.base.ws.controller: debug
+    com.epam.reportportal.base.ws.rabbit: debug
+    org.elasticsearch.client.RestClient: error
+    org.opensaml: error
+
+com:
+  ta:
+    reportportal:
+      ## Supported period format details
+      ## https://docs.oracle.com/javase/8/docs/api/java/time/Duration.html#parse-java.lang.CharSequence-
+      job:
+        load.plugins.cron: PT30S
+        clean.outdated.plugins.cron: PT30S
+        interrupt.broken.launches.cron: PT1H
+        clean.bids.cron: PT1H
+        purge.revoked.tokens.cron: PT24H
+        purge.grafana.sessions.cron: PT24H
+      # Demo instance
+      rp:
+        flushing:
+          time:
+            cron: \${rp.environment.variable.flushing.time}
+
+datastore:
+  path: \${rp.binarystore.path:/data/storage}
+  thumbnail:
+    attachment:
+      width: \${rp.binarystore.thumbnail.attachment.width:80}
+      height: \${rp.binarystore.thumbnail.attachment.height:60}
+    avatar:
+      width: \${rp.binarystore.thumbnail.avatar.width:40}
+      height: \${rp.binarystore.thumbnail.avatar.height:60}
+  type: filesystem
+  endpoint: http://play.min.io
+  accessKey:
+  secretKey:
+  bucketPrefix: prj-
+  bucketPostfix:
+  defaultBucketName: rp-bucket
+  region: us-west-1
+
+## Marketplace registry client — dedicated timeboxed RestTemplate, never the shared one
+marketplace:
+  registry:
+    url: \${rp.marketplace.registry.url:https://marketplace.reportportal.io}
+  client:
+    connect-timeout: \${rp.marketplace.client.connect-timeout:PT3S}
+    read-timeout: \${rp.marketplace.client.read-timeout:PT15S}
+    request-deadline: \${rp.marketplace.client.request-deadline:PT30S}
+    ## An artifact download is minutes of work where a catalogue read is seconds, so it is bounded apart
+    download-deadline: \${rp.marketplace.client.download-deadline:PT5M}
+  ## Marketplace catalogue caching — successes and failures held apart on purpose
+  cache:
+    catalogue-ttl: \${rp.marketplace.cache.catalogue-ttl:PT60S}
+    offline-ttl: \${rp.marketplace.cache.offline-ttl:PT30S}
+    version-ttl: \${rp.marketplace.cache.version-ttl:PT5M}
+  ## Licence JWT lifetime. The signed URL the registry hands back lives about 60 seconds and the
+  ## token is signed for one download and used immediately, so it has no reason to outlive it.
+  licence:
+    token-ttl: \${rp.marketplace.licence.token-ttl:PT60S}
+  # The opaque per-instance id sent with an artifact request, so the registry can tell twenty
+  # downloads by one instance from twenty instances downloading once. Carries no PII. Set false
+  # to stop sending it: downloads still work, only the unique-instance figure is lost.
+  analytics:
+    instance-id:
+      enabled: \${rp.marketplace.analytics.instance-id.enabled:true}
+## rp.product.version — the ReportPortal release this instance runs, e.g. 25.2. Deliberately
+## absent: it gates plugin compatibility, and a guessed value would offer upgrades that do not
+## run here. While unset no update is offered and the absence is logged once at startup.
+
+springdoc:
+  default-produces-media-type: application/json
+  api-docs:
+    path: /api-docs
+    writer-with-order-by-keys: true
+    version: openapi_3_0
+  use-fqn: true
+
+## Async reporting queues
+reporting:
+  shutdown:
+    # How long the consumers are given to drain the queues of this instance before they are stopped
+    drain-timeout: PT10S
+    # How long a running listener invocation is given to complete once the consumer has been cancelled
+    consumer-timeout: PT5S
+  queues:
+    cleanup:
+      interval: PT1M
+      initial-delay: PT1M
+      # How long a reporting queue must stay without consumers before it is treated as abandoned
+      grace-period: PT2M
+
+#### ReportPortal custom properties ####
+rp:
+  tms:
+    attachment:
+      ttl: PT24H
+      cleanup:
+        enabled: true
+        cleanup:
+          cron: PT1H
+    datastore:
+      type: filesystem
+      path: \${datastore.path:/data/storage}
+    # Max test cases in the folders of one add-by-folder request, per target; the launch limit also caps
+    # the distinct test cases of one launch create, add or patch request (testCaseIds and folders
+    # together). Adding to a test plan only links rows (about 0.4 s for 50000 cases); adding to a
+    # manual launch creates test items, nested steps and executions for every case in one transaction
+    # (about 12 s for 5000 cases, 30 s for 10000). Raise the launch limit to 10000 only if the gateway
+    # timeout and the API heap allow it.
+    add-by-folder:
+      max-test-cases:
+        plan: 50000
+        launch: 5000
+    # Max test cases of one "select all" batch request: delete, move, change priority and tags
+    # (edit; below the bind-parameter limit of their IN lists) and duplicate (copies every case,
+    # like adding to a launch)
+    select-all:
+      max-test-cases:
+        edit: 20000
+        duplicate: 5000
+    # TMS sync: Jira HTTP retry (exponential backoff from initial to max interval; Retry-After is honored)
+    sync:
+      jira:
+        retry:
+          max-retries: 4
+          initial-interval-ms: 5000
+          max-interval-ms: 60000
+          status-codes: '408,429,500,502,503,504'
+
+  attachment:
+    public-stream:
+      ttl: PT30M
+
+  restore:
+    password:
+      bid:
+        ttl: PT24H
+      cooldown: PT60S
+
+  ## Lifetime of an invitation link (default PT24H): enforced at activation, reported as expiresAt, and honoured by
+  ## the user_creation_bid cleanup job.
+  #invitation:
+  #  bid:
+  #    ttl: PT24H
+
+  ## Public URL of this instance (e.g. https://rp.example.com) used for links in password-restore e-mails. The
+  ## request host is never used for them. When empty, restore requests are answered as usual but no e-mail is sent
+  ## (logged at startup as an error).
+  ui:
+    base-url:
+
+  feature:
+    flags:
+
+  attachments:
+    recalculate: false
+
+  environment:
+    variable:
+      flushing:
+        time: PT24H
+      clean:
+        items:
+          size: 500
+      cluster:
+        item:
+          page-size: 20
+      item-analyze:
+        batch-size: 100
+      log-index:
+        batch-size: 20
+      pattern-analysis:
+        batch-size: 100
+        consumers-count: 2
+        prefetch-count: 0
+        single-item: true
+      history:
+        old: false
+      demo:
+        source: 001_launch.json,002_launch.json,003_launch.json,004_launch.json,005_launch.json
+        attachment:
+          probability: 20
+      executor:
+        pool:
+          save-logs:
+            core: 20
+            max: 100
+            queue: 5000
+          log-index:
+            core: 5
+            max: 10
+            queue: 500
+          log-cluster:
+            core: 5
+            max: 10
+            queue: 500
+          auto-analyze:
+            core: 10
+            max: 30
+            queue: 500
+          demo-data:
+            core: 10
+            max: 20
+            queue: 50
+          widget-view:
+            core: 3
+            max: 5
+            queue: 100
+          event-listener:
+            core: 10
+            max: 20
+            queue: 1000
+          domain-event:
+            core: 5
+            max: 10
+            queue: 1000
+          user-email:
+            core: 5
+            max: 20
+            queue: 500
+
+  amqp:
+    addresses: amqp://\${rp.amqp.user}:\${rp.amqp.pass}@\${rp.amqp.host}:\${rp.amqp.port}
+    api-address: http://\${rp.amqp.apiuser}:\${rp.amqp.apipass}@\${rp.amqp.host}:\${rp.amqp.apiport}/api
+    base-vhost: /
+    analyzer-vhost: analyzer
+    host: rabbitmq
+    port: 5672
+    user:
+    pass:
+    apiport: 15672
+    apiuser:
+    apipass:
+    queues: 10
+    queuesPerPod: 10
+    #TODO currently we wait for log clusterization finish that may last for ~20 mins
+    # milliseconds
+    reply-timeout: 1200000
+
+  requestLogging: true
+
+  jwt:
+    token:
+      validity-period: \${rp.session.live}
+    signing-key:
+    issuer: http://reportportal.internal
+
+  jobs:
+    baseUrl: http://jobs:8686
+
+  analyzer:
+    baseUrl: http://analyzer:5001
+
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.postgresql.Driver
+    jdbcUrl: \${rp.db.url}
+    username: \${rp.db.user}
+    password: \${rp.db.pass}
+    maximumPoolSize: 27
+
+  db:
+    url: jdbc:postgresql://\${rp.db.host}:\${rp.db.port}/\${rp.db.name}
+    name: reportportal
+    host: postgres
+    port: 5432
+    user:
+    pass:
+
+  analytics:
+    enableByDefault: true
+
+  plugins:
+    rootDir: /tmp/plugins
+    path: \${rp.plugins.rootDir}/resolved
+    resources:
+      path: \${rp.plugins.rootDir}/resources
+      public: public
+    temp:
+      path: \${rp.plugins.rootDir}/temp
+    # Manual .jar upload. Off removes the Upload Plugin control from the plugins page entirely —
+    # the capability is switched off, which is not a permission error and is not shown as one.
+    # Marketplace install is unaffected either way.
+    upload:
+      allowed: true
+    default:
+      # The default plugin (JUnit import), installed at startup from the pinned coordinates below. false: no download.
+      load: true
+      # Nothing is installed unless the jar downloaded from the HTTPS url has exactly this SHA-256. It installs the
+      # plugin when absent and upgrades an older install; it never downgrades. To change the version, change all
+      # four values together (url may point at a mirror). The pinned jar is the Spring Boot 4 / Jackson 3 build
+      # 6.0.1-develop that limits the expanded size of imported ZIP archives, addressed by the commit that
+      # published it in https://github.com/reportportal/plugin-import-junit so the url is immutable. An instance
+      # that already has an earlier 6.0.1-develop build keeps it, since the version is the same. The 6.0.0 release
+      # is built for Spring Boot 3 and cannot be loaded by this service; move the pin to the first plugin release
+      # built for Spring Boot 4 when it is published.
+      id: junit
+      version: 6.0.1-develop
+      url: >-
+        https://raw.githubusercontent.com/reportportal/plugin-import-junit/2c2472d1bd6443869b19071b92491618b8cee127/jars/plugin-junit-6.0.1-develop.jar
+      sha256: 36d0da31dbfa98fa812664ca526a7122f1e544354f96bfd128bfe5e0dc0b33f7
+
+  binarystore:
+    thumbnail:
+      attachment:
+        width: 100
+        height: 55
+      avatar:
+        width: 40
+        height: 50
+
+  opensearch:
+    url: http://opensearch:9200
+    username:
+    password:
+
+  # Schema registry
+  schema:
+    specification: DRAFT_7
+    source: https://schema.reportportal.io/
+    location: classpath:schema/
+
+  # OAuth2 resource server configuration
+  oauth2:
+    providers:
+      internal:
+        issuer-uri: http://reportportal.internal
+        secret-key: \${rp.jwt.signing-key}
+        algorithm: HS256
+        authorities-claim: authorities
+
+  session:
+    live: 86400
+
+  saml:
+    session-live: 4320
+
+  auth:
+    saml:
+      entity-id: report.portal.sp.id
+      key-password: password
+      key-alias: report-portal-sp
+      key-store: saml/keystore.jks
+      key-store-password: password
+      signed-requests: false
+      prefix: saml/sp

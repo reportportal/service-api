@@ -186,7 +186,8 @@ public abstract class TmsTestPlanMapper {
     response.setExecutionStatistic(TmsTestPlanExecutionStatisticRS
         .builder()
         .covered(0L)
-        .total(Long.valueOf(duplicationStatistic.getTotalCount()))
+        // only the test cases really linked to the copy, as the plan's statistics count them
+        .total(Long.valueOf(duplicationStatistic.getSuccessCount()))
         .build());
     return response;
   }

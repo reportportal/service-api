@@ -166,14 +166,20 @@ class TmsTestCaseSelectionResolverTest {
     assertTrue(exception.getMessage().contains(TmsTestCaseSelectionResolver.NO_TEST_CASES));
   }
 
-  @Test
-  void resolveWithParameterThatIsNotAFilterShouldThrowBeforeLoading() {
-    var selection = selection(Map.of("testFolderId", List.of("12")), null);
+  static Stream<Arguments> parametersTheListWouldNotApply() {
+    return Stream.of(
+        Arguments.of("not a filter", Map.of("testFolderId", List.of("12"))),
+        Arguments.of("no value", Map.of("filter.eq.testFolderId", List.of())));
+  }
 
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("parametersTheListWouldNotApply")
+  void resolveWithParameterTheListWouldNotApplyShouldThrowBeforeLoading(String name,
+      Map<String, List<String>> filter) {
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.resolveForEdit(PROJECT_ID, request(selection)));
+        () -> sut.resolveForEdit(PROJECT_ID, request(selection(filter, null))));
 
-    assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType());
+    assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType(), name);
     verifyNoInteractions(tmsTestCaseFilterableRepository);
   }
 

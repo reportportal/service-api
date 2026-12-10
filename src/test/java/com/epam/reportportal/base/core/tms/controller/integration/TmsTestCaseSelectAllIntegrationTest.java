@@ -62,7 +62,8 @@ import tools.jackson.databind.json.JsonMapper;
  * OTHER   [920015-920016 "Select all login"]
  * </pre>
  * The list of ROOT with its subfolders searched by "Select all login" has 12 test cases, on 3
- * pages of 5; one of them is excluded.
+ * pages of 5; one of them is excluded. The tag "select-all-seed" is on 920001-920007 and 920011;
+ * the list of ROOT itself (as the library sends it) with this tag and priority has 7 test cases.
  */
 @Sql("/db/tms/tms-manual-launch/tms-manual-launch-fill.sql")
 class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
@@ -79,6 +80,11 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
       "filter.eq.testFolderIdWithSubfolders", List.of(String.valueOf(ROOT)),
       "filter.cnt.name", List.of("Select all login"));
   private static final String SEEDED = " BETWEEN 920001 AND 920016";
+  // The parameters the Test Case Library sends for a folder, a priority and a tag
+  private static final Map<String, List<String>> LIBRARY_FILTER = Map.of(
+      "filter.eq.testFolderId", List.of(String.valueOf(ROOT)),
+      "filter.in.priority", List.of("MEDIUM,HIGH"),
+      "filter.has.attributeKey", List.of("select-all-seed"));
 
   private final JsonMapper mapper = JsonMapper.builder().build();
 
@@ -94,29 +100,41 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
     insertTestCases(ROOT, 920009L, 920010L, "Other case");
     insertTestCases(CHILD, 920011L, 920014L, "Select all login");
     insertTestCases(OTHER, 920015L, 920016L, "Select all login");
+    entityManager.createNativeQuery("INSERT INTO tms_attribute (id, key, value, project_id) "
+        + "VALUES (92001, 'select-all-seed', NULL, 1)").executeUpdate();
+    entityManager.createNativeQuery("INSERT INTO tms_test_case_attribute (test_case_id, "
+        + "attribute_id) SELECT g, 92001 FROM generate_series(920001, 920007) g "
+        + "UNION SELECT 920011, 92001").executeUpdate();
   }
 
   private static TmsBatchSelectionRQ selectAll() {
+    return selectAll(LIST_FILTER);
+  }
+
+  private static TmsBatchSelectionRQ selectAll(Map<String, List<String>> filter) {
     return TmsBatchSelectionRQ.builder()
         .selectAll(true)
-        .filter(LIST_FILTER)
+        .filter(filter)
         .excludedIds(List.of(EXCLUDED_ID))
         .build();
   }
 
+  private long expectedCount() throws Exception {
+    return expectedCount(LIST_FILTER, 12L, 3);
+  }
+
   /**
    * The test cases a batch action must change: the total of the list request with the same
-   * parameters, read from its first page, without the excluded test case.
+   * parameters, checked on its first page, without the excluded test case.
    */
-  private long expectedCount() throws Exception {
+  private long expectedCount(Map<String, List<String>> filter, long total, int pages)
+      throws Exception {
     var request = get(TEST_CASE_URL).param("limit", "5");
-    LIST_FILTER.forEach((name, values) -> request.param(name, values.toArray(String[]::new)));
-    var body = mockMvc.perform(request.with(token(oAuthHelper.getSuperadminToken())))
+    filter.forEach((name, values) -> request.param(name, values.toArray(String[]::new)));
+    mockMvc.perform(request.with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.page.totalPages").value(3))
-        .andReturn().getResponse().getContentAsString();
-    var total = mapper.readTree(body).get("page").get("totalElements").asLong();
-    assertEquals(12L, total);
+        .andExpect(jsonPath("$.page.totalPages").value(pages))
+        .andExpect(jsonPath("$.page.totalElements").value(total));
     return total - 1;
   }
 
@@ -127,12 +145,20 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
         .with(token(oAuthHelper.getSuperadminToken())));
   }
 
-  @Test
-  void deleteWithSelectionShouldDeleteTheListWithoutTheExcludedTestCase() throws Exception {
-    var expected = expectedCount();
+  static Stream<Arguments> listFilters() {
+    return Stream.of(
+        Arguments.of("subfolders and search", LIST_FILTER, 12L, 3),
+        Arguments.of("folder, priority and tag of the library", LIBRARY_FILTER, 7L, 2));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("listFilters")
+  void deleteWithSelectionShouldDeleteTheListWithoutTheExcludedTestCase(String name,
+      Map<String, List<String>> filter, long total, int pages) throws Exception {
+    var expected = expectedCount(filter, total, pages);
 
     perform(delete(TEST_CASE_URL + "/batch"),
-        BatchDeleteTestCasesRQ.builder().selection(selectAll()).build())
+        BatchDeleteTestCasesRQ.builder().selection(selectAll(filter)).build())
         .andExpect(status().isNoContent());
 
     flushAndClear();
@@ -241,6 +267,10 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
         Arguments.of("not a filter parameter", BatchDeleteTestCasesRQ.builder()
             .selection(TmsBatchSelectionRQ.builder().selectAll(true)
                 .filter(Map.of("testFolderId", List.of(String.valueOf(ROOT)))).build())
+            .build()),
+        Arguments.of("filter without a value", BatchDeleteTestCasesRQ.builder()
+            .selection(TmsBatchSelectionRQ.builder().selectAll(true)
+                .filter(Map.of("filter.eq.testFolderId", List.of())).build())
             .build()),
         Arguments.of("unknown criteria", BatchDeleteTestCasesRQ.builder()
             .selection(TmsBatchSelectionRQ.builder().selectAll(true)

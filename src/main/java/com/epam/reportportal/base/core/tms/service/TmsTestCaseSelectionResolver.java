@@ -53,6 +53,7 @@ public class TmsTestCaseSelectionResolver {
   static final String NO_TEST_CASES = "The selection contains no test cases";
   static final String NOT_A_FILTER_PARAMETER =
       "Selection filter parameter '%s' must start with '" + DEFAULT_FILTER_PREFIX + "'";
+  static final String NO_FILTER_VALUE = "Selection filter parameter '%s' has no value";
 
   private final TmsTestCaseFilterableRepository tmsTestCaseFilterableRepository;
   private final TmsAddTestCasesLimits addLimits;
@@ -157,8 +158,9 @@ public class TmsTestCaseSelectionResolver {
   }
 
   /**
-   * Only filter parameters are accepted: an unknown parameter fails instead of being ignored, so
-   * that a mistyped filter never widens the selection to the whole library.
+   * Only filter parameters with a value are accepted: a parameter the list would not apply fails
+   * instead of being ignored, so that a mistyped filter never widens the selection to the whole
+   * library.
    */
   private static Map<String, String[]> toParameters(Map<String, List<String>> filter) {
     var parameters = new HashMap<String, String[]>();
@@ -170,7 +172,11 @@ public class TmsTestCaseSelectionResolver {
         throw new ReportPortalException(INCORRECT_FILTER_PARAMETERS,
             NOT_A_FILTER_PARAMETER.formatted(name));
       }
-      parameters.put(name, CollectionUtils.emptyIfNull(values).toArray(String[]::new));
+      if (CollectionUtils.isEmpty(values)) {
+        throw new ReportPortalException(INCORRECT_FILTER_PARAMETERS,
+            NO_FILTER_VALUE.formatted(name));
+      }
+      parameters.put(name, values.toArray(String[]::new));
     });
     return parameters;
   }

@@ -87,6 +87,9 @@ class TmsBatchSelectionValidationTest {
                 .selection(selection).testFolderId(2L).build()),
         Arguments.of("get tags", (BiFunction<List<Long>, TmsBatchSelectionRQ, Object>)
             (ids, selection) -> GetAttributesByTestCaseIdsRQ.builder().testCaseIds(ids)
+                .selection(selection).build()),
+        Arguments.of("remove from test plan", (BiFunction<List<Long>, TmsBatchSelectionRQ, Object>)
+            (ids, selection) -> BatchRemoveTestCasesFromPlanRQ.builder().testCaseIds(ids)
                 .selection(selection).build()));
   }
 
@@ -136,5 +139,19 @@ class TmsBatchSelectionValidationTest {
     assertThat(violations(build.apply(null, null))).as(request).isEmpty();
     assertThat(violations(build.apply(IDS, null))).as(request).containsExactly(aloneMessage);
     assertThat(violations(build.apply(null, IDS))).as(request).containsExactly(aloneMessage);
+  }
+
+  @Test
+  void executionIdsOrSelectionShouldTakeExactlyOneOfThem() {
+    var eitherMessage = "Either execution IDs or a selection must be provided, not both";
+
+    assertThat(violations(BatchDeleteTestCaseExecutionsRQ.builder().executionIds(IDS).build()))
+        .isEmpty();
+    assertThat(violations(BatchDeleteTestCaseExecutionsRQ.builder()
+        .selection(selectAll(true)).build())).isEmpty();
+    assertThat(violations(BatchDeleteTestCaseExecutionsRQ.builder().executionIds(IDS)
+        .selection(selectAll(true)).build())).containsExactly(eitherMessage);
+    assertThat(violations(BatchDeleteTestCaseExecutionsRQ.builder().build()))
+        .containsExactly(eitherMessage);
   }
 }

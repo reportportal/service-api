@@ -16,30 +16,42 @@
 
 package com.epam.reportportal.base.core.tms.service;
 
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
-import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.INCORRECT_FILTER_PARAMETERS;
-import static com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver.DEFAULT_FILTER_PREFIX;
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
 import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseIdsOrSelection;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestCaseFilterableRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsFolderSubtreeFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsTestCaseListFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * Resolves the "select all" selection of a batch request on test cases to test case IDs. The
- * selection carries the filter parameters of the Test Case Library list; they go through the
- * same filter code as the list endpoint, so the IDs are the test cases the list shows, without
- * the excluded ones.
+ * selection carries the filter parameters of the list; they go through the same filter code as
+ * the list endpoint, so the IDs are the test cases the list shows, without the excluded ones:
+ * <ul>
+ *   <li>without {@code testPlanId}: the Test Case Library list;</li>
+ *   <li>with {@code testPlanId}: the list of the Test Plan page. {@code uncoveredOnly} then drops
+ *   the test cases whose last execution in the plan passed or failed, like the "uncovered tests
+ *   only" option of Add to Launch.</li>
+ * </ul>
  *
  * <p>Call it inside the transaction of the batch action. Each action has a limit on the number
  * of test cases; an empty selection or a selection over the limit fails with 400 before any
@@ -48,14 +60,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class TmsTestCaseSelectionResolver {
 
-  static final String TOO_MANY_TEST_CASES =
-      "The selection contains more than %d test cases, the maximum for one request";
-  static final String NO_TEST_CASES = "The selection contains no test cases";
-  static final String NOT_A_FILTER_PARAMETER =
-      "Selection filter parameter '%s' must start with '" + DEFAULT_FILTER_PREFIX + "'";
-  static final String NO_FILTER_VALUE = "Selection filter parameter '%s' has no value";
+  static final String TEST_CASES = "test cases";
+  static final String TEST_PLAN_NOT_FOUND = "TMS Test Plan with id: %d for project: %d";
+  static final String OTHER_TEST_PLAN =
+      "The selection is of test plan %d, the request is for test plan %d";
+  static final String UNCOVERED_WITHOUT_TEST_PLAN =
+      "uncoveredOnly needs the testPlanId of the selection";
 
   private final TmsTestCaseFilterableRepository tmsTestCaseFilterableRepository;
+  private final TmsTestPlanRepository tmsTestPlanRepository;
+  private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsAddTestCasesLimits addLimits;
   private final int editMaxTestCases;
   private final int duplicateMaxTestCases;
@@ -66,16 +80,22 @@ public class TmsTestCaseSelectionResolver {
    * plan or a launch keeps the add-by-folder limits.
    *
    * @param tmsTestCaseFilterableRepository test case lookup by filter
+   * @param tmsTestPlanRepository           test plan lookup
+   * @param tmsTestCaseExecutionRepository  execution lookup, for the coverage in a test plan
    * @param addLimits                       limits of adding to a test plan or a launch
    * @param editMaxTestCases                maximum test cases deleted, moved or edited at once
    * @param duplicateMaxTestCases           maximum test cases duplicated at once
    */
   public TmsTestCaseSelectionResolver(
       TmsTestCaseFilterableRepository tmsTestCaseFilterableRepository,
+      TmsTestPlanRepository tmsTestPlanRepository,
+      TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository,
       TmsAddTestCasesLimits addLimits,
       @Value("${rp.tms.select-all.max-test-cases.edit:20000}") int editMaxTestCases,
       @Value("${rp.tms.select-all.max-test-cases.duplicate:5000}") int duplicateMaxTestCases) {
     this.tmsTestCaseFilterableRepository = tmsTestCaseFilterableRepository;
+    this.tmsTestPlanRepository = tmsTestPlanRepository;
+    this.tmsTestCaseExecutionRepository = tmsTestCaseExecutionRepository;
     this.addLimits = addLimits;
     this.editMaxTestCases = editMaxTestCases;
     this.duplicateMaxTestCases = duplicateMaxTestCases;
@@ -91,7 +111,23 @@ public class TmsTestCaseSelectionResolver {
   public List<Long> resolveForEdit(long projectId, TmsTestCaseIdsOrSelection request) {
     return request.getSelection() == null
         ? request.getTestCaseIds()
-        : resolve(projectId, request.getSelection(), editMaxTestCases);
+        : resolve(projectId, request.getSelection(), null, editMaxTestCases);
+  }
+
+  /**
+   * Test cases to remove from a test plan: the IDs of the request, or its selection of the list
+   * of this test plan.
+   *
+   * @param projectId  project of the test cases
+   * @param testPlanId test plan of the request
+   * @param request    batch request
+   * @return test case IDs
+   */
+  public List<Long> resolveForTestPlanRemoval(long projectId, long testPlanId,
+      TmsTestCaseIdsOrSelection request) {
+    return request.getSelection() == null
+        ? request.getTestCaseIds()
+        : resolve(projectId, request.getSelection(), testPlanId, editMaxTestCases);
   }
 
   /**
@@ -104,7 +140,7 @@ public class TmsTestCaseSelectionResolver {
   public List<Long> resolveForDuplicate(long projectId, TmsTestCaseIdsOrSelection request) {
     return request.getSelection() == null
         ? request.getTestCaseIds()
-        : resolve(projectId, request.getSelection(), duplicateMaxTestCases);
+        : resolve(projectId, request.getSelection(), null, duplicateMaxTestCases);
   }
 
   /**
@@ -117,7 +153,7 @@ public class TmsTestCaseSelectionResolver {
   public List<Long> resolveForTestPlan(long projectId, TmsBatchSelectionRQ selection) {
     return selection == null
         ? List.of()
-        : resolve(projectId, selection, addLimits.getTestPlanMaxTestCases());
+        : resolve(projectId, selection, null, addLimits.getTestPlanMaxTestCases());
   }
 
   /**
@@ -130,54 +166,68 @@ public class TmsTestCaseSelectionResolver {
   public List<Long> resolveForLaunch(long projectId, TmsBatchSelectionRQ selection) {
     return selection == null
         ? List.of()
-        : resolve(projectId, selection, addLimits.getLaunchMaxTestCases());
+        : resolve(projectId, selection, null, addLimits.getLaunchMaxTestCases());
   }
 
-  private List<Long> resolve(long projectId, TmsBatchSelectionRQ selection, int maxTestCases) {
-    var parameters = toParameters(selection.getFilter());
-    var filter = TmsTestCaseListFilterSupport.withListConditions(
-        FilterCriteriaResolver.buildFilter(TmsTestCase.class, parameters), projectId,
-        parameters::get);
-    var excludedIds = new HashSet<>(CollectionUtils.emptyIfNull(selection.getExcludedIds()));
+  private List<Long> resolve(long projectId, TmsBatchSelectionRQ selection,
+      Long requestTestPlanId, int maxTestCases) {
+    var testPlanId = getTestPlanId(projectId, selection, requestTestPlanId);
+    var parameters = TmsBatchSelectionSupport.toParameters(selection.getFilter());
+    var filter = FilterCriteriaResolver.buildFilter(TmsTestCase.class, parameters);
+    var listFilter = testPlanId == null
+        ? TmsTestCaseListFilterSupport.withListConditions(filter, projectId, parameters::get)
+        : withTestPlan(TmsFolderSubtreeFilterSupport.withTestFolderSubtree(filter, projectId),
+            testPlanId);
 
-    // One more than the limit plus the exclusions: a longer result is over the limit anyway
-    var testCaseIds = tmsTestCaseFilterableRepository
-        .findIdsByProjectIdAndFilter(projectId, filter, maxTestCases + excludedIds.size() + 1)
-        .stream()
-        .filter(id -> !excludedIds.contains(id))
-        .sorted()
-        .toList();
-    if (testCaseIds.isEmpty()) {
-      throw new ReportPortalException(BAD_REQUEST_ERROR, NO_TEST_CASES);
+    var droppedIds = new HashSet<>(CollectionUtils.emptyIfNull(selection.getExcludedIds()));
+    if (selection.isUncoveredOnly()) {
+      droppedIds.addAll(
+          tmsTestCaseExecutionRepository.findCoveredTestCaseIdsByTestPlanId(testPlanId));
     }
-    if (testCaseIds.size() > maxTestCases) {
-      throw new ReportPortalException(BAD_REQUEST_ERROR,
-          TOO_MANY_TEST_CASES.formatted(maxTestCases));
-    }
-    return testCaseIds;
+    return TmsBatchSelectionSupport.select(
+        limit -> tmsTestCaseFilterableRepository.findIdsByProjectIdAndFilter(projectId,
+            listFilter, limit),
+        droppedIds, maxTestCases, TEST_CASES);
   }
 
   /**
-   * Only filter parameters with a value are accepted: a parameter the list would not apply fails
-   * instead of being ignored, so that a mistyped filter never widens the selection to the whole
-   * library.
+   * The test plan whose list the selection is of: the plan of the request, or the plan of the
+   * selection; {@code null} for the Test Case Library list.
    */
-  private static Map<String, String[]> toParameters(Map<String, List<String>> filter) {
-    var parameters = new HashMap<String, String[]>();
-    if (filter == null) {
-      return parameters;
+  private Long getTestPlanId(long projectId, TmsBatchSelectionRQ selection,
+      Long requestTestPlanId) {
+    var selectionTestPlanId = selection.getTestPlanId();
+    if (requestTestPlanId != null && selectionTestPlanId != null
+        && !Objects.equals(requestTestPlanId, selectionTestPlanId)) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          OTHER_TEST_PLAN.formatted(selectionTestPlanId, requestTestPlanId));
     }
-    filter.forEach((name, values) -> {
-      if (name == null || !name.startsWith(DEFAULT_FILTER_PREFIX)) {
-        throw new ReportPortalException(INCORRECT_FILTER_PARAMETERS,
-            NOT_A_FILTER_PARAMETER.formatted(name));
+    var testPlanId = requestTestPlanId != null ? requestTestPlanId : selectionTestPlanId;
+    if (testPlanId == null) {
+      if (selection.isUncoveredOnly()) {
+        throw new ReportPortalException(BAD_REQUEST_ERROR, UNCOVERED_WITHOUT_TEST_PLAN);
       }
-      if (CollectionUtils.isEmpty(values)) {
-        throw new ReportPortalException(INCORRECT_FILTER_PARAMETERS,
-            NO_FILTER_VALUE.formatted(name));
-      }
-      parameters.put(name, values.toArray(String[]::new));
-    });
-    return parameters;
+      return null;
+    }
+    if (!Boolean.TRUE.equals(tmsTestPlanRepository.existsByIdAndProject_Id(testPlanId,
+        projectId))) {
+      throw new ReportPortalException(NOT_FOUND,
+          TEST_PLAN_NOT_FOUND.formatted(testPlanId, projectId));
+    }
+    return testPlanId;
+  }
+
+  /**
+   * The list of a test plan: the filter of the request in the plan, as the list endpoint of the
+   * plan builds it. A test plan criteria of the request is replaced by the plan.
+   */
+  private static Filter withTestPlan(Filter filter, long testPlanId) {
+    var conditions = new ArrayList<ConvertibleCondition>(filter.getFilterConditions().stream()
+        .filter(condition -> !(condition instanceof FilterCondition filterCondition
+            && CRITERIA_TMS_TEST_CASE_PLAN_ID.equals(filterCondition.getSearchCriteria())))
+        .toList());
+    conditions.add(new FilterCondition(Condition.EQUALS, false, String.valueOf(testPlanId),
+        CRITERIA_TMS_TEST_CASE_PLAN_ID));
+    return new Filter(TmsTestCase.class, conditions);
   }
 }

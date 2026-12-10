@@ -312,7 +312,11 @@ public class TmsManualLaunchController {
 
   @DeleteMapping("/{launchId}/test-case/execution")
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @Operation(summary = "Batch delete test case executions from launch")
+  @Operation(summary = "Batch delete test case executions from launch",
+      description = "Deletes executions by their IDs, or by a \"select all\" selection: the "
+          + "filter parameters of the execution list of the launch and the unchecked IDs. A "
+          + "selection without executions or over rp.tms.select-all.max-executions (default "
+          + "5000) returns 400.")
   public BatchDeleteTestCaseExecutionsResultRS batchDeleteTestCaseExecutions(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,

@@ -51,4 +51,12 @@ public class TmsBatchSelectionRQ {
 
   @Schema(description = "IDs the user unchecked after selecting all")
   private List<@NotNull Long> excludedIds;
+
+  @Schema(description = "The selection is of the test case list of this test plan (the Test Plan "
+      + "page) instead of the Test Case Library list")
+  private Long testPlanId;
+
+  @Schema(description = "Only the test cases whose last execution in the test plan of the "
+      + "selection did not pass or fail, as the \"uncovered tests only\" option of Add to Launch")
+  private boolean uncoveredOnly;
 }

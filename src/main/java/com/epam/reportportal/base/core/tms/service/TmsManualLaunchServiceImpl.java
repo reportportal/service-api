@@ -96,6 +96,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
   private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
+  private final TmsTestCaseExecutionSelectionResolver tmsTestCaseExecutionSelectionResolver;
 
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
   private TmsTestCaseService tmsTestCaseService;
@@ -523,7 +524,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
     List<Long> successExecutionIds = new ArrayList<>();
     List<BatchDeleteTestCaseExecutionError> errors = new ArrayList<>();
-    var executionIds = request.getExecutionIds();
+    var executionIds = tmsTestCaseExecutionSelectionResolver.resolveForDelete(launchId, request);
 
     // Verify executions exist and belong to launch
     var executionIdsInLaunch = new HashSet<>(

@@ -572,7 +572,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -587,7 +587,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.errors").isArray());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -608,7 +608,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -622,7 +622,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -661,7 +661,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -675,7 +675,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -696,7 +696,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -710,7 +710,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(1));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test

@@ -226,7 +226,10 @@ public class TmsTestPlanController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Remove test cases from test plan",
-      description = "Removes multiple test cases from a test plan by their IDs."
+      description = "Removes multiple test cases from a test plan by their IDs, or by a "
+          + "\"select all\" selection: the filter parameters of the test case list of the plan "
+          + "and the unchecked IDs. A selection without test cases or over "
+          + "rp.tms.select-all.max-test-cases.edit (default 20000) returns 400."
   )
   @ApiResponse(responseCode = "204", description = "Test cases removed from test plan successfully")
   public BatchTestCaseOperationResultRS removeTestCasesFromPlan(@PathVariable String projectKey,
@@ -238,7 +241,7 @@ public class TmsTestPlanController {
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         testPlanId,
-        removeRequest.getTestCaseIds());
+        removeRequest);
   }
 
   /**

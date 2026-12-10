@@ -7,6 +7,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -38,6 +39,18 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
 
   BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
       @NotEmpty List<Long> testCaseIds);
+
+  /**
+   * Removes the test cases of a request from a test plan: its IDs, or its "select all" selection
+   * of the list of the plan, resolved in the transaction of the removal.
+   *
+   * @param projectId  project ID
+   * @param testPlanId test plan ID
+   * @param request    test case IDs or a selection
+   * @return the batch result
+   */
+  BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
+      BatchRemoveTestCasesFromPlanRQ request);
 
   /**
    * Adds a test case to a test plan if both belong to the project. Does nothing if the pair is

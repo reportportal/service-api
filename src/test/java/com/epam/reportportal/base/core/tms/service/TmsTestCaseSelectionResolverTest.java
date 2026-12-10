@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +32,8 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestCaseFilterableRepository;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -53,6 +56,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class TmsTestCaseSelectionResolverTest {
 
   private static final long PROJECT_ID = 1L;
+  private static final long TEST_PLAN_ID = 7L;
   private static final int TEST_PLAN_MAX = 50;
   private static final int LAUNCH_MAX = 30;
   private static final int EDIT_MAX = 20;
@@ -61,11 +65,18 @@ class TmsTestCaseSelectionResolverTest {
   @Mock
   private TmsTestCaseFilterableRepository tmsTestCaseFilterableRepository;
 
+  @Mock
+  private TmsTestPlanRepository tmsTestPlanRepository;
+
+  @Mock
+  private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
+
   private TmsTestCaseSelectionResolver sut;
 
   @BeforeEach
   void setUp() {
     sut = new TmsTestCaseSelectionResolver(tmsTestCaseFilterableRepository,
+        tmsTestPlanRepository, tmsTestCaseExecutionRepository,
         new TmsAddTestCasesLimits(TEST_PLAN_MAX, LAUNCH_MAX), EDIT_MAX, DUPLICATE_MAX);
   }
 
@@ -91,6 +102,20 @@ class TmsTestCaseSelectionResolverTest {
     return LongStream.rangeClosed(1, count).boxed().toList();
   }
 
+  /**
+   * The conditions of the filter the test cases were loaded with, as "criteria=value".
+   */
+  private List<String> loadedConditions(int limit) {
+    var filterCaptor = ArgumentCaptor.forClass(Filter.class);
+    verify(tmsTestCaseFilterableRepository).findIdsByProjectIdAndFilter(eq(PROJECT_ID),
+        filterCaptor.capture(), eq(limit));
+    return filterCaptor.getValue().getFilterConditions().stream()
+        .map(ConvertibleCondition::getAllConditions)
+        .flatMap(List::stream)
+        .map(condition -> condition.getSearchCriteria() + "=" + condition.getValue())
+        .toList();
+  }
+
   @Test
   void resolveForEditWithoutSelectionShouldReturnRequestIds() {
     var request = BatchDeleteTestCasesRQ.builder().testCaseIds(List.of(4L, 2L)).build();
@@ -109,14 +134,7 @@ class TmsTestCaseSelectionResolverTest {
     var result = sut.resolveForEdit(PROJECT_ID, request(selection));
 
     assertEquals(List.of(3L, 4L, 5L), result);
-    var filterCaptor = ArgumentCaptor.forClass(Filter.class);
-    verify(tmsTestCaseFilterableRepository).findIdsByProjectIdAndFilter(eq(PROJECT_ID),
-        filterCaptor.capture(), eq(EDIT_MAX + 2));
-    var conditions = filterCaptor.getValue().getFilterConditions().stream()
-        .map(ConvertibleCondition::getAllConditions)
-        .flatMap(List::stream)
-        .map(condition -> condition.getSearchCriteria() + "=" + condition.getValue())
-        .toList();
+    var conditions = loadedConditions(EDIT_MAX + 2);
     // The second search value is added like in the list endpoint
     assertTrue(conditions.containsAll(List.of("testFolderId=12", "name=login", "name=page")),
         conditions.toString());
@@ -152,7 +170,7 @@ class TmsTestCaseSelectionResolverTest {
         () -> resolve.apply(sut, selection(null, null)));
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
     assertTrue(exception.getMessage().contains(
-        TmsTestCaseSelectionResolver.TOO_MANY_TEST_CASES.formatted(limit)), action);
+        TmsBatchSelectionSupport.TOO_MANY_ITEMS.formatted(limit, "test cases")), action);
   }
 
   @Test
@@ -163,7 +181,8 @@ class TmsTestCaseSelectionResolverTest {
         () -> sut.resolveForEdit(PROJECT_ID, request(selection(Map.of(), List.of(1L)))));
 
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
-    assertTrue(exception.getMessage().contains(TmsTestCaseSelectionResolver.NO_TEST_CASES));
+    assertTrue(exception.getMessage().contains(
+        TmsBatchSelectionSupport.NO_ITEMS.formatted("test cases")));
   }
 
   static Stream<Arguments> parametersTheListWouldNotApply() {
@@ -187,6 +206,77 @@ class TmsTestCaseSelectionResolverTest {
   void resolveForAddWithoutSelectionShouldReturnNothing() {
     assertTrue(sut.resolveForTestPlan(PROJECT_ID, null).isEmpty());
     assertTrue(sut.resolveForLaunch(PROJECT_ID, null).isEmpty());
+    verifyNoInteractions(tmsTestCaseFilterableRepository);
+  }
+
+  @Test
+  void resolveForTestPlanRemovalShouldSelectTheListOfThePlanOfTheRequest() {
+    when(tmsTestPlanRepository.existsByIdAndProject_Id(TEST_PLAN_ID, PROJECT_ID)).thenReturn(true);
+    givenFound(List.of(4L, 3L));
+    // A test plan of the filter does not widen or move the list to another plan
+    var selection = selection(Map.of("filter.eq.testFolderId", List.of("12"),
+        "filter.eq.testPlanId", List.of("99")), null);
+
+    var result = sut.resolveForTestPlanRemoval(PROJECT_ID, TEST_PLAN_ID, request(selection));
+
+    assertEquals(List.of(3L, 4L), result);
+    var conditions = loadedConditions(EDIT_MAX + 1);
+    assertTrue(conditions.containsAll(List.of("testFolderId=12", "testPlanId=" + TEST_PLAN_ID)),
+        conditions.toString());
+    assertFalse(conditions.contains("testPlanId=99"), conditions.toString());
+  }
+
+  @Test
+  void resolveForLaunchWithUncoveredOnlyShouldDropTheCoveredTestCasesOfThePlan() {
+    when(tmsTestPlanRepository.existsByIdAndProject_Id(TEST_PLAN_ID, PROJECT_ID)).thenReturn(true);
+    when(tmsTestCaseExecutionRepository.findCoveredTestCaseIdsByTestPlanId(TEST_PLAN_ID))
+        .thenReturn(List.of(4L, 8L));
+    givenFound(List.of(3L, 4L, 5L));
+    var selection = selection(Map.of(), List.of(5L));
+    selection.setTestPlanId(TEST_PLAN_ID);
+    selection.setUncoveredOnly(true);
+
+    assertEquals(List.of(3L), sut.resolveForLaunch(PROJECT_ID, selection));
+    // the limit, the exclusion and the two covered test cases, plus one
+    loadedConditions(LAUNCH_MAX + 4);
+  }
+
+  static Stream<Arguments> invalidTestPlanSelections() {
+    var otherPlan = selection(Map.of(), null);
+    otherPlan.setTestPlanId(TEST_PLAN_ID + 1);
+    var uncoveredWithoutPlan = selection(Map.of(), null);
+    uncoveredWithoutPlan.setUncoveredOnly(true);
+    return Stream.of(
+        Arguments.of("selection of another plan", otherPlan, ErrorType.BAD_REQUEST_ERROR),
+        Arguments.of("uncovered only without a plan", uncoveredWithoutPlan,
+            ErrorType.BAD_REQUEST_ERROR));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidTestPlanSelections")
+  void resolveForTestPlanRemovalWithInvalidSelectionShouldThrowBeforeLoading(String name,
+      TmsBatchSelectionRQ selection, ErrorType errorType) {
+    var exception = assertThrows(ReportPortalException.class, () -> {
+      if (selection.isUncoveredOnly()) {
+        sut.resolveForLaunch(PROJECT_ID, selection);
+      } else {
+        sut.resolveForTestPlanRemoval(PROJECT_ID, TEST_PLAN_ID, request(selection));
+      }
+    });
+
+    assertEquals(errorType, exception.getErrorType(), name);
+    verifyNoInteractions(tmsTestCaseFilterableRepository);
+  }
+
+  @Test
+  void resolveForTestPlanRemovalOfAnUnknownPlanShouldThrowNotFound() {
+    when(tmsTestPlanRepository.existsByIdAndProject_Id(TEST_PLAN_ID, PROJECT_ID)).thenReturn(false);
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.resolveForTestPlanRemoval(PROJECT_ID, TEST_PLAN_ID,
+            request(selection(Map.of(), null))));
+
+    assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     verifyNoInteractions(tmsTestCaseFilterableRepository);
   }
 }

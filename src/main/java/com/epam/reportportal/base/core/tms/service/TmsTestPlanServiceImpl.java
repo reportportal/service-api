@@ -9,6 +9,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestPlanMapper;
@@ -266,6 +267,15 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
     var result = tmsTestPlanMapper.convertToRS(totalCount, successTestCaseIds.size(), errors);
     result.setSuccessTestCaseIds(successTestCaseIds);
     return result;
+  }
+
+  @Override
+  @Transactional
+  public BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
+      BatchRemoveTestCasesFromPlanRQ request) {
+    verifyTestPlanExists(projectId, testPlanId);
+    return removeTestCasesFromPlan(projectId, testPlanId,
+        tmsTestCaseSelectionResolver.resolveForTestPlanRemoval(projectId, testPlanId, request));
   }
 
   @Override

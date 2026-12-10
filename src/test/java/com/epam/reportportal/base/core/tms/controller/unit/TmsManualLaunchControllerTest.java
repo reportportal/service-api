@@ -237,7 +237,9 @@ public class TmsManualLaunchControllerTest {
 
   @Test
   void batchDeleteTestCaseExecutions() throws Exception {
-    BatchDeleteTestCaseExecutionsRQ request = new BatchDeleteTestCaseExecutionsRQ(List.of(1L, 2L));
+    BatchDeleteTestCaseExecutionsRQ request = BatchDeleteTestCaseExecutionsRQ.builder()
+        .executionIds(List.of(1L, 2L))
+        .build();
     BatchDeleteTestCaseExecutionsResultRS response = new BatchDeleteTestCaseExecutionsResultRS();
 
     given(tmsManualLaunchService.batchDeleteTestCaseExecutions(any(), any(), any())).willReturn(response);

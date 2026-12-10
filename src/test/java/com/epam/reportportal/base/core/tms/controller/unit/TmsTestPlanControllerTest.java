@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.controller.TmsTestPlanController;
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
@@ -34,6 +36,7 @@ import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
 import com.epam.reportportal.base.ws.resolver.OffsetArgumentResolver;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -753,7 +756,7 @@ public class TmsTestPlanControllerTest {
     // Given
     Long testPlanId = 2L;
     Long duplicatedTestPlanId = 3L;
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
+    DuplicateTmsTestPlanRQ duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
     duplicateTestPlanRQ.setName("Duplicated Test Plan");
     duplicateTestPlanRQ.setDescription("This is a duplicated test plan");
 
@@ -783,7 +786,7 @@ public class TmsTestPlanControllerTest {
     // Given
     Long testPlanId = 5L;
     Long duplicatedTestPlanId = 6L;
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
+    DuplicateTmsTestPlanRQ duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
     duplicateTestPlanRQ.setName("Another Duplicated Test Plan");
     duplicateTestPlanRQ.setDescription("Test plan duplicated in different project");
 
@@ -813,7 +816,7 @@ public class TmsTestPlanControllerTest {
     // Given
     Long testPlanId = 7L;
     Long duplicatedTestPlanId = 8L;
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
+    DuplicateTmsTestPlanRQ duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
     // Minimal data - only required fields if any
 
     DuplicateTmsTestPlanRS expectedResult = DuplicateTmsTestPlanRS.builder()
@@ -835,6 +838,42 @@ public class TmsTestPlanControllerTest {
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
     verify(tmsTestPlanService).duplicate(membershipDetails, testUser, testPlanId, duplicateTestPlanRQ);
+  }
+
+  @Test
+  void duplicateTestPlan_ShouldPassThePriorityFilter() throws Exception {
+    var duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
+    duplicateTestPlanRQ.setName("Blockers");
+    duplicateTestPlanRQ.setPriorities(
+        List.of(TmsTestCasePriority.BLOCKER, TmsTestCasePriority.CRITICAL));
+    given(tmsTestPlanService.duplicate(membershipDetails, testUser, testPlanId, duplicateTestPlanRQ))
+        .willReturn(DuplicateTmsTestPlanRS.builder().id(9L).build());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/duplicate",
+            projectKey, testPlanId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Blockers\",\"priorities\":[\"BLOCKER\",\"CRITICAL\"]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(9L));
+
+    verify(tmsTestPlanService).duplicate(membershipDetails, testUser, testPlanId,
+        duplicateTestPlanRQ);
+  }
+
+  @Test
+  void countTestCasesByPriority_ShouldReturnCountPerPriority() throws Exception {
+    var counts = new EnumMap<TmsTestCasePriority, Long>(TmsTestCasePriority.class);
+    counts.put(TmsTestCasePriority.BLOCKER, 2L);
+    counts.put(TmsTestCasePriority.LOW, 0L);
+    given(tmsTestPlanService.countTestCasesByPriority(projectId, testPlanId)).willReturn(counts);
+
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{id}/test-case/count-by-priority",
+            projectKey, testPlanId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.BLOCKER").value(2))
+        .andExpect(jsonPath("$.LOW").value(0));
+
+    verify(tmsTestPlanService).countTestCasesByPriority(projectId, testPlanId);
   }
 
   @Test

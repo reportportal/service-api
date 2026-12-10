@@ -5,7 +5,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -1157,19 +1156,17 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.duplicationStatistic.successCount").value(3))
         .andReturn();
 
-    // Then - verify test cases were duplicated and added to new plan
+    // Then - the copy links the same test cases of the library (LTP-008)
     String content = result.getResponse().getContentAsString();
     var duplicatedTestPlan = objectMapper.readValue(content, DuplicateTmsTestPlanRS.class);
     var duplicatedTestPlanId = duplicatedTestPlan.getId();
 
-    // Verify new test cases were created
-    long finalTestCaseCount = testCaseRepository.count();
-    assertEquals(initialTestCaseCount + 3, finalTestCaseCount);
+    // No test case is created in the library
+    assertEquals(initialTestCaseCount, testCaseRepository.count());
 
-    // Verify duplicated test cases are in the new plan
     List<Long> testCaseIdsInDuplicatedPlan = tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(
         duplicatedTestPlanId);
-    assertEquals(3, testCaseIdsInDuplicatedPlan.size());
+    assertEquals(Set.of(7L, 8L, 9L), new HashSet<>(testCaseIdsInDuplicatedPlan));
 
     // Verify original test cases still exist and are in original plan
     List<Long> testCaseIdsInOriginalPlan = tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(
@@ -1289,56 +1286,104 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void duplicateTestPlanVerifyIndependenceIntegrationTest() throws Exception {
-    // Given - test plan 3 with test cases
+  void duplicateTestPlanReferencesLibraryTestCasesIntegrationTest() throws Exception {
+    // Given - test plan 3 with test cases 10, 11, 12
     Long originalTestPlanId = 3L;
-
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
-    duplicateTestPlanRQ.setName("Independent Duplicated Plan");
-    duplicateTestPlanRQ.setDescription("Verifying independence of duplicated plan");
-
-    String jsonContent = objectMapper.writeValueAsString(duplicateTestPlanRQ);
+    long initialTestCaseCount = testCaseRepository.count();
 
     // When - duplicate test plan
+    var duplicatedTestPlanId = duplicateTestPlan(originalTestPlanId,
+        "{\"name\":\"Linked Duplicated Plan\"}");
+
+    // Then - both plans reference the same library test cases, and the source is not changed
+    assertEquals(Set.of(10L, 11L, 12L), new HashSet<>(
+        tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(duplicatedTestPlanId)));
+    assertEquals(Set.of(10L, 11L, 12L), new HashSet<>(
+        tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(originalTestPlanId)));
+    assertEquals(initialTestCaseCount, testCaseRepository.count());
+  }
+
+  @Test
+  void duplicateTestPlanByPriorityIntegrationTest() throws Exception {
+    // Given - test plan 1: test case 4 (HIGH, folder 4), 5 (MEDIUM, folder 5), 6 (LOW, folder 6)
+    long initialTestCaseCount = testCaseRepository.count();
+
+    // When - only HIGH and LOW are copied
+    var duplicatedTestPlanId = duplicateTestPlan(1L,
+        "{\"name\":\"High and Low\",\"priorities\":[\"HIGH\",\"LOW\"]}");
+
+    // Then - only the test cases of these priorities are linked
+    assertEquals(Set.of(4L, 6L), new HashSet<>(
+        tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(duplicatedTestPlanId)));
+    assertEquals(initialTestCaseCount, testCaseRepository.count());
+
+    // And the folder structure has only the folders of the linked test cases
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{id}/folder",
+            SUPERADMIN_PROJECT_KEY, duplicatedTestPlanId)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 6)));
+  }
+
+  @Test
+  void duplicateTestPlanWithNoPriorityCheckedCreatesEmptyPlanIntegrationTest() throws Exception {
+    // An empty list is sent as is: nothing checked gives an empty plan
+    var duplicatedTestPlanId = duplicateTestPlan(1L,
+        "{\"name\":\"Nothing checked\",\"priorities\":[]}");
+
+    assertTrue(testPlanRepository.findById(duplicatedTestPlanId).isPresent());
+    assertTrue(
+        tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(duplicatedTestPlanId).isEmpty());
+  }
+
+  @Test
+  void duplicateTestPlanWithUnknownPriorityIntegrationTest() throws Exception {
+    long initialTestPlanCount = testPlanRepository.count();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/1/duplicate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Unknown\",\"priorities\":[\"URGENT\"]}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    assertEquals(initialTestPlanCount, testPlanRepository.count());
+  }
+
+  @Test
+  void countTestCasesByPriorityIntegrationTest() throws Exception {
+    // Test plan 200: 200 (HIGH), 201 (MEDIUM), 202 (LOW), 203 (MEDIUM)
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{id}/test-case/count-by-priority",
+            SUPERADMIN_PROJECT_KEY, TEST_PLAN_WITH_TEST_CASES_ID)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.BLOCKER").value(0))
+        .andExpect(jsonPath("$.CRITICAL").value(0))
+        .andExpect(jsonPath("$.HIGH").value(1))
+        .andExpect(jsonPath("$.MEDIUM").value(2))
+        .andExpect(jsonPath("$.LOW").value(1))
+        .andExpect(jsonPath("$.UNSPECIFIED").value(0));
+  }
+
+  @Test
+  void countTestCasesByPriorityOfNonExistentTestPlanIntegrationTest() throws Exception {
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{id}/test-case/count-by-priority",
+            SUPERADMIN_PROJECT_KEY, NON_EXISTENT_TEST_PLAN_ID)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound());
+  }
+
+  private Long duplicateTestPlan(Long testPlanId, String body) throws Exception {
     MvcResult result = mockMvc.perform(
-            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/" + originalTestPlanId
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/" + testPlanId
                 + "/duplicate")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(jsonContent)
+                .content(body)
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andReturn();
-
-    String content = result.getResponse().getContentAsString();
-    var duplicatedTestPlan = objectMapper.readValue(content, DuplicateTmsTestPlanRS.class);
-    var duplicatedTestPlanId = duplicatedTestPlan.getId();
-
-    // Then - verify that modifying original doesn't affect duplicate
-    // Get original and duplicated test cases
-    List<Long> originalTestCaseIds = tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(
-        originalTestPlanId);
-    List<Long> duplicatedTestCaseIds = tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(
-        duplicatedTestPlanId);
-
-    assertEquals(originalTestCaseIds.size(), duplicatedTestCaseIds.size());
-
-    // Verify they are different test cases (different IDs)
-    assertFalse(originalTestCaseIds.containsAll(duplicatedTestCaseIds));
-    assertFalse(duplicatedTestCaseIds.containsAll(originalTestCaseIds));
-
-    // Verify original and duplicate test cases have same names but different IDs
-    for (int i = 0; i < originalTestCaseIds.size(); i++) {
-      TmsTestCase original = testCaseRepository.findById(originalTestCaseIds.get(i)).orElseThrow();
-      TmsTestCase duplicate = testCaseRepository.findById(duplicatedTestCaseIds.get(i))
-          .orElseThrow();
-
-      assertNotEquals(original.getId(), duplicate.getId());
-      assertEquals(original.getName(), duplicate.getName());
-      assertEquals(original.getDescription(), duplicate.getDescription());
-      assertEquals(original.getPriority() == null
-              ? "UNSPECIFIED" : original.getPriority(),
-          duplicate.getPriority());
-    }
+    return objectMapper.readValue(result.getResponse().getContentAsString(),
+        DuplicateTmsTestPlanRS.class).getId();
   }
 
   @Test

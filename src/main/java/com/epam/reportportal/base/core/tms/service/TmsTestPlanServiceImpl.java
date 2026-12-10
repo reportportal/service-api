@@ -2,6 +2,8 @@ package com.epam.reportportal.base.core.tms.service;
 
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
@@ -25,11 +27,14 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -315,7 +320,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Transactional
   public DuplicateTmsTestPlanRS duplicate(MembershipDetails membershipDetails,
       ReportPortalUser user, Long testPlanId,
-      TmsTestPlanRQ duplicateTestPlanRQ) {
+      DuplicateTmsTestPlanRQ duplicateTestPlanRQ) {
     var projectId = membershipDetails.getProjectId();
     // Get original test plan
     var originalTestPlan = testPlanRepository
@@ -336,18 +341,58 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         projectId, duplicatedTestPlan, duplicateTestPlanRQ.getAttributes()
     );
 
-    // Get test case IDs from the original plan
-    var originalTestCaseIds = tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(
-        originalTestPlan.getId());
-
-    // Process test case duplication and addition to plan
-    var duplicateTestCasesStatistic = processBatchTestCaseDuplication(membershipDetails,
-        user,
-        duplicatedTestPlan.getId(),
-        originalTestCaseIds);
+    // A test plan references the test cases of the library: the copy links the same test cases
+    var testCaseIds = findTestCaseIdsToCopy(originalTestPlan.getId(),
+        duplicateTestPlanRQ.getPriorities());
+    var linkedTestCasesStatistic = testCaseIds.isEmpty()
+        ? tmsTestPlanMapper.convertToRS(0, 0, List.of())
+        : addTestCasesToPlan(projectId, duplicatedTestPlan.getId(), testCaseIds);
 
     return tmsTestPlanMapper.buildDuplicateTestPlanResponse(duplicatedTestPlan,
-        duplicateTestCasesStatistic);
+        linkedTestCasesStatistic);
+  }
+
+  /**
+   * Finds the test cases of the plan to link to its copy.
+   *
+   * @param testPlanId the source test plan ID
+   * @param priorities null for all test cases; otherwise only those of these priorities, so an empty
+   *                   list gives none
+   * @return test case IDs
+   */
+  private List<Long> findTestCaseIdsToCopy(Long testPlanId, List<TmsTestCasePriority> priorities) {
+    if (priorities == null) {
+      return tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId);
+    }
+    var priorityNames = priorities.stream()
+        .filter(Objects::nonNull)
+        .map(TmsTestCasePriority::name)
+        .collect(Collectors.toSet());
+    if (priorityNames.isEmpty()) {
+      return List.of();
+    }
+    return tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanIdAndPriorities(testPlanId,
+        priorityNames);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Map<TmsTestCasePriority, Long> countTestCasesByPriority(long projectId,
+      Long testPlanId) {
+    verifyTestPlanExists(projectId, testPlanId);
+    var counts = new EnumMap<TmsTestCasePriority, Long>(TmsTestCasePriority.class);
+    for (var priority : TmsTestCasePriority.values()) {
+      counts.put(priority, 0L);
+    }
+    var priorityNames = Arrays.stream(TmsTestCasePriority.values())
+        .map(TmsTestCasePriority::name)
+        .collect(Collectors.toSet());
+    // a value outside the known priorities cannot be chosen in the filter, so it is not counted
+    tmsTestPlanTestCaseRepository.countTestCasesByPriority(testPlanId).stream()
+        .filter(row -> priorityNames.contains(row.getPriority()))
+        .forEach(row -> counts.put(TmsTestCasePriority.valueOf(row.getPriority()),
+            row.getCount()));
+    return counts;
   }
 
   @Override

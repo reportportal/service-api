@@ -10,7 +10,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
@@ -21,6 +20,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
@@ -41,6 +42,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanWithStatistic;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCasePriorityCount;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestPlanName;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -50,10 +52,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -237,7 +244,7 @@ class TmsTestPlanServiceImplTest {
 
   @Test
   void shouldNotDuplicateTestPlanIntoMilestoneOfAnotherProject() {
-    var testPlanRQ = new TmsTestPlanRQ();
+    var testPlanRQ = new DuplicateTmsTestPlanRQ();
     testPlanRQ.setMilestoneId(milestoneId);
     when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
         .thenReturn(Optional.of(new TmsTestPlan()));
@@ -874,104 +881,171 @@ class TmsTestPlanServiceImplTest {
         () -> sut.addTestCaseToTestPlan(projectId, testPlanId, testCaseId));
   }
 
-  @Test
-  void shouldDuplicateTestPlanSuccessfully() {
-    var projectId = 1L;
-    var testPlanId = 2L;
-    var duplicateTestPlanRQ = new TmsTestPlanRQ();
+  /**
+   * Stubs the source plan, the saved copy (id 3) and the response built from {@code statistic}.
+   */
+  private TmsTestPlan stubDuplicate(DuplicateTmsTestPlanRQ rq,
+      BatchTestCaseOperationResultRS statistic) {
     var originalTestPlan = new TmsTestPlan();
     originalTestPlan.setId(testPlanId);
     var duplicatedTestPlan = new TmsTestPlan();
     duplicatedTestPlan.setId(3L);
-    var originalTestCaseIds = List.of(10L, 20L);
-    var duplicatedTestCaseIds = List.of(30L, 40L);
-    var duplicationResult = BatchTestCaseOperationResultRS.builder().totalCount(2).successCount(2).failureCount(0)
-        .successTestCaseIds(duplicatedTestCaseIds).errors(List.of()).build();
-    var addToPlanResult = BatchTestCaseOperationResultRS.builder().totalCount(2).successCount(2).failureCount(0).errors(List.of()).build();
-    var combinedResult = BatchTestCaseOperationResultRS.builder().totalCount(2).successCount(2).failureCount(0).errors(List.of()).build();
-    var expectedResponse = DuplicateTmsTestPlanRS.builder().id(3L).duplicationStatistic(combinedResult).build();
-
-    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId)).thenReturn(Optional.of(originalTestPlan));
-    when(tmsTestPlanMapper.duplicateTestPlan(originalTestPlan, duplicateTestPlanRQ)).thenReturn(duplicatedTestPlan);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(originalTestPlan));
+    when(tmsTestPlanMapper.duplicateTestPlan(originalTestPlan, rq)).thenReturn(duplicatedTestPlan);
     when(testPlanRepository.save(duplicatedTestPlan)).thenReturn(duplicatedTestPlan);
-    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(originalTestCaseIds);
-    when(tmsTestCaseService.duplicateTestCases(membershipDetails, user, originalTestCaseIds)).thenReturn(duplicationResult);
-    when(tmsTestCaseService.getExistingTestCaseIds(projectId, duplicatedTestCaseIds)).thenReturn(duplicatedTestCaseIds);
-    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(3L)).thenReturn(List.of());
-    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, 3L, duplicatedTestCaseIds)).thenReturn(duplicatedTestCaseIds);
+    if (statistic != null) {
+      when(tmsTestPlanMapper.buildDuplicateTestPlanResponse(duplicatedTestPlan, statistic))
+          .thenReturn(DuplicateTmsTestPlanRS.builder().id(3L).duplicationStatistic(statistic)
+              .build());
+    }
+    return duplicatedTestPlan;
+  }
+
+  /**
+   * Stubs linking {@code testCaseIds} to the copy (id 3) and returns the batch result.
+   */
+  private BatchTestCaseOperationResultRS stubLinkToCopy(List<Long> testCaseIds) {
+    var linkResult = BatchTestCaseOperationResultRS.builder().totalCount(testCaseIds.size())
+        .successCount(testCaseIds.size()).failureCount(0).errors(List.of()).build();
     when(testPlanRepository.existsByIdAndProject_Id(3L, projectId)).thenReturn(true);
-    when(tmsTestPlanMapper.convertToRS(anyInt(), anyInt(), anyList())).thenReturn(addToPlanResult);
-    when(tmsTestPlanMapper.combineDuplicateTestPlanBatchResults(duplicationResult, addToPlanResult)).thenReturn(combinedResult);
-    when(tmsTestPlanMapper.buildDuplicateTestPlanResponse(duplicatedTestPlan, combinedResult)).thenReturn(expectedResponse);
-
-    var result = sut.duplicate(membershipDetails, user, testPlanId, duplicateTestPlanRQ);
-
-    assertNotNull(result);
-    assertEquals(3L, result.getId());
-    verify(testPlanRepository).findByIdAndProjectId(testPlanId, projectId);
-    verify(tmsTestPlanMapper).duplicateTestPlan(originalTestPlan, duplicateTestPlanRQ);
-    verify(testPlanRepository).save(duplicatedTestPlan);
-    verify(tmsTestPlanAttributeService).createTestPlanAttributes(projectId, duplicatedTestPlan, duplicateTestPlanRQ.getAttributes());
-    verify(tmsTestPlanTestCaseRepository).findTestCaseIdsByTestPlanId(testPlanId);
-    verify(tmsTestCaseService).duplicateTestCases(membershipDetails, user, originalTestCaseIds);
-    verify(tmsTestPlanMapper).buildDuplicateTestPlanResponse(duplicatedTestPlan, combinedResult);
+    when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(testCaseIds);
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(3L)).thenReturn(List.of());
+    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, 3L, testCaseIds))
+        .thenReturn(testCaseIds);
+    when(tmsTestPlanMapper.convertToRS(testCaseIds.size(), testCaseIds.size(), List.of()))
+        .thenReturn(linkResult);
+    return linkResult;
   }
 
   @Test
-  void shouldDuplicateTestPlanWithoutTestCases() {
-    var projectId = 1L;
-    var testPlanId = 2L;
-    var duplicateTestPlanRQ = new TmsTestPlanRQ();
-    var originalTestPlan = new TmsTestPlan();
-    originalTestPlan.setId(testPlanId);
-    var duplicatedTestPlan = new TmsTestPlan();
-    duplicatedTestPlan.setId(3L);
-    var emptyResult = BatchTestCaseOperationResultRS.builder().totalCount(0).successCount(0).failureCount(0).errors(List.of()).build();
-    var expectedResponse = DuplicateTmsTestPlanRS.builder().id(3L).duplicationStatistic(emptyResult).build();
+  void shouldDuplicateTestPlanLinkingTheSameTestCases() {
+    var rq = new DuplicateTmsTestPlanRQ();
+    var testCaseIds = List.of(10L, 20L);
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId))
+        .thenReturn(testCaseIds);
+    var linkResult = stubLinkToCopy(testCaseIds);
+    var duplicatedTestPlan = stubDuplicate(rq, linkResult);
 
-    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId)).thenReturn(Optional.of(originalTestPlan));
-    when(tmsTestPlanMapper.duplicateTestPlan(originalTestPlan, duplicateTestPlanRQ)).thenReturn(duplicatedTestPlan);
-    when(testPlanRepository.save(duplicatedTestPlan)).thenReturn(duplicatedTestPlan);
-    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of());
-    when(tmsTestPlanMapper.createFailedBatchResult(eq(Collections.emptyList()), anyString())).thenReturn(emptyResult);
-    when(tmsTestPlanMapper.buildDuplicateTestPlanResponse(duplicatedTestPlan, emptyResult)).thenReturn(expectedResponse);
+    var result = sut.duplicate(membershipDetails, user, testPlanId, rq);
 
-    var result = sut.duplicate(membershipDetails, user, testPlanId, duplicateTestPlanRQ);
-
-    assertNotNull(result);
     assertEquals(3L, result.getId());
-    verify(testPlanRepository).findByIdAndProjectId(testPlanId, projectId);
-    verify(tmsTestPlanMapper).duplicateTestPlan(originalTestPlan, duplicateTestPlanRQ);
-    verify(testPlanRepository).save(duplicatedTestPlan);
-    verify(tmsTestPlanAttributeService).createTestPlanAttributes(projectId, duplicatedTestPlan, duplicateTestPlanRQ.getAttributes());
+    assertEquals(linkResult, result.getDuplicationStatistic());
+    verify(tmsTestPlanAttributeService).createTestPlanAttributes(projectId, duplicatedTestPlan,
+        rq.getAttributes());
+    verify(tmsTestPlanTestCaseRepository).insertTestPlanTestCasesInProject(projectId, 3L,
+        testCaseIds);
+    // LTP-008: the copy references the library test cases; none is copied
     verify(tmsTestCaseService, never()).duplicateTestCases(any(), any(), anyList());
-    verify(tmsTestPlanMapper).buildDuplicateTestPlanResponse(duplicatedTestPlan, emptyResult);
+    verify(tmsTestPlanTestCaseRepository, never())
+        .findTestCaseIdsByTestPlanIdAndPriorities(any(), any());
   }
 
   @Test
-  void shouldFailDuplicateWhenAddingDuplicatedTestCasesToPlanFails() {
-    var duplicateTestPlanRQ = new TmsTestPlanRQ();
+  void shouldDuplicateOnlyTestCasesOfRequestedPriorities() {
+    var rq = new DuplicateTmsTestPlanRQ();
+    rq.setPriorities(List.of(TmsTestCasePriority.BLOCKER, TmsTestCasePriority.CRITICAL,
+        TmsTestCasePriority.BLOCKER));
+    var testCaseIds = List.of(20L);
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanIdAndPriorities(testPlanId,
+        Set.of("BLOCKER", "CRITICAL"))).thenReturn(testCaseIds);
+    var linkResult = stubLinkToCopy(testCaseIds);
+    stubDuplicate(rq, linkResult);
+
+    var result = sut.duplicate(membershipDetails, user, testPlanId, rq);
+
+    assertEquals(linkResult, result.getDuplicationStatistic());
+    verify(tmsTestPlanTestCaseRepository, never()).findTestCaseIdsByTestPlanId(testPlanId);
+    verify(tmsTestCaseService, never()).duplicateTestCases(any(), any(), anyList());
+  }
+
+  @ParameterizedTest
+  @MethodSource("emptyCopyRequests")
+  void shouldDuplicateEmptyTestPlanWhenNothingMatches(List<TmsTestCasePriority> priorities,
+      List<Long> sourceTestCaseIds) {
+    var rq = new DuplicateTmsTestPlanRQ();
+    rq.setPriorities(priorities);
+    if (priorities == null) {
+      when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId))
+          .thenReturn(sourceTestCaseIds);
+    } else if (!priorities.isEmpty()) {
+      when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanIdAndPriorities(eq(testPlanId),
+          any())).thenReturn(sourceTestCaseIds);
+    }
+    var emptyResult = BatchTestCaseOperationResultRS.builder().totalCount(0).successCount(0)
+        .failureCount(0).errors(List.of()).build();
+    when(tmsTestPlanMapper.convertToRS(0, 0, List.of())).thenReturn(emptyResult);
+    stubDuplicate(rq, emptyResult);
+
+    var result = sut.duplicate(membershipDetails, user, testPlanId, rq);
+
+    assertEquals(emptyResult, result.getDuplicationStatistic());
+    verify(testPlanRepository).save(any());
+    verify(tmsTestPlanTestCaseRepository, never()).insertTestPlanTestCasesInProject(any(), any(),
+        anyList());
+    verify(tmsTestCaseService, never()).duplicateTestCases(any(), any(), anyList());
+  }
+
+  static Stream<Arguments> emptyCopyRequests() {
+    return Stream.of(
+        // the source plan has no test cases
+        Arguments.of(null, List.of()),
+        // nothing is checked
+        Arguments.of(List.of(), List.of()),
+        // the checked priorities have no test cases
+        Arguments.of(List.of(TmsTestCasePriority.LOW), List.of())
+    );
+  }
+
+  @Test
+  void shouldCopyTestCasesWhenDuplicatingTestPlanIntoMilestone() {
+    // Duplicate Milestone (MSL-003) still links copies of the test cases
     var originalTestPlan = new TmsTestPlan();
     originalTestPlan.setId(testPlanId);
     var duplicatedTestPlan = new TmsTestPlan();
     duplicatedTestPlan.setId(3L);
+    var copiedTestCaseIds = List.of(30L);
     var duplicationResult = BatchTestCaseOperationResultRS.builder().totalCount(1).successCount(1)
-        .failureCount(0).successTestCaseIds(List.of(30L)).errors(List.of()).build();
-
-    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId)).thenReturn(Optional.of(originalTestPlan));
-    when(tmsTestPlanMapper.duplicateTestPlan(originalTestPlan, duplicateTestPlanRQ)).thenReturn(duplicatedTestPlan);
+        .failureCount(0).successTestCaseIds(copiedTestCaseIds).errors(List.of()).build();
+    var combinedResult = BatchTestCaseOperationResultRS.builder().totalCount(1).successCount(1)
+        .failureCount(0).errors(List.of()).build();
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(originalTestPlan));
+    when(tmsTestPlanMapper.duplicateTestPlan(originalTestPlan, milestoneId))
+        .thenReturn(duplicatedTestPlan);
     when(testPlanRepository.save(duplicatedTestPlan)).thenReturn(duplicatedTestPlan);
-    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
-    when(tmsTestCaseService.duplicateTestCases(membershipDetails, user, List.of(10L))).thenReturn(duplicationResult);
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId))
+        .thenReturn(List.of(10L));
+    when(tmsTestCaseService.duplicateTestCases(membershipDetails, user, List.of(10L)))
+        .thenReturn(duplicationResult);
+    var linkResult = stubLinkToCopy(copiedTestCaseIds);
+    when(tmsTestPlanMapper.combineDuplicateTestPlanBatchResults(duplicationResult, linkResult))
+        .thenReturn(combinedResult);
+    when(tmsTestPlanMapper.buildDuplicateTestPlanResponse(duplicatedTestPlan, combinedResult))
+        .thenReturn(DuplicateTmsTestPlanRS.builder().id(3L).build());
+
+    var result = sut.duplicate(membershipDetails, user, testPlanId, milestoneId);
+
+    assertEquals(3L, result.getId());
+    verify(tmsTestPlanTestCaseRepository).insertTestPlanTestCasesInProject(projectId, 3L,
+        copiedTestCaseIds);
+  }
+
+  @Test
+  void shouldFailDuplicateWhenLinkingTestCasesFails() {
+    var rq = new DuplicateTmsTestPlanRQ();
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId))
+        .thenReturn(List.of(10L));
+    stubDuplicate(rq, null);
     when(testPlanRepository.existsByIdAndProject_Id(3L, projectId)).thenReturn(true);
-    when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(30L))).thenReturn(List.of(30L));
+    when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(10L)))
+        .thenReturn(List.of(10L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(3L)).thenReturn(List.of());
-    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, 3L, List.of(30L)))
-        .thenThrow(new RuntimeException("Database error"));
+    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, 3L,
+        List.of(10L))).thenThrow(new RuntimeException("Database error"));
 
     assertThrows(RuntimeException.class,
-        () -> sut.duplicate(membershipDetails, user, testPlanId, duplicateTestPlanRQ));
-    verify(tmsTestPlanMapper, never()).createFailedBatchResult(anyList(), anyString());
+        () -> sut.duplicate(membershipDetails, user, testPlanId, rq));
     verify(tmsTestPlanMapper, never()).buildDuplicateTestPlanResponse(any(), any());
   }
 
@@ -979,7 +1053,7 @@ class TmsTestPlanServiceImplTest {
   void shouldThrowNotFoundWhenDuplicatingNonExistentTestPlan() {
     var projectId = 1L;
     var testPlanId = 2L;
-    var duplicateTestPlanRQ = new TmsTestPlanRQ();
+    var duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
 
     when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId)).thenReturn(Optional.empty());
 
@@ -989,6 +1063,44 @@ class TmsTestPlanServiceImplTest {
     verify(testPlanRepository).findByIdAndProjectId(testPlanId, projectId);
     verify(tmsTestPlanMapper, never()).duplicateTestPlan(any(), any(TmsTestPlanRQ.class));
     verify(testPlanRepository, never()).save(any());
+  }
+
+  @Test
+  void countTestCasesByPriority_ShouldReturnEveryPriorityInOrder() {
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
+    when(tmsTestPlanTestCaseRepository.countTestCasesByPriority(testPlanId)).thenReturn(List.of(
+        priorityCount("CRITICAL", 2L), priorityCount("UNSPECIFIED", 5L),
+        priorityCount("MAJOR", 7L)));
+
+    var result = sut.countTestCasesByPriority(projectId, testPlanId);
+
+    assertEquals(List.of(TmsTestCasePriority.values()), List.copyOf(result.keySet()));
+    assertEquals(List.of(0L, 2L, 0L, 0L, 0L, 5L), List.copyOf(result.values()));
+  }
+
+  @Test
+  void countTestCasesByPriority_WhenTestPlanNotInProject_ShouldThrowNotFound() {
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(false);
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.countTestCasesByPriority(projectId, testPlanId));
+
+    assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
+    verifyNoInteractions(tmsTestPlanTestCaseRepository);
+  }
+
+  private static TmsTestCasePriorityCount priorityCount(String priority, Long count) {
+    return new TmsTestCasePriorityCount() {
+      @Override
+      public String getPriority() {
+        return priority;
+      }
+
+      @Override
+      public Long getCount() {
+        return count;
+      }
+    };
   }
 
   @Test

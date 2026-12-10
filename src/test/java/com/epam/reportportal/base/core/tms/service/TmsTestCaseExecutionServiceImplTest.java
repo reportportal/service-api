@@ -22,6 +22,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseTestFolderRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.mapper.NestedStepItemBuilder;
 import com.epam.reportportal.base.core.tms.mapper.TestCaseItemBuilder;
 import com.epam.reportportal.base.core.tms.mapper.TmsManualScenarioMapper;
@@ -606,7 +607,9 @@ class TmsTestCaseExecutionServiceImplTest {
     // Then
     assertNotNull(result);
     assertEquals(0, result.getTotalCount());
+    assertEquals(0, result.getSkippedCount());
     assertTrue(result.getSuccessTestCaseIds().isEmpty());
+    assertTrue(result.getSkippedTestCaseIds().isEmpty());
     assertTrue(result.getErrors().isEmpty());
   }
 
@@ -655,6 +658,34 @@ class TmsTestCaseExecutionServiceImplTest {
     verify(tmsTestCaseService).getByIdsMap(projectId, testCaseIds, false);
     verify(tmsTestCaseExecutionRepository, never()).existsByTestCaseIdAndLaunchId(any(), any());
     verify(tmsTestCaseVersionService, never()).findDefaultVersionIdByTestCaseId(any());
+  }
+
+  @Test
+  void addTestCasesToLaunchSkipsTestCasesAlreadyInLaunchAndReportsUnknownAndRepeatedIds() {
+    var launch = new Launch();
+    launch.setId(10L);
+    var projectId = 1L;
+    var unknownId = 99L;
+    var testCaseIds = List.of(testCaseId1, testCaseId2, unknownId, testCaseId1);
+    var suiteItem = new TestItem();
+    suiteItem.setItemId(50L);
+    stubAddTestCasesToLaunch(projectId, launch, testCaseIds, suiteItem, new ArrayList<>());
+    when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds))
+        .thenReturn(List.of(testCaseId1, testCaseId2));
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launch.getId()))
+        .thenReturn(Set.of(testCaseId2));
+
+    var result = sut.addTestCasesToLaunch(projectId, launch, testCaseIds);
+
+    assertEquals(4, result.getTotalCount());
+    assertEquals(List.of(testCaseId1), result.getSuccessTestCaseIds());
+    assertEquals(1, result.getSuccessCount());
+    assertEquals(List.of(testCaseId2), result.getSkippedTestCaseIds());
+    assertEquals(1, result.getSkippedCount());
+    assertEquals(2, result.getFailureCount());
+    assertEquals(List.of(unknownId, testCaseId1),
+        result.getErrors().stream().map(BatchTestCaseOperationError::getTestCaseId).toList());
+    verify(tmsTestCaseService).getByIdsMap(projectId, List.of(testCaseId1), false);
   }
 
   @Test

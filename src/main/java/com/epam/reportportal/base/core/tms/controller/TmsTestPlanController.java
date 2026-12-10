@@ -194,8 +194,9 @@ public class TmsTestPlanController {
   @Operation(
       summary = "Add test cases to test plan",
       description = "Adds multiple test cases to a test plan by their IDs and/or the whole subtrees "
-          + "of folders (folderIds). Explicit IDs that are unknown or already in the plan are "
-          + "reported as errors; folder test cases already in the plan count as success. "
+          + "of folders (folderIds). Test cases already in the plan, given by ID or through a "
+          + "folder, are skipped (skippedCount, skippedTestCaseIds); unknown or repeated IDs are "
+          + "reported as errors. totalCount = successCount + skippedCount + failureCount. "
           + "An unknown folder returns 404; folders with more test cases than "
           + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
   )

@@ -192,10 +192,15 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         request.getTestCaseIds() != null ? request.getTestCaseIds() : List.of(), folderTestCaseIds);
   }
 
+  /**
+   * Adds the explicit and the folder-resolved test cases. A test case already in the plan is
+   * skipped, whether it was given by ID or reached through a folder; an unknown or repeated
+   * explicit ID is an error.
+   */
   private BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
       List<Long> testCaseIds, List<Long> folderTestCaseIds) {
     var errors = new ArrayList<BatchTestCaseOperationError>();
-    var totalCount = testCaseIds.size();
+    var skippedTestCaseIds = new ArrayList<Long>();
 
     // Get existing test case IDs for the project
     var existingTestCaseIds = new HashSet<>(
@@ -207,34 +212,28 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)
     );
 
+    var requestedTestCaseIds = new HashSet<Long>();
     var testCaseIdsToAdd = new LinkedHashSet<Long>();
     for (var testCaseId : testCaseIds) {
-      // Check if a test case exists
-      if (!existingTestCaseIds.contains(testCaseId)) {
+      if (!requestedTestCaseIds.add(testCaseId)) {
+        errors.add(new BatchTestCaseOperationError(testCaseId,
+            String.format("Test case with id %s is repeated in the request", testCaseId)));
+      } else if (!existingTestCaseIds.contains(testCaseId)) {
         errors.add(new BatchTestCaseOperationError(testCaseId,
             String.format("Test case with id %s not found", testCaseId)));
-        continue;
-      }
-
-      // Check if already added to the plan (or requested twice)
-      if (testCaseIdsAreInTestPlan.contains(testCaseId) || !testCaseIdsToAdd.add(testCaseId)) {
-        errors.add(new BatchTestCaseOperationError(
-            testCaseId,
-            String.format("Test case with id %s already exists in test plan", testCaseId)
-        ));
+      } else if (testCaseIdsAreInTestPlan.contains(testCaseId)) {
+        skippedTestCaseIds.add(testCaseId);
+      } else {
+        testCaseIdsToAdd.add(testCaseId);
       }
     }
 
-    // Folder-resolved test cases are added idempotently: those already in the plan count as success
-    var explicitTestCaseIds = new HashSet<>(testCaseIds);
-    var folderTestCaseIdsInTestPlan = new ArrayList<Long>();
     for (var testCaseId : folderTestCaseIds) {
-      if (explicitTestCaseIds.contains(testCaseId)) {
+      if (!requestedTestCaseIds.add(testCaseId)) {
         continue;
       }
-      totalCount++;
       if (testCaseIdsAreInTestPlan.contains(testCaseId)) {
-        folderTestCaseIdsInTestPlan.add(testCaseId);
+        skippedTestCaseIds.add(testCaseId);
       } else {
         testCaseIdsToAdd.add(testCaseId);
       }
@@ -250,18 +249,14 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
 
     var successTestCaseIds = new ArrayList<Long>();
     for (var testCaseId : testCaseIdsToAdd) {
-      if (addedTestCaseIds.contains(testCaseId) || !explicitTestCaseIds.contains(testCaseId)) {
-        // A folder-resolved test case skipped by the insert is already in the plan
+      if (addedTestCaseIds.contains(testCaseId)) {
         successTestCaseIds.add(testCaseId);
       } else {
-        errors.add(new BatchTestCaseOperationError(testCaseId,
-            String.format("Test case with id %s already exists in test plan", testCaseId)));
+        // Not inserted: a concurrent request has just added it to the plan
+        skippedTestCaseIds.add(testCaseId);
       }
     }
-    successTestCaseIds.addAll(folderTestCaseIdsInTestPlan);
-    var result = tmsTestPlanMapper.convertToRS(totalCount, successTestCaseIds.size(), errors);
-    result.setSuccessTestCaseIds(successTestCaseIds);
-    return result;
+    return BatchTestCaseOperationResultRS.ofAdd(successTestCaseIds, skippedTestCaseIds, errors);
   }
 
   @Override

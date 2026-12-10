@@ -613,7 +613,8 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void addTestCaseToLaunch_DuplicateTestCase_ShouldNotAllowMultipleExecutions() throws Exception {
+  void addTestCaseToLaunch_DuplicateTestCase_ShouldSkipItWithoutSecondExecution() throws Exception {
+    // launch 200 already has test case 4: the add succeeds with nothing added
     var addTestCaseRQ = AddTestCaseToLaunchRQ.builder().testCaseId(4L).build();
 
     mockMvc.perform(
@@ -621,7 +622,17 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
                 .contentType(APPLICATION_JSON)
                 .content(mapper.writeValueAsString(addTestCaseRQ))
                 .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalCount").value(1))
+        .andExpect(jsonPath("$.successCount").value(0))
+        .andExpect(jsonPath("$.skippedCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(0))
+        .andExpect(jsonPath("$.skippedTestCaseIds[0]").value(4));
+
+    entityManager.clear();
+    assertThat(testCaseExecutionRepository.findByLaunchId(200L))
+        .filteredOn(execution -> execution.getTestCaseId().equals(4L))
+        .hasSize(1);
   }
 
   @Test
@@ -689,6 +700,26 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void batchAddTestCasesToLaunch_WithIdAlreadyInLaunch_ShouldSkipIt() throws Exception {
+    // launch 200 already has test case 4
+    var batchAddRQ = BatchAddTestCasesToLaunchRQ.builder().testCaseIds(List.of(4L, 7L)).build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200/test-case/batch")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(batchAddRQ))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalCount").value(2))
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.skippedCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(0))
+        .andExpect(jsonPath("$.successTestCaseIds[0]").value(7))
+        .andExpect(jsonPath("$.skippedTestCaseIds[0]").value(4))
+        .andExpect(jsonPath("$.errors").isEmpty());
+  }
+
+  @Test
   void batchAddTestCasesToLaunch_ByFolder_ShouldAddSubtreeAndSkipPresent() throws Exception {
     // folder 1 (cases 4, 5, 6) has subfolder 4 (cases 22, 23); launch 200 already has 4 and 5
     var batchAddRQ = BatchAddTestCasesToLaunchRQ.builder().folderIds(List.of(1L)).build();
@@ -700,7 +731,8 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalCount").value(5))
-        .andExpect(jsonPath("$.successCount").value(5))
+        .andExpect(jsonPath("$.successCount").value(3))
+        .andExpect(jsonPath("$.skippedCount").value(2))
         .andExpect(jsonPath("$.failureCount").value(0))
         .andReturn();
 
@@ -708,7 +740,8 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
         result.getResponse().getContentAsString(),
         BatchTestCaseOperationResultRS.class
     );
-    assertThat(response.getSuccessTestCaseIds()).containsExactlyInAnyOrder(4L, 5L, 6L, 22L, 23L);
+    assertThat(response.getSuccessTestCaseIds()).containsExactlyInAnyOrder(6L, 22L, 23L);
+    assertThat(response.getSkippedTestCaseIds()).containsExactlyInAnyOrder(4L, 5L);
 
     entityManager.clear();
     var executions = testCaseExecutionRepository.findByLaunchId(200L);

@@ -329,18 +329,12 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
 
     if (CollectionUtils.isEmpty(testCaseIds)) {
       log.debug("No test cases to add to launch: {}", launch.getId());
-      return BatchTestCaseOperationResultRS
-          .builder()
-          .totalCount(0)
-          .successCount(0)
-          .failureCount(0)
-          .successTestCaseIds(List.of())
-          .errors(List.of())
-          .build();
+      return BatchTestCaseOperationResultRS.ofAdd(List.of(), List.of(), List.of());
     }
 
     var errors = new ArrayList<BatchTestCaseOperationError>();
     var successfulIds = new ArrayList<Long>();
+    var skippedIds = new ArrayList<Long>();
     var seenTestCaseIds = new HashSet<Long>();
 
     var existingTestCaseIds = new HashSet<>(
@@ -380,10 +374,9 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               return false;
             }
             if (existingExecutionTestCaseIds.contains(id)) {
-              log.warn("Execution for test case: {} already exists in launch: {}, skipping", id,
+              log.debug("Execution for test case: {} already exists in launch: {}, skipping", id,
                   launch.getId());
-              errors.add(new BatchTestCaseOperationError(id,
-                  "Test case execution already exists in launch"));
+              skippedIds.add(id);
               return false;
             }
             return true;
@@ -414,16 +407,11 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
       }
     }
 
-    var result = BatchTestCaseOperationResultRS.builder()
-        .totalCount(testCaseIds.size())
-        .successCount(successfulIds.size())
-        .failureCount(errors.size())
-        .successTestCaseIds(successfulIds)
-        .errors(errors)
-        .build();
+    var result = BatchTestCaseOperationResultRS.ofAdd(successfulIds, skippedIds, errors);
 
-    log.debug("Batch add test cases to launch {} completed. Total: {}, Success: {}, Failed: {}",
-        launch.getId(), result.getTotalCount(), result.getSuccessCount(), result.getFailureCount());
+    log.debug("Batch add test cases to launch {} completed. Total: {}, Success: {}, "
+            + "Skipped: {}, Failed: {}", launch.getId(), result.getTotalCount(),
+        result.getSuccessCount(), result.getSkippedCount(), result.getFailureCount());
 
     return result;
   }

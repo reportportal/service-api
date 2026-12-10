@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.controller.TmsManualLaunchController;
@@ -24,6 +25,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
@@ -196,11 +198,18 @@ public class TmsManualLaunchControllerTest {
   void addTestCaseToLaunchTest() throws Exception {
     AddTestCaseToLaunchRQ request = new AddTestCaseToLaunchRQ();
     request.setTestCaseId(200L);
+    given(tmsManualLaunchService.addTestCaseToLaunch(eq(projectId), eq(launchId), any()))
+        .willReturn(BatchTestCaseOperationResultRS.ofAdd(List.of(), List.of(200L), List.of()));
 
+    // a test case already in the launch is skipped: 200 with the counts, not 400
     mockMvc.perform(post("/v1/project/{projectKey}/launch/manual/{launchId}/test-case", projectKey, launchId)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalCount").value(1))
+        .andExpect(jsonPath("$.successCount").value(0))
+        .andExpect(jsonPath("$.skippedCount").value(1))
+        .andExpect(jsonPath("$.skippedTestCaseIds[0]").value(200));
 
     verify(tmsManualLaunchService).addTestCaseToLaunch(eq(projectId), eq(launchId), any());
   }

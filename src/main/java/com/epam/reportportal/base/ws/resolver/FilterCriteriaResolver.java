@@ -26,6 +26,7 @@ import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppli
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.MethodParameter;
@@ -73,12 +74,22 @@ public class FilterCriteriaResolver implements HandlerMethodArgumentResolver {
     return resolveAsList(methodParameter, webRequest);
   }
 
-  @SuppressWarnings("unchecked")
-  private <T> Filter resolveAsList(MethodParameter methodParameter, NativeWebRequest webRequest) {
-    Class<T> domainModelType = (Class<T>) methodParameter.getParameterAnnotation(FilterFor.class)
-        .value();
+  private Filter resolveAsList(MethodParameter methodParameter, NativeWebRequest webRequest) {
+    return buildFilter(methodParameter.getParameterAnnotation(FilterFor.class).value(),
+        webRequest.getParameterMap());
+  }
 
-    List<ConvertibleCondition> filterConditions = webRequest.getParameterMap()
+  /**
+   * Builds a filter from request-like parameters, as for a request to an endpoint with a
+   * {@link FilterFor} argument. Parameters without the {@link #DEFAULT_FILTER_PREFIX} are
+   * ignored; only the first value of a parameter is used.
+   *
+   * @param domainModelType the filtered domain class
+   * @param parameters      parameter values by parameter name
+   * @return the filter
+   */
+  public static Filter buildFilter(Class<?> domainModelType, Map<String, String[]> parameters) {
+    List<ConvertibleCondition> filterConditions = parameters
         .entrySet()
         .stream()
         .filter(parameter -> parameter.getKey().startsWith(DEFAULT_FILTER_PREFIX)
@@ -106,12 +117,12 @@ public class FilterCriteriaResolver implements HandlerMethodArgumentResolver {
     return new Filter(domainModelType, filterConditions);
   }
 
-  private void checkTokens(String[] tokens) {
+  private static void checkTokens(String[] tokens) {
     BusinessRule.expect(tokens.length, Predicates.equalTo(3))
         .verify(ErrorType.INCORRECT_FILTER_PARAMETERS, "Incorrect format of filtering parameters");
   }
 
-  private Condition getCondition(String marker) {
+  private static Condition getCondition(String marker) {
     return Condition.findByMarker(marker)
         .orElseThrow(() -> new ReportPortalException(ErrorType.INCORRECT_FILTER_PARAMETERS,
             "Unable to find condition with marker '" + marker + "'"

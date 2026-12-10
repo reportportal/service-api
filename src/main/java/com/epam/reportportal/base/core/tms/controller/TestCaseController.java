@@ -2,12 +2,6 @@ package com.epam.reportportal.base.core.tms.controller;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DESCRIPTION;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_INSTRUCTIONS;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_NAME;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRECONDITION;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_REQUIREMENT;
 
 import com.epam.reportportal.base.core.tms.dto.DeleteTagsRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
@@ -24,11 +18,8 @@ import com.epam.reportportal.base.core.tms.validation.ValidTestFolderIdForPatchT
 import com.epam.reportportal.base.core.tms.validation.ValidTestFolderIdForUpsertTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport;
-import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsFolderSubtreeFilterSupport;
-import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsTestCaseListFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.OffsetRequest;
@@ -75,10 +66,6 @@ import org.springframework.web.multipart.MultipartFile;
 @Valid
 public class TestCaseController {
 
-  private static final String REQUIREMENT_FILTER_PARAM =
-      "filter." + Condition.CNT + CRITERIA_TMS_TEST_CASE_REQUIREMENT;
-  private static final String NEGATED_REQUIREMENT_FILTER_PARAM =
-      "filter." + Condition.NEGATIVE_MARKER + Condition.CNT + CRITERIA_TMS_TEST_CASE_REQUIREMENT;
 
   private final TmsTestCaseService tmsTestCaseService;
 
@@ -136,17 +123,10 @@ public class TestCaseController {
     var projectId = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
         .getProjectId();
-    var subtreeFilter = TmsFolderSubtreeFilterSupport.withTestFolderSubtree(filter, projectId);
     return tmsTestCaseService.getTestCasesByCriteria(
         projectId,
-        TmsRequirementFilterSupport.withAnyRequirement(
-            TmsContentSearchFilterSupport.withAllValues(subtreeFilter, request::getParameterValues,
-            CRITERIA_TMS_TEST_CASE_NAME, CRITERIA_TMS_TEST_CASE_DESCRIPTION,
-            CRITERIA_TMS_TEST_CASE_PRECONDITION, CRITERIA_TMS_TEST_CASE_INSTRUCTIONS,
-            CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT),
-            CRITERIA_TMS_TEST_CASE_REQUIREMENT,
-            request.getParameterValues(REQUIREMENT_FILTER_PARAM),
-            request.getParameterValues(NEGATED_REQUIREMENT_FILTER_PARAM)),
+        TmsTestCaseListFilterSupport.withListConditions(filter, projectId,
+            request::getParameterValues),
         offsetRequest);
   }
 

@@ -624,6 +624,22 @@ class TmsTestPlanServiceImplTest {
   }
 
   @Test
+  void addMissingTestCasesToTestPlanInsertsInChunksAndCountsOnlyInsertedRows() {
+    var testCaseIds = LongStream.rangeClosed(1, 1500).boxed().toList();
+    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId,
+        testCaseIds.subList(0, 1000))).thenReturn(testCaseIds.subList(0, 990));
+    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId,
+        testCaseIds.subList(1000, 1500))).thenReturn(testCaseIds.subList(1000, 1500));
+
+    var addedCount = sut.addMissingTestCasesToTestPlan(projectId, testPlanId, testCaseIds);
+
+    // 10 test cases of the first chunk were already in the plan
+    assertEquals(1490, addedCount);
+    verify(tmsTestPlanTestCaseRepository, times(2))
+        .insertTestPlanTestCasesInProject(eq(projectId), eq(testPlanId), anyList());
+  }
+
+  @Test
   void shouldCountFolderIdsSkippedByInsertAsSuccessAndExplicitIdsAsErrors() {
     var request = BatchAddTestCasesToPlanRQ.builder()
         .testCaseIds(List.of(40L, 50L))

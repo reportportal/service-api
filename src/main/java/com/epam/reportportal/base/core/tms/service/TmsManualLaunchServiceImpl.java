@@ -12,11 +12,13 @@ import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteManualLaunchesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionError;
@@ -55,6 +57,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -79,6 +82,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String TEST_CASE_NOT_FOUND_BY_ID = "Test case with id: %d for project: %d";
   private static final String TOO_MANY_TEST_CASES =
       "Request contains %d test cases, the limit per request is %d";
+  private static final String TEST_PLAN_ID_WITH_NEW_PLAN_FIELDS =
+      "Test plan must have either an id or the fields of a new test plan, not both";
+  private static final String NEW_TEST_PLAN_WITHOUT_NAME = "New test plan must have a name";
+  private static final String NEW_TEST_PLAN_WITHOUT_MILESTONE =
+      "New test plan must have a milestone";
 
   private final LaunchRepository launchRepository;
   private final TmsManualLaunchFilterableRepository tmsManualLaunchFilterableRepository;
@@ -124,14 +132,19 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       CreateTmsManualLaunchRQ request) {
     log.debug("Creating manual launch for project: {}", projectId);
 
+    validateTestPlan(request.getTestPlan());
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
     var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
     checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
 
+    // A new test plan is created in the same transaction: if the launch fails, the plan is rolled back
+    var testPlanId = resolveTestPlanId(projectId, request.getTestPlan());
+
     // Create Launch entity
     var launch = tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, request);
+    launch.setTestPlanId(testPlanId);
     launch.setLaunchType(LaunchTypeEnum.MANUAL);
     launch.setStatus(StatusEnum.IN_PROGRESS);
 
@@ -152,7 +165,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
         CollectionUtils.isEmpty(request.getTestCaseIds()) && CollectionUtils.isEmpty(
             request.getFolderIds())
             ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
-                resolveTestCaseIdsToAdd(projectId, request))
+                resolveTestCaseIdsToAdd(projectId, request.getTestCaseIds(), testPlanId))
             : addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
 
     log.debug("Created manual launch with ID: {} for project: {}", launch.getId(), projectId);
@@ -294,15 +307,19 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
 
+    validateTestPlan(request.getTestPlan());
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
     checkLaunchLimit(request.getTestCaseIds(), List.of());
 
+    final var previousTestPlanId = existingLaunch.getTestPlanId();
+
     // Patch launch fields
     tmsManualLaunchMapper.patch(existingLaunch, request);
     if (request.getTestPlan() != null) {
-      existingLaunch.setTestPlanId(request.getTestPlan().getId());
+      // An empty test plan unlinks the launch; the coverage rows of the previous plan are kept
+      existingLaunch.setTestPlanId(resolveTestPlanId(projectId, request.getTestPlan()));
     }
     existingLaunch = launchRepository.save(existingLaunch);
 
@@ -318,6 +335,13 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     if (CollectionUtils.isNotEmpty(request.getTestCaseIds())) {
       tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, existingLaunch,
           request.getTestCaseIds());
+    }
+
+    // The test cases of the launch join the newly linked plan; the same plan is not synced again,
+    // so test cases removed from it are not added back on every save
+    var testPlanId = existingLaunch.getTestPlanId();
+    if (testPlanId != null && !testPlanId.equals(previousTestPlanId)) {
+      addLaunchTestCasesToTestPlan(projectId, launchId, testPlanId);
     }
 
     log.debug("Patched manual launch: {} for project: {}", launchId, projectId);
@@ -702,15 +726,71 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
    * all test cases of the given test plan, otherwise none (a launch may be created without a test
    * plan).
    */
-  private List<Long> resolveTestCaseIdsToAdd(Long projectId, CreateTmsManualLaunchRQ request) {
-    if (CollectionUtils.isNotEmpty(request.getTestCaseIds())) {
-      return request.getTestCaseIds();
+  private List<Long> resolveTestCaseIdsToAdd(Long projectId, List<Long> testCaseIds,
+      Long testPlanId) {
+    if (CollectionUtils.isNotEmpty(testCaseIds)) {
+      return testCaseIds;
     }
-    var testPlanId = request.getTestPlan() != null ? request.getTestPlan().getId() : null;
     if (testPlanId == null) {
       return Collections.emptyList();
     }
     return tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId);
+  }
+
+  /**
+   * Rejects a test plan that has both an id and new-plan fields, or new-plan fields without a name
+   * or a milestone. An empty test plan (no id, no new-plan fields) is valid: it means no plan.
+   */
+  private static void validateTestPlan(TmsManualLaunchTestPlanRQ testPlan) {
+    if (testPlan == null || !testPlan.hasNewTestPlanFields()) {
+      return;
+    }
+    if (testPlan.getId() != null) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, TEST_PLAN_ID_WITH_NEW_PLAN_FIELDS);
+    }
+    if (StringUtils.isBlank(testPlan.getName())) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_WITHOUT_NAME);
+    }
+    if (testPlan.getMilestoneId() == null) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_WITHOUT_MILESTONE);
+    }
+  }
+
+  /**
+   * Returns the ID of the test plan to link the launch to: the given existing plan, a new plan
+   * created from the new-plan fields (its milestone is verified by the test plan service), or null
+   * for no plan. The request must be validated with {@link #validateTestPlan} first.
+   */
+  private Long resolveTestPlanId(Long projectId, TmsManualLaunchTestPlanRQ testPlan) {
+    if (testPlan == null) {
+      return null;
+    }
+    if (testPlan.getId() != null || !testPlan.hasNewTestPlanFields()) {
+      return testPlan.getId();
+    }
+    var testPlanRq = new TmsTestPlanRQ();
+    testPlanRq.setName(testPlan.getName().trim());
+    testPlanRq.setDescription(testPlan.getDescription());
+    testPlanRq.setMilestoneId(testPlan.getMilestoneId());
+    testPlanRq.setAttributes(testPlan.getAttributes());
+    var testPlanId = tmsTestPlanService.create(projectId, testPlanRq).getId();
+    log.debug("Created test plan: {} for a manual launch in project: {}", testPlanId, projectId);
+    return testPlanId;
+  }
+
+  /**
+   * Adds the test cases of the launch to the test plan it is linked to, so they count toward the
+   * plan's coverage. Test cases already in the plan are skipped.
+   */
+  private void addLaunchTestCasesToTestPlan(Long projectId, Long launchId, Long testPlanId) {
+    var testCaseIds = tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId);
+    if (testCaseIds.isEmpty()) {
+      return;
+    }
+    var addedCount = tmsTestPlanService.addMissingTestCasesToTestPlan(projectId, testPlanId,
+        testCaseIds);
+    log.debug("Added {} test cases of launch: {} to test plan: {}", addedCount, launchId,
+        testPlanId);
   }
 
   private static boolean hasRetentionPolicy(Collection<ItemAttributesRQ> attributes) {

@@ -5,13 +5,16 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -32,6 +35,8 @@ import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanAttributeRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteManualLaunchesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsRQ;
@@ -53,9 +58,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -65,6 +75,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 class TmsManualLaunchServiceImplTest {
 
   private static final int LAUNCH_MAX_TEST_CASES = 5;
+  private static final long NEW_TEST_PLAN_ID = 301L;
+  private static final long MILESTONE_ID = 7L;
 
   private final long projectId = 1L;
   private final long launchId = 100L;
@@ -301,6 +313,182 @@ class TmsManualLaunchServiceImplTest {
     verify(tmsManualLaunchMapper, never()).patch(any(), any());
     verify(launchRepository, never()).save(any());
     verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  // -------------------------------------------------------------------------
+  // TEST PLAN LINK: new plan in the same operation, coverage of the linked plan
+  // -------------------------------------------------------------------------
+
+  private static TmsManualLaunchTestPlanRQ newTestPlanRq() {
+    var attribute = new TmsTestPlanAttributeRQ();
+    attribute.setKey("team");
+    attribute.setValue("qa");
+    return TmsManualLaunchTestPlanRQ.builder()
+        .name("  New plan ")
+        .description("Plan description")
+        .milestoneId(MILESTONE_ID)
+        .attributes(List.of(attribute))
+        .build();
+  }
+
+  private static Stream<TmsManualLaunchTestPlanRQ> invalidTestPlans() {
+    return Stream.of(
+        TmsManualLaunchTestPlanRQ.builder().id(300L).name("Plan").milestoneId(MILESTONE_ID).build(),
+        TmsManualLaunchTestPlanRQ.builder().id(300L).description("Plan description").build(),
+        TmsManualLaunchTestPlanRQ.builder().name("  ").milestoneId(MILESTONE_ID).build(),
+        TmsManualLaunchTestPlanRQ.builder().milestoneId(MILESTONE_ID).build(),
+        TmsManualLaunchTestPlanRQ.builder().name("Plan").build()
+    );
+  }
+
+  private void stubNewTestPlanCreation() {
+    var createdTestPlan = new TmsTestPlanRS();
+    createdTestPlan.setId(NEW_TEST_PLAN_ID);
+    when(tmsTestPlanService.create(eq(projectId), any())).thenReturn(createdTestPlan);
+  }
+
+  private void verifyNewTestPlanCreatedFromRequest() {
+    verify(tmsTestPlanService).create(eq(projectId), argThat(testPlanRQ ->
+        "New plan".equals(testPlanRQ.getName())
+            && "Plan description".equals(testPlanRQ.getDescription())
+            && Long.valueOf(MILESTONE_ID).equals(testPlanRQ.getMilestoneId())
+            && testPlanRQ.getAttributes().size() == 1));
+  }
+
+  private void stubCreateLaunch() {
+    when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
+        .thenReturn(launch);
+    when(launchRepository.save(launch)).thenReturn(launch);
+    var batchResult = new BatchTestCaseOperationResultRS();
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(eq(projectId), eq(launch), any()))
+        .thenReturn(batchResult);
+    when(tmsManualLaunchMapper.convertToCreateTmsManualLaunchRS(launch, batchResult))
+        .thenReturn(createLaunchRS);
+  }
+
+  private TmsManualLaunchRQ stubPatchLaunch(TmsManualLaunchTestPlanRQ testPlan) {
+    var patchRq = new TmsManualLaunchRQ();
+    patchRq.setTestPlan(testPlan);
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(launchRepository.save(launch)).thenReturn(launch);
+    return patchRq;
+  }
+
+  @Test
+  void createWithNewTestPlanShouldCreatePlanBeforeLaunchAndOnlyLinkIt() {
+    createLaunchRQ.setTestPlan(newTestPlanRq());
+    createLaunchRQ.setTestCaseIds(List.of(testCaseId));
+    stubCreateLaunch();
+    stubNewTestPlanCreation();
+
+    sut.create(projectId, user, createLaunchRQ);
+
+    var order = inOrder(tmsTestPlanService, launchRepository);
+    order.verify(tmsTestPlanService).create(eq(projectId), any());
+    order.verify(launchRepository, atLeastOnce()).save(launch);
+    verifyNewTestPlanCreatedFromRequest();
+    assertEquals(NEW_TEST_PLAN_ID, launch.getTestPlanId());
+    verify(tmsTestPlanService, never()).verifyTestPlanExists(anyLong(), any());
+    // as with an existing plan, test cases join the plan when they are executed
+    verify(tmsTestPlanService, never()).addMissingTestCasesToTestPlan(anyLong(), any(), any());
+  }
+
+  @Test
+  void createWhenNewTestPlanCannotBeCreatedShouldNotSaveLaunch() {
+    createLaunchRQ.setTestPlan(newTestPlanRq());
+    when(tmsTestPlanService.create(eq(projectId), any()))
+        .thenThrow(new ReportPortalException(NOT_FOUND, "milestone"));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.create(projectId, user, createLaunchRQ));
+
+    assertEquals(NOT_FOUND, exception.getErrorType());
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidTestPlans")
+  void createWithInvalidTestPlanShouldThrowBadRequestAndCreateNothing(
+      TmsManualLaunchTestPlanRQ testPlan) {
+    createLaunchRQ.setTestPlan(testPlan);
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.create(projectId, user, createLaunchRQ));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verifyNoInteractions(tmsTestPlanService);
+    verify(launchRepository, never()).save(any());
+  }
+
+  @Test
+  void patchWithTestPlanIdAndNewPlanFieldsShouldThrowBadRequestAndChangeNothing() {
+    var patchRq = new TmsManualLaunchRQ();
+    patchRq.setTestPlan(invalidTestPlans().findFirst().orElseThrow());
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.patch(projectId, user, launchId, patchRq));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verify(tmsManualLaunchMapper, never()).patch(any(), any());
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestPlanService);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(longs = 300L)
+  void patchLinkingAnotherTestPlanShouldAddLaunchTestCasesToIt(Long previousTestPlanId) {
+    launch.setTestPlanId(previousTestPlanId);
+    var patchRq = stubPatchLaunch(new TmsManualLaunchTestPlanRQ(NEW_TEST_PLAN_ID));
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId))
+        .thenReturn(Set.of(1L, 2L));
+
+    sut.patch(projectId, user, launchId, patchRq);
+
+    assertEquals(NEW_TEST_PLAN_ID, launch.getTestPlanId());
+    verify(tmsTestPlanService).verifyTestPlanExists(projectId, NEW_TEST_PLAN_ID);
+    verify(tmsTestPlanService).addMissingTestCasesToTestPlan(projectId, NEW_TEST_PLAN_ID,
+        Set.of(1L, 2L));
+  }
+
+  @Test
+  void patchWithSameTestPlanShouldNotAddLaunchTestCasesAgain() {
+    var patchRq = stubPatchLaunch(new TmsManualLaunchTestPlanRQ(testPlanId));
+
+    sut.patch(projectId, user, launchId, patchRq);
+
+    assertEquals(testPlanId, launch.getTestPlanId());
+    verify(tmsTestPlanService, never()).addMissingTestCasesToTestPlan(anyLong(), any(), any());
+    verify(tmsTestCaseExecutionRepository, never()).findTestCaseIdsByLaunchId(any());
+  }
+
+  @Test
+  void patchWithEmptyTestPlanShouldUnlinkAndKeepCoverageOfPreviousPlan() {
+    var patchRq = stubPatchLaunch(new TmsManualLaunchTestPlanRQ());
+
+    sut.patch(projectId, user, launchId, patchRq);
+
+    assertNull(launch.getTestPlanId());
+    verifyNoInteractions(tmsTestPlanService);
+  }
+
+  @Test
+  void patchWithNewTestPlanShouldCreatePlanAndMoveLaunchWithItsTestCases() {
+    var patchRq = stubPatchLaunch(newTestPlanRq());
+    stubNewTestPlanCreation();
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId))
+        .thenReturn(Set.of(1L, 2L));
+
+    sut.patch(projectId, user, launchId, patchRq);
+
+    verifyNewTestPlanCreatedFromRequest();
+    assertEquals(NEW_TEST_PLAN_ID, launch.getTestPlanId());
+    verify(tmsTestPlanService).addMissingTestCasesToTestPlan(projectId, NEW_TEST_PLAN_ID,
+        Set.of(1L, 2L));
   }
 
   // -------------------------------------------------------------------------

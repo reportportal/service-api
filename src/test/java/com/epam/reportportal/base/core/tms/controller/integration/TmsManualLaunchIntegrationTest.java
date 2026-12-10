@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -23,6 +24,7 @@ import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentAttachmentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
@@ -52,11 +54,14 @@ import java.util.List;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -488,6 +493,258 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.testPlan").exists())
         .andExpect(jsonPath("$.testPlan.id").doesNotExist());
+
+    // The launch no longer counts toward the plan, but the plan keeps its test cases
+    assertThat(findTestPlanTestCaseIds(1L)).contains(4L, 5L, 6L);
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.testPlan").doesNotExist());
+  }
+
+  @Test
+  void getManualLaunchByIdShouldReturnMilestoneOfTestPlan() throws Exception {
+    seedMilestone(95001L, 1L);
+    entityManager.createNativeQuery("UPDATE tms_test_plan SET milestone_id = 95001 WHERE id = 1")
+        .executeUpdate();
+
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.testPlan.id").value(1))
+        .andExpect(jsonPath("$.testPlan.milestone.id").value(95001))
+        .andExpect(jsonPath("$.testPlan.milestone.name").value("Milestone 95001"));
+  }
+
+  @Test
+  void getManualLaunchByIdWithTestPlanWithoutMilestoneShouldOmitMilestone() throws Exception {
+    mockMvc.perform(
+            get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.testPlan.id").value(1))
+        .andExpect(jsonPath("$.testPlan.milestone").doesNotExist());
+  }
+
+  @Test
+  void createManualLaunchWithNewTestPlanShouldCreatePlanInMilestoneAndLinkLaunch()
+      throws Exception {
+    seedMilestone(95001L, 1L);
+    var launchRq = CreateTmsManualLaunchRQ.builder()
+        .name("Launch with a new plan")
+        .testCaseIds(List.of(4L, 7L))
+        .testPlan(newTestPlan("Plan created with a launch", 95001L))
+        .build();
+
+    var response = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(launchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.testPlan.id").isNumber())
+        .andReturn();
+
+    var testPlanId = findTestPlanIdInMilestone("Plan created with a launch", 95001L);
+    var launchId = mapper.readTree(response.getResponse().getContentAsString()).get("id").asLong();
+    assertEquals(testPlanId, launchRepository.findById(launchId).orElseThrow().getTestPlanId());
+    assertEquals(2L, countExecutionsBetween(launchId, 4L, 7L));
+    // as with an existing plan, the test cases join the plan when they are executed
+    assertThat(findTestPlanTestCaseIds(testPlanId)).isEmpty();
+  }
+
+  @Test
+  void createManualLaunchWithNewTestPlanInForeignMilestoneShouldReturnNotFoundAndCreateNothing()
+      throws Exception {
+    seedMilestone(95002L, 2L);
+    var launchRq = CreateTmsManualLaunchRQ.builder()
+        .name("Launch with a foreign milestone")
+        .testPlan(newTestPlan("Plan in a foreign milestone", 95002L))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(launchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound());
+
+    assertEquals(0L, countTestPlansNamed("Plan in a foreign milestone"));
+    assertTrue(launchRepository.findAll().stream()
+        .noneMatch(launch -> "Launch with a foreign milestone".equals(launch.getName())));
+  }
+
+  /**
+   * Runs outside the test transaction, so the rollback of the service transaction is real: the
+   * launch cannot be saved (no name), and the test plan created before it must be rolled back.
+   */
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @Sql(statements = "INSERT INTO tms_milestone (id, name, status, start_date, end_date, type, "
+      + "project_id, display_id) VALUES (95003, 'Milestone 95003', 'SCHEDULED', "
+      + "'2026-01-01 00:00:00', '2026-01-31 00:00:00', 'RELEASE', 1, 'M-95003')")
+  @Sql(statements = {"DELETE FROM tms_test_plan WHERE milestone_id = 95003",
+      "DELETE FROM tms_milestone WHERE id = 95003"},
+      executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
+  void createManualLaunchWhenLaunchFailsAfterNewTestPlanShouldRollBackTestPlan()
+      throws Exception {
+    var launchRq = CreateTmsManualLaunchRQ.builder()
+        .testPlan(newTestPlan("Plan of a failed launch", 95003L))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(launchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(result -> assertTrue(result.getResponse().getStatus() >= 400));
+
+    assertEquals(0L, countTestPlansNamed("Plan of a failed launch"));
+  }
+
+  @Test
+  void createManualLaunchWithTestPlanIdAndNewPlanFieldsShouldReturnBadRequest()
+      throws Exception {
+    var testPlan = newTestPlan("Plan with an id", 95001L);
+    testPlan.setId(1L);
+    var launchRq = CreateTmsManualLaunchRQ.builder()
+        .name("Launch with an ambiguous plan")
+        .testPlan(testPlan)
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(launchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString(
+            "Test plan must have either an id or the fields of a new test plan")));
+  }
+
+  @Test
+  void patchManualLaunchLinkToAnotherTestPlanShouldAddLaunchTestCasesToIt() throws Exception {
+    // Launch 201 has no test plan and executions of test cases 6, 7 and 8
+    patchTestPlan(201L, new TmsManualLaunchTestPlanRQ(5L))
+        .andExpect(jsonPath("$.testPlan.id").value(5));
+
+    assertThat(findTestPlanTestCaseIds(5L)).contains(16L, 17L, 18L, 6L, 7L, 8L);
+  }
+
+  @Test
+  void patchManualLaunchWithSameTestPlanShouldNotAddRemovedTestCasesBack() throws Exception {
+    entityManager.createNativeQuery(
+            "DELETE FROM tms_test_plan_test_case WHERE test_plan_id = 1 AND test_case_id = 4")
+        .executeUpdate();
+
+    patchTestPlan(200L, new TmsManualLaunchTestPlanRQ(1L))
+        .andExpect(jsonPath("$.testPlan.id").value(1));
+
+    assertFalse(findTestPlanTestCaseIds(1L).contains(4L));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "{}", "{\"key\":\"  \",\"value\":\"qa\"}",
+      "{\"value\":\"qa\"}"})
+  void createManualLaunchWithNewTestPlanAttributeWithoutIdOrKeyShouldReturnBadRequest(
+      String attribute) throws Exception {
+    seedMilestone(95001L, 1L);
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content("{\"name\":\"Launch with an invalid attribute\",\"testPlan\":"
+                    + "{\"name\":\"Plan with an invalid attribute\",\"milestoneId\":95001,"
+                    + "\"attributes\":[" + attribute + "]}}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("must have an id or a key")));
+
+    assertEquals(0L, countTestPlansNamed("Plan with an invalid attribute"));
+  }
+
+  @Test
+  void patchManualLaunchWithBlankNewTestPlanNameShouldReturnBadRequestAndKeepTheLink()
+      throws Exception {
+    mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .contentType(APPLICATION_JSON)
+                .content("{\"testPlan\":{\"name\":\"   \"}}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("New test plan must have a name")));
+
+    assertEquals(1L, launchRepository.findById(200L).orElseThrow().getTestPlanId());
+  }
+
+  @Test
+  void patchManualLaunchWithNewTestPlanShouldMoveLaunchToCreatedPlan() throws Exception {
+    seedMilestone(95001L, 1L);
+
+    patchTestPlan(200L, newTestPlan("Plan created on edit", 95001L))
+        .andExpect(jsonPath("$.testPlan.id").isNumber());
+
+    var testPlanId = findTestPlanIdInMilestone("Plan created on edit", 95001L);
+    assertEquals(testPlanId, launchRepository.findById(200L).orElseThrow().getTestPlanId());
+    assertThat(findTestPlanTestCaseIds(testPlanId)).containsExactlyInAnyOrder(4L, 5L);
+    // The previous plan keeps its test cases
+    assertThat(findTestPlanTestCaseIds(1L)).contains(4L, 5L);
+  }
+
+  private ResultActions patchTestPlan(long launchId,
+      TmsManualLaunchTestPlanRQ testPlan) throws Exception {
+    var patchRq = TmsManualLaunchRQ.builder().testPlan(testPlan).build();
+    return mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/" + launchId)
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(patchRq))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+  }
+
+  private static TmsManualLaunchTestPlanRQ newTestPlan(String name, long milestoneId) {
+    return TmsManualLaunchTestPlanRQ.builder()
+        .name(name)
+        .description("Created together with a launch")
+        .milestoneId(milestoneId)
+        .build();
+  }
+
+  private void seedMilestone(long milestoneId, long projectId) {
+    entityManager.createNativeQuery("INSERT INTO tms_milestone "
+            + "(id, name, status, start_date, end_date, type, project_id, display_id) "
+            + "VALUES (:id, :name, 'SCHEDULED', '2026-01-01 00:00:00', '2026-01-31 00:00:00', "
+            + "'RELEASE', :projectId, :displayId)")
+        .setParameter("id", milestoneId)
+        .setParameter("name", "Milestone " + milestoneId)
+        .setParameter("projectId", projectId)
+        .setParameter("displayId", "M-" + milestoneId)
+        .executeUpdate();
+  }
+
+  private long findTestPlanIdInMilestone(String name, long milestoneId) {
+    return ((Number) entityManager.createNativeQuery(
+            "SELECT id FROM tms_test_plan WHERE name = :name AND milestone_id = :milestoneId")
+        .setParameter("name", name)
+        .setParameter("milestoneId", milestoneId)
+        .getSingleResult()).longValue();
+  }
+
+  private long countTestPlansNamed(String name) {
+    return ((Number) entityManager.createNativeQuery(
+            "SELECT COUNT(*) FROM tms_test_plan WHERE name = :name")
+        .setParameter("name", name)
+        .getSingleResult()).longValue();
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<Long> findTestPlanTestCaseIds(long testPlanId) {
+    return ((List<Number>) entityManager.createNativeQuery(
+            "SELECT test_case_id FROM tms_test_plan_test_case WHERE test_plan_id = :testPlanId")
+        .setParameter("testPlanId", testPlanId)
+        .getResultList()).stream().map(Number::longValue).toList();
   }
 
   @Test

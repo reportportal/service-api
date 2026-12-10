@@ -36,6 +36,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Launch
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
@@ -79,6 +80,10 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String TEST_CASE_NOT_FOUND_BY_ID = "Test case with id: %d for project: %d";
   private static final String TOO_MANY_TEST_CASES =
       "Request contains %d test cases, the limit per request is %d";
+  private static final String QUICK_LAUNCH_NAME_CHANGE =
+      "The name of the Quick launch: %d cannot be changed";
+  private static final String QUICK_LAUNCH_TEST_PLAN_CHANGE =
+      "The test plan of the Quick launch: %d cannot be changed";
 
   private final LaunchRepository launchRepository;
   private final TmsManualLaunchFilterableRepository tmsManualLaunchFilterableRepository;
@@ -123,6 +128,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   public CreateTmsManualLaunchRS create(Long projectId, ReportPortalUser user,
       CreateTmsManualLaunchRQ request) {
     log.debug("Creating manual launch for project: {}", projectId);
+    request.setAttributes(withoutQuickLaunchMarker(request.getAttributes()));
 
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
@@ -293,6 +299,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
+
+    if (TmsQuickLaunch.isQuickLaunch(existingLaunch)) {
+      verifyQuickLaunchPatch(existingLaunch, request);
+    }
+    request.setAttributes(withoutQuickLaunchMarker(request.getAttributes()));
 
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
@@ -711,6 +722,37 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       return Collections.emptyList();
     }
     return tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId);
+  }
+
+  /**
+   * The Quick launch keeps its name and its test plan: the name says which test plan it belongs to,
+   * and a test plan has only one Quick launch.
+   */
+  private static void verifyQuickLaunchPatch(Launch launch, TmsManualLaunchRQ request) {
+    if (request.getName() != null && !request.getName().equals(launch.getName())) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          QUICK_LAUNCH_NAME_CHANGE.formatted(launch.getId()));
+    }
+    if (request.getTestPlan() != null
+        && !Objects.equals(request.getTestPlan().getId(), launch.getTestPlanId())) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          QUICK_LAUNCH_TEST_PLAN_CHANGE.formatted(launch.getId()));
+    }
+  }
+
+  /**
+   * Drops the Quick launch marker from the attributes of a client request: only a Quick Run makes
+   * a launch the Quick launch of a test plan.
+   */
+  private static List<ItemAttributesRQ> withoutQuickLaunchMarker(
+      List<ItemAttributesRQ> attributes) {
+    if (attributes == null) {
+      return null;
+    }
+    return attributes.stream()
+        .filter(attribute -> !(attribute.isSystem()
+            && TmsQuickLaunch.ATTRIBUTE_KEY.equals(attribute.getKey())))
+        .collect(Collectors.toList());
   }
 
   private static boolean hasRetentionPolicy(Collection<ItemAttributesRQ> attributes) {

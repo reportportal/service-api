@@ -70,4 +70,7 @@ public class TmsManualLaunchRS {
 
   @Schema(description = "Launch attributes")
   private Set<AttributeResource> attributes;
+
+  @Schema(description = "True for the Quick launch of a test plan: its name and test plan cannot be changed")
+  private Boolean quickLaunch;
 }

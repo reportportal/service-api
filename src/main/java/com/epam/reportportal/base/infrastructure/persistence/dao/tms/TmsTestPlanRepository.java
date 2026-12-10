@@ -21,6 +21,19 @@ public interface TmsTestPlanRepository extends ReportPortalRepository<TmsTestPla
       + "WHERE tp.project.id = :projectId AND tp.id = :id")
   Optional<TmsTestPlan> findByIdAndProjectId(Long id, Long projectId);
 
+  /**
+   * Locks the test plan row until the end of the transaction. {@code FOR NO KEY UPDATE} does not
+   * block the rows that only reference the test plan (launches, test cases of the plan).
+   *
+   * @param id        test plan ID
+   * @param projectId project ID
+   * @return the test plan ID, empty if there is no such test plan in the project
+   */
+  @Query(value = "SELECT tp.id FROM tms_test_plan tp "
+      + "WHERE tp.id = :id AND tp.project_id = :projectId "
+      + "FOR NO KEY UPDATE", nativeQuery = true)
+  Optional<Long> lockByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
+
   @Modifying
   @Query(value = "DELETE FROM TmsTestPlan tp "
       + "WHERE tp.id = :testPlanId "

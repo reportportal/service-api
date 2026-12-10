@@ -1,9 +1,12 @@
 package com.epam.reportportal.base.core.tms.dto;
 
+import com.epam.reportportal.base.infrastructure.model.ValidationConstraints;
 import com.epam.reportportal.base.reporting.ItemAttributesRQ;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,6 +25,8 @@ import lombok.NoArgsConstructor;
 @Schema(description = "Duplicate manual launch request")
 public class DuplicateTmsManualLaunchRQ {
 
+  @NotBlank
+  @Size(max = ValidationConstraints.MAX_LAUNCH_NAME_LENGTH)
   @Schema(description = "Name of the new launch", example = "Regression (Copy 1)")
   private String name;
 

@@ -63,7 +63,13 @@ class TmsManualLaunchDuplicateIntegrationTest extends BaseMvcTest {
   void duplicateCopiesEveryTestCaseAsToRunAndKeepsTheSource() throws Exception {
     var sourceCounts = statusCounts(SOURCE_LAUNCH_ID);
 
-    var newLaunchId = duplicateOk("{\"name\":\"Copy of 203\",\"description\":\"Nightly\"}");
+    var content = duplicate(SOURCE_LAUNCH_ID,
+        "{\"name\":\"Copy of 203\",\"description\":\"Nightly\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.addTestCasesStatistic.successCount").value(4))
+        .andExpect(jsonPath("$.addTestCasesStatistic.failureCount").value(0))
+        .andReturn().getResponse().getContentAsString();
+    var newLaunchId = mapper.readTree(content).get("id").asLong();
 
     assertEquals(Set.of(4L, 6L, 7L, 10L), executionRepository.findTestCaseIdsByLaunchId(newLaunchId));
     // results are not copied: every execution of the new launch is To run
@@ -117,6 +123,17 @@ class TmsManualLaunchDuplicateIntegrationTest extends BaseMvcTest {
     var launchCount = launchRepository.count();
 
     duplicate(SOURCE_LAUNCH_ID, "{\"name\":\"Quick copy\"}").andExpect(status().isBadRequest());
+
+    assertEquals(launchCount, launchRepository.count());
+  }
+
+  @Test
+  void duplicateWithoutNameOrWithTooLongNameReturnsBadRequest() throws Exception {
+    var launchCount = launchRepository.count();
+
+    duplicate(SOURCE_LAUNCH_ID, "{\"description\":\"x\"}").andExpect(status().isBadRequest());
+    duplicate(SOURCE_LAUNCH_ID, "{\"name\":\"" + "a".repeat(257) + "\"}")
+        .andExpect(status().isBadRequest());
 
     assertEquals(launchCount, launchRepository.count());
   }

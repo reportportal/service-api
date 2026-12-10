@@ -73,6 +73,8 @@ public abstract class TmsManualLaunchMapper {
   @Mapping(target = "executionStatistic.total", source = "batchTestCaseOperationResultRS.successCount")
   @Mapping(target = "executionStatistic.toRun", source = "batchTestCaseOperationResultRS.successCount")
   @Mapping(target = "displayId", source = "launch.displayId")
+  // test cases that could not be added (e.g. deleted from the library) are reported here
+  @Mapping(target = "addTestCasesStatistic", source = "batchTestCaseOperationResultRS")
   public abstract CreateTmsManualLaunchRS convertToCreateTmsManualLaunchRS(Launch launch,
       BatchTestCaseOperationResultRS batchTestCaseOperationResultRS);
 

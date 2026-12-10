@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.core.tms.controller.TmsTestPlanController;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.TmsQuickRunRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
@@ -23,6 +24,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.service.TmsQuickLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsTestPlanService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -61,6 +63,8 @@ public class TmsTestPlanControllerTest {
   private final long testFolderId = 1L;
   @Mock
   private TmsTestPlanService tmsTestPlanService;
+  @Mock
+  private TmsQuickLaunchService tmsQuickLaunchService;
   @Mock
   private ProjectExtractor projectExtractor;
   @InjectMocks
@@ -933,6 +937,30 @@ public class TmsTestPlanControllerTest {
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
     verify(tmsTestPlanService).getTestCaseInTestPlan(projectId, testPlanId, testCaseId);
+  }
+
+  @Test
+  void quickRunTestCase_ShouldReturnExecutionInQuickLaunch() throws Exception {
+    given(tmsQuickLaunchService.quickRun(membershipDetails, testUser, testPlanId, testCaseId))
+        .willReturn(TmsQuickRunRS.builder()
+            .launchId(5L)
+            .launchName("Quick launch for Sprint 25")
+            .launchCreated(true)
+            .testCaseId(testCaseId)
+            .executionId(7L)
+            .executionStatus("IN_PROGRESS")
+            .build());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case/{id}/quick-run",
+            projectKey, testPlanId, testCaseId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.launchId").value(5))
+        .andExpect(jsonPath("$.launchName").value("Quick launch for Sprint 25"))
+        .andExpect(jsonPath("$.launchCreated").value(true))
+        .andExpect(jsonPath("$.executionId").value(7))
+        .andExpect(jsonPath("$.executionStatus").value("IN_PROGRESS"));
+
+    verify(tmsQuickLaunchService).quickRun(membershipDetails, testUser, testPlanId, testCaseId);
   }
 
   @Test

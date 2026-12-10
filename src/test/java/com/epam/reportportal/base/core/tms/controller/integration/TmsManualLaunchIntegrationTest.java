@@ -28,6 +28,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRS;
 import com.epam.reportportal.base.core.tms.dto.UploadAttachmentRS;
+import com.jayway.jsonpath.JsonPath;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteManualLaunchesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsRQ;
@@ -1894,5 +1895,103 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
                 .param("filter.eq.testFolderIdWithSubfolders", "x")
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest());
+  }
+
+  // --- Repeated result delivery must be idempotent (Mobitru) ---
+
+  @Test
+  void patchTestCaseExecution_RepeatedWithSameStatusAndAttachments_ShouldBeIdempotent()
+      throws Exception {
+    var attachment = uploadTestAttachment("evidence.png", "image/png");
+    var patchRQ = TmsTestCaseExecutionRQ.builder()
+        .status("PASSED")
+        .executionComment(TmsTestCaseExecutionCommentRQ.builder()
+            .comment("Passed on device")
+            .attachments(List.of(TmsTestCaseExecutionCommentAttachmentRQ.builder()
+                .id(String.valueOf(attachment.getId())).build()))
+            .build())
+        .build();
+
+    var first = patchExecution(10L, patchRQ);
+    var second = patchExecution(10L, patchRQ);
+
+    assertEquals(first.testItemId, second.testItemId, "repeat must not create a retry item");
+    assertEquals("PASSED", second.status);
+    assertEquals(1, second.attachmentCount);
+    assertEquals(first.attachmentIds, second.attachmentIds);
+    assertEquals("Passed on device", second.comment);
+  }
+
+  @Test
+  void patchTestCaseExecution_RepeatedWithChangedAttachments_ShouldReplaceOldOnes()
+      throws Exception {
+    var oldAttachment = uploadTestAttachment("old-evidence.png", "image/png");
+    var newAttachment = uploadTestAttachment("new-evidence.png", "image/png");
+
+    patchExecution(10L, executionRQ("PASSED", "first", oldAttachment));
+    var second = patchExecution(10L, executionRQ("PASSED", "second", newAttachment));
+
+    assertEquals(1, second.attachmentCount);
+    assertEquals(List.of(newAttachment.getId().intValue()), second.attachmentIds);
+    assertEquals("second", second.comment);
+  }
+
+  @Test
+  void patchTestCaseExecution_ToRunAfterTerminal_ShouldCreateRetryItem() throws Exception {
+    var first = patchExecution(10L, TmsTestCaseExecutionRQ.builder().status("PASSED").build());
+    var second = patchExecution(10L, TmsTestCaseExecutionRQ.builder().status("TO_RUN").build());
+
+    assertTrue(!first.testItemId.equals(second.testItemId),
+        "documents current behaviour: re-activating a finished execution creates a new retry item");
+  }
+
+  private ExecutionView patchExecution(Long executionId, TmsTestCaseExecutionRQ request)
+      throws Exception {
+    var body = mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY
+                + "/launch/manual/200/test-case/execution/" + executionId)
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(request))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+    entityManager.clear();
+
+    var view = new ExecutionView();
+    view.testItemId = JsonPath.<Number>read(body, "$.testItemId").longValue();
+    view.status = JsonPath.read(body, "$.executionStatus");
+    var parsed = JsonPath.using(
+        com.jayway.jsonpath.Configuration.defaultConfiguration()
+            .addOptions(com.jayway.jsonpath.Option.SUPPRESS_EXCEPTIONS)).parse(body);
+    if (parsed.read("$.executionComment") != null) {
+      view.comment = parsed.read("$.executionComment.comment");
+      List<Integer> ids = parsed.read("$.executionComment.attachments[*].id");
+      view.attachmentIds = ids;
+      view.attachmentCount = ids.size();
+    }
+    return view;
+  }
+
+  private TmsTestCaseExecutionRQ executionRQ(String status, String comment,
+      UploadAttachmentRS attachment) {
+    return TmsTestCaseExecutionRQ.builder()
+        .status(status)
+        .executionComment(TmsTestCaseExecutionCommentRQ.builder()
+            .comment(comment)
+            .attachments(List.of(TmsTestCaseExecutionCommentAttachmentRQ.builder()
+                .id(String.valueOf(attachment.getId())).build()))
+            .build())
+        .build();
+  }
+
+  private static class ExecutionView {
+
+    Long testItemId;
+    String status;
+    String comment;
+    List<Integer> attachmentIds;
+    int attachmentCount;
   }
 }

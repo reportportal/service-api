@@ -644,6 +644,37 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void createManualLaunchWithNullNewTestPlanAttributeShouldReturnBadRequest() throws Exception {
+    seedMilestone(95001L, 1L);
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content("{\"name\":\"Launch with a null attribute\",\"testPlan\":"
+                    + "{\"name\":\"Plan with a null attribute\",\"milestoneId\":95001,"
+                    + "\"attributes\":[null]}}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("must not contain null entries")));
+
+    assertEquals(0L, countTestPlansNamed("Plan with a null attribute"));
+  }
+
+  @Test
+  void patchManualLaunchWithBlankNewTestPlanNameShouldReturnBadRequestAndKeepTheLink()
+      throws Exception {
+    mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .contentType(APPLICATION_JSON)
+                .content("{\"testPlan\":{\"name\":\"   \"}}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("New test plan must have a name")));
+
+    assertEquals(1L, launchRepository.findById(200L).orElseThrow().getTestPlanId());
+  }
+
+  @Test
   void patchManualLaunchWithNewTestPlanShouldMoveLaunchToCreatedPlan() throws Exception {
     seedMilestone(95001L, 1L);
 

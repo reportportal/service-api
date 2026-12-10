@@ -100,6 +100,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String NEW_TEST_PLAN_WITHOUT_NAME = "New test plan must have a name";
   private static final String NEW_TEST_PLAN_WITHOUT_MILESTONE =
       "New test plan must have a milestone";
+  private static final String NEW_TEST_PLAN_NULL_ATTRIBUTE =
+      "Attributes of a new test plan must not contain null entries";
 
   private final LaunchRepository launchRepository;
   private final TmsManualLaunchFilterableRepository tmsManualLaunchFilterableRepository;
@@ -858,7 +860,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   /**
    * Rejects a test plan that has both an id and new-plan fields, or new-plan fields without a name
-   * or a milestone. An empty test plan (no id, no new-plan fields) is valid: it means no plan.
+   * or a milestone, or with a null attribute. An empty test plan (no id, no new-plan fields) is
+   * valid: it means no plan.
    */
   private static void validateTestPlan(TmsManualLaunchTestPlanRQ testPlan) {
     if (testPlan == null || !testPlan.hasNewTestPlanFields()) {
@@ -872,6 +875,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     }
     if (testPlan.getMilestoneId() == null) {
       throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_WITHOUT_MILESTONE);
+    }
+    // stream, not contains(null): immutable lists throw on contains(null)
+    if (testPlan.getAttributes() != null
+        && testPlan.getAttributes().stream().anyMatch(Objects::isNull)) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_NULL_ATTRIBUTE);
     }
   }
 

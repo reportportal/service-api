@@ -644,6 +644,20 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void patchManualLaunchWithBlankNewTestPlanNameShouldReturnBadRequestAndKeepTheLink()
+      throws Exception {
+    mockMvc.perform(
+            patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual/200")
+                .contentType(APPLICATION_JSON)
+                .content("{\"testPlan\":{\"name\":\"   \"}}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("New test plan must have a name")));
+
+    assertEquals(1L, launchRepository.findById(200L).orElseThrow().getTestPlanId());
+  }
+
+  @Test
   void patchManualLaunchWithNewTestPlanShouldMoveLaunchToCreatedPlan() throws Exception {
     seedMilestone(95001L, 1L);
 

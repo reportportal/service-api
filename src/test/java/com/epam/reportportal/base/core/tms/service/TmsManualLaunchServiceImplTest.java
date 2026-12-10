@@ -337,7 +337,11 @@ class TmsManualLaunchServiceImplTest {
         TmsManualLaunchTestPlanRQ.builder().id(300L).description("Plan description").build(),
         TmsManualLaunchTestPlanRQ.builder().name("  ").milestoneId(MILESTONE_ID).build(),
         TmsManualLaunchTestPlanRQ.builder().milestoneId(MILESTONE_ID).build(),
-        TmsManualLaunchTestPlanRQ.builder().name("Plan").build()
+        TmsManualLaunchTestPlanRQ.builder().name("Plan").build(),
+        // supplied but blank: rejected, not read as "no plan" (which unlinks on patch)
+        TmsManualLaunchTestPlanRQ.builder().name("   ").build(),
+        TmsManualLaunchTestPlanRQ.builder().description("").build(),
+        TmsManualLaunchTestPlanRQ.builder().id(300L).attributes(List.of()).build()
     );
   }
 
@@ -422,10 +426,12 @@ class TmsManualLaunchServiceImplTest {
     verify(launchRepository, never()).save(any());
   }
 
-  @Test
-  void patchWithTestPlanIdAndNewPlanFieldsShouldThrowBadRequestAndChangeNothing() {
+  @ParameterizedTest
+  @MethodSource("invalidTestPlans")
+  void patchWithInvalidTestPlanShouldThrowBadRequestAndKeepTheLink(
+      TmsManualLaunchTestPlanRQ testPlan) {
     var patchRq = new TmsManualLaunchRQ();
-    patchRq.setTestPlan(invalidTestPlans().findFirst().orElseThrow());
+    patchRq.setTestPlan(testPlan);
     when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
         .thenReturn(Optional.of(launch));
 
@@ -436,6 +442,7 @@ class TmsManualLaunchServiceImplTest {
     verify(tmsManualLaunchMapper, never()).patch(any(), any());
     verify(launchRepository, never()).save(any());
     verifyNoInteractions(tmsTestPlanService);
+    assertEquals(testPlanId, launch.getTestPlanId());
   }
 
   @ParameterizedTest

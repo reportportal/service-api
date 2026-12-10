@@ -7,8 +7,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.apache.commons.collections.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
 
 /**
  * The Test Plan of a Manual Launch: either an existing plan ({@code id}) or a new plan created
@@ -49,13 +47,14 @@ public class TmsManualLaunchTestPlanRQ {
   }
 
   /**
-   * Whether the request carries any field of a new test plan.
+   * Whether the request supplies any field of a new test plan, valid or not. A blank name still
+   * counts, so it is rejected instead of being read as "no plan" (which unlinks the launch on
+   * patch).
    *
-   * @return true when a new-plan field is set
+   * @return true when a new-plan field is present
    */
   @JsonIgnore
   public boolean hasNewTestPlanFields() {
-    return StringUtils.isNotBlank(name) || StringUtils.isNotBlank(description)
-        || milestoneId != null || CollectionUtils.isNotEmpty(attributes);
+    return name != null || description != null || milestoneId != null || attributes != null;
   }
 }

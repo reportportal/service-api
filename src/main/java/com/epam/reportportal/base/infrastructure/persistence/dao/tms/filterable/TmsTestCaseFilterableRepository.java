@@ -99,4 +99,26 @@ public class TmsTestCaseFilterableRepository implements FilterableRepository<Tms
     ));
    return findIdsByFilter(filter, pageable);
   }
+
+  /**
+   * Finds the IDs of the test cases of a project that match a filter, without paging. At most
+   * {@code limit} IDs are loaded, so a caller that checks a maximum can load one more than it.
+   *
+   * @param projectId project of the test cases
+   * @param filter    filter of the test cases
+   * @param limit     maximum number of IDs to load
+   * @return the IDs, in no particular order
+   */
+  public List<Long> findIdsByProjectIdAndFilter(long projectId, Filter filter, int limit) {
+    filter.withCondition(new FilterCondition(Condition.EQUALS, false, String.valueOf(projectId),
+        CRITERIA_PROJECT_ID));
+    Set<String> fields = filter.getFilterConditions()
+        .stream()
+        .map(ConvertibleCondition::getAllConditions)
+        .flatMap(Collection::stream)
+        .map(FilterCondition::getSearchCriteria)
+        .collect(Collectors.toSet());
+    return dsl.fetch(QueryBuilder.newBuilder(filter, fields).with(limit).build())
+        .map(r -> r.get(0, Long.class));
+  }
 }

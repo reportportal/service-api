@@ -1,6 +1,7 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Launch
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.RetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.reporting.RetentionPolicy;
 import org.junit.jupiter.api.Test;
@@ -49,5 +51,19 @@ class TmsManualLaunchMapperTest {
     assertEquals("Manual launch without plan", result.getName());
     assertNull(result.getTestPlan());
     assertNull(result.getExecutionStatistic());
+  }
+
+  @Test
+  void convert_marksQuickLaunchAndHidesItsSystemAttribute() {
+    var quickLaunch = new Launch();
+    quickLaunch.getAttributes().add(new LaunchAttribute(TmsQuickLaunch.ATTRIBUTE_KEY,
+        TmsQuickLaunch.ATTRIBUTE_VALUE, true));
+    var mapper = new TmsManualLaunchMapperImpl();
+
+    var quickLaunchResult = mapper.convert(quickLaunch, null);
+    assertTrue(quickLaunchResult.getQuickLaunch());
+    assertTrue(quickLaunchResult.getAttributes().isEmpty());
+    assertTrue(mapper.convert(quickLaunch, null, new User(), null).getQuickLaunch());
+    assertFalse(mapper.convert(new Launch(), null).getQuickLaunch());
   }
 }

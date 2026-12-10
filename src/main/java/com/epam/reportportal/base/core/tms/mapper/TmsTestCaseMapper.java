@@ -265,6 +265,8 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "id", source = "id")
   @Mapping(target = "name", source = "name")
   @Mapping(target = "number", source = "number")
+  @Mapping(target = "quickLaunch", expression = "java(com.epam.reportportal.base.infrastructure."
+      + "persistence.entity.tms.TmsQuickLaunch.isQuickLaunch(launch))")
   public abstract TmsTestCaseExecutionLaunchRS testItemToLaunchRS(
       Launch launch);
 

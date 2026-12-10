@@ -18,4 +18,6 @@ public class TmsTestCaseExecutionLaunchRS {
   private Long number;
 
   private String name;
+
+  private Boolean quickLaunch;
 }

@@ -45,17 +45,25 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import com.epam.reportportal.base.reporting.ItemAttributesRQ;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -65,6 +73,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 class TmsManualLaunchServiceImplTest {
 
   private static final int LAUNCH_MAX_TEST_CASES = 5;
+  private static final ItemAttributesRQ QUICK_LAUNCH_MARKER =
+      new ItemAttributesRQ(TmsQuickLaunch.ATTRIBUTE_KEY, TmsQuickLaunch.ATTRIBUTE_VALUE, true);
+  private static final ItemAttributesRQ USER_ATTRIBUTE = new ItemAttributesRQ("browser", "chrome");
 
   private final long projectId = 1L;
   private final long launchId = 100L;
@@ -301,6 +312,81 @@ class TmsManualLaunchServiceImplTest {
     verify(tmsManualLaunchMapper, never()).patch(any(), any());
     verify(launchRepository, never()).save(any());
     verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  // -------------------------------------------------------------------------
+  // QUICK LAUNCH
+  // -------------------------------------------------------------------------
+
+  private void markAsQuickLaunch() {
+    launch.setName("Quick launch for Sprint 25");
+    launch.setAttributes(Set.of(new LaunchAttribute(TmsQuickLaunch.ATTRIBUTE_KEY,
+        TmsQuickLaunch.ATTRIBUTE_VALUE, true)));
+  }
+
+  private static TmsManualLaunchRQ patchRequest(Consumer<TmsManualLaunchRQ> customizer) {
+    var request = new TmsManualLaunchRQ();
+    customizer.accept(request);
+    return request;
+  }
+
+  static Stream<Arguments> quickLaunchForbiddenPatches() {
+    return Stream.of(
+        Arguments.of("new name", patchRequest(rq -> rq.setName("Renamed"))),
+        Arguments.of("another test plan",
+            patchRequest(rq -> rq.setTestPlan(new TmsManualLaunchTestPlanRQ(999L)))),
+        Arguments.of("test plan unlinked",
+            patchRequest(rq -> rq.setTestPlan(new TmsManualLaunchTestPlanRQ())))
+    );
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("quickLaunchForbiddenPatches")
+  void patch_QuickLaunchNameOrTestPlanChange_ShouldThrowBadRequestAndSaveNothing(String name,
+      TmsManualLaunchRQ patchRq) {
+    markAsQuickLaunch();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.patch(projectId, user, launchId, patchRq));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verify(tmsManualLaunchMapper, never()).patch(any(), any());
+    verify(launchRepository, never()).save(any());
+  }
+
+  @Test
+  void patch_QuickLaunchSameNameAndTestPlan_ShouldSucceedWithoutMarkerFromRequest() {
+    markAsQuickLaunch();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(launchRepository.save(launch)).thenReturn(launch);
+    when(tmsManualLaunchMapper.convert(eq(launch), any())).thenReturn(launchRS);
+    var patchRq = patchRequest(rq -> {
+      rq.setName(launch.getName());
+      rq.setTestPlan(new TmsManualLaunchTestPlanRQ(testPlanId));
+      rq.setAttributes(List.of(USER_ATTRIBUTE, QUICK_LAUNCH_MARKER));
+    });
+
+    sut.patch(projectId, user, launchId, patchRq);
+
+    verify(tmsManualLaunchMapper).patch(launch, patchRq);
+    verify(tmsManualLaunchAttributeService).updateAttributes(launch, List.of(USER_ATTRIBUTE));
+  }
+
+  @Test
+  void create_WithQuickLaunchMarkerInRequest_ShouldDropMarker() {
+    createLaunchRQ.setAttributes(List.of(USER_ATTRIBUTE, QUICK_LAUNCH_MARKER));
+    when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
+        .thenReturn(launch);
+    when(launchRepository.save(launch)).thenReturn(launch);
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of()))
+        .thenReturn(new BatchTestCaseOperationResultRS());
+
+    sut.create(projectId, user, createLaunchRQ);
+
+    verify(tmsManualLaunchAttributeService).createAttributes(launch, List.of(USER_ATTRIBUTE));
   }
 
   // -------------------------------------------------------------------------

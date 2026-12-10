@@ -34,6 +34,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 @Mapper(config = CommonMapperConfig.class)
 public abstract class TmsManualLaunchMapper {
 
+  private static final String QUICK_LAUNCH_EXPRESSION = "java(com.epam.reportportal.base."
+      + "infrastructure.persistence.entity.tms.TmsQuickLaunch.isQuickLaunch(launch))";
+
   @Autowired
   protected TmsDisplayIdService tmsDisplayIdService;
 
@@ -52,6 +55,7 @@ public abstract class TmsManualLaunchMapper {
   @Mapping(target = "retentionPolicy", source = "launch.retentionPolicy")
   @Mapping(target = "executionStatistic", source = "testCaseExecutionStatistic")
   @Mapping(target = "displayId", source = "launch.displayId")
+  @Mapping(target = "quickLaunch", expression = QUICK_LAUNCH_EXPRESSION)
   public abstract TmsManualLaunchRS convert(Launch launch,
       TmsManualLaunchExecutionStatisticRS testCaseExecutionStatistic);
 
@@ -94,6 +98,7 @@ public abstract class TmsManualLaunchMapper {
   @Mapping(target = "retentionPolicy", source = "launch.retentionPolicy")
   @Mapping(target = "executionStatistic", source = "testCaseExecutionStatistic")
   @Mapping(target = "displayId", source = "launch.displayId")
+  @Mapping(target = "quickLaunch", expression = QUICK_LAUNCH_EXPRESSION)
   public abstract TmsManualLaunchRS convert(Launch launch,
       TmsManualLaunchExecutionStatisticRS testCaseExecutionStatistic,
       User user,

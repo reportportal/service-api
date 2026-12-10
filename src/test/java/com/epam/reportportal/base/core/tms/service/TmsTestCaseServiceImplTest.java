@@ -1754,8 +1754,8 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseVersionService.getDefaultVersions(testCaseIds)).thenReturn(Map.of());
     when(tmsTestCaseExecutionService.getLastTestCasesExecutionsByTestCaseIds(testCaseIds))
         .thenReturn(Map.of());
-    when(tmsTestCaseMapper.convert(testCase1, null, null)).thenReturn(rs1);
-    when(tmsTestCaseMapper.convert(testCase2, null, null)).thenReturn(rs2);
+    when(tmsTestCaseMapper.convert(testCase1, null, null, null)).thenReturn(rs1);
+    when(tmsTestCaseMapper.convert(testCase2, null, null, null)).thenReturn(rs2);
     var exported = new ArrayList<TmsTestCaseRS>();
     doAnswer(invocation -> {
       Stream<TmsTestCaseRS> stream = invocation.getArgument(0);
@@ -1802,7 +1802,7 @@ class TmsTestCaseServiceImplTest {
           }).toList();
         });
     when(tmsTestCaseVersionService.getDefaultVersions(anyList())).thenReturn(Map.of());
-    when(tmsTestCaseMapper.convert(any(TmsTestCase.class), isNull()))
+    when(tmsTestCaseMapper.convert(any(TmsTestCase.class), isNull(), isNull()))
         .thenAnswer(invocation -> {
           var rs = new TmsTestCaseRS();
           rs.setId(((TmsTestCase) invocation.getArgument(0)).getId());

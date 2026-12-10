@@ -720,6 +720,7 @@ class TmsTestCaseExecutionServiceImplTest {
           .name("TC " + id)
           .testFolder(TmsTestCaseTestFolderRS.builder().id(100L).build())
           .defaultVersionId(id)
+          .status(TmsTestCaseStatus.READY)
           .build()));
     });
     when(testFolderItemService.findTestFolderItem(eq(projectId), eq(100L), eq(launch), any()))

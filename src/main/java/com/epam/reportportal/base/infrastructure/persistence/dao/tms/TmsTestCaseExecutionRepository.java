@@ -88,6 +88,27 @@ public interface TmsTestCaseExecutionRepository extends
       @Param("testPlanId") Long testPlanId
   );
 
+  /**
+   * Test cases whose last execution in a test plan (as in
+   * {@link #findLastExecutionsByTestCaseIdsAndTestPlanId}) passed or failed: the test cases the
+   * Test Plan page shows as covered.
+   *
+   * @param testPlanId test plan ID
+   * @return IDs of the covered test cases
+   */
+  @Query(value = """
+      SELECT last_execution.test_case_id
+      FROM (SELECT DISTINCT ON (e.test_case_id) e.test_case_id, r.status
+            FROM tms_test_case_execution e
+            JOIN test_item ti ON ti.item_id = e.test_item_id
+            JOIN launch l ON l.id = ti.launch_id
+            LEFT JOIN test_item_results r ON r.result_id = ti.item_id
+            WHERE l.test_plan_id = :testPlanId
+            ORDER BY e.test_case_id, ti.start_time DESC) last_execution
+      WHERE CAST(last_execution.status AS VARCHAR) IN ('PASSED', 'FAILED')
+      """, nativeQuery = true)
+  List<Long> findCoveredTestCaseIdsByTestPlanId(@Param("testPlanId") Long testPlanId);
+
   @Query(value = """
       SELECT DISTINCT ON (e.test_case_id) e.*
       FROM tms_test_case_execution e

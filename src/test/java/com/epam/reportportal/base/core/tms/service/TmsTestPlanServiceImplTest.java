@@ -27,8 +27,10 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestPlanMapper;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -99,6 +101,9 @@ class TmsTestPlanServiceImplTest {
 
   @Mock
   private TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @Mock
   private MembershipDetails membershipDetails;
@@ -576,6 +581,28 @@ class TmsTestPlanServiceImplTest {
   }
 
   @Test
+  void shouldAddSelectedTestCasesToPlanLikeFolderTestCases() {
+    var selection = TmsBatchSelectionRQ.builder().selectAll(true).build();
+    var request = BatchAddTestCasesToPlanRQ.builder().selection(selection).build();
+
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
+    when(tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, selection))
+        .thenReturn(List.of(10L, 20L));
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
+    stubInsertReturnsAllIds();
+    stubConvertToRS();
+
+    var result = sut.addTestCasesToPlan(projectId, testPlanId, request);
+
+    // 10 is already in the plan: skipped as for a folder, without an error
+    verify(tmsTestPlanTestCaseRepository)
+        .insertTestPlanTestCasesInProject(projectId, testPlanId, List.of(20L));
+    verifyNoInteractions(tmsFolderTestCaseResolver);
+    assertEquals(2, result.getSuccessCount());
+    assertTrue(result.getErrors().isEmpty());
+  }
+
+  @Test
   void shouldKeepExplicitIdErrorsWhenAddingTestCasesAndFoldersToPlan() {
     var request = BatchAddTestCasesToPlanRQ.builder()
         .testCaseIds(List.of(10L))
@@ -690,6 +717,24 @@ class TmsTestPlanServiceImplTest {
             .failureCount((int) invocation.getArgument(0) - (int) invocation.getArgument(1))
             .errors(invocation.getArgument(2))
             .build());
+  }
+
+  @Test
+  void shouldRemoveTheSelectedTestCasesOfThePlan() {
+    var request = BatchRemoveTestCasesFromPlanRQ.builder()
+        .selection(TmsBatchSelectionRQ.builder().selectAll(true).build())
+        .build();
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
+    when(tmsTestCaseSelectionResolver.resolveForTestPlanRemoval(projectId, testPlanId, request))
+        .thenReturn(List.of(10L));
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId))
+        .thenReturn(List.of(10L, 20L));
+    when(tmsTestPlanTestCaseRepository.deleteByTestPlanIdAndTestCaseIds(testPlanId, List.of(10L)))
+        .thenReturn(List.of(10L));
+
+    sut.removeTestCasesFromPlan(projectId, testPlanId, request);
+
+    verify(tmsTestPlanMapper).convertToRS(eq(1), eq(1), anyList());
   }
 
   @Test

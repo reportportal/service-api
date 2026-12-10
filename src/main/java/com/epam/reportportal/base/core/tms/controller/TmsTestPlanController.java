@@ -197,7 +197,10 @@ public class TmsTestPlanController {
           + "of folders (folderIds). Explicit IDs that are unknown or already in the plan are "
           + "reported as errors; folder test cases already in the plan count as success. "
           + "An unknown folder returns 404; folders with more test cases than "
-          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400. Instead of IDs "
+          + "and folders, a \"select all\" selection (the filter parameters of the Test Case "
+          + "Library list and the unchecked IDs) adds the test cases of the list like a folder, "
+          + "with the same limit."
   )
   @ApiResponse(responseCode = "204", description = "Test cases added to test plan successfully")
   public BatchTestCaseOperationResultRS addTestCasesToPlan(@PathVariable String projectKey,
@@ -223,7 +226,10 @@ public class TmsTestPlanController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Remove test cases from test plan",
-      description = "Removes multiple test cases from a test plan by their IDs."
+      description = "Removes multiple test cases from a test plan by their IDs, or by a "
+          + "\"select all\" selection: the filter parameters of the test case list of the plan "
+          + "and the unchecked IDs. A selection without test cases or over "
+          + "rp.tms.select-all.max-test-cases.edit (default 20000) returns 400."
   )
   @ApiResponse(responseCode = "204", description = "Test cases removed from test plan successfully")
   public BatchTestCaseOperationResultRS removeTestCasesFromPlan(@PathVariable String projectKey,
@@ -235,7 +241,7 @@ public class TmsTestPlanController {
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         testPlanId,
-        removeRequest.getTestCaseIds());
+        removeRequest);
   }
 
   /**

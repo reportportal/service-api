@@ -1,5 +1,7 @@
 package com.epam.reportportal.base.core.tms.service;
 
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
@@ -130,4 +132,19 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
   void deleteTestPlansByMilestoneId(Long projectId, Long milestoneId);
 
   Page<TmsManualLaunchTestPlanRS> getTestPlanNames(Long projectId, String search, Pageable pageable);
+
+  /**
+   * Creates a test plan and adds the given test cases and the whole subtrees of the given folders
+   * to it in one transaction. Without test cases and folders it creates the plan as
+   * {@link #create(long, TmsTestPlanRQ)} does. Repeated test case IDs are added once.
+   *
+   * @param projectId project ID
+   * @param request   the test plan fields and the optional test case IDs and folder IDs
+   * @return the created test plan; {@code addTestCasesStatistic} is set when test cases were given
+   * @throws ReportPortalException NOT_FOUND for an unknown milestone, test case or folder;
+   *     BAD_REQUEST_ERROR when the folders exceed the test plan limit, when the given folders
+   *     contain no test cases, or when not every test case could be added. In each case nothing
+   *     is created.
+   */
+  CreateTmsTestPlanRS createWithTestCases(long projectId, CreateTmsTestPlanRQ request);
 }

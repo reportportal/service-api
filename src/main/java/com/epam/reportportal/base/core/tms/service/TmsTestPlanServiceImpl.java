@@ -1,7 +1,10 @@
 package com.epam.reportportal.base.core.tms.service;
 
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
@@ -53,6 +56,10 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   private static final String TMS_MILESTONE_NOT_FOUND_BY_ID =
       "TMS Milestone with id: %d for project: %d";
   private static final int INSERT_CHUNK_SIZE = 1000;
+  private static final String NO_TEST_CASES_TO_ADD =
+      "The folders contain no test cases, so the test plan would be created empty";
+  private static final String NOT_ALL_TEST_CASES_ADDED =
+      "Only %d of %d test cases could be added to the new test plan, so it was not created";
 
   private final LaunchRepository launchRepository;
   private final TmsTestPlanRepository testPlanRepository;
@@ -81,16 +88,59 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Transactional
   public TmsTestPlanRS create(long projectId, TmsTestPlanRQ testPlanRQ) {
     verifyMilestoneExistsIfPresent(projectId, testPlanRQ);
-    var tmsTestPlan = tmsTestPlanMapper.convertFromRQ(projectId, testPlanRQ);
-
-    testPlanRepository.save(tmsTestPlan);
-
-    tmsTestPlanAttributeService.createTestPlanAttributes(projectId, tmsTestPlan,
-        testPlanRQ.getAttributes());
+    var tmsTestPlan = saveTestPlan(projectId, testPlanRQ);
 
     return tmsTestPlanMapper.convertTmsTestPlanWithStatisticToRS(
         tmsTestPlanExecutionService.enrichWithStatistics(tmsTestPlan)
     );
+  }
+
+  @Override
+  @Transactional
+  public CreateTmsTestPlanRS createWithTestCases(long projectId, CreateTmsTestPlanRQ request) {
+    // Everything is checked before the plan is saved, so a failed request creates nothing
+    verifyMilestoneExistsIfPresent(projectId, request);
+    var testCaseIds = request.getTestCaseIds() != null
+        ? List.copyOf(new LinkedHashSet<>(request.getTestCaseIds()))
+        : List.<Long>of();
+    if (!testCaseIds.isEmpty()) {
+      tmsTestCaseService.validateTestCasesExist(projectId, testCaseIds);
+    }
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId,
+        request.getFolderIds());
+    var testCaseIdsToAdd = new LinkedHashSet<>(testCaseIds);
+    testCaseIdsToAdd.addAll(folderTestCaseIds);
+    if (request.hasTestCases() && testCaseIdsToAdd.isEmpty()) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, NO_TEST_CASES_TO_ADD);
+    }
+
+    var tmsTestPlan = saveTestPlan(projectId, request);
+
+    BatchTestCaseOperationResultRS addTestCasesStatistic = null;
+    if (request.hasTestCases()) {
+      addTestCasesStatistic = addTestCasesToPlan(projectId, tmsTestPlan.getId(), testCaseIds,
+          folderTestCaseIds);
+      // A test case deleted after the check is not inserted: roll back instead of a partial plan
+      if (addTestCasesStatistic.getSuccessCount() != testCaseIdsToAdd.size()) {
+        throw new ReportPortalException(BAD_REQUEST_ERROR, NOT_ALL_TEST_CASES_ADDED.formatted(
+            addTestCasesStatistic.getSuccessCount(), testCaseIdsToAdd.size()));
+      }
+    }
+
+    var response = tmsTestPlanMapper.convertToCreateTmsTestPlanRS(
+        tmsTestPlanExecutionService.enrichWithStatistics(tmsTestPlan));
+    response.setAddTestCasesStatistic(addTestCasesStatistic);
+    return response;
+  }
+
+  private TmsTestPlan saveTestPlan(long projectId, TmsTestPlanRQ request) {
+    var tmsTestPlan = tmsTestPlanMapper.convertFromRQ(projectId, request);
+
+    testPlanRepository.save(tmsTestPlan);
+
+    tmsTestPlanAttributeService.createTestPlanAttributes(projectId, tmsTestPlan,
+        request.getAttributes());
+    return tmsTestPlan;
   }
 
   @Override

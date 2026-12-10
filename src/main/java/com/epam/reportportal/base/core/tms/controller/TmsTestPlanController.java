@@ -3,6 +3,8 @@ package com.epam.reportportal.base.core.tms.controller;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
@@ -58,18 +60,26 @@ public class TmsTestPlanController {
   private final ProjectExtractor projectExtractor;
 
   /**
-   * Creates a new test plan.
+   * Creates a new test plan, optionally with test cases added in the same operation.
    *
    * @param projectKey The key of the project.
-   * @param testPlan  The test plan data ({@link TmsTestPlanRQ}) to be created.
-   * @return The details of the created test plan ({@link TmsTestPlanRS}).
+   * @param testPlan  The test plan data ({@link CreateTmsTestPlanRQ}) to be created.
+   * @return The details of the created test plan ({@link CreateTmsTestPlanRS}).
    */
   @PostMapping
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  public TmsTestPlanRS createTestPlan(@PathVariable String projectKey,
-      @RequestBody TmsTestPlanRQ testPlan,
+  @Operation(
+      summary = "Create test plan",
+      description = "Creates a test plan. With testCaseIds and/or folderIds (whole subtrees) the "
+          + "test cases are added to the new plan in the same transaction, and the response has "
+          + "addTestCasesStatistic. If any part fails, nothing is created: an unknown milestone, "
+          + "test case or folder returns 404; folders without test cases or with more than "
+          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
+  )
+  public CreateTmsTestPlanRS createTestPlan(@PathVariable String projectKey,
+      @Valid @RequestBody CreateTmsTestPlanRQ testPlan,
       @AuthenticationPrincipal ReportPortalUser user) {
-    return tmsTestPlanService.create(
+    return tmsTestPlanService.createWithTestCases(
         projectExtractor
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),

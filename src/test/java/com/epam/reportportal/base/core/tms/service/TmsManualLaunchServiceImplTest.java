@@ -341,7 +341,10 @@ class TmsManualLaunchServiceImplTest {
         // supplied but blank: rejected, not read as "no plan" (which unlinks on patch)
         TmsManualLaunchTestPlanRQ.builder().name("   ").build(),
         TmsManualLaunchTestPlanRQ.builder().description("").build(),
-        TmsManualLaunchTestPlanRQ.builder().id(300L).attributes(List.of()).build()
+        TmsManualLaunchTestPlanRQ.builder().id(300L).attributes(List.of()).build(),
+        // a null attribute would fail with 500 in the attribute service
+        TmsManualLaunchTestPlanRQ.builder().name("Plan").milestoneId(MILESTONE_ID)
+            .attributes(Collections.singletonList(null)).build()
     );
   }
 

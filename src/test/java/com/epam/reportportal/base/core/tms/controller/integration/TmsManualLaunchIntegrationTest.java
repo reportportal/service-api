@@ -644,6 +644,23 @@ public class TmsManualLaunchIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void createManualLaunchWithNullNewTestPlanAttributeShouldReturnBadRequest() throws Exception {
+    seedMilestone(95001L, 1L);
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/launch/manual")
+                .contentType(APPLICATION_JSON)
+                .content("{\"name\":\"Launch with a null attribute\",\"testPlan\":"
+                    + "{\"name\":\"Plan with a null attribute\",\"milestoneId\":95001,"
+                    + "\"attributes\":[null]}}")
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString("must not contain null entries")));
+
+    assertEquals(0L, countTestPlansNamed("Plan with a null attribute"));
+  }
+
+  @Test
   void patchManualLaunchWithBlankNewTestPlanNameShouldReturnBadRequestAndKeepTheLink()
       throws Exception {
     mockMvc.perform(

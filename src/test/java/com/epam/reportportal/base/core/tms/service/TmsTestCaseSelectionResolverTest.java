@@ -213,9 +213,9 @@ class TmsTestCaseSelectionResolverTest {
   void resolveForTestPlanRemovalShouldSelectTheListOfThePlanOfTheRequest() {
     when(tmsTestPlanRepository.existsByIdAndProject_Id(TEST_PLAN_ID, PROJECT_ID)).thenReturn(true);
     givenFound(List.of(4L, 3L));
-    // A test plan of the filter does not widen or move the list to another plan
+    // A test plan or project of the filter does not move the list, as in the plan list endpoint
     var selection = selection(Map.of("filter.eq.testFolderId", List.of("12"),
-        "filter.eq.testPlanId", List.of("99")), null);
+        "filter.eq.testPlanId", List.of("99"), "filter.eq.projectId", List.of("98")), null);
 
     var result = sut.resolveForTestPlanRemoval(PROJECT_ID, TEST_PLAN_ID, request(selection));
 
@@ -224,6 +224,7 @@ class TmsTestCaseSelectionResolverTest {
     assertTrue(conditions.containsAll(List.of("testFolderId=12", "testPlanId=" + TEST_PLAN_ID)),
         conditions.toString());
     assertFalse(conditions.contains("testPlanId=99"), conditions.toString());
+    assertFalse(conditions.contains("projectId=98"), conditions.toString());
   }
 
   @Test

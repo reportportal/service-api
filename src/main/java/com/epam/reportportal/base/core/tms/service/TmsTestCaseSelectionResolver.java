@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PLAN_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
@@ -219,12 +220,14 @@ public class TmsTestCaseSelectionResolver {
 
   /**
    * The list of a test plan: the filter of the request in the plan, as the list endpoint of the
-   * plan builds it. A test plan criteria of the request is replaced by the plan.
+   * plan builds it. Test plan and project criteria of the request are dropped, like the plan list
+   * drops them: the plan comes from the request or the selection, the project from the path.
    */
   private static Filter withTestPlan(Filter filter, long testPlanId) {
     var conditions = new ArrayList<ConvertibleCondition>(filter.getFilterConditions().stream()
         .filter(condition -> !(condition instanceof FilterCondition filterCondition
-            && CRITERIA_TMS_TEST_CASE_PLAN_ID.equals(filterCondition.getSearchCriteria())))
+            && (CRITERIA_TMS_TEST_CASE_PLAN_ID.equals(filterCondition.getSearchCriteria())
+            || CRITERIA_TMS_TEST_CASE_PROJECT_ID.equals(filterCondition.getSearchCriteria()))))
         .toList());
     conditions.add(new FilterCondition(Condition.EQUALS, false, String.valueOf(testPlanId),
         CRITERIA_TMS_TEST_CASE_PLAN_ID));

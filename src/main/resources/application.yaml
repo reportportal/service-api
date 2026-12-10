@@ -238,6 +238,16 @@ rp:
     datastore:
       type: filesystem
       path: \${datastore.path:/data/storage}
+    # Max test cases in the folders of one add-by-folder request, per target; the launch limit also caps
+    # the distinct test cases of one launch create, add or patch request (testCaseIds and folders
+    # together). Adding to a test plan only links rows (about 0.4 s for 50000 cases); adding to a
+    # manual launch creates test items, nested steps and executions for every case in one transaction
+    # (about 12 s for 5000 cases, 30 s for 10000). Raise the launch limit to 10000 only if the gateway
+    # timeout and the API heap allow it.
+    add-by-folder:
+      max-test-cases:
+        plan: 50000
+        launch: 5000
     # TMS sync: Jira HTTP retry (exponential backoff from initial to max interval; Retry-After is honored)
     sync:
       jira:
@@ -255,6 +265,19 @@ rp:
     password:
       bid:
         ttl: PT24H
+      cooldown: PT60S
+
+  ## Lifetime of an invitation link (default PT24H): enforced at activation, reported as expiresAt, and honoured by
+  ## the user_creation_bid cleanup job.
+  #invitation:
+  #  bid:
+  #    ttl: PT24H
+
+  ## Public URL of this instance (e.g. https://rp.example.com) used for links in password-restore e-mails. The
+  ## request host is never used for them. When empty, restore requests are answered as usual but no e-mail is sent
+  ## (logged at startup as an error).
+  ui:
+    base-url:
 
   feature:
     flags:

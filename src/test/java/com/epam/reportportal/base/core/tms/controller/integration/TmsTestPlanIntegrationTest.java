@@ -1,7 +1,8 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
-import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -243,6 +244,91 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content").isArray())
         .andExpect(jsonPath("$.content.length()").value(10));
+  }
+
+  private void linkTestPlansToMilestones() {
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_milestone (id, \"name\", status, start_date, end_date, \"type\", project_id, display_id) "
+            + "VALUES (9001, 'Filter milestone A', 'SCHEDULED', '2024-01-01', '2024-02-01', 'SPRINT', 1, 'M-9001'), "
+            + "(9002, 'Filter milestone B', 'SCHEDULED', '2024-01-01', '2024-02-01', 'SPRINT', 1, 'M-9002')"
+    ).executeUpdate();
+    entityManager.createNativeQuery("UPDATE tms_test_plan SET milestone_id = 9001 WHERE id IN (1, 2)")
+        .executeUpdate();
+    entityManager.createNativeQuery("UPDATE tms_test_plan SET milestone_id = 9002 WHERE id = 3")
+        .executeUpdate();
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  private org.springframework.test.web.servlet.ResultActions getTestPlansWithFilter(String name, String value)
+      throws Exception {
+    return mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+        .param("offset", "0")
+        .param("limit", "50")
+        .param(name, value)
+        .with(token(oAuthHelper.getSuperadminToken())));
+  }
+
+  @Test
+  void getTestPlansWithMilestoneExistsTrueReturnsOnlyLinkedPlans() throws Exception {
+    linkTestPlansToMilestones();
+
+    // 1, 2 and 3 are linked above; 400 is in a milestone in the fill script
+    getTestPlansWithFilter("filter.ex.milestoneId", "true")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(4))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(1, 2, 3, 400)))
+        .andExpect(jsonPath("$.content[*].milestoneId", org.hamcrest.Matchers.everyItem(
+            org.hamcrest.Matchers.notNullValue())));
+  }
+
+  @Test
+  void getTestPlansWithMilestoneExistsFalseReturnsOnlyUnlinkedPlans() throws Exception {
+    linkTestPlansToMilestones();
+
+    getTestPlansWithFilter("filter.ex.milestoneId", "false")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(org.hamcrest.Matchers.greaterThan(0)))
+        .andExpect(jsonPath("$.content[*].milestoneId", org.hamcrest.Matchers.everyItem(
+            org.hamcrest.Matchers.nullValue())))
+        .andExpect(jsonPath("$.content[*].id", org.hamcrest.Matchers.not(
+            org.hamcrest.Matchers.hasItems(1, 2, 3))));
+  }
+
+  @Test
+  void getTestPlansWithMilestoneEqualsAndInFilters() throws Exception {
+    linkTestPlansToMilestones();
+
+    getTestPlansWithFilter("filter.eq.milestoneId", "9001")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.content[*].milestoneId", org.hamcrest.Matchers.everyItem(
+            org.hamcrest.Matchers.is(9001))));
+
+    getTestPlansWithFilter("filter.in.milestoneId", "9001,9002")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(3));
+  }
+
+  @Test
+  void getTestPlansWithMilestoneFilterCombinedWithNameFilter() throws Exception {
+    linkTestPlansToMilestones();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan")
+            .param("offset", "0")
+            .param("limit", "50")
+            .param("filter.ex.milestoneId", "true")
+            .param("filter.cnt.name", "Plan 2")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(2));
+  }
+
+  @Test
+  void getTestPlansWithUnknownFilterCriteriaIsRejected() throws Exception {
+    getTestPlansWithFilter("filter.ex.unknownCriteria", "true")
+        .andExpect(status().isBadRequest());
   }
 
   @Test
@@ -579,6 +665,148 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.successCount").exists())
         .andExpect(jsonPath("$.failureCount").exists())
         .andExpect(jsonPath("$.errors").isArray());
+  }
+
+  @Test
+  void addFolderSubtreeToPlanIntegrationTest() throws Exception {
+    // root 90001 > child 90002 > grandchild 90003, 2000 test cases each
+    seedFolderChain(1L, 90001L, 3, 2000, 900001L);
+    // two cases of the child folder are already in the plan: counted as success, not as errors
+    entityManager.createNativeQuery("INSERT INTO tms_test_plan_test_case (test_plan_id, test_case_id) "
+        + "VALUES (4, 902001), (4, 902002)").executeUpdate();
+
+    var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90002L)).build();
+
+    var result = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4/test-case/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(addRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalCount").value(4000))
+        .andExpect(jsonPath("$.successCount").value(4000))
+        .andExpect(jsonPath("$.failureCount").value(0))
+        .andExpect(jsonPath("$.errors").isEmpty())
+        .andExpect(jsonPath("$.successTestCaseIds.length()").value(4000))
+        .andReturn();
+
+    assertTrue(result.getResponse().getContentAsString().contains("902001"));
+    assertEquals(4000L, countPlanTestCasesBetween(4L, 900001L, 906000L));
+    assertEquals(0L, countPlanTestCasesBetween(4L, 900001L, 902000L));
+  }
+
+  @Test
+  void addFolderSubtreeOverLaunchLimitToPlanIntegrationTest() throws Exception {
+    // over the launch limit (5000) but within the test plan limit (50000)
+    seedFolderChain(1L, 90001L, 3, 2000, 900001L);
+    var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90001L)).build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4/test-case/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(addRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(6000))
+        .andExpect(jsonPath("$.failureCount").value(0));
+
+    assertEquals(6000L, countPlanTestCasesBetween(4L, 900001L, 906000L));
+  }
+
+  @Test
+  void addFolderSubtreeOverLimitToPlanIntegrationTest() throws Exception {
+    seedFolderChain(1L, 90001L, 1, 50001, 900001L);
+    var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90001L)).build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4/test-case/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(addRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(containsString(
+            "Folders contain 50001 test cases, the limit per request is 50000")));
+
+    assertEquals(0L, countPlanTestCasesBetween(4L, 900001L, 950001L));
+  }
+
+  @Test
+  void addUnknownOrForeignFolderToPlanIntegrationTest() throws Exception {
+    seedFolderChain(2L, 90010L, 1, 1, 900100L);
+
+    for (var folderId : List.of(99999L, 90010L)) {
+      var addRequest = BatchAddTestCasesToPlanRQ.builder()
+          .testCaseIds(List.of(TEST_CASE_NOT_IN_PLAN_ID))
+          .folderIds(List.of(folderId))
+          .build();
+      mockMvc.perform(
+              post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4/test-case/batch")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(objectMapper.writeValueAsString(addRequest))
+                  .with(token(oAuthHelper.getSuperadminToken())))
+          .andExpect(status().isNotFound());
+    }
+
+    assertFalse(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(4L)
+        .contains(TEST_CASE_NOT_IN_PLAN_ID));
+  }
+
+  @Test
+  void addTestCasesAndFolderToPlanKeepsExplicitIdErrorsIntegrationTest() throws Exception {
+    seedFolderChain(1L, 90001L, 1, 3, 900001L);
+    entityManager.createNativeQuery("INSERT INTO tms_test_plan_test_case (test_plan_id, test_case_id) "
+        + "VALUES (4, 900001)").executeUpdate();
+
+    var addRequest = BatchAddTestCasesToPlanRQ.builder()
+        .testCaseIds(List.of(900001L, NON_EXISTENT_TEST_CASE_ID))
+        .folderIds(List.of(90001L))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4/test-case/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(addRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalCount").value(4))
+        .andExpect(jsonPath("$.successCount").value(2))
+        .andExpect(jsonPath("$.failureCount").value(2))
+        .andExpect(jsonPath("$.errors.length()").value(2));
+
+    assertEquals(3L, countPlanTestCasesBetween(4L, 900001L, 900003L));
+  }
+
+  private void seedFolderChain(long projectId, long firstFolderId, int folders, int testCasesPerFolder,
+      long firstTestCaseId) {
+    for (int i = 0; i < folders; i++) {
+      long folderId = firstFolderId + i;
+      long fromTestCaseId = firstTestCaseId + (long) i * testCasesPerFolder;
+      entityManager.createNativeQuery("INSERT INTO tms_test_folder (id, name, parent_id, project_id) "
+              + "VALUES (:id, :name, NULLIF(:parentId, 0), :projectId)")
+          .setParameter("id", folderId)
+          .setParameter("name", "Folder " + folderId)
+          .setParameter("parentId", i == 0 ? 0L : folderId - 1)
+          .setParameter("projectId", projectId)
+          .executeUpdate();
+      entityManager.createNativeQuery("INSERT INTO tms_test_case "
+              + "(id, name, test_folder_id, priority, project_id, display_id) "
+              + "SELECT g, 'Folder case ' || g, :folderId, 'MEDIUM', :projectId, 'FB-' || g "
+              + "FROM generate_series(CAST(:fromId AS BIGINT), CAST(:toId AS BIGINT)) g")
+          .setParameter("folderId", folderId)
+          .setParameter("projectId", projectId)
+          .setParameter("fromId", fromTestCaseId)
+          .setParameter("toId", fromTestCaseId + testCasesPerFolder - 1)
+          .executeUpdate();
+    }
+  }
+
+  private long countPlanTestCasesBetween(long testPlanId, long fromTestCaseId, long toTestCaseId) {
+    return ((Number) entityManager.createNativeQuery("SELECT COUNT(*) FROM tms_test_plan_test_case "
+            + "WHERE test_plan_id = :testPlanId AND test_case_id BETWEEN :fromId AND :toId")
+        .setParameter("testPlanId", testPlanId)
+        .setParameter("fromId", fromTestCaseId)
+        .setParameter("toId", toTestCaseId)
+        .getSingleResult()).longValue();
   }
 
   @Test

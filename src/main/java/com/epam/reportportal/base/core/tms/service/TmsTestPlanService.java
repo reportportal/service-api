@@ -24,14 +24,15 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
   Page<TmsTestPlanRS> getByCriteria(Long projectId, Filter filter, Pageable pageable);
 
   /**
-   * Adds the explicit test cases and the whole subtrees of the given folders to a test plan. Explicit
-   * IDs report "not found" / "already exists" errors per ID; folder-resolved test cases already in
-   * the plan are counted as success.
+   * Adds the explicit test cases and the whole subtrees of the given folders to a test plan. Test
+   * cases already in the plan are skipped, whether given by ID or through a folder; unknown or
+   * repeated explicit IDs are reported as errors per ID.
    *
    * @param projectId project ID
    * @param testPlanId test plan ID
    * @param request explicit test case IDs and/or folder IDs
-   * @return the batch result; {@code successTestCaseIds} lists added and already present cases
+   * @return the batch result; {@code successTestCaseIds} lists the added cases and
+   *     {@code skippedTestCaseIds} the cases already in the plan
    */
   BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
       BatchAddTestCasesToPlanRQ request);

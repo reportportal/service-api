@@ -668,10 +668,33 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void addTestCasesAlreadyInPlanSkipsThemIntegrationTest() throws Exception {
+    // test case 200 is already in test plan 200, 204 is not
+    var addRequest = BatchAddTestCasesToPlanRQ.builder()
+        .testCaseIds(List.of(TEST_CASE_WITH_MULTIPLE_EXECUTIONS_ID, TEST_CASE_NOT_IN_PLAN_ID))
+        .build();
+
+    mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/"
+                + TEST_PLAN_WITH_TEST_CASES_ID + "/test-case/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(addRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalCount").value(2))
+        .andExpect(jsonPath("$.successCount").value(1))
+        .andExpect(jsonPath("$.skippedCount").value(1))
+        .andExpect(jsonPath("$.failureCount").value(0))
+        .andExpect(jsonPath("$.successTestCaseIds[0]").value(TEST_CASE_NOT_IN_PLAN_ID))
+        .andExpect(jsonPath("$.skippedTestCaseIds[0]").value(TEST_CASE_WITH_MULTIPLE_EXECUTIONS_ID))
+        .andExpect(jsonPath("$.errors").isEmpty());
+  }
+
+  @Test
   void addFolderSubtreeToPlanIntegrationTest() throws Exception {
     // root 90001 > child 90002 > grandchild 90003, 2000 test cases each
     seedFolderChain(1L, 90001L, 3, 2000, 900001L);
-    // two cases of the child folder are already in the plan: counted as success, not as errors
+    // two cases of the child folder are already in the plan: skipped, neither success nor errors
     entityManager.createNativeQuery("INSERT INTO tms_test_plan_test_case (test_plan_id, test_case_id) "
         + "VALUES (4, 902001), (4, 902002)").executeUpdate();
 
@@ -684,13 +707,15 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalCount").value(4000))
-        .andExpect(jsonPath("$.successCount").value(4000))
+        .andExpect(jsonPath("$.successCount").value(3998))
+        .andExpect(jsonPath("$.skippedCount").value(2))
         .andExpect(jsonPath("$.failureCount").value(0))
         .andExpect(jsonPath("$.errors").isEmpty())
-        .andExpect(jsonPath("$.successTestCaseIds.length()").value(4000))
+        .andExpect(jsonPath("$.successTestCaseIds.length()").value(3998))
+        .andExpect(jsonPath("$.skippedTestCaseIds", containsInAnyOrder(902001, 902002)))
         .andReturn();
 
-    assertTrue(result.getResponse().getContentAsString().contains("902001"));
+    assertTrue(result.getResponse().getContentAsString().contains("902003"));
     assertEquals(4000L, countPlanTestCasesBetween(4L, 900001L, 906000L));
     assertEquals(0L, countPlanTestCasesBetween(4L, 900001L, 902000L));
   }
@@ -752,7 +777,7 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void addTestCasesAndFolderToPlanKeepsExplicitIdErrorsIntegrationTest() throws Exception {
+  void addTestCasesAndFolderToPlanSkipsPresentAndKeepsUnknownIdErrorsIntegrationTest() throws Exception {
     seedFolderChain(1L, 90001L, 1, 3, 900001L);
     entityManager.createNativeQuery("INSERT INTO tms_test_plan_test_case (test_plan_id, test_case_id) "
         + "VALUES (4, 900001)").executeUpdate();
@@ -770,8 +795,10 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalCount").value(4))
         .andExpect(jsonPath("$.successCount").value(2))
-        .andExpect(jsonPath("$.failureCount").value(2))
-        .andExpect(jsonPath("$.errors.length()").value(2));
+        .andExpect(jsonPath("$.skippedCount").value(1))
+        .andExpect(jsonPath("$.skippedTestCaseIds[0]").value(900001))
+        .andExpect(jsonPath("$.failureCount").value(1))
+        .andExpect(jsonPath("$.errors.length()").value(1));
 
     assertEquals(3L, countPlanTestCasesBetween(4L, 900001L, 900003L));
   }

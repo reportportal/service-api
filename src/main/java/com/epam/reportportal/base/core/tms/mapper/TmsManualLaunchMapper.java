@@ -5,6 +5,7 @@ import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchExecutionStatisticRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsResultRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchManualLaunchOperationError;
@@ -15,6 +16,7 @@ import com.epam.reportportal.base.core.tms.service.TmsDisplayIdService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.reporting.AttributeResource;
@@ -90,6 +92,8 @@ public abstract class TmsManualLaunchMapper {
   @Mapping(target = "mode", source = "launch.mode")
   @Mapping(target = "testPlan.id", source = "testPlan.id")
   @Mapping(target = "testPlan.name", source = "testPlan.name")
+  @Mapping(target = "testPlan.milestone", source = "testPlan.milestone",
+      qualifiedByName = "launchTestPlanMilestone")
   @Mapping(target = "attributes", source = "launch.attributes", qualifiedByName = "publicLaunchAttributes")
   @Mapping(target = "retentionPolicy", source = "launch.retentionPolicy")
   @Mapping(target = "executionStatistic", source = "testCaseExecutionStatistic")
@@ -106,6 +110,18 @@ public abstract class TmsManualLaunchMapper {
   @Mapping(target = "testPlanId", ignore = true)
   @Mapping(target = "displayId", ignore = true)
   public abstract void patch(@MappingTarget Launch existingLaunch, TmsManualLaunchRQ request);
+
+  /**
+   * The Milestone of the launch's Test Plan, so Edit Launch can preselect it without loading the
+   * plan. Null when the plan has no Milestone.
+   */
+  @Named("launchTestPlanMilestone")
+  protected TmsManualLaunchTestPlanMilestoneRS toLaunchTestPlanMilestone(TmsMilestone milestone) {
+    if (milestone == null) {
+      return null;
+    }
+    return new TmsManualLaunchTestPlanMilestoneRS(milestone.getId(), milestone.getName());
+  }
 
   @Named("publicLaunchAttributes")
   protected Set<AttributeResource> toPublicAttributes(Set<LaunchAttribute> attributes) {

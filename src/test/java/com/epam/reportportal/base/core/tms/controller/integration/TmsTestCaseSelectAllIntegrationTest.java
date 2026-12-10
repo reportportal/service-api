@@ -62,8 +62,9 @@ import tools.jackson.databind.json.JsonMapper;
  * OTHER   [920015-920016 "Select all login"]
  * </pre>
  * The list of ROOT with its subfolders searched by "Select all login" has 12 test cases, on 3
- * pages of 5; one of them is excluded. The tag "select-all-seed" is on 920001-920007 and 920011;
- * the list of ROOT itself (as the library sends it) with this tag and priority has 7 test cases.
+ * pages of 5; one of them is excluded. The tag "select-all-seed" is on 920001-920008 and 920011,
+ * and 920008 has the priority LOW: the list of ROOT itself (as the library sends it) with this
+ * tag and the priorities MEDIUM and HIGH has 7 test cases.
  */
 @Sql("/db/tms/tms-manual-launch/tms-manual-launch-fill.sql")
 class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
@@ -103,8 +104,10 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
     entityManager.createNativeQuery("INSERT INTO tms_attribute (id, key, value, project_id) "
         + "VALUES (92001, 'select-all-seed', NULL, 1)").executeUpdate();
     entityManager.createNativeQuery("INSERT INTO tms_test_case_attribute (test_case_id, "
-        + "attribute_id) SELECT g, 92001 FROM generate_series(920001, 920007) g "
+        + "attribute_id) SELECT g, 92001 FROM generate_series(920001, 920008) g "
         + "UNION SELECT 920011, 92001").executeUpdate();
+    entityManager.createNativeQuery("UPDATE tms_test_case SET priority = 'LOW' WHERE id = 920008")
+        .executeUpdate();
   }
 
   private static TmsBatchSelectionRQ selectAll() {
@@ -147,14 +150,18 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
 
   static Stream<Arguments> listFilters() {
     return Stream.of(
-        Arguments.of("subfolders and search", LIST_FILTER, 12L, 3),
-        Arguments.of("folder, priority and tag of the library", LIBRARY_FILTER, 7L, 2));
+        Arguments.of("subfolders and search", LIST_FILTER, 12L, 3,
+            List.of(EXCLUDED_ID, 920009L, 920010L, 920015L, 920016L)),
+        Arguments.of("folder, priority and tag of the library", LIBRARY_FILTER, 7L, 2,
+            List.of(EXCLUDED_ID, 920008L, 920009L, 920010L, 920011L, 920012L, 920013L, 920014L,
+                920015L, 920016L)));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("listFilters")
   void deleteWithSelectionShouldDeleteTheListWithoutTheExcludedTestCase(String name,
-      Map<String, List<String>> filter, long total, int pages) throws Exception {
+      Map<String, List<String>> filter, long total, int pages, List<Long> survivingIds)
+      throws Exception {
     var expected = expectedCount(filter, total, pages);
 
     perform(delete(TEST_CASE_URL + "/batch"),
@@ -162,8 +169,10 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
         .andExpect(status().isNoContent());
 
     flushAndClear();
-    assertEquals(16L - expected, count("SELECT COUNT(*) FROM tms_test_case WHERE id" + SEEDED));
-    assertEquals(1L, count("SELECT COUNT(*) FROM tms_test_case WHERE id = " + EXCLUDED_ID));
+    // Exactly the test cases outside the list and the excluded one are left
+    assertEquals(16L - expected, survivingIds.size());
+    assertEquals(survivingIds, ids("SELECT id FROM tms_test_case WHERE id" + SEEDED
+        + " ORDER BY id"));
   }
 
   @Test
@@ -307,6 +316,11 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
 
   private long count(String sql) {
     return ((Number) entityManager.createNativeQuery(sql).getSingleResult()).longValue();
+  }
+
+  private List<Long> ids(String sql) {
+    List<?> rows = entityManager.createNativeQuery(sql).getResultList();
+    return rows.stream().map(row -> ((Number) row).longValue()).toList();
   }
 
   private void insertFolder(long folderId, Long parentId) {

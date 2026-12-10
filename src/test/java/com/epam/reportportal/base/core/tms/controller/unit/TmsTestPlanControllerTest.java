@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -15,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.controller.TmsTestPlanController;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
@@ -116,18 +119,65 @@ public class TmsTestPlanControllerTest {
 
   @Test
   void createTestPlanTest() throws Exception {
-    TmsTestPlanRQ tmsTestPlanRequest = new TmsTestPlanRQ();
-    TmsTestPlanRS testPlan = new TmsTestPlanRS();
-    given(tmsTestPlanService.create(projectId, tmsTestPlanRequest)).willReturn(testPlan);
+    CreateTmsTestPlanRQ tmsTestPlanRequest = new CreateTmsTestPlanRQ();
+    tmsTestPlanRequest.setName("Plan");
+    CreateTmsTestPlanRS testPlan = new CreateTmsTestPlanRS();
+    testPlan.setId(testPlanId);
+    given(tmsTestPlanService.createWithTestCases(projectId, tmsTestPlanRequest))
+        .willReturn(testPlan);
     String jsonContent = objectMapper.writeValueAsString(tmsTestPlanRequest);
 
+    // a plain create keeps its response: no statistic of added test cases
     mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
             .contentType(MediaType.APPLICATION_JSON)
             .content(jsonContent))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(testPlanId))
+        .andExpect(jsonPath("$.addTestCasesStatistic").doesNotExist());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).create(projectId, tmsTestPlanRequest);
+    verify(tmsTestPlanService).createWithTestCases(projectId, tmsTestPlanRequest);
+  }
+
+  @Test
+  void createTestPlanWithTestCasesTest() throws Exception {
+    CreateTmsTestPlanRQ request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+    request.setMilestoneId(7L);
+    request.setTestCaseIds(List.of(1L, 2L));
+    request.setFolderIds(List.of(testFolderId));
+    CreateTmsTestPlanRS testPlan = new CreateTmsTestPlanRS();
+    testPlan.setId(testPlanId);
+    testPlan.setName("Plan");
+    testPlan.setAddTestCasesStatistic(BatchTestCaseOperationResultRS.builder()
+        .totalCount(3)
+        .successCount(3)
+        .failureCount(0)
+        .build());
+    given(tmsTestPlanService.createWithTestCases(projectId, request)).willReturn(testPlan);
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Plan"))
+        .andExpect(jsonPath("$.addTestCasesStatistic.successCount").value(3));
+
+    verify(tmsTestPlanService).createWithTestCases(projectId, request);
+  }
+
+  @Test
+  void createTestPlanWithTooManyFoldersTest() throws Exception {
+    CreateTmsTestPlanRQ request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+    request.setFolderIds(LongStream.rangeClosed(1, 101).boxed().toList());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(tmsTestPlanService);
   }
 
   @Test

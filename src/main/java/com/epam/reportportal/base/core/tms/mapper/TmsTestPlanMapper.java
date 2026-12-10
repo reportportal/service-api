@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanExecutionStatisticRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanMilestoneRS;
@@ -20,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.mapstruct.BeanMapping;
+import org.mapstruct.InheritConfiguration;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -55,6 +57,17 @@ public abstract class TmsTestPlanMapper {
   @Mapping(target = "executionStatistic", source = "tmsTestPlan.executionStatistic")
   @Mapping(target = "displayId", source = "tmsTestPlan.testPlan.displayId")
   public abstract TmsTestPlanRS convertTmsTestPlanWithStatisticToRS(
+      TmsTestPlanWithStatistic tmsTestPlan);
+
+  /**
+   * Converts a created test plan; the caller sets the result of adding its test cases.
+   *
+   * @param tmsTestPlan the created test plan with its statistics
+   * @return the create response without {@code addTestCasesStatistic}
+   */
+  @InheritConfiguration(name = "convertTmsTestPlanWithStatisticToRS")
+  @Mapping(target = "addTestCasesStatistic", ignore = true)
+  public abstract CreateTmsTestPlanRS convertToCreateTmsTestPlanRS(
       TmsTestPlanWithStatistic tmsTestPlan);
 
   public List<TmsTestPlanRS> convertTmsTestPlansWithStatisticToRS(

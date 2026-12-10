@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanRepository;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +40,8 @@ class TmsManualLaunchDuplicateIntegrationTest extends BaseMvcTest {
   private LaunchRepository launchRepository;
   @Autowired
   private TmsTestCaseExecutionRepository executionRepository;
+  @Autowired
+  private TmsTestPlanRepository testPlanRepository;
 
   private ResultActions duplicate(long launchId, String body) throws Exception {
     return mockMvc.perform(post(URL + launchId + "/duplicate")
@@ -136,6 +139,32 @@ class TmsManualLaunchDuplicateIntegrationTest extends BaseMvcTest {
         .andExpect(status().isBadRequest());
 
     assertEquals(launchCount, launchRepository.count());
+  }
+
+  @Test
+  @Sql(statements = "INSERT INTO tms_milestone (id, name, status, start_date, end_date, type, "
+      + "project_id, display_id) VALUES (95130, 'Milestone 95130', 'SCHEDULED', "
+      + "'2026-01-01 00:00:00', '2026-01-31 00:00:00', 'RELEASE', 1, 'M-95130')")
+  void duplicateWithNewTestPlanCreatesThePlanAndLinksTheLaunch() throws Exception {
+    var newLaunchId = duplicateOk("{\"name\":\"Copy with a new plan\","
+        + "\"testPlan\":{\"name\":\"Sprint 13\",\"milestoneId\":95130}}");
+
+    var testPlanId = launchRepository.findById(newLaunchId).orElseThrow().getTestPlanId();
+    assertEquals("Sprint 13", testPlanRepository.findById(testPlanId).orElseThrow().getName());
+    assertEquals(Set.of(4L, 6L, 7L, 10L), executionRepository.findTestCaseIdsByLaunchId(newLaunchId));
+  }
+
+  @Test
+  void duplicateWithBlankNewTestPlanNameReturnsBadRequest() throws Exception {
+    var launchCount = launchRepository.count();
+    var testPlanCount = testPlanRepository.count();
+
+    duplicate(SOURCE_LAUNCH_ID, "{\"name\":\"Copy\",\"testPlan\":{\"name\":\"   \","
+        + "\"milestoneId\":1}}")
+        .andExpect(status().isBadRequest());
+
+    assertEquals(launchCount, launchRepository.count());
+    assertEquals(testPlanCount, testPlanRepository.count());
   }
 
   @Test

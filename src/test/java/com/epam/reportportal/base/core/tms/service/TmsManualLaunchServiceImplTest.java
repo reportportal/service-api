@@ -36,6 +36,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteManualLaunchesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutionsRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.core.tms.mapper.TmsManualLaunchMapper;
 import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -104,6 +105,8 @@ class TmsManualLaunchServiceImplTest {
   private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   @Mock
   private TmsAddTestCasesLimits tmsAddTestCasesLimits;
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
   @InjectMocks
   private TmsManualLaunchServiceImpl sut;
   private MembershipDetails membershipDetails;
@@ -567,6 +570,46 @@ class TmsManualLaunchServiceImplTest {
 
     verify(tmsTestPlanService, never()).getTestCaseIdsAddedToPlan(anyLong(), any());
     verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, List.of(10L, 20L));
+  }
+
+  @Test
+  void create_WithSelection_ShouldAddSelectedTestCasesInsteadOfWholePlan() {
+    TmsManualLaunchTestPlanRQ planRQ = new TmsManualLaunchTestPlanRQ();
+    planRQ.setId(testPlanId);
+    createLaunchRQ.setTestPlan(planRQ);
+    var selection = TmsBatchSelectionRQ.builder().selectAll(true).build();
+    createLaunchRQ.setSelection(selection);
+
+    when(tmsTestCaseSelectionResolver.resolveForLaunch(projectId, selection))
+        .thenReturn(List.of(10L, 20L));
+    when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
+        .thenReturn(launch);
+    when(launchRepository.save(launch)).thenReturn(launch);
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of());
+
+    sut.create(projectId, user, createLaunchRQ);
+
+    verify(tmsTestPlanService, never()).getTestCaseIdsAddedToPlan(anyLong(), any());
+    verifyNoInteractions(tmsFolderTestCaseResolver);
+    verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, List.of(10L, 20L));
+  }
+
+  @Test
+  void addTestCasesToLaunch_WithSelection_ShouldSkipTestCasesAlreadyInLaunch() {
+    var selection = TmsBatchSelectionRQ.builder().selectAll(true).build();
+    var request = BatchAddTestCasesToLaunchRQ.builder().selection(selection).build();
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(tmsTestCaseSelectionResolver.resolveForLaunch(projectId, selection))
+        .thenReturn(List.of(10L, 20L));
+    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launchId)).thenReturn(Set.of(10L));
+    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of(20L)))
+        .thenReturn(successResult(List.of(20L)));
+
+    var result = sut.addTestCasesToLaunch(projectId, launchId, request);
+
+    assertEquals(2, result.getSuccessCount());
+    verifyNoInteractions(tmsFolderTestCaseResolver);
   }
 
   @Test

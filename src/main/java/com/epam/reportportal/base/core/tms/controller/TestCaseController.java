@@ -66,6 +66,11 @@ import org.springframework.web.multipart.MultipartFile;
 @Valid
 public class TestCaseController {
 
+  private static final String SELECTION_NOTE = " The test cases are given by IDs (testCaseIds) "
+      + "or by a \"select all\" selection: the filter parameters of the Test Case Library list "
+      + "and the IDs unchecked after selecting all. A selection without test cases or over "
+      + "rp.tms.select-all.max-test-cases.edit (default 20000; .duplicate, default 5000, for "
+      + "duplicates) returns 400.";
 
   private final TmsTestCaseService tmsTestCaseService;
 
@@ -251,7 +256,7 @@ public class TestCaseController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Delete multiple test cases",
-      description = "Deletes multiple test cases by their IDs within a project."
+      description = "Deletes multiple test cases within a project." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "204", description = "Test cases deleted successfully")
   public void deleteTestCases(@PathVariable("projectKey") String projectKey,
@@ -279,6 +284,7 @@ public class TestCaseController {
       summary = "Partially update multiple test cases",
       description = "Updates multiple test cases at once, "
           + "particularly useful for changing test case folder for multiple test cases."
+          + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Test cases updated successfully")
   public BatchPatchTestCasesRS batchPatchTestCases(@PathVariable("projectKey") String projectKey,
@@ -400,7 +406,7 @@ public class TestCaseController {
   @ResponseStatus(HttpStatus.OK)
   @Operation(
       summary = "Patch attributes from multiple test cases",
-      description = "Patch specific attributes for multiple test cases by their IDs."
+      description = "Patch specific attributes for multiple test cases." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Attributes patched successfully")
   public void patchTestCaseAttributes(@PathVariable("projectKey") String projectKey,
@@ -426,7 +432,8 @@ public class TestCaseController {
   @PostMapping("/batch/duplicate")
   @Operation(
       summary = "Duplicate multiple test cases",
-      description = "Creates full copies of multiple test cases including their default versions, manual scenarios, and attachments."
+      description = "Creates full copies of multiple test cases including their default "
+          + "versions, manual scenarios, and attachments." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Test cases duplicated successfully")
   public BatchDuplicateTestCasesRS duplicateTestCases(@PathVariable("projectKey") String projectKey,

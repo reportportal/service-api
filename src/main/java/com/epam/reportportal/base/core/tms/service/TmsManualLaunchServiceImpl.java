@@ -25,6 +25,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCaseExecutio
 import com.epam.reportportal.base.core.tms.dto.batch.BatchManualLaunchOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchManualLaunchOperationResultRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseSourcesOrSelection;
 import com.epam.reportportal.base.core.tms.mapper.TmsManualLaunchMapper;
 import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -94,6 +95,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
   private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
   private TmsTestCaseService tmsTestCaseService;
@@ -127,7 +129,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
       tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
     }
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
+    var folderTestCaseIds = resolveFolderOrSelectionTestCaseIds(projectId, request);
     checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
 
     // Create Launch entity
@@ -150,7 +152,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     // Add test cases to launch if present; the whole test plan only when no ids and no folders
     var addTestCasesResult =
         CollectionUtils.isEmpty(request.getTestCaseIds()) && CollectionUtils.isEmpty(
-            request.getFolderIds())
+            request.getFolderIds()) && request.getSelection() == null
             ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
                 resolveTestCaseIdsToAdd(projectId, request))
             : addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
@@ -369,9 +371,20 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
 
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
+    var folderTestCaseIds = resolveFolderOrSelectionTestCaseIds(projectId, request);
     checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
     return addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
+  }
+
+  /**
+   * Test cases of the folders of the request or of its "select all" selection. They are added
+   * like folders: those already in the launch are skipped and counted as success.
+   */
+  private List<Long> resolveFolderOrSelectionTestCaseIds(Long projectId,
+      TmsTestCaseSourcesOrSelection request) {
+    return request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForLaunch(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
   }
 
   /**

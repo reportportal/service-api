@@ -57,6 +57,10 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "TMS Manual Launch Controller", description = "Operations for managing TMS Manual Launches")
 public class TmsManualLaunchController {
 
+  private static final String SELECTION_NOTE = " Instead of IDs and folders, a \"select all\" "
+      + "selection (the filter parameters of the Test Case Library list and the unchecked IDs) "
+      + "adds the test cases of the list like a folder, with the same limit.";
+
   private final TmsManualLaunchService tmsManualLaunchService;
   private final ProjectExtractor projectExtractor;
 
@@ -68,6 +72,7 @@ public class TmsManualLaunchController {
           + "when both are empty, adds all test cases of the test plan. An unknown folder returns "
           + "404; more distinct test cases (testCaseIds and folder test cases together) than "
           + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400."
+          + SELECTION_NOTE
   )
   public CreateTmsManualLaunchRS createManualLaunch(
       @Parameter(description = "Project key", required = true)
@@ -205,7 +210,7 @@ public class TmsManualLaunchController {
           + "test cases already in the launch count as success. An unknown folder returns 404; "
           + "more distinct test cases (testCaseIds and folder test cases together) than "
           + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. "
-          + "All-or-nothing: nothing is written when the request fails."
+          + "All-or-nothing: nothing is written when the request fails." + SELECTION_NOTE
   )
   public BatchTestCaseOperationResultRS addTestCasesToLaunch(
       @Parameter(description = "Project key", required = true)

@@ -65,6 +65,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   private final TmsTestPlanExecutionService tmsTestPlanExecutionService;
   private final TmsTestFolderService tmsTestFolderService;
   private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @Override
   @Transactional(readOnly = true)
@@ -187,7 +188,10 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   public BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
       BatchAddTestCasesToPlanRQ request) {
     verifyTestPlanExists(projectId, testPlanId);
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
+    // A "select all" selection is added like folders: test cases already in the plan count as success
+    var folderTestCaseIds = request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
     return addTestCasesToPlan(projectId, testPlanId,
         request.getTestCaseIds() != null ? request.getTestCaseIds() : List.of(), folderTestCaseIds);
   }

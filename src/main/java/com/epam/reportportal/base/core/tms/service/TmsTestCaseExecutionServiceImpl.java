@@ -432,12 +432,21 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
 
   @Override
   @Transactional
-  public void addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId) {
+  public boolean addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId) {
     log.debug("Adding {} test case to launch: {}", testCaseId, launch.getId());
 
-    createExecution(projectId, tmsTestCaseService.getById(projectId, testCaseId, false), launch);
+    if (tmsTestCaseExecutionRepository.existsByTestCaseIdAndLaunchId(testCaseId, launch.getId())) {
+      log.debug("Test case: {} is already in launch: {}, skipped", testCaseId, launch.getId());
+      return false;
+    }
+
+    // Checked once, here: passing the (empty, mutable) set stops createExecution from checking
+    // again, so the returned outcome is the one this call wrote
+    createExecution(projectId, tmsTestCaseService.getById(projectId, testCaseId, false), launch,
+        null, null, new HashSet<>());
 
     log.debug("Added {} test case to launch: {}", testCaseId, launch.getId());
+    return true;
   }
 
   @Transactional

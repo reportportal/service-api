@@ -495,7 +495,8 @@ class TmsManualLaunchServiceImplTest {
     when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
         .thenReturn(Optional.of(launch));
     when(tmsTestCaseService.existsById(projectId, testCaseId)).thenReturn(true);
-    when(tmsTestCaseExecutionService.isTestCaseInLaunch(testCaseId, launchId)).thenReturn(false);
+    when(tmsTestCaseExecutionService.addTestCaseToLaunch(projectId, launch, testCaseId))
+        .thenReturn(true);
 
     var result = sut.addTestCaseToLaunch(projectId, launchId, rq);
 
@@ -530,7 +531,9 @@ class TmsManualLaunchServiceImplTest {
     when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
         .thenReturn(Optional.of(launch));
     when(tmsTestCaseService.existsById(projectId, testCaseId)).thenReturn(true);
-    when(tmsTestCaseExecutionService.isTestCaseInLaunch(testCaseId, launchId)).thenReturn(true);
+    // the execution service found it in the launch (also when a concurrent request just added it)
+    when(tmsTestCaseExecutionService.addTestCaseToLaunch(projectId, launch, testCaseId))
+        .thenReturn(false);
 
     var result = sut.addTestCaseToLaunch(projectId, launchId, rq);
 
@@ -539,7 +542,6 @@ class TmsManualLaunchServiceImplTest {
     assertEquals(1, result.getSkippedCount());
     assertEquals(0, result.getFailureCount());
     assertEquals(List.of(testCaseId), result.getSkippedTestCaseIds());
-    verify(tmsTestCaseExecutionService, never()).addTestCaseToLaunch(anyLong(), any(), anyLong());
   }
 
   // -------------------------------------------------------------------------

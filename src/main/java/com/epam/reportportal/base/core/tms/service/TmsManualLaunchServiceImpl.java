@@ -343,14 +343,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
       );
     }
 
-    // A test case already in the launch is skipped, not rejected: nothing is added
-    if (tmsTestCaseExecutionService.isTestCaseInLaunch(testCaseId, launchId)) {
-      log.debug("Test case: {} is already in launch: {}, skipped", testCaseId, launchId);
+    // Add a test case through execution service (creates execution and test item). A test case
+    // already in the launch is skipped, not rejected: the result reports what was really written.
+    if (!tmsTestCaseExecutionService.addTestCaseToLaunch(projectId, launch, testCaseId)) {
       return BatchTestCaseOperationResultRS.ofAdd(List.of(), List.of(testCaseId), List.of());
     }
-
-    // Add a test case through execution service (creates execution and test item)
-    tmsTestCaseExecutionService.addTestCaseToLaunch(projectId, launch, testCaseId);
 
     log.debug("Added test case: {} to launch: {}", testCaseId, launchId);
     return BatchTestCaseOperationResultRS.ofAdd(List.of(testCaseId), List.of(), List.of());

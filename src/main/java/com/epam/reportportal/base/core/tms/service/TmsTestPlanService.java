@@ -6,6 +6,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -22,14 +23,32 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
 
   Page<TmsTestPlanRS> getByCriteria(Long projectId, Filter filter, Pageable pageable);
 
-  BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId, @NotEmpty List<Long> testCaseIds);
+  /**
+   * Adds the explicit test cases and the whole subtrees of the given folders to a test plan. Explicit
+   * IDs report "not found" / "already exists" errors per ID; folder-resolved test cases already in
+   * the plan are counted as success.
+   *
+   * @param projectId project ID
+   * @param testPlanId test plan ID
+   * @param request explicit test case IDs and/or folder IDs
+   * @return the batch result; {@code successTestCaseIds} lists added and already present cases
+   */
+  BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
+      BatchAddTestCasesToPlanRQ request);
 
   BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
       @NotEmpty List<Long> testCaseIds);
 
-  boolean addTestCaseToTestPlan(Long testPlanId, Long testCaseId);
-
-  boolean removeSingleTestCaseFromPlan(Long testPlanId, Long testCaseId);
+  /**
+   * Adds a test case to a test plan if both belong to the project. Does nothing if the pair is
+   * already present or either id is not found in the project.
+   *
+   * @param projectId  the project ID
+   * @param testPlanId the test plan ID
+   * @param testCaseId the test case ID
+   * @return true if a new association was inserted
+   */
+  boolean addTestCaseToTestPlan(Long projectId, Long testPlanId, Long testCaseId);
 
   DuplicateTmsTestPlanRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user, Long testPlanId,
       TmsTestPlanRQ duplicateTestPlanRQ);
@@ -80,12 +99,13 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
   Page<TmsTestFolderRS> getTestFoldersFromPlan(Long projectId, Long testPlanId, Pageable pageable);
 
   /**
-   * Get test plans map by test plan IDs
+   * Get test plans map by test plan IDs. Test plans of other projects are not included.
    *
+   * @param projectId   the project ID
    * @param testPlanIds list of test plan IDs
    * @return map where key is test plan ID and value is TmsTestPlan entity
    */
-  Map<Long, TmsTestPlan> getTestPlanMap(List<Long> testPlanIds);
+  Map<Long, TmsTestPlan> getTestPlanMap(Long projectId, List<Long> testPlanIds);
 
   TmsTestPlan getEntityById(Long projectId, Long testPlanId);
 

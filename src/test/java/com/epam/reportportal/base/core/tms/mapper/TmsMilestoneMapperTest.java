@@ -19,7 +19,7 @@ package com.epam.reportportal.base.core.tms.mapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class TmsMilestoneMapperTest {
 
   private TmsMilestone patch(String json) {
     var milestone = milestone();
-    mapper.patchEntity(1L, jsonMapper.readValue(json, TmsMilestoneRQ.class), milestone);
+    mapper.patchEntity(1L, jsonMapper.readValue(json, TmsMilestonePatchRQ.class), milestone);
     return milestone;
   }
 
@@ -92,7 +92,7 @@ class TmsMilestoneMapperTest {
   void patchEntity_builtRequestWithoutFlags_keepsDates() {
     var milestone = milestone();
 
-    mapper.patchEntity(1L, TmsMilestoneRQ.builder().name("new").build(), milestone);
+    mapper.patchEntity(1L, TmsMilestonePatchRQ.builder().name("new").build(), milestone);
 
     assertEquals(START, milestone.getStartDate());
     assertEquals(END, milestone.getEndDate());

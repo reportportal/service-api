@@ -16,6 +16,7 @@ import com.epam.reportportal.base.core.tms.service.TmsTestPlanService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsFolderSubtreeFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
@@ -186,13 +187,17 @@ public class TmsTestPlanController {
    *
    * @param projectKey The key of the project.
    * @param testPlanId The ID of the test plan to add test cases to.
-   * @param addRequest Request containing test case IDs to add to the test plan.
+   * @param addRequest Request containing test case IDs and/or folder IDs to add to the test plan.
    */
   @PostMapping("/{id}/test-case/batch")
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Add test cases to test plan",
-      description = "Adds multiple test cases to a test plan by their IDs."
+      description = "Adds multiple test cases to a test plan by their IDs and/or the whole subtrees "
+          + "of folders (folderIds). Explicit IDs that are unknown or already in the plan are "
+          + "reported as errors; folder test cases already in the plan count as success. "
+          + "An unknown folder returns 404; folders with more test cases than "
+          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
   )
   @ApiResponse(responseCode = "204", description = "Test cases added to test plan successfully")
   public BatchTestCaseOperationResultRS addTestCasesToPlan(@PathVariable String projectKey,
@@ -204,7 +209,7 @@ public class TmsTestPlanController {
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         testPlanId,
-        addRequest.getTestCaseIds());
+        addRequest);
   }
 
   /**
@@ -257,12 +262,13 @@ public class TmsTestPlanController {
       @FilterFor(TmsTestCase.class) Filter filter,
       @PagingOffset(sortable = TmsTestCase.class) OffsetRequest offsetRequest,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var projectId = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
+        .getProjectId();
     return tmsTestPlanService.getTestCasesAddedToPlan(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
+        projectId,
         testPlanId,
-        filter,
+        TmsFolderSubtreeFilterSupport.withTestFolderSubtree(filter, projectId),
         offsetRequest
     );
   }

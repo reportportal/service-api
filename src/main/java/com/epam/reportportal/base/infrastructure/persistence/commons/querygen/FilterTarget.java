@@ -140,6 +140,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_END_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_NAME_OR_TEST_PLAN_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_START_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_STATUS;
@@ -152,6 +153,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXTERNAL_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_FOLDER_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_FOLDER_ID_WITH_SUBFOLDERS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_LAST_EXECUTION_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_NAME;
@@ -175,6 +177,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseExecutionCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_CASE_ATTRIBUTE_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseExecutionCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_CASE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseExecutionCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_FOLDER_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseExecutionCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_FOLDER_ID_WITH_SUBFOLDERS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseExecutionCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_ITEM_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_DESCRIPTION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_ID;
@@ -207,6 +210,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_CREATED_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_DESCRIPTION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_MILESTONE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_PROJECT_ID;
@@ -1962,6 +1966,12 @@ public enum FilterTarget {
               TMS_TEST_CASE.POSITION, Long.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_CASE_FOLDER_ID, TMS_TEST_CASE.TEST_FOLDER_ID,
               Long.class).get(),
+          // A folder and all its subfolders; the list endpoints replace the condition with
+          // TmsFolderSubtreeFilterSupport.TestFolderSubtreeCondition
+          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_CASE_FOLDER_ID_WITH_SUBFOLDERS,
+                  TMS_TEST_CASE.TEST_FOLDER_ID, Long.class)
+              .withAllowedConditions(Condition.EQUALS)
+              .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_CASE_PROJECT_ID, TMS_TEST_FOLDER.PROJECT_ID,
               Long.class).get(),
           new CriteriaHolderBuilder()
@@ -2086,11 +2096,13 @@ public enum FilterTarget {
               String.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_DESCRIPTION, TMS_TEST_PLAN.DESCRIPTION,
               String.class).get(),
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_CREATED_AT, TMS_TEST_CASE.CREATED_AT,
-              Instant.class).get(),
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_UPDATED_AT, TMS_TEST_CASE.UPDATED_AT,
-              Instant.class).get(),
+          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_CREATED_AT, TMS_TEST_PLAN.CREATED_AT,
+              Timestamp.class).get(),
+          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_UPDATED_AT, TMS_TEST_PLAN.UPDATED_AT,
+              Timestamp.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_PROJECT_ID, TMS_TEST_PLAN.PROJECT_ID,
+              Long.class).get(),
+          new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_PLAN_MILESTONE_ID, TMS_TEST_PLAN.MILESTONE_ID,
               Long.class).get(),
           new CriteriaHolderBuilder().newBuilder(
               CRITERIA_TMS_TEST_PLAN_SEARCH,
@@ -2118,7 +2130,8 @@ public enum FilterTarget {
           TMS_TEST_PLAN.ID,
           TMS_TEST_PLAN.NAME,
           TMS_TEST_PLAN.DESCRIPTION,
-          TMS_TEST_PLAN.PROJECT_ID
+          TMS_TEST_PLAN.PROJECT_ID,
+          TMS_TEST_PLAN.MILESTONE_ID
       );
     }
 
@@ -2451,6 +2464,13 @@ public enum FilterTarget {
           ).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_FOLDER_ID,
               TEST_ITEM.PARENT_ID, Long.class).get(),
+          // A launch folder and all its subfolders; the list endpoint replaces the condition with
+          // TmsFolderSubtreeFilterSupport.LaunchFolderSubtreeCondition
+          new CriteriaHolderBuilder().newBuilder(
+                  CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_FOLDER_ID_WITH_SUBFOLDERS,
+                  TEST_ITEM.PARENT_ID, Long.class)
+              .withAllowedConditions(Condition.EQUALS)
+              .get(),
           new CriteriaHolderBuilder().newBuilder(
               CRITERIA_TMS_TEST_CASE_EXECUTION_DISPLAY_ID,
               TMS_TEST_CASE_EXECUTION.DISPLAY_ID,
@@ -2557,7 +2577,21 @@ public enum FilterTarget {
               DSL.field("({0} = 'COMPLETED')", Boolean.class, TMS_MILESTONE.STATUS).toString(),
               Boolean.class).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TMS_MILESTONE_PROJECT_ID, TMS_MILESTONE.PROJECT_ID,
-              Long.class).get()
+              Long.class).get(),
+          // Milestone name and the names of its test plans, one per line. A correlated subquery
+          // instead of a join keeps one row per milestone, so paging and counts stay correct.
+          new CriteriaHolderBuilder().newBuilder(
+              CRITERIA_TMS_MILESTONE_NAME_OR_TEST_PLAN_NAME,
+              DSL.field("concat_ws(chr(10), {0}, ({1}))", String.class,
+                  TMS_MILESTONE.NAME,
+                  DSL.select(DSL.field("string_agg({0}, chr(10))", String.class,
+                          TMS_TEST_PLAN.NAME))
+                      .from(TMS_TEST_PLAN)
+                      .where(TMS_TEST_PLAN.MILESTONE_ID.eq(TMS_MILESTONE.ID)
+                          .and(TMS_TEST_PLAN.PROJECT_ID.eq(TMS_MILESTONE.PROJECT_ID)))
+              ).toString(),
+              String.class
+          ).get()
       )
   ) {
     @Override

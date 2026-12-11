@@ -186,9 +186,8 @@ public class UserController {
   @PostMapping(value = "/password/restore")
   @ResponseStatus(OK)
   @Operation(summary = "Create a restore password request")
-  public OperationCompletionRS restorePassword(@RequestBody @Validated RestorePasswordRQ rq,
-      HttpServletRequest request) {
-    return createUserMessageHandler.createRestorePasswordBid(rq, linkGenerator.composeBaseUrl(request));
+  public OperationCompletionRS restorePassword(@RequestBody @Validated RestorePasswordRQ rq) {
+    return createUserMessageHandler.createRestorePasswordBid(rq, linkGenerator.configuredUiBaseUrl().orElse(null));
   }
 
   @Transactional
@@ -222,7 +221,7 @@ public class UserController {
   @ResponseStatus(OK)
   public Map<String, UserResource.AssignedProject> getUserProjects(@PathVariable String userName,
       @AuthenticationPrincipal ReportPortalUser currentUser) {
-    return getUserHandler.getUserProjects(userName);
+    return getUserHandler.getUserProjects(userName, currentUser);
   }
 
   @Transactional(readOnly = true)

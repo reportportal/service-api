@@ -1,6 +1,8 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
@@ -12,10 +14,11 @@ import com.epam.reportportal.base.core.tms.mapper.TmsManualScenarioRequirementMa
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsManualScenarioRequirementRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsManualScenario;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsManualScenarioRequirement;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -92,6 +95,7 @@ class TmsManualScenarioRequirementServiceImplTest {
     var requirements = List.of(requirementRQ);
 
     var existingEntity = createRequirementEntity("REQ-001", "Old Value");
+    existingEntity.setManualScenario(manualScenario);
     existingEntity.setNumber(5); // Old number
 
     when(tmsManualScenarioRequirementRepository.findAllById(any()))
@@ -111,6 +115,46 @@ class TmsManualScenarioRequirementServiceImplTest {
     assertThat(savedRequirements.get(0).getValue()).isEqualTo("Updated Value");
     assertThat(savedRequirements.get(0).getNumber()).isEqualTo(0); // Number reset to 0
     assertThat(savedRequirements.get(0).getManualScenario()).isEqualTo(manualScenario);
+  }
+
+  @Test
+  void shouldRejectCreateWithRequirementIdOfAnotherScenario() {
+    var requirementRQ = TmsRequirementRQ.builder().id("REQ-001").value("Hijack").build();
+    var foreignEntity = createRequirementEntity("REQ-001", "Foreign Value");
+    var otherScenario = new TmsManualScenario();
+    otherScenario.setId(999L);
+    foreignEntity.setManualScenario(otherScenario);
+
+    when(tmsManualScenarioRequirementRepository.findAllById(any()))
+        .thenReturn(List.of(foreignEntity));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> tmsManualScenarioRequirementService.createRequirements(manualScenario,
+            List.of(requirementRQ)));
+
+    assertEquals(ErrorType.RESOURCE_ALREADY_EXISTS, exception.getErrorType());
+    assertThat(foreignEntity.getManualScenario()).isEqualTo(otherScenario);
+    assertThat(foreignEntity.getValue()).isEqualTo("Foreign Value");
+    verify(tmsManualScenarioRequirementRepository, never()).saveAll(any());
+  }
+
+  @Test
+  void shouldRejectBatchCreateWithRequirementIdOfAnotherScenario() {
+    var requirementRQ = TmsRequirementRQ.builder().id("REQ-001").value("Hijack").build();
+    var foreignEntity = createRequirementEntity("REQ-001", "Foreign Value");
+    var otherScenario = new TmsManualScenario();
+    otherScenario.setId(999L);
+    foreignEntity.setManualScenario(otherScenario);
+
+    when(tmsManualScenarioRequirementRepository.findAllById(any()))
+        .thenReturn(List.of(foreignEntity));
+
+    assertThrows(ReportPortalException.class,
+        () -> tmsManualScenarioRequirementService.createRequirementsBatch(
+            List.of(manualScenario), List.of(List.of(requirementRQ))));
+
+    assertThat(foreignEntity.getManualScenario()).isEqualTo(otherScenario);
+    verify(tmsManualScenarioRequirementRepository, never()).saveAll(any());
   }
 
   @Test
@@ -262,7 +306,7 @@ class TmsManualScenarioRequirementServiceImplTest {
 
     when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
         manualScenario.getId())).thenReturn(List.of(existingReq1, existingReq2));
-    when(tmsManualScenarioRequirementRepository.findById("REQ-NEW")).thenReturn(Optional.empty());
+    when(tmsManualScenarioRequirementRepository.existsById("REQ-NEW")).thenReturn(false);
     when(tmsManualScenarioRequirementMapper.toEntity(requirementRQ)).thenReturn(entity);
     when(tmsManualScenarioRequirementRepository.saveAll(anyList())).thenReturn(List.of(entity));
 
@@ -308,38 +352,26 @@ class TmsManualScenarioRequirementServiceImplTest {
   }
 
   @Test
-  void shouldPatchRequirementsWithGlobalExistingEntity() {
+  void shouldRejectPatchWithRequirementIdOfAnotherScenario() {
     // Given
     var requirementRQ = TmsRequirementRQ.builder().id("REQ-GLOBAL").value("Global Value").build();
     var requirements = List.of(requirementRQ);
-
-    var globalEntity = createRequirementEntity("REQ-GLOBAL", "Old Global Value");
-    var otherScenario = new TmsManualScenario();
-    otherScenario.setId(999L);
-    globalEntity.setManualScenario(otherScenario);
-    globalEntity.setNumber(5);
 
     manualScenario.setRequirements(new ArrayList<>());
 
     when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
         manualScenario.getId())).thenReturn(Collections.emptyList());
-    when(tmsManualScenarioRequirementRepository.findById("REQ-GLOBAL"))
-        .thenReturn(Optional.of(globalEntity));
-    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
-        .thenReturn(List.of(globalEntity));
+    when(tmsManualScenarioRequirementRepository.existsById("REQ-GLOBAL")).thenReturn(true);
 
     // When
-    tmsManualScenarioRequirementService.patchRequirements(manualScenario, requirements);
+    var exception = assertThrows(ReportPortalException.class,
+        () -> tmsManualScenarioRequirementService.patchRequirements(manualScenario,
+            requirements));
 
-    // Then
-    verify(tmsManualScenarioRequirementMapper, never()).toEntity(any());
-    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
-
-    var savedRequirements = requirementsCaptor.getValue();
-    assertThat(savedRequirements).hasSize(1);
-    assertThat(savedRequirements.get(0).getValue()).isEqualTo("Global Value");
-    assertThat(savedRequirements.get(0).getNumber()).isEqualTo(0); // maxNumber was -1, so next is 0
-    assertThat(savedRequirements.get(0).getManualScenario()).isEqualTo(manualScenario);
+    // Then: the other scenario's requirement is neither moved nor overwritten
+    assertEquals(ErrorType.RESOURCE_ALREADY_EXISTS, exception.getErrorType());
+    verify(tmsManualScenarioRequirementRepository, never()).findById(any());
+    verify(tmsManualScenarioRequirementRepository, never()).saveAll(any());
   }
 
   @Test
@@ -480,6 +512,13 @@ class TmsManualScenarioRequirementServiceImplTest {
     // Verify manual scenario assignment
     savedRequirements.forEach(req ->
         assertThat(req.getManualScenario()).isEqualTo(duplicatedScenario));
+
+    // Copies get fresh ids (the id is the primary key)
+    assertThat(savedRequirements).extracting(TmsManualScenarioRequirement::getId)
+        .doesNotContain("REQ-001", "REQ-002")
+        .doesNotHaveDuplicates();
+    assertThat(savedRequirements).extracting(TmsManualScenarioRequirement::getValue)
+        .containsExactly("Requirement 2", "Requirement 1");
   }
 
   @Test
@@ -512,7 +551,195 @@ class TmsManualScenarioRequirementServiceImplTest {
     verify(tmsManualScenarioRequirementRepository, never()).saveAll(any());
   }
 
-  // ===== Helper methods =====
+  // ===== SERVER-MINTED IDS =====
+
+  private static final String UUID_REGEX =
+      "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+  private void mockMapperToEntityWithoutId() {
+    when(tmsManualScenarioRequirementMapper.toEntity(any(TmsRequirementRQ.class)))
+        .thenAnswer(invocation -> {
+          TmsRequirementRQ rq = invocation.getArgument(0);
+          return createRequirementEntity(rq.getId(), rq.getValue());
+        });
+  }
+
+  @Test
+  void shouldMintUuidOnCreateWhenIdIsAbsentOrBlank() {
+    var withNull = TmsRequirementRQ.builder().value("null id").build();
+    var withEmpty = TmsRequirementRQ.builder().id("").value("empty id").build();
+    var withBlank = TmsRequirementRQ.builder().id("   ").value("blank id").build();
+    when(tmsManualScenarioRequirementRepository.findAllById(any()))
+        .thenReturn(Collections.emptyList());
+    mockMapperToEntityWithoutId();
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.createRequirements(manualScenario,
+        List.of(withNull, withEmpty, withBlank));
+
+    verify(tmsManualScenarioRequirementRepository).findAllById(Collections.emptyList());
+    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
+    var saved = requirementsCaptor.getValue();
+    assertThat(saved).hasSize(3);
+    saved.forEach(r -> assertThat(r.getId()).matches(UUID_REGEX));
+    assertThat(saved.stream().map(TmsManualScenarioRequirement::getId).distinct()).hasSize(3);
+  }
+
+  @Test
+  void shouldKeepUnknownClientIdOnCreate() {
+    var rq = TmsRequirementRQ.builder().id("client-id").value("v").build();
+    when(tmsManualScenarioRequirementRepository.findAllById(any()))
+        .thenReturn(Collections.emptyList());
+    mockMapperToEntityWithoutId();
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.createRequirements(manualScenario, List.of(rq));
+
+    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
+    assertThat(requirementsCaptor.getValue().get(0).getId()).isEqualTo("client-id");
+  }
+
+  @Test
+  void shouldUpdateExistingAndMintNewOnCreateWithMixedList() {
+    var existing = createRequirementEntity("REQ-001", "Old");
+    existing.setManualScenario(manualScenario);
+    existing.setNumber(7);
+    var existingRQ = TmsRequirementRQ.builder().id("REQ-001").value("Updated").build();
+    var newRQ = TmsRequirementRQ.builder().value("Brand new").build();
+    when(tmsManualScenarioRequirementRepository.findAllById(List.of("REQ-001")))
+        .thenReturn(List.of(existing));
+    mockMapperToEntityWithoutId();
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.createRequirements(manualScenario,
+        List.of(existingRQ, newRQ));
+
+    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
+    var saved = requirementsCaptor.getValue();
+    assertThat(saved).hasSize(2);
+    assertThat(saved.get(0).getId()).isEqualTo("REQ-001");
+    assertThat(saved.get(0).getValue()).isEqualTo("Updated");
+    assertThat(saved.get(0).getNumber()).isEqualTo(0);
+    assertThat(saved.get(1).getId()).matches(UUID_REGEX);
+    assertThat(saved.get(1).getValue()).isEqualTo("Brand new");
+    assertThat(saved.get(1).getNumber()).isEqualTo(1);
+  }
+
+  @Test
+  void shouldMintUuidOnBatchCreateWhenIdIsAbsentOrBlank() {
+    var secondScenario = createManualScenario();
+    secondScenario.setId(2L);
+    var absent = TmsRequirementRQ.builder().value("absent").build();
+    var blank = TmsRequirementRQ.builder().id(" ").value("blank").build();
+    mockMapperToEntityWithoutId();
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.createRequirementsBatch(
+        List.of(manualScenario, secondScenario), List.of(List.of(absent), List.of(blank)));
+
+    verify(tmsManualScenarioRequirementRepository, never()).findAllById(any());
+    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
+    var saved = requirementsCaptor.getValue();
+    assertThat(saved).hasSize(2);
+    saved.forEach(r -> assertThat(r.getId()).matches(UUID_REGEX));
+    assertThat(saved.get(0).getId()).isNotEqualTo(saved.get(1).getId());
+  }
+
+  @Test
+  void shouldMintUuidOnPatchWhenIdIsAbsentOrBlankAndKeepNumbersSequential() {
+    var existingReq = createRequirementEntity("REQ-001", "Existing");
+    existingReq.setNumber(0);
+    manualScenario.setRequirements(new ArrayList<>(List.of(existingReq)));
+    var existingRQ = TmsRequirementRQ.builder().id("REQ-001").value("Updated").build();
+    var absent = TmsRequirementRQ.builder().value("absent").build();
+    var blank = TmsRequirementRQ.builder().id("").value("blank").build();
+    when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
+        manualScenario.getId())).thenReturn(List.of(existingReq));
+    mockMapperToEntityWithoutId();
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.patchRequirements(manualScenario,
+        List.of(existingRQ, absent, blank));
+
+    verify(tmsManualScenarioRequirementRepository, never()).existsById(any());
+    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
+    var saved = requirementsCaptor.getValue();
+    assertThat(saved).hasSize(3);
+    assertThat(saved.get(0).getId()).isEqualTo("REQ-001");
+    assertThat(saved.get(0).getValue()).isEqualTo("Updated");
+    assertThat(saved.get(1).getId()).matches(UUID_REGEX);
+    assertThat(saved.get(1).getNumber()).isEqualTo(1);
+    assertThat(saved.get(2).getId()).matches(UUID_REGEX);
+    assertThat(saved.get(2).getNumber()).isEqualTo(2);
+  }
+
+
+
+  @Test
+  void shouldNotListKeptRequirementTwiceOnPatchAndAppendOnlyNewOnes() {
+    var kept = createRequirementEntity("REQ-001", "Old");
+    kept.setNumber(0);
+    manualScenario.setRequirements(new ArrayList<>(List.of(kept)));
+    var keptRQ = TmsRequirementRQ.builder().id("REQ-001").value("Updated").build();
+    var newRQ = TmsRequirementRQ.builder().id("REQ-NEW").value("New").build();
+    var newEntity = createRequirementEntity("REQ-NEW", "New");
+    when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
+        manualScenario.getId())).thenReturn(List.of(kept));
+    when(tmsManualScenarioRequirementRepository.existsById("REQ-NEW")).thenReturn(false);
+    when(tmsManualScenarioRequirementMapper.toEntity(newRQ)).thenReturn(newEntity);
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.patchRequirements(manualScenario, List.of(keptRQ, newRQ));
+
+    assertThat(manualScenario.getRequirements())
+        .extracting(TmsManualScenarioRequirement::getId)
+        .containsExactly("REQ-001", "REQ-NEW");
+    assertThat(manualScenario.getRequirements().get(0).getValue()).isEqualTo("Updated");
+  }
+
+  @Test
+  void shouldPatchRequirementsWhenScenarioCollectionIsNull() {
+    var newRQ = TmsRequirementRQ.builder().id("REQ-NEW").value("New").build();
+    var newEntity = createRequirementEntity("REQ-NEW", "New");
+    manualScenario.setRequirements(null);
+    when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
+        manualScenario.getId())).thenReturn(List.of());
+    when(tmsManualScenarioRequirementRepository.existsById("REQ-NEW")).thenReturn(false);
+    when(tmsManualScenarioRequirementMapper.toEntity(newRQ)).thenReturn(newEntity);
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.patchRequirements(manualScenario, List.of(newRQ));
+
+    assertThat(manualScenario.getRequirements()).containsExactly(newEntity);
+  }
+
+  @Test
+  void shouldSetSavedRequirementsOnDuplicatedScenario() {
+    var originalScenario = createManualScenario();
+    var duplicatedScenario = new TmsManualScenario();
+    duplicatedScenario.setId(20L);
+    var original = createRequirementEntity("REQ-001", "Requirement 1");
+    original.setNumber(0);
+    originalScenario.setRequirements(List.of(original));
+    when(tmsManualScenarioRequirementMapper.duplicate(original))
+        .thenReturn(createRequirementEntity("REQ-001", "Requirement 1"));
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    tmsManualScenarioRequirementService.duplicateRequirements(originalScenario, duplicatedScenario);
+
+    assertThat(duplicatedScenario.getRequirements()).hasSize(1);
+    assertThat(duplicatedScenario.getRequirements().get(0).getValue()).isEqualTo("Requirement 1");
+    assertThat(duplicatedScenario.getRequirements().get(0).getManualScenario())
+        .isEqualTo(duplicatedScenario);
+  }
 
   private TmsManualScenario createManualScenario() {
     var scenario = new TmsManualScenario();

@@ -28,11 +28,13 @@ import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
 import com.epam.reportportal.base.core.events.domain.ProjectBulkDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
+import com.epam.reportportal.base.core.group.GroupAccessCacheEvictor;
+import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.core.project.DeleteProjectHandler;
 import com.epam.reportportal.base.core.remover.ContentRemover;
 import com.epam.reportportal.base.core.tms.service.TmsAttachmentService;
-import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
@@ -42,6 +44,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.I
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectIssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
+import com.epam.reportportal.base.infrastructure.persistence.util.AfterCommit;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.DeleteBulkRS;
@@ -90,11 +93,14 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
 
   private final LogRepository logRepository;
 
-  private final AttachmentBinaryDataService attachmentBinaryDataService;
+  private final AttachmentRepository attachmentRepository;
+
+  private final LogService logService;
 
   private final TmsAttachmentService tmsAttachmentService;
 
   private final ProjectUserRepository projectUserRepository;
+  private final GroupAccessCacheEvictor groupAccessCacheEvictor;
 
   @Override
   public OperationCompletionRS deleteProject(Long projectId, ReportPortalUser user) {
@@ -184,7 +190,8 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
         "Project index with key = '" + projectKey + "' is successfully deleted.");
   }
 
-  private OperationCompletionRS deleteProject(Project project) {
+  @Override
+  public OperationCompletionRS deleteProject(Project project) {
     Set<Long> defaultIssueTypeIds =
         issueTypeRepository.getDefaultIssueTypes().stream().map(IssueType::getId)
             .collect(Collectors.toSet());
@@ -196,10 +203,16 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
     logIndexer.deleteIndexAsync(project.getId());
     analyzerServiceClient.removeSuggest(project.getId());
     logRepository.deleteByProjectId(project.getId());
-    attachmentBinaryDataService.deleteAllByProjectId(project.getId());
+    attachmentRepository.moveForDeletionByProjectId(project.getId());
     tmsAttachmentService.deleteAllByProjectId(project.getId());
     projectContentRemover.remove(project);
     projectRepository.delete(project);
+    groupAccessCacheEvictor.evictAll();
+    // the log storage documents cannot be restored by a rollback, so they are removed only once the
+    // project deletion and everything that follows it in the transaction have committed
+    Long projectId = project.getId();
+    AfterCommit.run("delete the log storage documents of project " + projectId,
+        () -> logService.deleteLogMessageByProject(projectId));
 
     return new OperationCompletionRS(
         "Project with id = '" + project.getId() + "' has been successfully deleted.");

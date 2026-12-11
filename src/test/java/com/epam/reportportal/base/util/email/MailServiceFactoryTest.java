@@ -79,7 +79,8 @@ class MailServiceFactoryTest {
     basicTextEncryptor = new BasicTextEncryptor();
     basicTextEncryptor.setPassword("123");
     mailServiceFactory = new MailServiceFactory(templateEngine, basicTextEncryptor,
-        integrationRepository, integrationTypeRepository);
+        integrationRepository, integrationTypeRepository,
+        new com.epam.reportportal.base.infrastructure.net.OutboundAddressGuard("", false));
   }
 
   @Test

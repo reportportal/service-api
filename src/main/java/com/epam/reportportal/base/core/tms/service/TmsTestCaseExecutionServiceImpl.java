@@ -42,6 +42,7 @@ import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -68,6 +69,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionService {
 
+  /**
+   * The statuses that make a test count as executed for the automatic milestone status.
+   */
+  private static final Set<StatusEnum> EXECUTED_STATUSES =
+      EnumSet.of(StatusEnum.PASSED, StatusEnum.FAILED, StatusEnum.SKIPPED);
+
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
   private static final int ADD_TO_LAUNCH_PARTITION_SIZE = 1000;
@@ -88,6 +95,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   private final NestedStepItemBuilder nestedStepItemBuilder;
   private final TestCaseItemBuilder testCaseItemBuilder;
   private final TmsManualScenarioMapper tmsManualScenarioMapper;
+  private final TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
 
   private TmsTestCaseService tmsTestCaseService;
   private TmsManualLaunchService tmsManualLaunchService;
@@ -717,6 +725,10 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               // Add the test case to test plan for PASSED or FAILED status
               addTestCaseToTestPlan(membershipDetails.getProjectId(), execution,
                   request.getStatus());
+              // An execution counts as executed with the status Passed, Failed or Skipped.
+              if (EXECUTED_STATUSES.contains(targetStatus)) {
+                tmsMilestoneAutoStatusService.onTestExecuted(execution.getLaunchId());
+              }
               updated = true;
             }
           }

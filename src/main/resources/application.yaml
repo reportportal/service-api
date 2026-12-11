@@ -235,6 +235,9 @@ rp:
         enabled: true
         cleanup:
           cron: PT1H
+    milestone:
+      auto-status:
+        cron: PT5M
     datastore:
       type: filesystem
       path: \${datastore.path:/data/storage}

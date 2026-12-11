@@ -43,6 +43,10 @@ import java.time.Instant;
  *                   would be a second chance to disagree with the refusal that follows.
  * @param ceiling    the operator's upper bound on this version, or null when none is set
  * @param ceilingReason the operator's note on the ceiling, or null
+ * @param failedBound which bound refused when {@code compatible} is false — {@code lower} (needs a
+ *                   newer ReportPortal), {@code upper} (the author has not declared support for
+ *                   this release) or {@code ceiling} (the marketplace operator limited it); null
+ *                   whenever {@code compatible} is not false
  * @param advisory   the advisory attached to this version, or null. Per version, unlike the
  *                   plugin-level advisory, which answers whether the plugin as a whole is under
  *                   one.
@@ -57,6 +61,7 @@ public record MarketplaceVersionResource(
     String requires,
     String ceiling,
     String ceilingReason,
+    String failedBound,
     MarketplaceAdvisory advisory
 ) {
 

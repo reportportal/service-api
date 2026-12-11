@@ -100,4 +100,31 @@ class ProductVersionTest {
 
     assertTrue(warnings().isEmpty());
   }
+
+  @Test
+  void failedBoundNamesTheSideTheReleaseFallsOutside() {
+    var version = new ProductVersion("26.1");
+    assertEquals(FailedBound.LOWER, version.failedBound(">=26.2", ">=26.2", null));
+    assertEquals(FailedBound.UPPER, version.failedBound(">=25.1, <26.0", ">=25.1, <26.0", null));
+    assertEquals(FailedBound.UPPER, version.failedBound("<=26.0", "<=26.0", null));
+    // an exact pin is missed from one side or the other
+    assertEquals(FailedBound.LOWER, version.failedBound("=26.3", "=26.3", null));
+    assertEquals(FailedBound.UPPER, version.failedBound("=25.5.0", "=25.5.0", null));
+  }
+
+  @Test
+  void failedBoundIsTheCeilingOnlyWhenTheAuthorsOwnRangeStillCoversTheRelease() {
+    var version = new ProductVersion("26.1");
+    assertEquals(FailedBound.CEILING, version.failedBound(">=25.1, <26.0", ">=25.1", "<26.0"));
+    // the author's range refuses too, so lifting the ceiling would not help: name the author's side
+    assertEquals(FailedBound.LOWER, version.failedBound(">=26.5, <27.0", ">=26.5", "<27.0"));
+  }
+
+  @Test
+  void failedBoundIsNullUnlessTheVerdictIsAnExplicitNo() {
+    assertNull(new ProductVersion("26.1").failedBound(">=25.1", ">=25.1", null));
+    assertNull(new ProductVersion("26.1").failedBound(null, null, "<26.0"));
+    assertNull(new ProductVersion("26.1").failedBound(">=25.x", ">=25.x", null));
+    assertNull(new ProductVersion(null).failedBound(">=26.2", ">=26.2", null));
+  }
 }

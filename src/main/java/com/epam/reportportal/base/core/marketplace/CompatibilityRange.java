@@ -89,6 +89,25 @@ public final class CompatibilityRange {
         .toList();
   }
 
+  /**
+   * Which side of the range a product version falls outside: {@link FailedBound#LOWER} when it is
+   * older than the first bound it fails, {@link FailedBound#UPPER} when newer. An exact pin fails
+   * on one side or the other the same way.
+   *
+   * @param productVersion the running ReportPortal version
+   * @return the side, empty when the range matches or the version is blank
+   */
+  public Optional<String> failedSide(String productVersion) {
+    if (StringUtils.isBlank(productVersion)) {
+      return Optional.empty();
+    }
+    return constraints.stream()
+        .filter(constraint -> !constraint.matches(productVersion))
+        .findFirst()
+        .map(constraint -> PluginVersions.compare(productVersion, constraint.version()) < 0
+            ? FailedBound.LOWER : FailedBound.UPPER);
+  }
+
   private record Constraint(String operator, String version) {
 
     private static final List<String> OPERATORS = List.of(">=", "<=", "==", ">", "<", "=");

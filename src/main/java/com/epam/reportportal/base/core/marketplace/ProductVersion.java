@@ -119,4 +119,30 @@ public class ProductVersion {
     }
     return satisfies(range);
   }
+
+  /**
+   * Which bound refused, for a client that has to name it: "needs 26.2 or later" and "not
+   * supported after 26.1" send an operator in opposite directions, and {@code requires} is for
+   * display, not for parsing.
+   *
+   * <p>{@link FailedBound#CEILING} only when the operator's ceiling is what refused — the author's
+   * own range still covers this release. When the author's range fails too, its side is named
+   * instead, because lifting the ceiling would not help.
+   *
+   * @param effective the range the verdict is made against, may be null
+   * @param declared  the author's {@code compatibility.reportportal}, may be null
+   * @param ceiling   the operator's ceiling, may be null
+   * @return lower, upper or ceiling when the verdict is an explicit no; null otherwise
+   */
+  public String failedBound(String effective, String declared, String ceiling) {
+    if (!Boolean.FALSE.equals(verdict(effective))) {
+      return null;
+    }
+    if (StringUtils.isNotBlank(ceiling) && CompatibilityRange.parse(declared)
+        .map(range -> range.matches(version)).orElse(false)) {
+      return FailedBound.CEILING;
+    }
+    return CompatibilityRange.parse(effective).flatMap(range -> range.failedSide(version))
+        .orElse(null);
+  }
 }

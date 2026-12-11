@@ -334,6 +334,8 @@ class GetMarketplacePluginDetailHandlerTest {
 
     assertEquals(">=27.0", versions.get(0).requires());
     assertFalse(versions.get(0).compatible());
+    assertEquals("lower", versions.get(0).failedBound(), "26.1 is below the range: upgrade RP");
+    assertNull(versions.get(1).failedBound(), "no range, no verdict, no bound to name");
     assertNull(versions.get(1).requires(), "a version declaring no range states none");
   }
 
@@ -354,6 +356,8 @@ class GetMarketplacePluginDetailHandlerTest {
     assertEquals(">=25.1, <26.0", versions.get(0).requires());
     assertEquals("<26.0", versions.get(0).ceiling());
     assertEquals("Breaks the launch view on 26.0", versions.get(0).ceilingReason());
+    assertEquals("ceiling", versions.get(0).failedBound());
+    assertNull(versions.get(1).failedBound());
     // an older registry sends no effective range: the author's range decides, and no ceiling shows
     assertTrue(versions.get(1).compatible());
     assertEquals(">=25.1", versions.get(1).requires());
@@ -421,5 +425,32 @@ class GetMarketplacePluginDetailHandlerTest {
 
     assertEquals(advisory, versions.get(0).advisory());
     assertNull(versions.get(1).advisory(), "an advisory on one version is not on every version");
+  }
+
+  @Test
+  void theHomepageTravelsOnlyAsAWebLink() {
+    when(client.getPlugin("jira")).thenReturn(withHomepage(
+        " https://reportportal.io/docs/integrations/bug-tracking/AtlassianJiraCloud/ "));
+    assertEquals("https://reportportal.io/docs/integrations/bug-tracking/AtlassianJiraCloud/",
+        handler.getPluginDetail("jira").plugin().homepage());
+  }
+
+  @Test
+  void aHomepageThatIsNotAnHttpLinkIsDropped() {
+    for (var homepage : new String[]{null, " ", "javascript:alert(1)", "/docs/jira",
+        "ftp://example.com/jira", "https:///no-host"}) {
+      when(client.getPlugin("jira")).thenReturn(withHomepage(homepage));
+      // a fresh cache each round: the plugin answer is cached per id
+      handler = new GetMarketplacePluginDetailHandlerImpl(
+          new MarketplaceRegistryCache(client, Duration.ofSeconds(60), Duration.ofSeconds(30),
+              Duration.ofMinutes(5), Ticker.systemTicker()), licence, new ProductVersion("26.1"));
+      assertNull(handler.getPluginDetail("jira").plugin().homepage(), String.valueOf(homepage));
+    }
+  }
+
+  private static MarketplacePluginDetail withHomepage(String homepage) {
+    return new MarketplacePluginDetail("jira", "Jira", "1.6.0", "Tracks issues", null, null,
+        "bug-tracking", new MarketplaceCompatibility(">=25.0"), homepage, "public", null,
+        "official", "1.6.0");
   }
 }

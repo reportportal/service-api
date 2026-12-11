@@ -327,13 +327,15 @@ public class GetMarketplaceCatalogueHandlerImpl implements GetMarketplaceCatalog
       return null;
     }
     if (installed == null) {
-      return new InstalledCompatibilityResource(null, null, null, null);
+      return new InstalledCompatibilityResource(null, null, null, null, null);
     }
     var range = EffectiveRange.of(installed.effectiveCompatibility(), installed.compatibility(),
         installed.compatibilityCeiling());
     return new InstalledCompatibilityResource(productVersion.verdict(range), range,
         StringUtils.trimToNull(installed.compatibilityCeiling()),
-        StringUtils.trimToNull(installed.compatibilityCeilingReason()));
+        StringUtils.trimToNull(installed.compatibilityCeilingReason()),
+        productVersion.failedBound(range, installed.compatibility() == null ? null
+            : installed.compatibility().reportportal(), installed.compatibilityCeiling()));
   }
 
   /**

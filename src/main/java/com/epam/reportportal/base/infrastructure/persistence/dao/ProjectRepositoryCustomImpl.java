@@ -130,7 +130,7 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
     return PageableExecutionUtils.getPage(PROJECT_FETCHER.apply(dsl.fetch(dsl.with(FILTERED_PROJECT)
             .as(QueryBuilder.newBuilder(FilterTarget.PROJECT_TARGET,
                 collectJoinFields(pageable.getSort())).with(pageable).build())
-            .select(PROJECT.ID, ATTRIBUTE.NAME, PROJECT_ATTRIBUTE.VALUE)
+            .select(PROJECT.ID, PROJECT.ORGANIZATION_ID, ATTRIBUTE.NAME, PROJECT_ATTRIBUTE.VALUE)
             .from(PROJECT)
             .join(PROJECT_ATTRIBUTE)
             .on(PROJECT.ID.eq(PROJECT_ATTRIBUTE.PROJECT_ID))

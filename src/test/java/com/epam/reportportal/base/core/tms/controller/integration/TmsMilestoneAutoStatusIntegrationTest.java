@@ -67,6 +67,8 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
     assertEquals(TmsMilestoneStatus.TESTING, statusOf(908));
     assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(909));
     assertEquals(TmsMilestoneStatus.COMPLETED, statusOf(910));
+    // Interrupted is not Passed, Failed or Skipped
+    assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(911));
   }
 
   @Test
@@ -75,6 +77,34 @@ class TmsMilestoneAutoStatusIntegrationTest extends BaseMvcTest {
     assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(906L));
     assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(909L));
     assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(901L));
+    assertFalse(tmsMilestoneRepository.existsExecutedTestByMilestoneId(911L));
+  }
+
+  @Test
+  void existsExecutedTestByMilestoneId_shouldSeeExecutionBeforeRetry() {
+    // The only Passed result of 912 was retried to To Run
+    assertTrue(tmsMilestoneRepository.existsExecutedTestByMilestoneId(912L));
+  }
+
+  @Test
+  void patchMilestone_manualStatusChangeAfterRetriedExecution_shouldNotStartAgain()
+      throws Exception {
+    mockMvc.perform(patch(MILESTONE_URL + "/912")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"SCHEDULED\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SCHEDULED"))
+        .andExpect(jsonPath("$.autoStartOnFirstExecution").value(false));
+
+    // The retry passes: the first execution happened before the manual change
+    mockMvc.perform(patch("/v1/project/superadmin_personal/launch/manual/912/test-case/execution/90912")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\": \"PASSED\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    assertEquals(TmsMilestoneStatus.SCHEDULED, statusOf(912));
   }
 
   @Test

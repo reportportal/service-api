@@ -60,17 +60,36 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
   int deleteByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 
   /**
-   * Checks whether a test execution of any test plan of the milestone has an executed status: any
-   * status except {@code TO_RUN} and {@code IN_PROGRESS}.
+   * Start of an {@code EXISTS} condition: a test of the milestone was executed, that is, a test
+   * execution of any of its test plans has, or had before a retry, the status Passed, Failed or
+   * Skipped. A retry replaces the test item of the execution and keeps the previous one as
+   * {@code retry_of}, so the condition follows that chain. Put the milestone ID between
+   * {@link #EXECUTED_TEST_OF_MILESTONE_START} and {@link #EXECUTED_TEST_OF_MILESTONE_END}.
+   */
+  String EXECUTED_TEST_OF_MILESTONE_START = "EXISTS (WITH RECURSIVE history (item_id, retry_of) AS ("
+      + "SELECT ti.item_id, ti.retry_of FROM tms_test_plan tp "
+      + "JOIN launch l ON l.test_plan_id = tp.id "
+      + "JOIN tms_test_case_execution e ON e.launch_id = l.id "
+      + "JOIN test_item ti ON ti.item_id = e.test_item_id "
+      + "WHERE tp.milestone_id = ";
+
+  /**
+   * End of the condition that {@link #EXECUTED_TEST_OF_MILESTONE_START} starts.
+   */
+  String EXECUTED_TEST_OF_MILESTONE_END = " "
+      + "UNION SELECT p.item_id, p.retry_of FROM test_item p JOIN history h ON p.item_id = h.retry_of"
+      + ") SELECT 1 FROM history h JOIN test_item_results r ON r.result_id = h.item_id "
+      + "WHERE r.status IN ('PASSED', 'FAILED', 'SKIPPED'))";
+
+  /**
+   * Checks whether a test of the milestone was executed: a test execution of any of its test plans
+   * has, or had before a retry, the status Passed, Failed or Skipped.
    *
    * @param milestoneId the milestone ID
    * @return true if at least one test of the milestone was executed
    */
-  @Query(value = "SELECT EXISTS (SELECT 1 FROM tms_test_plan tp "
-      + "JOIN launch l ON l.test_plan_id = tp.id "
-      + "JOIN tms_test_case_execution e ON e.launch_id = l.id "
-      + "JOIN test_item_results r ON r.result_id = e.test_item_id "
-      + "WHERE tp.milestone_id = :milestoneId AND r.status NOT IN ('TO_RUN', 'IN_PROGRESS'))",
+  @Query(value = "SELECT " + EXECUTED_TEST_OF_MILESTONE_START + ":milestoneId"
+      + EXECUTED_TEST_OF_MILESTONE_END,
       nativeQuery = true)
   boolean existsExecutedTestByMilestoneId(@Param("milestoneId") Long milestoneId);
 
@@ -90,19 +109,14 @@ public interface TmsMilestoneRepository extends ReportPortalRepository<TmsMilest
 
   /**
    * Moves Scheduled milestones with the "start with the first execution" option to Testing when a
-   * test execution of any of their test plans has an executed status: any status except
-   * {@code TO_RUN} and {@code IN_PROGRESS}.
+   * test of the milestone was executed (see {@link #EXECUTED_TEST_OF_MILESTONE_START}).
    *
    * @return number of updated milestones
    */
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(value = "UPDATE tms_milestone m SET status = 'TESTING' "
       + "WHERE m.status = 'SCHEDULED' AND m.auto_start_on_first_execution "
-      + "AND EXISTS (SELECT 1 FROM tms_test_plan tp "
-      + "JOIN launch l ON l.test_plan_id = tp.id "
-      + "JOIN tms_test_case_execution e ON e.launch_id = l.id "
-      + "JOIN test_item_results r ON r.result_id = e.test_item_id "
-      + "WHERE tp.milestone_id = m.id AND r.status NOT IN ('TO_RUN', 'IN_PROGRESS'))",
+      + "AND " + EXECUTED_TEST_OF_MILESTONE_START + "m.id" + EXECUTED_TEST_OF_MILESTONE_END,
       nativeQuery = true)
   int startScheduledWithExecutedTests();
 

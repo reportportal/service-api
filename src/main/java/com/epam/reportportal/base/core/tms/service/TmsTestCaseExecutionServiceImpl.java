@@ -42,6 +42,7 @@ import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -67,6 +68,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionService {
+
+  /**
+   * The statuses that make a test count as executed for the automatic milestone status.
+   */
+  private static final Set<StatusEnum> EXECUTED_STATUSES =
+      EnumSet.of(StatusEnum.PASSED, StatusEnum.FAILED, StatusEnum.SKIPPED);
 
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
@@ -718,8 +725,8 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               // Add the test case to test plan for PASSED or FAILED status
               addTestCaseToTestPlan(membershipDetails.getProjectId(), execution,
                   request.getStatus());
-              // An execution counts as executed with any status except To Run and In Progress.
-              if (targetStatus != StatusEnum.TO_RUN && targetStatus != StatusEnum.IN_PROGRESS) {
+              // An execution counts as executed with the status Passed, Failed or Skipped.
+              if (EXECUTED_STATUSES.contains(targetStatus)) {
                 tmsMilestoneAutoStatusService.onTestExecuted(execution.getLaunchId());
               }
               updated = true;

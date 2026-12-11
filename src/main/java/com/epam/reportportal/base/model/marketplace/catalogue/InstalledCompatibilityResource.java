@@ -26,12 +26,16 @@ package com.epam.reportportal.base.model.marketplace.catalogue;
  * @param requires      the range the verdict was made against, for display only
  * @param ceiling       the operator's upper bound on the version, or null
  * @param ceilingReason the operator's note on the ceiling, or null
+ * @param failedBound   {@code lower}, {@code upper} or {@code ceiling} when {@code compatible} is
+ *                      false, else null. For an installed version this is usually {@code upper} or
+ *                      {@code ceiling}: the release moved past what the version supports.
  */
 public record InstalledCompatibilityResource(
     Boolean compatible,
     String requires,
     String ceiling,
-    String ceilingReason
+    String ceilingReason,
+    String failedBound
 ) {
 
 }

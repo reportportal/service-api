@@ -30,6 +30,8 @@ package com.epam.reportportal.base.model.marketplace.detail;
  * @param latestVersion latest published version, null for a removed plugin
  * @param access        {@code public} or {@code premium}, null for a removed plugin
  * @param tier          trust tier, null for a removed plugin
+ * @param homepage      the plugin's documentation page from its manifest; null when unset, removed,
+ *                      or not an http(s) URL — the page renders it as a link
  */
 public record MarketplacePluginResource(
     String id,
@@ -38,7 +40,8 @@ public record MarketplacePluginResource(
     String author,
     String latestVersion,
     String access,
-    String tier
+    String tier,
+    String homepage
 ) {
 
 }

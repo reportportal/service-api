@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -34,6 +35,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttac
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsSyncJob;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.sync.SyncCounters;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.sync.SyncErrorLog;
 import com.epam.reportportal.base.model.activity.TestCaseActivityResource;
@@ -43,6 +45,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -158,6 +161,61 @@ class TmsTestCaseSyncServiceImplTest {
     sut.processTestCaseBatch(jobId, projectId, connector, integration, List.of(remoteTestCase), null);
 
     verify(eventPublisher).publishEvent(importedEvent);
+  }
+
+  @Test
+  void processTestCaseBatch_ShouldSaveTheCurrentPositionNotTheOneReadBefore() {
+    var project = new Project();
+    project.setOrganizationId(organizationId);
+    when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+
+    var remoteTestCase = new RemoteTestCase();
+    remoteTestCase.setId("EXT-ORDER-1");
+    remoteTestCase.setName("Remote TC");
+    remoteTestCase.setUpdatedAt(Instant.now());
+
+    when(tmsTestCaseRepository.findByProjectIdAndExternalIdIn(projectId, List.of("EXT-ORDER-1")))
+        .thenReturn(List.of());
+
+    var folder = new TmsTestFolder();
+    folder.setId(7L);
+    var testCase = new TmsTestCase();
+    testCase.setExternalId("EXT-ORDER-1");
+    testCase.setId(51L);
+    testCase.setTestFolder(folder);
+    // read before a reorder of folder 7 moved the test case to position 2
+    testCase.setPosition(5L);
+
+    when(tmsTestCaseMapper.convertFromRemote(any(), any(), eq(projectId), any()))
+        .thenReturn(testCase);
+    when(tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, List.of(51L)))
+        .thenReturn(List.of(7L));
+    List<Object[]> currentRows = List.<Object[]>of(new Object[] {51L, 7L, 2L});
+    when(tmsTestCaseRepository.findFolderAndPositionByProjectIdAndIds(projectId, List.of(51L)))
+        .thenReturn(currentRows);
+    when(tmsTestCaseRepository.saveAll(anyList())).thenAnswer(invocation -> {
+      assertEquals(2L, testCase.getPosition());
+      return List.of(testCase);
+    });
+    when(tmsManualScenarioMapper.convertFromRemote(any(), any()))
+        .thenReturn(new TmsTextManualScenarioRQ());
+
+    var syncJob = new TmsSyncJob();
+    syncJob.setCounters(new SyncCounters());
+    syncJob.setErrorLog(new SyncErrorLog());
+    when(tmsSyncJobRepository.findById(jobId)).thenReturn(Optional.of(syncJob));
+
+    @SuppressWarnings("unchecked")
+    TmsSyncConnector<Integration> connector = mock(TmsSyncConnector.class);
+
+    sut.processTestCaseBatch(jobId, projectId, connector, new Integration(),
+        List.of(remoteTestCase), null);
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository).lockTestFoldersForCustomOrder(projectId, Set.of(7L));
+    order.verify(tmsTestCaseRepository).findFolderAndPositionByProjectIdAndIds(projectId,
+        List.of(51L));
+    order.verify(tmsTestCaseRepository).saveAll(anyList());
   }
 
   @Test

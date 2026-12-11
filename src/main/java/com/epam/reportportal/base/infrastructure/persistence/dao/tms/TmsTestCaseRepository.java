@@ -259,6 +259,19 @@ public interface TmsTestCaseRepository extends ReportPortalRepository<TmsTestCas
       @Param("folderIds") Collection<Long> folderIds);
 
   /**
+   * Returns the current folder and position of the test cases.
+   *
+   * @param projectId   the project ID
+   * @param testCaseIds the test case IDs
+   * @return rows of {@code [id, test_folder_id, position]}
+   */
+  @Query(value = "SELECT tc.id, tc.test_folder_id, tc.position FROM tms_test_case tc "
+      + "WHERE tc.project_id = :projectId AND tc.id IN (:testCaseIds)",
+      nativeQuery = true)
+  List<Object[]> findFolderAndPositionByProjectIdAndIds(@Param("projectId") Long projectId,
+      @Param("testCaseIds") Collection<Long> testCaseIds);
+
+  /**
    * Returns the folders that hold the test cases.
    *
    * @param projectId   the project ID

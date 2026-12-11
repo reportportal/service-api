@@ -31,7 +31,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 class JiraHttpClientSsrfTest {
 
   private final JiraHttpClient client = new JiraHttpClient(
-      0, 1, 1, "500", new OutboundAddressGuard(""));
+      0, 1, 1, "500", new OutboundAddressGuard("", true));
+  private final JiraHttpClient defaultClient = new JiraHttpClient(
+      0, 1, 1, "500", new OutboundAddressGuard("", false));
 
   @ParameterizedTest
   @ValueSource(strings = {
@@ -43,6 +45,12 @@ class JiraHttpClientSsrfTest {
   void getRejectsPrivateTargets(String url) {
     assertThrows(ReportPortalException.class,
         () -> client.get(url, "Bearer x", "rest/api/2/myself"));
+  }
+
+  @Test
+  void defaultModeStillRejectsCloudMetadata() {
+    assertThrows(ReportPortalException.class,
+        () -> defaultClient.get("https://169.254.169.254/latest/meta-data/", "Bearer x", "x"));
   }
 
   @Test

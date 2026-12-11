@@ -228,6 +228,13 @@ reporting:
 
 #### ReportPortal custom properties ####
 rp:
+  # SSRF guard for user-configured Jira (TMS-sync) and SMTP hosts.
+  # Link-local (cloud metadata), any-local and multicast targets are always rejected.
+  outbound:
+    # true: also reject loopback, RFC1918, CGNAT and IPv6 unique-local targets.
+    block-private-networks: false
+    # Comma-separated hosts or IP literals that skip the guard (e.g. an on-premise Jira or SMTP relay).
+    allowlist:
   tms:
     attachment:
       ttl: PT24H

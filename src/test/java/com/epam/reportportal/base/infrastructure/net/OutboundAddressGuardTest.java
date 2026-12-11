@@ -26,7 +26,27 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class OutboundAddressGuardTest {
 
-  private final OutboundAddressGuard guard = new OutboundAddressGuard("");
+  private final OutboundAddressGuard guard = new OutboundAddressGuard("", true);
+  private final OutboundAddressGuard permissive = new OutboundAddressGuard("", false);
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "0.0.0.0",          // any-local
+      "169.254.169.254",  // link-local / cloud metadata
+      "fe80::1",          // IPv6 link-local
+      "224.0.0.1",        // multicast
+      "ff02::1"           // IPv6 multicast
+  })
+  void alwaysRejectsMetadataAnyLocalAndMulticast(String host) {
+    assertThrows(ReportPortalException.class, () -> permissive.assertAllowed(host));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"127.0.0.1", "10.0.0.5", "192.168.1.10", "172.16.0.1", "100.64.0.1",
+      "::1", "fd12:3456::1", "8.8.8.8"})
+  void privateNetworksAllowedByDefault(String host) {
+    assertDoesNotThrow(() -> permissive.assertAllowed(host));
+  }
 
   @ParameterizedTest
   @ValueSource(strings = {
@@ -67,14 +87,20 @@ class OutboundAddressGuardTest {
 
   @Test
   void allowlistPermitsAnInternalHost() {
-    OutboundAddressGuard allowing = new OutboundAddressGuard("127.0.0.1, internal-jira.local");
+    OutboundAddressGuard allowing = new OutboundAddressGuard("127.0.0.1, internal-jira.local", true);
     assertDoesNotThrow(() -> allowing.assertAllowed("127.0.0.1"));
     assertDoesNotThrow(() -> allowing.assertAllowed("INTERNAL-JIRA.LOCAL")); // case-insensitive
   }
 
   @Test
+  void allowlistOverridesTheAlwaysForbiddenRanges() {
+    OutboundAddressGuard allowing = new OutboundAddressGuard("169.254.10.10", false);
+    assertDoesNotThrow(() -> allowing.assertAllowed("169.254.10.10"));
+  }
+
+  @Test
   void allowlistDoesNotLeakToOtherHosts() {
-    OutboundAddressGuard allowing = new OutboundAddressGuard("127.0.0.1");
+    OutboundAddressGuard allowing = new OutboundAddressGuard("127.0.0.1", true);
     assertThrows(ReportPortalException.class, () -> allowing.assertAllowed("10.0.0.1"));
   }
 }

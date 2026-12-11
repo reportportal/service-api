@@ -31,14 +31,20 @@ import org.springframework.util.StringUtils;
 
 /**
  * Guards outbound connections that a project user can point at an arbitrary host (Jira / TMS-sync
- * and the email server test) against server-side request forgery. A host is rejected when every,
- * or any, of its resolved addresses is loopback, link-local, site-local (RFC1918), unique-local
- * IPv6 (fc00::/7), carrier-grade NAT (100.64.0.0/10), any-local or multicast — i.e. not a routable
- * public address — unless the host is explicitly allowed by configuration.
+ * and the email server) against server-side request forgery. A host is rejected when any of its
+ * resolved addresses is forbidden, unless the host is explicitly allowed by configuration.
+ *
+ * <p>Always forbidden: any-local, multicast and link-local addresses (169.254.0.0/16 with the
+ * cloud instance metadata endpoint, fe80::/10). No mail server or Jira lives there.
+ *
+ * <p>With {@code rp.outbound.block-private-networks=true} the guard also rejects loopback,
+ * site-local (RFC1918), carrier-grade NAT (100.64.0.0/10) and unique-local IPv6 (fc00::/7)
+ * addresses. It is off by default, because many installations run their SMTP relay or Jira on a
+ * private network.
  *
  * <p>An operator can allow specific internal hosts (an on-premise Jira or SMTP relay) with
  * {@code rp.outbound.allowlist} (comma-separated host names or IP literals, matched
- * case-insensitively against the requested host). The guard resolves DNS and validates the
+ * case-insensitively against the requested host); allowed hosts skip both checks. The guard resolves DNS and validates the
  * resolved addresses; callers that connect through Apache HttpClient should additionally use
  * {@link #dnsResolver()} so the validated addresses are the ones actually connected to, which
  * closes the DNS-rebinding window.
@@ -47,9 +53,12 @@ import org.springframework.util.StringUtils;
 public class OutboundAddressGuard {
 
   private final Set<String> allowlist;
+  private final boolean blockPrivateNetworks;
 
   public OutboundAddressGuard(
-      @Value("${rp.outbound.allowlist:}") String allowlist) {
+      @Value("${rp.outbound.allowlist:}") String allowlist,
+      @Value("${rp.outbound.block-private-networks:false}") boolean blockPrivateNetworks) {
+    this.blockPrivateNetworks = blockPrivateNetworks;
     this.allowlist = StringUtils.hasText(allowlist)
         ? Arrays.stream(allowlist.split(","))
             .map(String::trim)
@@ -141,10 +150,14 @@ public class OutboundAddressGuard {
 
   private boolean isForbidden(InetAddress address) {
     if (address.isAnyLocalAddress()
-        || address.isLoopbackAddress()
         || address.isLinkLocalAddress()
-        || address.isSiteLocalAddress()
         || address.isMulticastAddress()) {
+      return true;
+    }
+    if (!blockPrivateNetworks) {
+      return false;
+    }
+    if (address.isLoopbackAddress() || address.isSiteLocalAddress()) {
       return true;
     }
     byte[] bytes = address.getAddress();

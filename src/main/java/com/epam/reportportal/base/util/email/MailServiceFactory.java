@@ -23,6 +23,7 @@ import static java.util.Optional.ofNullable;
 import com.epam.reportportal.base.infrastructure.commons.template.TemplateEngine;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
+import com.epam.reportportal.base.infrastructure.net.OutboundAddressGuard;
 import com.epam.reportportal.base.infrastructure.persistence.entity.EmailSettingsEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
@@ -74,15 +75,18 @@ public class MailServiceFactory {
   private final BasicTextEncryptor encryptor;
   private final IntegrationRepository integrationRepository;
   private final IntegrationTypeRepository integrationTypeRepository;
+  private final OutboundAddressGuard outboundAddressGuard;
 
   @Autowired
   public MailServiceFactory(TemplateEngine templateEngine, BasicTextEncryptor encryptor,
       IntegrationRepository integrationRepository,
-      IntegrationTypeRepository integrationTypeRepository) {
+      IntegrationTypeRepository integrationTypeRepository,
+      OutboundAddressGuard outboundAddressGuard) {
     this.templateEngine = templateEngine;
     this.encryptor = encryptor;
     this.integrationRepository = integrationRepository;
     this.integrationTypeRepository = integrationTypeRepository;
+    this.outboundAddressGuard = outboundAddressGuard;
   }
 
   /**
@@ -136,7 +140,11 @@ public class MailServiceFactory {
       service.setTemplateEngine(templateEngine);
 
       EmailSettingsEnum.RP_HOST.getAttribute(config).ifPresent(service::setRpHost);
-      EmailSettingsEnum.HOST.getAttribute(config).ifPresent(service::setHost);
+      EmailSettingsEnum.HOST.getAttribute(config).ifPresent(host -> {
+        // SSRF guard: a project user controls the SMTP host; reject private/loopback targets.
+        outboundAddressGuard.assertAllowed(host);
+        service.setHost(host);
+      });
       service.setPort(ofNullable(config.get(EmailSettingsEnum.PORT.getAttribute())).map(
               p -> NumberUtils.toInt(String.valueOf(p), 25))
           .orElse(25));

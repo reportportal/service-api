@@ -241,6 +241,37 @@ public interface TmsTestCaseRepository extends ReportPortalRepository<TmsTestCas
       @Param("testFolderId") Long testFolderId);
 
   /**
+   * Locks the folders until the end of the transaction, in ID order. Every change of a folder's
+   * custom order takes this lock first, so changes of the same folder run one after another (also
+   * appends to an empty folder), and moves between folders cannot deadlock. {@code FOR NO KEY
+   * UPDATE} does not block creating test cases in the folder.
+   *
+   * @param projectId the project ID
+   * @param folderIds the folders whose custom order changes
+   * @return the locked folder IDs
+   */
+  @Query(value = "SELECT tf.id FROM tms_test_folder tf "
+      + "WHERE tf.project_id = :projectId AND tf.id IN (:folderIds) "
+      + "ORDER BY tf.id "
+      + "FOR NO KEY UPDATE",
+      nativeQuery = true)
+  List<Long> lockTestFoldersForCustomOrder(@Param("projectId") Long projectId,
+      @Param("folderIds") Collection<Long> folderIds);
+
+  /**
+   * Returns the folders that hold the test cases.
+   *
+   * @param projectId   the project ID
+   * @param testCaseIds the test case IDs
+   * @return distinct folder IDs
+   */
+  @Query(value = "SELECT DISTINCT tc.test_folder_id FROM tms_test_case tc "
+      + "WHERE tc.project_id = :projectId AND tc.id IN (:testCaseIds)",
+      nativeQuery = true)
+  List<Long> findTestFolderIdsByProjectIdAndIds(@Param("projectId") Long projectId,
+      @Param("testCaseIds") Collection<Long> testCaseIds);
+
+  /**
    * Returns the IDs of the test cases placed directly in the folder, in custom order: by position,
    * test cases without a position last, then by ID. Locks the rows, so concurrent reorders of the
    * same folder run one after another.

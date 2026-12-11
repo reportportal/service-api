@@ -206,10 +206,11 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
               beforeVersion);
 
           var folderIdBefore = existingTestCase.getTestFolder().getId();
+          var targetFolderId = getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
+              tmsTestCaseRQ.getTestFolder());
+          lockFoldersIfMoved(projectId, folderIdBefore, targetFolderId);
           tmsTestCaseMapper.update(existingTestCase,
-              tmsTestCaseMapper.convertFromRQ(projectId, tmsTestCaseRQ,
-                  getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
-                      tmsTestCaseRQ.getTestFolder())));
+              tmsTestCaseMapper.convertFromRQ(projectId, tmsTestCaseRQ, targetFolderId));
           resetPositionIfFolderChanged(existingTestCase, folderIdBefore);
 
           tmsTestCaseAttributeService.updateTestCaseAttributes(projectId, existingTestCase,
@@ -258,10 +259,11 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
               beforeVersion);
 
           var folderIdBefore = existingTestCase.getTestFolder().getId();
+          var targetFolderId = getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
+              tmsTestCaseRQ.getTestFolder());
+          lockFoldersIfMoved(projectId, folderIdBefore, targetFolderId);
           tmsTestCaseMapper.patch(existingTestCase,
-              tmsTestCaseMapper.convertFromPatchRQ(projectId, tmsTestCaseRQ,
-                  getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
-                      tmsTestCaseRQ.getTestFolder())));
+              tmsTestCaseMapper.convertFromPatchRQ(projectId, tmsTestCaseRQ, targetFolderId));
           resetPositionIfFolderChanged(existingTestCase, folderIdBefore);
 
           tmsTestCaseAttributeService.patchTestCaseAttributes(projectId, existingTestCase,
@@ -372,6 +374,12 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
         : null;
     if (nonNull(testFolderId)
         || nonNull(priority)) {
+      if (nonNull(testFolderId)) {
+        var affectedFolderIds = new HashSet<>(
+            tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, testCaseIds));
+        affectedFolderIds.add(testFolderId);
+        tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, affectedFolderIds);
+      }
       var movedInIds = nonNull(testFolderId)
           ? findIdsOutsideFolder(projectId, testFolderId, testCaseIds)
           : List.<Long>of();
@@ -413,6 +421,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
           "Test case %s cannot be moved relative to itself".formatted(anchorId));
     }
 
+    tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, List.of(testFolderId));
     var currentOrder = tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId,
         testFolderId);
     var folderIds = new HashSet<>(currentOrder);
@@ -452,6 +461,17 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   private static void resetPositionIfFolderChanged(TmsTestCase testCase, Long folderIdBefore) {
     if (isMovedToAnotherFolder(testCase, folderIdBefore)) {
       testCase.setPosition(null);
+    }
+  }
+
+  /**
+   * Locks the old and the new folder of a test case that moves, before the test case row is
+   * changed, so the lock order is the same as in the batch move.
+   */
+  private void lockFoldersIfMoved(long projectId, Long folderIdBefore, Long targetFolderId) {
+    if (nonNull(targetFolderId) && !Objects.equals(folderIdBefore, targetFolderId)) {
+      tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId,
+          List.of(folderIdBefore, targetFolderId));
     }
   }
 
@@ -495,6 +515,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
    * @param movedInIds   the moved test cases, in the order they are appended
    */
   private void appendToCustomOrder(long projectId, long testFolderId, List<Long> movedInIds) {
+    tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, List.of(testFolderId));
     var movedIn = new HashSet<>(movedInIds);
     var newOrder = new ArrayList<Long>();
     tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, testFolderId).stream()

@@ -3313,6 +3313,21 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
+  void reorder_ShouldLockFolderBeforeReadingCustomOrder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(11L)).beforeTestCaseId(10L).build());
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository).lockTestFoldersForCustomOrder(1L, List.of(60L));
+    order.verify(tmsTestCaseRepository).findIdsInCustomOrderForUpdate(1L, 60L);
+    order.verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(11L, 10L));
+  }
+
+  @Test
   void reorder_ShouldMoveBlockAfterAnchor() {
     when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
     when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
@@ -3366,6 +3381,29 @@ class TmsTestCaseServiceImplTest {
     order.verify(tmsTestCaseRepository).patch(projectId, List.of(3L, 1L, 2L), 5L, null);
     // 1 was already in the folder and keeps its place; 3 and 2 go last, in request order
     order.verify(tmsTestCaseRepository).updatePositions(projectId, 5L, List.of(1L, 7L, 3L, 2L));
+  }
+
+  @Test
+  void patch_WithBatchMove_ShouldLockSourceAndTargetFoldersBeforeTouchingTestCases() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(3L, 4L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    when(tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, List.of(3L, 4L)))
+        .thenReturn(List.of(8L, 2L));
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(7L))
+        .thenReturn(List.of(7L, 3L, 4L));
+
+    sut.patch(projectId, patchRequest);
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository)
+        .lockTestFoldersForCustomOrder(projectId, Set.of(2L, 5L, 8L));
+    order.verify(tmsTestCaseRepository).findIdsInCustomOrderForUpdate(projectId, 5L);
+    order.verify(tmsTestCaseRepository).patch(projectId, List.of(3L, 4L), 5L, null);
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 5L, List.of(7L, 3L, 4L));
   }
 
   @Test

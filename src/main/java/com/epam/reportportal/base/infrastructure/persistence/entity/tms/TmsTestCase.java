@@ -21,6 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.springframework.data.annotation.CreatedDate;
@@ -30,6 +31,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Entity
 @Table(name = "tms_test_case", schema = "public")
 @EntityListeners(AuditingEntityListener.class)
+// Writes only the changed columns: an edit of a test case does not write back a position that a
+// concurrent reorder of its folder has changed.
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor

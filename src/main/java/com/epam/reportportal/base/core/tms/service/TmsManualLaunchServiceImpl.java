@@ -30,6 +30,7 @@ import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsManualLaunchFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -44,6 +45,7 @@ import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,7 +59,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Service implementation for managing TMS Manual Launches.
@@ -72,6 +77,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
   private static final String TEST_CASE_NOT_FOUND_BY_ID = "Test case with id: %d for project: %d";
+  private static final String TOO_MANY_TEST_CASES =
+      "Request contains %d test cases, the limit per request is %d";
 
   private final LaunchRepository launchRepository;
   private final TmsManualLaunchFilterableRepository tmsManualLaunchFilterableRepository;
@@ -84,9 +91,13 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final GetUserHandler getUserHandler;
   private final TmsTestPlanService tmsTestPlanService;
   private final RetentionPolicyAttributeHandler retentionPolicyAttributeHandler;
+  private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
+  private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
 
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
   private TmsTestCaseService tmsTestCaseService;
+  private TransactionTemplate requiresNewTransactionTemplate;
 
   @Autowired
   public void setTmsTestCaseExecutionService(
@@ -100,11 +111,24 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     this.tmsTestCaseService = tmsTestCaseService;
   }
 
+  @Autowired
+  public void setTransactionManager(PlatformTransactionManager transactionManager) {
+    this.requiresNewTransactionTemplate = new TransactionTemplate(transactionManager);
+    this.requiresNewTransactionTemplate.setPropagationBehavior(
+        TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+  }
+
   @Override
   @Transactional
   public CreateTmsManualLaunchRS create(Long projectId, ReportPortalUser user,
       CreateTmsManualLaunchRQ request) {
     log.debug("Creating manual launch for project: {}", projectId);
+
+    if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
+      tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
+    }
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
+    checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
 
     // Create Launch entity
     var launch = tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, request);
@@ -123,9 +147,13 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
     launch = launchRepository.save(launch);
 
-    // Add test cases to launch if present
-    var addTestCasesResult = tmsTestCaseExecutionService
-        .addTestCasesToLaunch(projectId, launch, resolveTestCaseIdsToAdd(projectId, request));
+    // Add test cases to launch if present; the whole test plan only when no ids and no folders
+    var addTestCasesResult =
+        CollectionUtils.isEmpty(request.getTestCaseIds()) && CollectionUtils.isEmpty(
+            request.getFolderIds())
+            ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
+                resolveTestCaseIdsToAdd(projectId, request))
+            : addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
 
     log.debug("Created manual launch with ID: {} for project: {}", launch.getId(), projectId);
 
@@ -192,7 +220,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
     // Get maps from services
     var userMap = getUserHandler.getUserMap(userIds);
-    var testPlanMap = tmsTestPlanService.getTestPlanMap(testPlanIds);
+    var testPlanMap = tmsTestPlanService.getTestPlanMap(projectId, testPlanIds);
     var testCaseExecutionStatistics =
         tmsTestCaseExecutionService.getTestCaseExecutionStatistic(launchIds);
 
@@ -222,6 +250,16 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
 
+    deleteManualLaunch(membershipDetails, launch, user);
+
+    log.debug("Deleted manual launch: {} for project: {}", launchId, projectId);
+  }
+
+  private void deleteManualLaunch(MembershipDetails membershipDetails, Launch launch,
+      ReportPortalUser user) {
+    var projectId = membershipDetails.getProjectId();
+    var launchId = launch.getId();
+
     if (StatusEnum.IN_PROGRESS.equals(launch.getStatus())) {
       launch.setStatus(StatusEnum.INTERRUPTED);
       launchRepository.save(launch);
@@ -242,8 +280,6 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
     // Delete launch
     deleteLaunchHandler.deleteLaunch(launchId, membershipDetails, user);
-
-    log.debug("Deleted manual launch: {} for project: {}", launchId, projectId);
   }
 
   @Override
@@ -257,6 +293,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
+
+    if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
+      tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
+    }
+    checkLaunchLimit(request.getTestCaseIds(), List.of());
 
     // Patch launch fields
     tmsManualLaunchMapper.patch(existingLaunch, request);
@@ -328,8 +369,69 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
 
-    return tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
-        request.getTestCaseIds());
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForLaunch(projectId, request.getFolderIds());
+    checkLaunchLimit(request.getTestCaseIds(), folderTestCaseIds);
+    return addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
+  }
+
+  /**
+   * Adds the explicit test cases (per-id errors as before) and the folder-resolved test cases; the
+   * folder-resolved ones already in the launch are skipped and counted as success.
+   */
+  private BatchTestCaseOperationResultRS addTestCasesToLaunch(Long projectId, Launch launch,
+      List<Long> testCaseIds, List<Long> folderTestCaseIds) {
+    var explicitTestCaseIds = testCaseIds != null ? testCaseIds : List.<Long>of();
+    if (folderTestCaseIds.isEmpty()) {
+      return tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
+          explicitTestCaseIds);
+    }
+
+    var explicitTestCaseIdSet = new HashSet<>(explicitTestCaseIds);
+    var testCaseIdsInLaunch = tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(
+        launch.getId());
+
+    var testCaseIdsToAdd = new ArrayList<>(explicitTestCaseIds);
+    var folderTestCaseIdsInLaunch = new ArrayList<Long>();
+    for (var testCaseId : folderTestCaseIds) {
+      if (explicitTestCaseIdSet.contains(testCaseId)) {
+        continue;
+      }
+      if (testCaseIdsInLaunch.contains(testCaseId)) {
+        folderTestCaseIdsInLaunch.add(testCaseId);
+      } else {
+        testCaseIdsToAdd.add(testCaseId);
+      }
+    }
+
+    var result = tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
+        testCaseIdsToAdd);
+    if (!folderTestCaseIdsInLaunch.isEmpty()) {
+      var successTestCaseIds = new ArrayList<>(result.getSuccessTestCaseIds());
+      successTestCaseIds.addAll(folderTestCaseIdsInLaunch);
+      result.setSuccessTestCaseIds(successTestCaseIds);
+      result.setSuccessCount(result.getSuccessCount() + folderTestCaseIdsInLaunch.size());
+      result.setTotalCount(result.getTotalCount() + folderTestCaseIdsInLaunch.size());
+    }
+    return result;
+  }
+
+  /**
+   * Rejects a request that would add more distinct test cases to a launch than
+   * {@code rp.tms.add-by-folder.max-test-cases.launch}, counting explicit and folder-resolved IDs
+   * together, so the limit cannot be bypassed by sending IDs instead of (or next to) folders.
+   */
+  private void checkLaunchLimit(List<Long> testCaseIds, List<Long> folderTestCaseIds) {
+    var maxTestCases = tmsAddTestCasesLimits.getLaunchMaxTestCases();
+    var explicitTestCaseIds = testCaseIds != null ? testCaseIds : List.<Long>of();
+    if (explicitTestCaseIds.size() + folderTestCaseIds.size() <= maxTestCases) {
+      return;
+    }
+    var distinctTestCaseIds = new HashSet<>(explicitTestCaseIds);
+    distinctTestCaseIds.addAll(folderTestCaseIds);
+    if (distinctTestCaseIds.size() > maxTestCases) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          TOO_MANY_TEST_CASES.formatted(distinctTestCaseIds.size(), maxTestCases));
+    }
   }
 
   @Override
@@ -410,29 +512,24 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     List<BatchDeleteTestCaseExecutionError> errors = new ArrayList<>();
     var executionIds = request.getExecutionIds();
 
+    // Verify executions exist and belong to launch
+    var executionIdsInLaunch = new HashSet<>(
+        tmsTestCaseExecutionService.findExecutionIdsInLaunch(executionIds, launchId)
+    );
+
     for (var executionId : executionIds) {
-      try {
-        // Verify execution exists and belongs to launch
-        if (!tmsTestCaseExecutionService.existsByTestCaseExecutionIdAndLaunchId(executionId,
-            launchId)) {
-          errors.add(new BatchDeleteTestCaseExecutionError(
-              executionId,
-              "Test case execution not found in launch " + launchId
-          ));
-          continue;
-        }
-
-        tmsTestCaseExecutionService.deleteTestCaseExecutionFromLaunch(projectId, launchId,
-            executionId);
-        successExecutionIds.add(executionId);
-
-      } catch (Exception e) {
-        log.error("Failed to delete execution {} from launch {}", executionId, launchId, e);
+      // A repeated id is reported as not found: it is deleted by its first occurrence
+      if (!executionIdsInLaunch.remove(executionId)) {
         errors.add(new BatchDeleteTestCaseExecutionError(
             executionId,
-            e.getMessage()
+            "Test case execution not found in launch " + launchId
         ));
+        continue;
       }
+
+      tmsTestCaseExecutionService.deleteTestCaseExecutionFromLaunch(projectId, launchId,
+          executionId);
+      successExecutionIds.add(executionId);
     }
 
     return tmsManualLaunchMapper.convertToBatchDeleteExecutionsResponse(
@@ -494,8 +591,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     );
   }
 
+  /**
+   * Deletes each launch in its own transaction, so a launch that fails to delete does not roll back
+   * the launches deleted before it. Intentionally not transactional.
+   */
   @Override
-  @Transactional
   public BatchManualLaunchOperationResultRS batchDeleteManualLaunches(
       MembershipDetails membershipDetails,
       BatchDeleteManualLaunchesRQ request, ReportPortalUser user) {
@@ -507,49 +607,32 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
     var launchIds = request.getLaunchIds();
 
-    // Try to delete each launch
+    // Delete each launch in its own transaction
     for (var launchId : launchIds) {
+      Boolean deleted;
       try {
-        // Check if launch exists and belongs to project
-        var launchOptional = launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId);
-        if (launchOptional.isEmpty()) {
-          log.warn("Launch {} not found in project {}", launchId, projectId);
-          errors.add(new BatchManualLaunchOperationError(
-              launchId,
-              "Manual Launch not found in project"
-          ));
-          continue;
-        }
-        var launch = launchOptional.get();
-
-        if (StatusEnum.IN_PROGRESS.equals(launch.getStatus())) {
-          launch.setStatus(StatusEnum.INTERRUPTED);
-          launchRepository.save(launch);
-        }
-
-        // Delete tms step executions
-        tmsStepExecutionService.deleteByLaunchId(launchId);
-
-        // Delete test case executions (includes launch-test case associations)
-        tmsTestCaseExecutionService.deleteByLaunchId(launchId);
-
-        // Delete test folder item associations
-        testFolderItemService.deleteByLaunchId(launchId);
-
-        // Delete test items
-        testItemService.deleteByLaunchId(projectId,
-            launchId); //TODO check if that is required ( potential CASCADE REMOVAL)
-
-        // Delete launch
-        deleteLaunchHandler.deleteLaunch(launchId, membershipDetails, user);
-
-        successLaunchIds.add(launchId);
-
-      } catch (Exception e) {
+        deleted = requiresNewTransactionTemplate.execute(status -> {
+          // Check if launch exists and belongs to project
+          var launch = launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId);
+          if (launch.isEmpty()) {
+            return false;
+          }
+          deleteManualLaunch(membershipDetails, launch.get(), user);
+          return true;
+        });
+      } catch (RuntimeException e) {
         log.error("Failed to delete launch {} in project {}", launchId, projectId, e);
+        errors.add(new BatchManualLaunchOperationError(launchId, e.getMessage()));
+        continue;
+      }
+
+      if (Boolean.TRUE.equals(deleted)) {
+        successLaunchIds.add(launchId);
+      } else {
+        log.warn("Launch {} not found in project {}", launchId, projectId);
         errors.add(new BatchManualLaunchOperationError(
             launchId,
-            e.getMessage()
+            "Manual Launch not found in project"
         ));
       }
     }

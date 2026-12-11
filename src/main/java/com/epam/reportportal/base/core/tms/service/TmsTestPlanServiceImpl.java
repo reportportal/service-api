@@ -8,6 +8,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestPlanMapper;
@@ -20,22 +21,20 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlan
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestPlanFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
-import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanExecutionStatistic;
-import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanWithStatistic;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
-import jakarta.validation.constraints.NotEmpty;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.ListUtils;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -53,6 +52,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
       "Test plan '%s' is not under the specified project.";
   private static final String TMS_MILESTONE_NOT_FOUND_BY_ID =
       "TMS Milestone with id: %d for project: %d";
+  private static final int INSERT_CHUNK_SIZE = 1000;
 
   private final LaunchRepository launchRepository;
   private final TmsTestPlanRepository testPlanRepository;
@@ -64,6 +64,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   private final TmsTestCaseService tmsTestCaseService;
   private final TmsTestPlanExecutionService tmsTestPlanExecutionService;
   private final TmsTestFolderService tmsTestFolderService;
+  private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
 
   @Override
   @Transactional(readOnly = true)
@@ -79,6 +80,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Override
   @Transactional
   public TmsTestPlanRS create(long projectId, TmsTestPlanRQ testPlanRQ) {
+    verifyMilestoneExistsIfPresent(projectId, testPlanRQ);
     var tmsTestPlan = tmsTestPlanMapper.convertFromRQ(projectId, testPlanRQ);
 
     testPlanRepository.save(tmsTestPlan);
@@ -87,16 +89,14 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         testPlanRQ.getAttributes());
 
     return tmsTestPlanMapper.convertTmsTestPlanWithStatisticToRS(
-        TmsTestPlanWithStatistic.of(
-            tmsTestPlan,
-            new TmsTestPlanExecutionStatistic(0, 0) //TODO fix that
-        )
+        tmsTestPlanExecutionService.enrichWithStatistics(tmsTestPlan)
     );
   }
 
   @Override
   @Transactional
   public TmsTestPlanRS update(long projectId, Long testPlanId, TmsTestPlanRQ testPlanRQ) {
+    verifyMilestoneExistsIfPresent(projectId, testPlanRQ);
     return testPlanRepository.findByIdAndProjectId(testPlanId, projectId)
         .map((var existingTestPlan) -> {
           tmsTestPlanMapper.update(existingTestPlan,
@@ -115,6 +115,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Override
   @Transactional
   public TmsTestPlanRS patch(long projectId, Long testPlanId, TmsTestPlanRQ testPlanRQ) {
+    verifyMilestoneExistsIfPresent(projectId, testPlanRQ);
     return testPlanRepository.findByIdAndProjectId(testPlanId, projectId)
         .map((var existingTestPlan) -> {
           tmsTestPlanMapper.patch(existingTestPlan,
@@ -138,6 +139,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         projectId).orElseThrow(() -> new ReportPortalException(
         NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId))
     );
+    launchRepository.clearTestPlanIdsByProjectIdAndTestPlanIds(projectId, List.of(testPlanId));
     tmsTestPlanAttributeService.deleteAllByTestPlanId(testPlanId);
     testPlanRepository.delete(tmsTestPlan);
   }
@@ -159,13 +161,13 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         .findByIdsWithAttributes(testPlanIds.getContent()).stream()
         .collect(Collectors.toMap(TmsTestPlan::getId, Function.identity()));
 
-    var orderedTestPlans = testPlanIds
-        .getContent()
-        .stream()
-        .map(testPlans::get)
-        .map(tmsTestPlanExecutionService::enrichWithStatistics)
-        .filter(Objects::nonNull)
-        .toList();
+    var orderedTestPlans = tmsTestPlanExecutionService.enrichWithStatistics(
+        testPlanIds
+            .getContent()
+            .stream()
+            .map(testPlans::get)
+            .toList()
+    );
 
     return PagedResourcesAssembler
         .<TmsTestPlanRS>pageConverter()
@@ -174,14 +176,25 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
                 testPlanIds.getTotalElements()));
   }
 
+  private BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
+      List<Long> testCaseIds) {
+    verifyTestPlanExists(projectId, testPlanId);
+    return addTestCasesToPlan(projectId, testPlanId, testCaseIds, List.of());
+  }
+
   @Override
   @Transactional
   public BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
-      @NotEmpty List<Long> testCaseIds) {
+      BatchAddTestCasesToPlanRQ request) {
     verifyTestPlanExists(projectId, testPlanId);
+    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
+    return addTestCasesToPlan(projectId, testPlanId,
+        request.getTestCaseIds() != null ? request.getTestCaseIds() : List.of(), folderTestCaseIds);
+  }
 
+  private BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
+      List<Long> testCaseIds, List<Long> folderTestCaseIds) {
     var errors = new ArrayList<BatchTestCaseOperationError>();
-    var successCount = 0;
     var totalCount = testCaseIds.size();
 
     // Get existing test case IDs for the project
@@ -194,37 +207,61 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)
     );
 
+    var testCaseIdsToAdd = new LinkedHashSet<Long>();
     for (var testCaseId : testCaseIds) {
-      try {
-        // Check if a test case exists
-        if (!existingTestCaseIds.contains(testCaseId)) {
-          errors.add(new BatchTestCaseOperationError(testCaseId,
-              String.format("Test case with id %s not found", testCaseId)));
-          continue;
-        }
+      // Check if a test case exists
+      if (!existingTestCaseIds.contains(testCaseId)) {
+        errors.add(new BatchTestCaseOperationError(testCaseId,
+            String.format("Test case with id %s not found", testCaseId)));
+        continue;
+      }
 
-        // Check if already added to the plan
-        if (testCaseIdsAreInTestPlan.contains(testCaseId)) {
-          errors.add(new BatchTestCaseOperationError(
-              testCaseId,
-              String.format("Test case with id %s already exists in test plan", testCaseId)
-          ));
-          continue;
-        }
-
-        // Try to add a test case
-        if (addTestCaseToTestPlan(testPlanId, testCaseId)) {
-          successCount++;
-          testCaseIdsAreInTestPlan.add(testCaseId);
-        } else {
-          errors.add(new BatchTestCaseOperationError(testCaseId, "Failed to add test case"));
-        }
-      } catch (Exception e) {
-        errors.add(new BatchTestCaseOperationError(testCaseId, e.getMessage()));
+      // Check if already added to the plan (or requested twice)
+      if (testCaseIdsAreInTestPlan.contains(testCaseId) || !testCaseIdsToAdd.add(testCaseId)) {
+        errors.add(new BatchTestCaseOperationError(
+            testCaseId,
+            String.format("Test case with id %s already exists in test plan", testCaseId)
+        ));
       }
     }
 
-    return tmsTestPlanMapper.convertToRS(totalCount, successCount, errors);
+    // Folder-resolved test cases are added idempotently: those already in the plan count as success
+    var explicitTestCaseIds = new HashSet<>(testCaseIds);
+    var folderTestCaseIdsInTestPlan = new ArrayList<Long>();
+    for (var testCaseId : folderTestCaseIds) {
+      if (explicitTestCaseIds.contains(testCaseId)) {
+        continue;
+      }
+      totalCount++;
+      if (testCaseIdsAreInTestPlan.contains(testCaseId)) {
+        folderTestCaseIdsInTestPlan.add(testCaseId);
+      } else {
+        testCaseIdsToAdd.add(testCaseId);
+      }
+    }
+
+    // Count only the rows the statement really inserted: a concurrent request may have won
+    var addedTestCaseIds = new HashSet<Long>();
+    for (var chunk : ListUtils.partition(List.copyOf(testCaseIdsToAdd), INSERT_CHUNK_SIZE)) {
+      addedTestCaseIds.addAll(
+          tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId,
+              chunk));
+    }
+
+    var successTestCaseIds = new ArrayList<Long>();
+    for (var testCaseId : testCaseIdsToAdd) {
+      if (addedTestCaseIds.contains(testCaseId) || !explicitTestCaseIds.contains(testCaseId)) {
+        // A folder-resolved test case skipped by the insert is already in the plan
+        successTestCaseIds.add(testCaseId);
+      } else {
+        errors.add(new BatchTestCaseOperationError(testCaseId,
+            String.format("Test case with id %s already exists in test plan", testCaseId)));
+      }
+    }
+    successTestCaseIds.addAll(folderTestCaseIdsInTestPlan);
+    var result = tmsTestPlanMapper.convertToRS(totalCount, successTestCaseIds.size(), errors);
+    result.setSuccessTestCaseIds(successTestCaseIds);
+    return result;
   }
 
   @Override
@@ -232,13 +269,9 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   public BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
       List<Long> testCaseIds) {
 
-    var tmsTestPlan = testPlanRepository.findByIdAndProjectId(testPlanId, projectId)
-        .orElseThrow(() -> new ReportPortalException(NOT_FOUND,
-            TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId))
-        );
+    verifyTestPlanExists(projectId, testPlanId);
 
     var errors = new ArrayList<BatchTestCaseOperationError>();
-    var successCount = 0;
     var totalCount = testCaseIds.size();
 
     // Get test case IDs that are actually in the plan
@@ -246,42 +279,36 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)
     );
 
+    var testCaseIdsToRemove = new LinkedHashSet<Long>();
     for (var testCaseId : testCaseIds) {
-      try {
-        // Check if a test case is in the plan
-        if (!testCaseIdsInTestPlan.contains(testCaseId)) {
-          errors.add(new BatchTestCaseOperationError(testCaseId,
-              String.format("Test case with id %s not found in test plan", testCaseId)));
-          continue;
-        }
-
-        // Try to remove a test case
-        if (removeSingleTestCaseFromPlan(testPlanId, testCaseId)) {
-          successCount++;
-          testCaseIdsInTestPlan.remove(testCaseId);
-        } else {
-          errors.add(new BatchTestCaseOperationError(
-              testCaseId, "Failed to remove test case")
-          );
-        }
-      } catch (Exception e) {
-        errors.add(new BatchTestCaseOperationError(testCaseId, e.getMessage()));
+      // Check if a test case is in the plan (a repeated id is not in the plan any more)
+      if (!testCaseIdsInTestPlan.contains(testCaseId) || !testCaseIdsToRemove.add(testCaseId)) {
+        errors.add(new BatchTestCaseOperationError(testCaseId,
+            String.format("Test case with id %s not found in test plan", testCaseId)));
       }
     }
 
-    return tmsTestPlanMapper.convertToRS(totalCount, successCount, errors);
+    var removedTestCaseIds = new HashSet<Long>();
+    if (!testCaseIdsToRemove.isEmpty()) {
+      // Count only the rows the statement really deleted: a concurrent request may have won
+      removedTestCaseIds.addAll(tmsTestPlanTestCaseRepository.deleteByTestPlanIdAndTestCaseIds(
+          testPlanId, List.copyOf(testCaseIdsToRemove)));
+      for (var testCaseId : testCaseIdsToRemove) {
+        if (!removedTestCaseIds.contains(testCaseId)) {
+          errors.add(new BatchTestCaseOperationError(testCaseId,
+              String.format("Test case with id %s not found in test plan", testCaseId)));
+        }
+      }
+    }
+
+    return tmsTestPlanMapper.convertToRS(totalCount, removedTestCaseIds.size(), errors);
   }
 
   @Override
   @Transactional
-  public boolean addTestCaseToTestPlan(Long testPlanId, Long testCaseId) {
-    try {
-      int inserted = tmsTestPlanTestCaseRepository.insertTestPlanTestCaseIgnoreConflict(testPlanId,
-          testCaseId);
-      return inserted == 1;
-    } catch (Exception e) {
-      return false;
-    }
+  public boolean addTestCaseToTestPlan(Long projectId, Long testPlanId, Long testCaseId) {
+    return tmsTestPlanTestCaseRepository.insertTestPlanTestCaseInProject(projectId, testPlanId,
+        testCaseId) == 1;
   }
 
   @Override
@@ -296,6 +323,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId))
         );
+    verifyMilestoneExistsIfPresent(projectId, duplicateTestPlanRQ);
 
     // Duplicate test plan entity
     var duplicatedTestPlan = tmsTestPlanMapper.duplicateTestPlan(originalTestPlan,
@@ -358,18 +386,6 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   }
 
   @Override
-  @Transactional
-  public boolean removeSingleTestCaseFromPlan(Long testPlanId, Long testCaseId) {
-    try {
-      int deleted = tmsTestPlanTestCaseRepository.deleteByTestPlanIdAndTestCaseId(testPlanId,
-          testCaseId);
-      return deleted == 1;
-    } catch (Exception e) {
-      return false;
-    }
-  }
-
-  @Override
   @Transactional(readOnly = true)
   public Page<TmsTestCaseInTestPlanRS> getTestCasesAddedToPlan(Long projectId, Long testPlanId,
       Filter filter, Pageable pageable) {
@@ -405,13 +421,13 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
 
   @Override
   @Transactional(readOnly = true)
-  public Map<Long, TmsTestPlan> getTestPlanMap(List<Long> testPlanIds) {
+  public Map<Long, TmsTestPlan> getTestPlanMap(Long projectId, List<Long> testPlanIds) {
     if (CollectionUtils.isEmpty(testPlanIds)) {
       return Collections.emptyMap();
     }
 
     return testPlanRepository
-        .findByIds(testPlanIds)
+        .findByProjectIdAndIds(projectId, testPlanIds)
         .stream()
         .collect(Collectors.toMap(TmsTestPlan::getId, Function.identity()));
   }
@@ -462,12 +478,12 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         .stream()
         .collect(Collectors.toMap(TmsTestPlan::getId, Function.identity()));
 
-    var orderedTestPlans = testPlanIds
-        .stream()
-        .map(testPlans::get)
-        .map(tmsTestPlanExecutionService::enrichWithStatistics)
-        .filter(Objects::nonNull)
-        .toList();
+    var orderedTestPlans = tmsTestPlanExecutionService.enrichWithStatistics(
+        testPlanIds
+            .stream()
+            .map(testPlans::get)
+            .toList()
+    );
 
     return tmsTestPlanMapper
         .convertTmsTestPlansWithStatisticToRS(orderedTestPlans);
@@ -488,12 +504,12 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         .stream()
         .collect(Collectors.toMap(TmsTestPlan::getId, Function.identity()));
 
-    var orderedTestPlans = testPlanIds
-        .stream()
-        .map(testPlans::get)
-        .map(tmsTestPlanExecutionService::enrichWithStatistics)
-        .filter(Objects::nonNull)
-        .toList();
+    var orderedTestPlans = tmsTestPlanExecutionService.enrichWithStatistics(
+        testPlanIds
+            .stream()
+            .map(testPlans::get)
+            .toList()
+    );
 
     return tmsTestPlanMapper
         .convertTmsTestPlansWithStatisticToMap(orderedTestPlans);
@@ -564,20 +580,10 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
 
     // Step 2: Add successfully duplicated test cases to the new plan
     if (!duplicationResult.getSuccessTestCaseIds().isEmpty()) {
-      try {
-        var addToPlanResult = addTestCasesToPlan(projectId, newTestPlanId,
-            duplicationResult.getSuccessTestCaseIds());
-        return tmsTestPlanMapper.combineDuplicateTestPlanBatchResults(duplicationResult,
-            addToPlanResult);
-      } catch (Exception e) {
-        // If adding to plan fails completely, mark all duplicated test cases as failed
-        var failedAddResult = tmsTestPlanMapper.createFailedBatchResult(
-            duplicationResult.getSuccessTestCaseIds(),
-            "Failed to add duplicated test case to plan: " + e.getMessage()
-        );
-        return tmsTestPlanMapper.combineDuplicateTestPlanBatchResults(duplicationResult,
-            failedAddResult);
-      }
+      var addToPlanResult = addTestCasesToPlan(projectId, newTestPlanId,
+          duplicationResult.getSuccessTestCaseIds());
+      return tmsTestPlanMapper.combineDuplicateTestPlanBatchResults(duplicationResult,
+          addToPlanResult);
     }
 
     return duplicationResult;
@@ -596,6 +602,12 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
     return PagedResourcesAssembler
         .<TmsManualLaunchTestPlanRS>pageConverter()
         .apply(page);
+  }
+
+  private void verifyMilestoneExistsIfPresent(Long projectId, TmsTestPlanRQ testPlanRQ) {
+    if (testPlanRQ != null && testPlanRQ.getMilestoneId() != null) {
+      verifyMilestoneExists(projectId, testPlanRQ.getMilestoneId());
+    }
   }
 
   public void verifyMilestoneExists(Long projectId, Long milestoneId) {

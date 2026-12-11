@@ -115,6 +115,101 @@ class FilterConditionTest {
         inSql);
   }
 
+  @Test
+  void containsBindsEscapedPatternAsParameter() {
+    org.jooq.Condition condition = FilterCondition.builder()
+        .withCondition(Condition.CONTAINS)
+        .withSearchCriteria("name")
+        .withValue("100%_a'b\\c")
+        .build()
+        .toCondition(FilterTarget.LAUNCH_TARGET)
+        .get(ConditionType.WHERE);
+
+    org.jooq.Query query = DSL.using(SQLDialect.POSTGRES).selectOne().where(condition);
+    assertEquals(java.util.List.of("%100\\%\\_a'b\\\\c%"), query.getBindValues());
+    assertFalse(query.getSQL().contains("100"));
+  }
+
+  @Test
+  void existsOnPlainColumnHonoursExplicitFalse() {
+    assertEquals("\"tms_test_plan\".\"milestone_id\" is not null",
+        renderTmsTestPlan(Condition.EXISTS, false, "true"));
+    assertEquals("\"tms_test_plan\".\"milestone_id\" is null",
+        renderTmsTestPlan(Condition.EXISTS, false, "false"));
+    assertEquals("\"tms_test_plan\".\"milestone_id\" is null",
+        renderTmsTestPlan(Condition.EXISTS, false, " FALSE "));
+  }
+
+  @Test
+  void existsOnPlainColumnKeepsMeaningForNonBooleanValues() {
+    // existing clients send ids/flags like "1", "10" or "0" with `ex` (e.g. filter.!ex.retryParentId=10)
+    for (String value : new String[] {"1", "10", "0", "TRUE"}) {
+      assertEquals("\"tms_test_plan\".\"milestone_id\" is not null",
+          renderTmsTestPlan(Condition.EXISTS, false, value), value);
+    }
+    assertEquals("not (\"tms_test_plan\".\"milestone_id\" is not null)",
+        renderTmsTestPlan(Condition.EXISTS, true, "10"));
+  }
+
+  @Test
+  void tmsTestPlanMilestoneIdSupportsEqualsAndIn() {
+    assertEquals("\"tms_test_plan\".\"milestone_id\" = 12",
+        renderTmsTestPlan(Condition.EQUALS, false, "12"));
+    assertEquals("\"tms_test_plan\".\"milestone_id\" in (1, 2)",
+        renderTmsTestPlan(Condition.IN, false, "1,2"));
+  }
+
+  @Test
+  void existsOnAggregateCriteriaIsUnchanged() {
+    String sql = DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(FilterCondition.builder()
+            .withCondition(Condition.EXISTS)
+            .withSearchCriteria("ticketId")
+            .withValue("false")
+            .build()
+            .toCondition(FilterTarget.TEST_ITEM_TARGET)
+            .get(ConditionType.HAVING));
+    assertTrue(sql.startsWith("coalesce(array_length(array_remove(array_agg("), sql);
+    assertTrue(sql.endsWith(", null), 1), 0) = 0"), sql);
+
+  }
+
+  private static String renderTmsTestPlan(Condition condition, boolean negative, String value) {
+    return DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(FilterCondition.builder()
+            .withCondition(condition)
+            .withNegative(negative)
+            .withSearchCriteria("milestoneId")
+            .withValue(value)
+            .build()
+            .toCondition(FilterTarget.TMS_TEST_PLAN_TARGET)
+            .get(ConditionType.WHERE));
+  }
+
+  @Test
+  void tmsMilestoneNameOrTestPlanNameMatchesMilestoneAndPlanNamesWithoutJoin() {
+    CriteriaHolder criteriaHolder = FilterTarget.TMS_MILESTONE_TARGET
+        .getCriteriaByFilter("nameOrTestPlanName")
+        .orElseThrow();
+    assertTrue(criteriaHolder.getJoinChain().isEmpty());
+
+    String sql = DSL.using(SQLDialect.POSTGRES)
+        .renderInlined(FilterCondition.builder()
+            .withCondition(Condition.CONTAINS)
+            .withSearchCriteria("nameOrTestPlanName")
+            .withValue("smoke")
+            .build()
+            .toCondition(FilterTarget.TMS_MILESTONE_TARGET)
+            .get(ConditionType.WHERE));
+
+    assertTrue(sql.contains("concat_ws(chr(10), \"public\".\"tms_milestone\".\"name\""), sql);
+    assertTrue(sql.contains("string_agg(\"public\".\"tms_test_plan\".\"name\", chr(10))"), sql);
+    assertTrue(sql.contains(
+        "\"public\".\"tms_test_plan\".\"milestone_id\" = \"public\".\"tms_milestone\".\"id\""),
+        sql);
+    assertTrue(sql.contains("ilike '%smoke%'"), sql);
+  }
+
   private static String render(FilterCondition filterCondition) {
     return DSL.using(SQLDialect.POSTGRES)
         .renderInlined(filterCondition.toCondition(FilterTarget.LAUNCH_TARGET)

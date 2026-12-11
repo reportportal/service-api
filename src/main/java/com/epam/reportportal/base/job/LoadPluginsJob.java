@@ -109,6 +109,9 @@ public class LoadPluginsJob {
       } catch (IOException ex) {
         LOGGER.error("Error has occurred during plugin copying from the Data store", ex);
         //do nothing
+      } catch (RuntimeException | LinkageError ex) {
+        // one broken plugin must not stop the plugins after it from being reconciled
+        LOGGER.error("Unable to load plugin '{}', it is retried on the next run", pluginInfo.getId(), ex);
       }
     });
 

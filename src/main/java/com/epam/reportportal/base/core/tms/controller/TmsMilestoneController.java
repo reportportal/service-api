@@ -4,7 +4,8 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
@@ -50,7 +51,7 @@ public class TmsMilestoneController {
    * Creates a new milestone.
    *
    * @param projectKey  the key of the project
-   * @param milestoneRQ the milestone data ({@link TmsMilestoneRQ}) to be created
+   * @param milestoneRQ the milestone data ({@link TmsMilestoneCreateRQ}) to be created
    * @param user        authenticated user
    * @return the details of the created milestone ({@link TmsMilestoneRS})
    */
@@ -62,7 +63,7 @@ public class TmsMilestoneController {
   )
   @ApiResponse(responseCode = "200", description = "Milestone created successfully")
   public TmsMilestoneRS createMilestone(@PathVariable String projectKey,
-      @Valid @RequestBody TmsMilestoneRQ milestoneRQ,
+      @Valid @RequestBody TmsMilestoneCreateRQ milestoneRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     var projectId = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
@@ -126,7 +127,7 @@ public class TmsMilestoneController {
    *
    * @param projectKey  the key of the project
    * @param milestoneId the ID of the milestone to patch
-   * @param milestoneRQ the patch data ({@link TmsMilestoneRQ})
+   * @param milestoneRQ the patch data ({@link TmsMilestonePatchRQ})
    * @param user        authenticated user
    * @return the updated milestone details ({@link TmsMilestoneRS})
    */
@@ -140,7 +141,7 @@ public class TmsMilestoneController {
   @ApiResponse(responseCode = "200", description = "Milestone updated successfully")
   public TmsMilestoneRS patchMilestone(@PathVariable String projectKey,
       @PathVariable("id") Long milestoneId,
-      @Valid @RequestBody TmsMilestoneRQ milestoneRQ,
+      @Valid @RequestBody TmsMilestonePatchRQ milestoneRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     var projectId = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
@@ -226,7 +227,7 @@ public class TmsMilestoneController {
    *
    * @param projectKey           the key of the project
    * @param milestoneId          the ID of the milestone to duplicate
-   * @param duplicateMilestoneRQ the duplicate milestone data ({@link TmsMilestoneRQ})
+   * @param duplicateMilestoneRQ the duplicate milestone data ({@link TmsMilestoneCreateRQ})
    * @param user                 authenticated user
    * @return the duplicated milestone details ({@link TmsMilestoneRS})
    */
@@ -239,7 +240,7 @@ public class TmsMilestoneController {
   @ApiResponse(responseCode = "200", description = "Milestone duplicated successfully")
   public DuplicateTmsMilestoneRS duplicateMilestone(@PathVariable String projectKey,
       @PathVariable("id") Long milestoneId,
-      @Valid @RequestBody TmsMilestoneRQ duplicateMilestoneRQ,
+      @Valid @RequestBody TmsMilestoneCreateRQ duplicateMilestoneRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     var membershipDetails = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey));

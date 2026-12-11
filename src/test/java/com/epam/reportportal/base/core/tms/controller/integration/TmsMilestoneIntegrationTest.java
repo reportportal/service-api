@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -14,11 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanRepository;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -63,7 +66,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void createMilestone_shouldCreateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("New Milestone");
     milestoneRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     milestoneRQ.setType(TmsMilestoneType.valueOf("SPRINT"));
@@ -93,7 +96,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void createMilestone_withoutProductVersion_shouldCreateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("Milestone without Product Version");
     milestoneRQ.setStatus(TmsMilestoneStatus.valueOf("TESTING"));
     milestoneRQ.setType(TmsMilestoneType.valueOf("RELEASE"));
@@ -278,6 +281,42 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getMilestonesByCriteria_byNameOrTestPlanName_shouldMatchMilestoneAndPlanNamesOnce()
+      throws Exception {
+    // 110 matches by two plan names (one row, counted once), 111 by its own name (no plans).
+    // 112 and its plan are in another project; plan 413 has no milestone.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.cnt.nameOrTestPlanName", "quokka")
+            .param("sort", "startDate,desc")
+            .param("offset", "0")
+            .param("limit", "10")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.content[0].id").value(111))
+        .andExpect(jsonPath("$.content[0].name").value("Milestone 111 Quokka release"))
+        .andExpect(jsonPath("$.content[1].id").value(110))
+        .andExpect(jsonPath("$.content[1].testPlans.length()").value(3));
+  }
+
+  @Test
+  void getMilestonesByCriteria_byNameOrTestPlanName_shouldPageMatchedMilestones()
+      throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.cnt.nameOrTestPlanName", "Quokka")
+            .param("sort", "startDate,desc")
+            .param("offset", "1")
+            .param("limit", "1")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(110))
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.page.totalPages").value(2));
+  }
+
+  @Test
   void getMilestonesByCriteria_byCompleted_shouldFilterCompletedMilestones() throws Exception {
     mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
             .param("filter.in.id", "100,102,104")
@@ -288,12 +327,24 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andExpect(jsonPath("$.content[0].id").value(104));
   }
 
+  @Test
+  void getMilestonesByCriteria_byNameOrTestPlanName_shouldNotMatchAcrossNames()
+      throws Exception {
+    // "Checkout" ends the milestone name and "Quokka" starts a plan name: no match across them.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.cnt.nameOrTestPlanName", "Checkout Quokka")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0))
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
   // ========== Patch Tests ==========
 
   @Test
   void patchMilestone_shouldUpdateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Milestone Name");
     milestoneRQ.setStatus(TmsMilestoneStatus.valueOf("COMPLETED"));
 
@@ -314,7 +365,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void patchMilestone_partialUpdate_shouldUpdateOnlyProvidedFields() throws Exception {
     // Given - only update name
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Only Name Updated");
 
     String jsonContent = objectMapper.writeValueAsString(milestoneRQ);
@@ -395,7 +446,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void patchMilestone_whenNotFound_shouldReturn404() throws Exception {
     // Given
-    TmsMilestoneRQ milestoneRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Name");
 
     String jsonContent = objectMapper.writeValueAsString(milestoneRQ);
@@ -492,7 +543,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_shouldDuplicateSuccessfully() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Duplicated Milestone");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("RELEASE"));
@@ -521,10 +572,37 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void duplicateMilestone_withoutType_shouldReturn400() throws Exception {
+    long initialCount = tmsMilestoneRepository.count();
+
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_FOR_DUPLICATION_ID + "/duplicate")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Duplicated Milestone without type\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()))
+        .andExpect(jsonPath("$.message").value(containsString("[Field 'type' should not be null.]")));
+
+    assertEquals(initialCount, tmsMilestoneRepository.count());
+  }
+
+  @Test
+  void createMilestone_withoutType_shouldReturn400() throws Exception {
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Milestone without type\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()))
+        .andExpect(jsonPath("$.message").value(containsString("[Field 'type' should not be null.]")));
+  }
+
+  @Test
   void duplicateMilestone_withTestPlans_shouldDuplicateTestPlans() throws Exception {
     // Given
     long milestoneId = 107L;  // Has 3 test plans
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Milestone Copy with Test Plans");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("TESTING"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("PLAN"));
@@ -572,8 +650,9 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_whenOriginalNotFound_shouldReturn404() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Duplicate");
+    duplicateRQ.setType(TmsMilestoneType.RELEASE);
 
     String jsonContent = objectMapper.writeValueAsString(duplicateRQ);
 
@@ -587,9 +666,21 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void duplicateMilestone_whenOriginalNotFoundAndTypeMissing_shouldReturn400() throws Exception {
+    // The request body is validated before the original milestone is looked up
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + NON_EXISTENT_MILESTONE_ID + "/duplicate")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Duplicate\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()));
+  }
+
+  @Test
   void duplicateMilestone_emptyMilestone_shouldDuplicateWithoutTestPlans() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Empty Milestone Copy");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("SPRINT"));
@@ -614,7 +705,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   void duplicateMilestone_verifyIndependence_shouldCreateIndependentCopy() throws Exception {
     // Given
     Long originalMilestoneId = 108L;
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Independent Copy");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("SCHEDULED"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("FEATURE"));
@@ -631,7 +722,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andReturn();
 
     // Then - modify original and verify duplicate is not affected
-    TmsMilestoneRQ updateRQ = new TmsMilestoneRQ();
+    TmsMilestonePatchRQ updateRQ = new TmsMilestonePatchRQ();
     updateRQ.setName("Modified Original");
     String updateJson = objectMapper.writeValueAsString(updateRQ);
 
@@ -646,7 +737,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   @Test
   void duplicateMilestone_withCustomFields_shouldUseCustomValues() throws Exception {
     // Given
-    TmsMilestoneRQ duplicateRQ = new TmsMilestoneRQ();
+    TmsMilestoneCreateRQ duplicateRQ = new TmsMilestoneCreateRQ();
     duplicateRQ.setName("Custom Name");
     duplicateRQ.setStatus(TmsMilestoneStatus.valueOf("TESTING"));
     duplicateRQ.setType(TmsMilestoneType.valueOf("SPRINT"));

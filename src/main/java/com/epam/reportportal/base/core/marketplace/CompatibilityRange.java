@@ -91,8 +91,9 @@ public final class CompatibilityRange {
 
   /**
    * Which side of the range a product version falls outside: {@link FailedBound#LOWER} when it is
-   * older than the first bound it fails, {@link FailedBound#UPPER} when newer. An exact pin fails
-   * on one side or the other the same way.
+   * older than the first bound it fails, {@link FailedBound#UPPER} when newer. Equal to a strict
+   * bound counts by the operator: {@code >26.1} at 26.1 is lower, {@code <26.1} at 26.1 upper.
+   * An exact pin fails on one side or the other the same way.
    *
    * @param productVersion the running ReportPortal version
    * @return the side, empty when the range matches or the version is blank
@@ -104,8 +105,7 @@ public final class CompatibilityRange {
     return constraints.stream()
         .filter(constraint -> !constraint.matches(productVersion))
         .findFirst()
-        .map(constraint -> PluginVersions.compare(productVersion, constraint.version()) < 0
-            ? FailedBound.LOWER : FailedBound.UPPER);
+        .map(constraint -> constraint.failedSide(productVersion));
   }
 
   private record Constraint(String operator, String version) {
@@ -149,6 +149,19 @@ public final class CompatibilityRange {
         return null;
       }
       return VERSION_PATTERN.matcher(version).matches() ? new Constraint(operator, version) : null;
+    }
+
+    /**
+     * The side a failing product version is on. Equal to the bound only fails a strict
+     * operator, and then the operator decides: {@code >26.1} at 26.1 still needs a newer
+     * release, {@code <26.1} at 26.1 is already past the end.
+     */
+    String failedSide(String productVersion) {
+      var comparison = PluginVersions.compare(productVersion, version);
+      if (comparison == 0) {
+        return operator.startsWith(">") ? FailedBound.LOWER : FailedBound.UPPER;
+      }
+      return comparison < 0 ? FailedBound.LOWER : FailedBound.UPPER;
     }
 
     String text() {

@@ -479,6 +479,7 @@ class TmsTestPlanServiceImplTest {
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L, 20L, 30L));
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L, 20L, 30L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId, List.of(20L, 30L)))
         .thenReturn(List.of(20L, 30L));
@@ -506,6 +507,7 @@ class TmsTestPlanServiceImplTest {
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L));
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of());
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId, List.of(10L)))
         .thenReturn(List.of(10L));
@@ -526,6 +528,7 @@ class TmsTestPlanServiceImplTest {
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L));
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of());
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId, List.of(10L)))
         .thenThrow(new RuntimeException("Database error"));
@@ -534,6 +537,36 @@ class TmsTestPlanServiceImplTest {
         () -> sut.addTestCasesToPlan(projectId, testPlanId,
         BatchAddTestCasesToPlanRQ.builder().testCaseIds(testCaseIds).build()));
     verify(tmsTestPlanMapper, never()).convertToRS(anyInt(), anyInt(), anyList());
+  }
+
+  @Test
+  void shouldRejectNotReadyTestCasesWithNotReadyReasonAndAddTheRest() {
+    var projectId = 1L;
+    var testPlanId = 2L;
+    var testCaseIds = List.of(10L, 20L);
+
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
+    when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L, 20L));
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, testCaseIds)).thenReturn(List.of(10L));
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of());
+    when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId, List.of(10L)))
+        .thenReturn(List.of(10L));
+    when(tmsTestPlanMapper.convertToRS(anyInt(), anyInt(), anyList()))
+        .thenReturn(BatchTestCaseOperationResultRS.builder().build());
+
+    sut.addTestCasesToPlan(projectId, testPlanId,
+        BatchAddTestCasesToPlanRQ.builder().testCaseIds(testCaseIds).build());
+
+    var errors = org.mockito.ArgumentCaptor.forClass(List.class);
+    verify(tmsTestPlanMapper).convertToRS(eq(2), eq(1), errors.capture());
+    var reported = (List<BatchTestCaseOperationError>) errors.getValue();
+    assertEquals(1, reported.size());
+    assertEquals(20L, reported.get(0).getTestCaseId());
+    assertEquals(
+        com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationErrorReason.NOT_READY,
+        reported.get(0).getReason());
+    verify(tmsTestPlanTestCaseRepository, never())
+        .insertTestPlanTestCasesInProject(eq(projectId), eq(testPlanId), org.mockito.ArgumentMatchers.argThat(ids -> ids.contains(20L)));
   }
 
   @Test
@@ -633,6 +666,7 @@ class TmsTestPlanServiceImplTest {
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
     when(tmsFolderTestCaseResolver.resolveForTestPlan(projectId, List.of(7L))).thenReturn(List.of(10L, 20L, 30L));
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(40L, 50L))).thenReturn(List.of(40L, 50L));
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, List.of(40L, 50L))).thenReturn(List.of(40L, 50L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of(10L));
     // 30 and 50 were added by a concurrent request after the validation, so the insert skips them
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId,
@@ -646,7 +680,8 @@ class TmsTestPlanServiceImplTest {
     assertEquals(1, result.getFailureCount());
     assertEquals(List.of(40L, 20L, 30L, 10L), result.getSuccessTestCaseIds());
     assertEquals(List.of(
-            new BatchTestCaseOperationError(50L, "Test case with id 50 already exists in test plan")),
+            new BatchTestCaseOperationError(50L, "Test case with id 50 already exists in test plan",
+                com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationErrorReason.ALREADY_EXISTS)),
         result.getErrors());
   }
 
@@ -740,6 +775,7 @@ class TmsTestPlanServiceImplTest {
 
     when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(testCaseIds);
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, testCaseIds)).thenReturn(testCaseIds);
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(List.of());
     // 20 was added by a concurrent request after the validation, so the insert skips it
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId, testCaseIds))
@@ -750,7 +786,8 @@ class TmsTestPlanServiceImplTest {
         BatchAddTestCasesToPlanRQ.builder().testCaseIds(testCaseIds).build());
 
     verify(tmsTestPlanMapper).convertToRS(eq(2), eq(1), eq(List.of(
-        new BatchTestCaseOperationError(20L, "Test case with id 20 already exists in test plan"))));
+        new BatchTestCaseOperationError(20L, "Test case with id 20 already exists in test plan",
+            com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationErrorReason.ALREADY_EXISTS))));
     assertEquals(List.of(10L), result.getSuccessTestCaseIds());
   }
 
@@ -897,6 +934,7 @@ class TmsTestPlanServiceImplTest {
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)).thenReturn(originalTestCaseIds);
     when(tmsTestCaseService.duplicateTestCases(membershipDetails, user, originalTestCaseIds)).thenReturn(duplicationResult);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, duplicatedTestCaseIds)).thenReturn(duplicatedTestCaseIds);
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, duplicatedTestCaseIds)).thenReturn(duplicatedTestCaseIds);
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(3L)).thenReturn(List.of());
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, 3L, duplicatedTestCaseIds)).thenReturn(duplicatedTestCaseIds);
     when(testPlanRepository.existsByIdAndProject_Id(3L, projectId)).thenReturn(true);
@@ -965,6 +1003,7 @@ class TmsTestPlanServiceImplTest {
     when(tmsTestCaseService.duplicateTestCases(membershipDetails, user, List.of(10L))).thenReturn(duplicationResult);
     when(testPlanRepository.existsByIdAndProject_Id(3L, projectId)).thenReturn(true);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(30L))).thenReturn(List.of(30L));
+    when(tmsTestCaseService.getReadyTestCaseIds(projectId, List.of(30L))).thenReturn(List.of(30L));
     when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(3L)).thenReturn(List.of());
     when(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, 3L, List.of(30L)))
         .thenThrow(new RuntimeException("Database error"));

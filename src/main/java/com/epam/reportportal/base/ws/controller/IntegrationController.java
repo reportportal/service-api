@@ -22,6 +22,7 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils.normalizeId;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
+import com.epam.reportportal.base.core.aifactory.service.PipelineOwnedIntegrationGuard;
 import com.epam.reportportal.base.core.integration.CreateIntegrationHandler;
 import com.epam.reportportal.base.core.integration.DeleteIntegrationHandler;
 import com.epam.reportportal.base.core.integration.ExecuteIntegrationHandler;
@@ -69,18 +70,21 @@ public class IntegrationController {
   private final GetIntegrationHandler getIntegrationHandler;
   private final CreateIntegrationHandler createIntegrationHandler;
   private final ExecuteIntegrationHandler executeIntegrationHandler;
+  private final PipelineOwnedIntegrationGuard pipelineOwnedIntegrationGuard;
 
   @Autowired
   public IntegrationController(ProjectExtractor projectExtractor,
       DeleteIntegrationHandler deleteIntegrationHandler,
       GetIntegrationHandler getIntegrationHandler,
       CreateIntegrationHandler createIntegrationHandler,
-      ExecuteIntegrationHandler executeIntegrationHandler) {
+      ExecuteIntegrationHandler executeIntegrationHandler,
+      PipelineOwnedIntegrationGuard pipelineOwnedIntegrationGuard) {
     this.projectExtractor = projectExtractor;
     this.deleteIntegrationHandler = deleteIntegrationHandler;
     this.getIntegrationHandler = getIntegrationHandler;
     this.createIntegrationHandler = createIntegrationHandler;
     this.executeIntegrationHandler = executeIntegrationHandler;
+    this.pipelineOwnedIntegrationGuard = pipelineOwnedIntegrationGuard;
   }
 
   @Transactional(readOnly = true)
@@ -221,6 +225,7 @@ public class IntegrationController {
   public OperationCompletionRS updateProjectIntegration(@PathVariable Long integrationId,
       @RequestBody @Valid IntegrationRQ updateRequest, @PathVariable String projectKey,
       @AuthenticationPrincipal ReportPortalUser user) {
+    pipelineOwnedIntegrationGuard.assertCanChange(user, normalizeId(projectKey), integrationId);
     return createIntegrationHandler.updateProjectIntegration(integrationId,
         normalizeId(projectKey), updateRequest, user
     );
@@ -254,6 +259,7 @@ public class IntegrationController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   public OperationCompletionRS deleteProjectIntegration(@PathVariable String projectKey,
       @PathVariable Long integrationId, @AuthenticationPrincipal ReportPortalUser user) {
+    pipelineOwnedIntegrationGuard.assertCanChange(user, normalizeId(projectKey), integrationId);
     return deleteIntegrationHandler.deleteProjectIntegration(integrationId,
         normalizeId(projectKey), user
     );
@@ -266,6 +272,7 @@ public class IntegrationController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   public OperationCompletionRS deleteAllProjectIntegrations(@PathVariable String type,
       @PathVariable String projectKey, @AuthenticationPrincipal ReportPortalUser user) {
+    pipelineOwnedIntegrationGuard.assertCanDeleteAllOfType(user, normalizeId(projectKey), type);
     return deleteIntegrationHandler.deleteProjectIntegrationsByType(type, normalizeId(projectKey),
         user
     );

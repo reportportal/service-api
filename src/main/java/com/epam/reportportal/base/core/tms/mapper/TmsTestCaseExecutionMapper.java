@@ -147,7 +147,7 @@ public abstract class TmsTestCaseExecutionMapper {
           testCase.getId(), e);
       throw new ReportPortalException(
           ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
-          "Failed to serialize test case snapshot: " + e.getMessage()
+          "Failed to serialize test case snapshot"
       );
     }
   }

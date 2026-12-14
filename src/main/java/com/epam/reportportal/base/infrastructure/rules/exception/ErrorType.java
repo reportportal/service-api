@@ -565,7 +565,7 @@ public enum ErrorType {
   /**
    * Base ReportPortal Exception. Try to avoid this type and create more custom
    */
-  UNCLASSIFIED_REPORT_PORTAL_ERROR(5001, "Unclassified Report Portal Error"),
+  UNCLASSIFIED_REPORT_PORTAL_ERROR(5001, "Unclassified Report Portal Error. {}"),
 
   /**
    * Incorrect update preference request

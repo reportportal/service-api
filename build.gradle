@@ -303,6 +303,23 @@ test {
     }
     maxHeapSize = '2g'
     jvmArgs '-Duser.timezone=UTC'
+
+    // The CI log is otherwise silent until a test fails, so a slow run gives no clue where the time
+    // goes. Print every test method and every test class that takes longer than a few seconds.
+    def slowTestMillis = (project.findProperty('slowTestMillis') ?: 10_000) as long
+    def slowClassMillis = (project.findProperty('slowClassMillis') ?: 30_000) as long
+    afterTest { descriptor, result ->
+        def millis = result.endTime - result.startTime
+        if (millis >= slowTestMillis) {
+            logger.lifecycle("SLOW TEST ${descriptor.className} > ${descriptor.name}: ${millis / 1000}s")
+        }
+    }
+    afterSuite { descriptor, result ->
+        def millis = result.endTime - result.startTime
+        if (descriptor.className != null && millis >= slowClassMillis) {
+            logger.lifecycle("SLOW CLASS ${descriptor.className}: ${millis / 1000}s")
+        }
+    }
 }
 
 //compileJava.dependsOn 'updateApiSubmodule'

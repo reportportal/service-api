@@ -254,6 +254,7 @@ class MarketplaceWireContractTest {
       "installed[].marketplace.description",
       "installed[].marketplace.installedCompatibility.ceiling",
       "installed[].marketplace.installedCompatibility.ceilingReason",
+      "installed[].marketplace.installedCompatibility.failedBound",
       "installed[].marketplace.installedCompatibility.compatible",
       "installed[].marketplace.installedCompatibility.requires",
       "installed[].marketplace.latestVersion",
@@ -290,6 +291,7 @@ class MarketplaceWireContractTest {
       "plugin.access",
       "plugin.author",
       "plugin.description",
+      "plugin.homepage",
       "plugin.id",
       "plugin.latestVersion",
       "plugin.name",
@@ -309,6 +311,7 @@ class MarketplaceWireContractTest {
       "versions[].ceiling",
       "versions[].ceilingReason",
       "versions[].compatible",
+      "versions[].failedBound",
       "versions[].requires",
       "versions[].publishedAt",
       "versions[].version"
@@ -366,7 +369,7 @@ class MarketplaceWireContractTest {
             "official",
             "1.6.0", new UpdateAvailableResource("1.6.0"), true, ">=25.1", advisory(),
             new MarketplaceBlockedResource("1.5.2", WHEN, "Signed with a revoked key"), null,
-            true, new InstalledCompatibilityResource(true, ">=25.1", null, null)));
+            true, new InstalledCompatibilityResource(true, ">=25.1", null, null, null)));
   }
 
   /** Matched, current, nothing wrong with it — the row every badge rule must leave alone. */
@@ -374,7 +377,7 @@ class MarketplaceWireContractTest {
     return new InstalledPluginResource(8L, "rally", "5.0.0", true, "BTS",
         new MarketplaceEntryResource("plugin-bts-rally", "Rally", "Rally work-item integration.",
             "Broadcom", "public", "official", "5.0.0", null, true, ">=25.1", null, null, null,
-            false, new InstalledCompatibilityResource(true, ">=25.1", null, null)));
+            false, new InstalledCompatibilityResource(true, ">=25.1", null, null, null)));
   }
 
   /**
@@ -386,7 +389,7 @@ class MarketplaceWireContractTest {
         new MarketplaceEntryResource("plugin-bts-zephyr", "Zephyr", "Zephyr test management.",
             "SmartBear", "public", "official", "3.1.0", null, false, ">=25.1, <26.0", null, null,
             null, false, new InstalledCompatibilityResource(false, ">=25.1, <26.0", "<26.0",
-            "Breaks the launch view on 26.0")));
+            "Breaks the launch view on 26.0", "ceiling")));
   }
 
   /**
@@ -399,7 +402,7 @@ class MarketplaceWireContractTest {
         new MarketplaceEntryResource("plugin-bts-xray", "Xray", "Xray test management.",
             "Xblend", "public", "official", "2.0.0", null, null, null, null, null, null,
             false, new InstalledCompatibilityResource(null, null, "<26.0",
-            "Breaks the launch view on 26.0")));
+            "Breaks the launch view on 26.0", null)));
   }
 
   /**
@@ -415,7 +418,7 @@ class MarketplaceWireContractTest {
         new MarketplaceEntryResource("plugin-other-sauce-labs", "Sauce Labs",
             "Pulls a Sauce Labs session recording into a failed test item.", "Sauce Labs",
             "public", "official", "5.0.0", null, false, ">=26.2", null, null, null, false,
-            new InstalledCompatibilityResource(true, ">=25.1", null, null)));
+            new InstalledCompatibilityResource(true, ">=25.1", null, null, null)));
   }
 
   /**
@@ -482,21 +485,22 @@ class MarketplaceWireContractTest {
   private static MarketplacePluginDetailResource pluginDetail() {
     return new MarketplacePluginDetailResource(online(),
         new MarketplacePluginResource("plugin-bts-jira", "Jira", "Tracks issues in Jira",
-            "Atlassian", "1.6.0", "premium", "official"),
+            "Atlassian", "1.6.0", "premium", "official",
+            "https://reportportal.io/docs/integrations/bug-tracking/AtlassianJiraCloud/"),
         // 1.6.0 runs here, 1.5.2 does not, and a row that declares no range at all is the third
         // answer the table has to render — a null verdict, not a false one
         // 1.5.2 also carries the advisory it was blocked over: the table shows it on the row it
         // belongs to, which is a different question from whether the plugin is under one
         List.of(
             new MarketplaceVersionResource("1.6.0", WHEN, false, null, null, true, ">=26.0", null,
-                null, null),
+                null, null, null),
             // a ceiling cuts the author's range and the operator's note rides with it
             new MarketplaceVersionResource("1.5.9", WHEN, false, null, null, false,
-                ">=25.1, <26.0", "<26.0", "Breaks the launch view on 26.0", null),
+                ">=25.1, <26.0", "<26.0", "Breaks the launch view on 26.0", "ceiling", null),
             // the blocked row carries when and why: the operator's reason is the one part of a
             // block a reader cannot work out, and the table shows it on the row itself
             new MarketplaceVersionResource("1.5.2", EARLIER, true, EARLIER,
-                "Signed with a revoked key", false, ">=27.0", null, null,
+                "Signed with a revoked key", false, ">=27.0", null, null, "lower",
                 new MarketplaceAdvisory("high", "CVE-2026-1234 allows remote code execution.",
                     EARLIER))),
         new MarketplaceChangelogResource("1.6.0",
@@ -511,7 +515,7 @@ class MarketplaceWireContractTest {
   /** The registry answered with a tombstone: the id survives, the manifest does not. */
   private static MarketplacePluginDetailResource removedPluginDetail() {
     return new MarketplacePluginDetailResource(online(),
-        new MarketplacePluginResource("plugin-bts-gitlab", null, null, null, null, null, null),
+        new MarketplacePluginResource("plugin-bts-gitlab", null, null, null, null, null, null, null),
         List.of(), null, List.of(), null, null, removed(), false);
   }
 
@@ -660,7 +664,7 @@ class MarketplaceWireContractTest {
    * proves only that someone ran the test, while this changes exactly when the wire changes.
    */
   private static final String CONTRACT_HASH =
-      "c2267dd6a2baab54185c3625258d200dd8bb0052730de729b0390a04596932fe";
+      "061a56eee1f251749836a4c5e8683443cc1446a61ff39d8a4f7ce2bc3823f046";
 
   private static final String HASH_ALGORITHM =
       "SHA-256, hex, over the routes below in the order given: the route on a line of its own,"

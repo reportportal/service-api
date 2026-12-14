@@ -179,15 +179,19 @@ public class TmsManualLaunchController {
 
   @PostMapping("/{launchId}/test-case")
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @Operation(summary = "Add single test case to Manual Launch")
-  public void addTestCaseToLaunch(
+  @Operation(
+      summary = "Add single test case to Manual Launch",
+      description = "A test case already in the launch is skipped: the request succeeds with "
+          + "skippedCount 1 and successCount 0. An unknown test case returns 400."
+  )
+  public BatchTestCaseOperationResultRS addTestCaseToLaunch(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,
       @Parameter(description = "Launch ID", required = true)
       @PathVariable Long launchId,
       @Valid @RequestBody AddTestCaseToLaunchRQ request,
       @AuthenticationPrincipal ReportPortalUser user) {
-    tmsManualLaunchService.addTestCaseToLaunch(
+    return tmsManualLaunchService.addTestCaseToLaunch(
         projectExtractor
             .extractMembershipDetails(user, projectKey)
             .getProjectId(),
@@ -201,8 +205,10 @@ public class TmsManualLaunchController {
   @Operation(
       summary = "Batch add multiple test cases to Manual Launch",
       description = "Adds test cases by their IDs and/or the whole subtrees of folders (folderIds). "
-          + "Explicit IDs that are unknown or already in the launch are reported as errors; folder "
-          + "test cases already in the launch count as success. An unknown folder returns 404; "
+          + "Test cases already in the launch, given by ID or through a folder, are skipped "
+          + "(skippedCount, skippedTestCaseIds); unknown or repeated IDs are reported as errors. "
+          + "totalCount = successCount + skippedCount + failureCount. "
+          + "An unknown folder returns 404; "
           + "more distinct test cases (testCaseIds and folder test cases together) than "
           + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. "
           + "All-or-nothing: nothing is written when the request fails."

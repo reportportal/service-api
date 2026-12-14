@@ -82,13 +82,15 @@ public interface TmsManualLaunchService {
       TmsManualLaunchRQ request);
 
   /**
-   * Adds single test case to launch.
+   * Adds single test case to launch. A test case already in the launch is skipped, not rejected.
    *
    * @param projectId  project ID
    * @param launchId   launch ID
    * @param request    test case ID
+   * @return the result: the test case added (successCount 1) or skipped (skippedCount 1)
    */
-  void addTestCaseToLaunch(Long projectId, Long launchId, AddTestCaseToLaunchRQ request);
+  BatchTestCaseOperationResultRS addTestCaseToLaunch(Long projectId, Long launchId,
+      AddTestCaseToLaunchRQ request);
 
   /**
    * Adds multiple test cases to launch.

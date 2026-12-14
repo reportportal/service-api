@@ -16,6 +16,10 @@
 
 package com.epam.reportportal.base.core.marketplace;
 
+import org.apache.commons.lang3.StringUtils;
+import java.util.Locale;
+import java.net.URISyntaxException;
+import java.net.URI;
 import com.epam.reportportal.base.model.marketplace.MarketplaceVersionDetail;
 import com.epam.reportportal.base.model.marketplace.PluginTombstoneBody;
 import com.epam.reportportal.base.model.marketplace.catalogue.MarketplaceAdvisoryResource;
@@ -66,5 +70,28 @@ public final class MarketplaceState {
     }
     return new MarketplaceRemovedResource(tombstone.removed(), tombstone.removalReason(),
         tombstone.removedBy());
+  }
+
+  /**
+   * A registry URL the page will render as a link, or null. Only absolute http(s) URLs pass: the
+   * registry accepts any URI a manifest declares, and a {@code javascript:} one would run in the
+   * page that draws it.
+   *
+   * @param url a URL from a manifest, may be null
+   * @return the trimmed URL, or null when it is blank or not http(s)
+   */
+  public static String webLink(String url) {
+    var trimmed = StringUtils.trimToNull(url);
+    if (trimmed == null) {
+      return null;
+    }
+    try {
+      var uri = new URI(trimmed);
+      var scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);
+      return ("http".equals(scheme) || "https".equals(scheme)) && uri.getHost() != null
+          ? trimmed : null;
+    } catch (URISyntaxException e) {
+      return null;
+    }
   }
 }

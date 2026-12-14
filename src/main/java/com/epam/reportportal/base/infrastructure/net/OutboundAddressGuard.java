@@ -44,10 +44,11 @@ import org.springframework.util.StringUtils;
  *
  * <p>An operator can allow specific internal hosts (an on-premise Jira or SMTP relay) with
  * {@code rp.outbound.allowlist} (comma-separated host names or IP literals, matched
- * case-insensitively against the requested host); allowed hosts skip both checks. The guard resolves DNS and validates the
+ * case-insensitively against the requested host; an IPv6 literal matches with or without
+ * brackets); allowed hosts skip both checks. The guard resolves DNS and validates the
  * resolved addresses; callers that connect through Apache HttpClient should additionally use
- * {@link #dnsResolver()} so the validated addresses are the ones actually connected to, which
- * closes the DNS-rebinding window.
+ * {@link #dnsResolver()}, and socket-based clients {@link #socketFactory()}, so the validated
+ * addresses are the ones actually connected to, which closes the DNS-rebinding window.
  */
 @Component
 public class OutboundAddressGuard {
@@ -61,9 +62,8 @@ public class OutboundAddressGuard {
     this.blockPrivateNetworks = blockPrivateNetworks;
     this.allowlist = StringUtils.hasText(allowlist)
         ? Arrays.stream(allowlist.split(","))
-            .map(String::trim)
+            .map(OutboundAddressGuard::normalize)
             .filter(StringUtils::hasText)
-            .map(host -> host.toLowerCase(Locale.ROOT))
             .collect(Collectors.toUnmodifiableSet())
         : Set.of();
   }
@@ -80,7 +80,7 @@ public class OutboundAddressGuard {
       throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
           "Target host is empty");
     }
-    if (allowlist.contains(host.toLowerCase(Locale.ROOT))) {
+    if (allowlist.contains(normalize(host))) {
       return;
     }
     InetAddress[] resolved;
@@ -111,7 +111,7 @@ public class OutboundAddressGuard {
       throw new UnknownHostException("empty host");
     }
     InetAddress[] resolved = InetAddress.getAllByName(host);
-    if (!allowlist.contains(host.toLowerCase(Locale.ROOT))) {
+    if (!allowlist.contains(normalize(host))) {
       for (InetAddress address : resolved) {
         if (isForbidden(address)) {
           throw new UnknownHostException("blocked address for host " + host);
@@ -146,6 +146,29 @@ public class OutboundAddressGuard {
         return host;
       }
     };
+  }
+
+  /**
+   * A socket factory for clients that take a {@link javax.net.SocketFactory} (Jakarta Mail): each
+   * connection resolves and validates the host itself and connects to the validated address.
+   *
+   * @return a validating socket factory
+   */
+  public javax.net.SocketFactory socketFactory() {
+    return new GuardedSocketFactory(this);
+  }
+
+  /**
+   * The form a host is compared in: trimmed, lower case, and without the brackets of an IPv6
+   * literal. {@code URI.getHost()} returns {@code [fc00::1]} while an operator naturally writes
+   * {@code fc00::1}; both have to meet on the allowlist.
+   */
+  static String normalize(String host) {
+    String normalized = host.trim().toLowerCase(Locale.ROOT);
+    if (normalized.length() > 1 && normalized.startsWith("[") && normalized.endsWith("]")) {
+      normalized = normalized.substring(1, normalized.length() - 1);
+    }
+    return normalized;
   }
 
   private boolean isForbidden(InetAddress address) {

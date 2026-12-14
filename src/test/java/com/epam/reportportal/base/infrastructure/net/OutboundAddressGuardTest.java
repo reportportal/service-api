@@ -17,9 +17,17 @@
 package com.epam.reportportal.base.infrastructure.net;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.UnknownHostException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -102,5 +110,43 @@ class OutboundAddressGuardTest {
   void allowlistDoesNotLeakToOtherHosts() {
     OutboundAddressGuard allowing = new OutboundAddressGuard("127.0.0.1", true);
     assertThrows(ReportPortalException.class, () -> allowing.assertAllowed("10.0.0.1"));
+  }
+
+  @Test
+  void allowlistMatchesAnIpv6LiteralWithOrWithoutBrackets() {
+    OutboundAddressGuard bare = new OutboundAddressGuard("fc00::1", true);
+    assertDoesNotThrow(() -> bare.assertAllowed("[fc00::1]")); // what URI.getHost() returns
+    assertDoesNotThrow(() -> bare.assertAllowed("fc00::1"));
+    assertDoesNotThrow(() -> bare.resolveAllowed("[fc00::1]"));
+
+    OutboundAddressGuard bracketed = new OutboundAddressGuard("[FC00::1]", true);
+    assertDoesNotThrow(() -> bracketed.assertAllowed("fc00::1"));
+    assertDoesNotThrow(() -> bracketed.assertAllowed("[fc00::1]"));
+  }
+
+  @Test
+  void bracketedIpv6LiteralIsStillCheckedWhenNotAllowlisted() {
+    assertThrows(ReportPortalException.class, () -> guard.assertAllowed("[fc00::1]"));
+    assertThrows(UnknownHostException.class, () -> guard.resolveAllowed("[::1]"));
+  }
+
+  @Test
+  void guardedSocketRefusesAForbiddenAddressAtConnectTime() throws IOException {
+    try (Socket socket = guard.socketFactory().createSocket()) {
+      // A resolved endpoint pointing at loopback, as Jakarta Mail builds it from the host name.
+      assertThrows(UnknownHostException.class,
+          () -> socket.connect(new InetSocketAddress("127.0.0.1", 25), 1000));
+      assertFalse(socket.isConnected());
+    }
+  }
+
+  @Test
+  void guardedSocketConnectsToTheValidatedAddress() throws IOException {
+    try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        Socket socket = permissive.socketFactory().createSocket()) {
+      socket.connect(new InetSocketAddress("localhost", server.getLocalPort()), 1000);
+      assertTrue(socket.isConnected());
+      assertTrue(socket.getInetAddress().isLoopbackAddress());
+    }
   }
 }

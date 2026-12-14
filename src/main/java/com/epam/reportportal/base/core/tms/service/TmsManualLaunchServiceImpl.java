@@ -31,7 +31,6 @@ import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsManualLaunchFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -74,7 +73,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   private static final String LAUNCH_NOT_FOUND_BY_ID = "Launch with id: %d for project: %d";
-  private static final String TEST_CASE_ALREADY_IN_LAUNCH = "Test case with id: %d already exists in launch: %d";
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
   private static final String TEST_CASE_NOT_FOUND_BY_ID = "Test case with id: %d for project: %d";
@@ -93,7 +91,6 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final TmsTestPlanService tmsTestPlanService;
   private final RetentionPolicyAttributeHandler retentionPolicyAttributeHandler;
   private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
-  private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
   private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
   private final TmsTestCaseExecutionSelectionResolver tmsTestCaseExecutionSelectionResolver;
@@ -331,7 +328,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   @Override
   @Transactional
-  public void addTestCaseToLaunch(Long projectId, Long launchId, AddTestCaseToLaunchRQ request) {
+  public BatchTestCaseOperationResultRS addTestCaseToLaunch(Long projectId, Long launchId,
+      AddTestCaseToLaunchRQ request) {
 
     // Verify launch exists and belongs to project
     var launch = launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId)
@@ -346,18 +344,16 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
           BAD_REQUEST_ERROR,
           TEST_CASE_NOT_FOUND_BY_ID.formatted(testCaseId, projectId)
       );
-    } else if (tmsTestCaseExecutionService.isTestCaseInLaunch(testCaseId,
-        launchId)) {  // Check if test case already in launch
-      throw new ReportPortalException(
-          BAD_REQUEST_ERROR,
-          TEST_CASE_ALREADY_IN_LAUNCH.formatted(testCaseId, launchId)
-      );
     }
 
-    // Add a test case through execution service (creates execution and test item)
-    tmsTestCaseExecutionService.addTestCaseToLaunch(projectId, launch, testCaseId);
+    // Add a test case through execution service (creates execution and test item). A test case
+    // already in the launch is skipped, not rejected: the result reports what was really written.
+    if (!tmsTestCaseExecutionService.addTestCaseToLaunch(projectId, launch, testCaseId)) {
+      return BatchTestCaseOperationResultRS.ofAdd(List.of(), List.of(testCaseId), List.of());
+    }
 
     log.debug("Added test case: {} to launch: {}", testCaseId, launchId);
+    return BatchTestCaseOperationResultRS.ofAdd(List.of(testCaseId), List.of(), List.of());
   }
 
   @Override
@@ -379,7 +375,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   /**
    * Test cases of the folders of the request or of its "select all" selection. They are added
-   * like folders: those already in the launch are skipped and counted as success.
+   * like folders: those already in the launch are skipped.
    */
   private List<Long> resolveFolderOrSelectionTestCaseIds(Long projectId,
       TmsTestCaseSourcesOrSelection request) {
@@ -389,8 +385,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   }
 
   /**
-   * Adds the explicit test cases (per-id errors as before) and the folder-resolved test cases; the
-   * folder-resolved ones already in the launch are skipped and counted as success.
+   * Adds the explicit and the folder-resolved test cases in one pass, so both are treated alike:
+   * those already in the launch are skipped, unknown or repeated explicit IDs are errors.
    */
   private BatchTestCaseOperationResultRS addTestCasesToLaunch(Long projectId, Launch launch,
       List<Long> testCaseIds, List<Long> folderTestCaseIds) {
@@ -400,33 +396,14 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
           explicitTestCaseIds);
     }
 
+    // A folder test case that is also given explicitly is added once, as the explicit one
     var explicitTestCaseIdSet = new HashSet<>(explicitTestCaseIds);
-    var testCaseIdsInLaunch = tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(
-        launch.getId());
-
     var testCaseIdsToAdd = new ArrayList<>(explicitTestCaseIds);
-    var folderTestCaseIdsInLaunch = new ArrayList<Long>();
-    for (var testCaseId : folderTestCaseIds) {
-      if (explicitTestCaseIdSet.contains(testCaseId)) {
-        continue;
-      }
-      if (testCaseIdsInLaunch.contains(testCaseId)) {
-        folderTestCaseIdsInLaunch.add(testCaseId);
-      } else {
-        testCaseIdsToAdd.add(testCaseId);
-      }
-    }
+    folderTestCaseIds.stream()
+        .filter(testCaseId -> !explicitTestCaseIdSet.contains(testCaseId))
+        .forEach(testCaseIdsToAdd::add);
 
-    var result = tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
-        testCaseIdsToAdd);
-    if (!folderTestCaseIdsInLaunch.isEmpty()) {
-      var successTestCaseIds = new ArrayList<>(result.getSuccessTestCaseIds());
-      successTestCaseIds.addAll(folderTestCaseIdsInLaunch);
-      result.setSuccessTestCaseIds(successTestCaseIds);
-      result.setSuccessCount(result.getSuccessCount() + folderTestCaseIdsInLaunch.size());
-      result.setTotalCount(result.getTotalCount() + folderTestCaseIdsInLaunch.size());
-    }
-    return result;
+    return tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, testCaseIdsToAdd);
   }
 
   /**

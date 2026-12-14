@@ -100,13 +100,14 @@ public interface TmsTestCaseExecutionService {
   BatchTestCaseOperationResultRS addTestCasesToLaunch(long projectId, Launch launch, List<Long> testCaseIds);
 
   /**
-   * Adds a test case to launch (creates executions).
+   * Adds a test case to launch (creates executions), unless it is already in the launch.
    *
-   * @param projectId
+   * @param projectId   project ID
    * @param launch      launch entity
    * @param testCaseId  test case ID
+   * @return true if the execution was created, false if the test case was already in the launch
    */
-  void addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId);
+  boolean addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId);
 
   /**
    * Removes test case execution from launch.

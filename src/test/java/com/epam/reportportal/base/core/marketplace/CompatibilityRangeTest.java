@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -100,6 +101,20 @@ class CompatibilityRangeTest {
     assertEquals(List.of("<26.0"), window.failedBounds("26.4"));
     assertEquals(List.of(">=25.1"), window.failedBounds("24.9"));
     assertEquals(List.of(), window.failedBounds("25.5"));
+  }
+
+  @Test
+  void versionEqualToAStrictBoundFailsOnTheSideTheOperatorPointsTo() {
+    // Equal compares as zero, so the operator has to decide: ">26.1" at 26.1 needs a newer
+    // release, "<26.1" at 26.1 has already outgrown the range.
+    assertEquals(Optional.of(FailedBound.LOWER),
+        CompatibilityRange.parse(">26.1").orElseThrow().failedSide("26.1"));
+    assertEquals(Optional.of(FailedBound.UPPER),
+        CompatibilityRange.parse("<26.1").orElseThrow().failedSide("26.1"));
+    assertEquals(Optional.of(FailedBound.LOWER),
+        CompatibilityRange.parse(">26.1, <27.0").orElseThrow().failedSide("26.1"));
+    assertEquals(Optional.of(FailedBound.UPPER),
+        CompatibilityRange.parse(">=25.1, <26.1").orElseThrow().failedSide("26.1"));
   }
 
   @Test

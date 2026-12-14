@@ -1,7 +1,9 @@
 package com.epam.reportportal.base.core.tms.service;
 
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
@@ -17,6 +19,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestP
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import jakarta.validation.constraints.NotEmpty;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Pageable;
@@ -53,10 +56,46 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
    */
   boolean addTestCaseToTestPlan(Long projectId, Long testPlanId, Long testCaseId);
 
-  DuplicateTmsTestPlanRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user, Long testPlanId,
-      TmsTestPlanRQ duplicateTestPlanRQ);
+  /**
+   * Adds the test cases of the project to a test plan, skipping those already in it. Used when a
+   * Manual Launch is linked to a plan: the test cases of the launch join the plan's coverage. The
+   * caller must verify that the test plan belongs to the project.
+   *
+   * @param projectId   the project ID
+   * @param testPlanId  the test plan ID
+   * @param testCaseIds the test case IDs
+   * @return the number of test cases that were added
+   */
+  int addMissingTestCasesToTestPlan(Long projectId, Long testPlanId, Collection<Long> testCaseIds);
 
+  /**
+   * Duplicates a test plan. The copy links the same test cases of the library as the source plan,
+   * optionally only those of the requested priorities; no test case is copied.
+   *
+   * @param membershipDetails   membership of the user in the project
+   * @param user                the user
+   * @param testPlanId          the source test plan ID
+   * @param duplicateTestPlanRQ name, description, Milestone and attributes of the copy, and the
+   *                            optional priority filter
+   * @return the copy, with the linked test cases in {@code duplicationStatistic}
+   */
+  DuplicateTmsTestPlanRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user, Long testPlanId,
+      DuplicateTmsTestPlanRQ duplicateTestPlanRQ);
+
+  /**
+   * Duplicates a test plan into a Milestone, as part of duplicating the Milestone. The copy links
+   * copies of the source plan's test cases, which are created in the library.
+   */
   DuplicateTmsTestPlanRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user, Long testPlanId, Long targetMilestoneId);
+
+  /**
+   * Counts the test cases of a test plan by priority.
+   *
+   * @param projectId  the project ID
+   * @param testPlanId the test plan ID
+   * @return the count of every priority, 0 included, in the order of {@link TmsTestCasePriority}
+   */
+  Map<TmsTestCasePriority, Long> countTestCasesByPriority(long projectId, Long testPlanId);
 
   /**
    * Retrieves test cases added to a test plan with pagination. Returns test cases with last execution only (without

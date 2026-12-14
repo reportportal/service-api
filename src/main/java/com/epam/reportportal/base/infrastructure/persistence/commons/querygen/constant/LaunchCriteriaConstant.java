@@ -32,6 +32,7 @@ public final class LaunchCriteriaConstant {
   public static final String CRITERIA_TEST_PLAN_ID = "testPlanId";
   public static final String CRITERIA_ITEM_STATUS = "itemStatus";
   public static final String CRITERIA_COMPLETION = "completion";
+  public static final String CRITERIA_QUICK_LAUNCH = "quickLaunch";
 
   private LaunchCriteriaConstant() {
     //static only

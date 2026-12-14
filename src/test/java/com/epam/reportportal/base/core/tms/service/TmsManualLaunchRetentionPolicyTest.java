@@ -81,6 +81,8 @@ class TmsManualLaunchRetentionPolicyTest {
   private TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
   @Mock
   private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   private TmsManualLaunchServiceImpl service;
   private ReportPortalUser user;
@@ -101,7 +103,7 @@ class TmsManualLaunchRetentionPolicyTest {
         tmsManualLaunchMapper, attributeService, testItemService, deleteLaunchHandler,
         testFolderItemService, tmsStepExecutionService, getUserHandler, tmsTestPlanService,
         handler, tmsFolderTestCaseResolver, tmsTestCaseExecutionRepository,
-        new TmsAddTestCasesLimits(50000, 5000));
+        new TmsAddTestCasesLimits(50000, 5000), tmsTestCaseSelectionResolver);
     service.setTmsTestCaseExecutionService(tmsTestCaseExecutionService);
     lenient().when(launchRepository.save(any(Launch.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));

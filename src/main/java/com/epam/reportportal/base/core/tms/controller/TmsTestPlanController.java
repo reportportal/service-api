@@ -214,7 +214,10 @@ public class TmsTestPlanController {
           + "folder, are skipped (skippedCount, skippedTestCaseIds); unknown or repeated IDs are "
           + "reported as errors. totalCount = successCount + skippedCount + failureCount. "
           + "An unknown folder returns 404; folders with more test cases than "
-          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400. Instead of IDs "
+          + "and folders, a \"select all\" selection (the filter parameters of the Test Case "
+          + "Library list and the unchecked IDs) adds the test cases of the list like a folder, "
+          + "with the same limit."
   )
   @ApiResponse(responseCode = "204", description = "Test cases added to test plan successfully")
   public BatchTestCaseOperationResultRS addTestCasesToPlan(@PathVariable String projectKey,

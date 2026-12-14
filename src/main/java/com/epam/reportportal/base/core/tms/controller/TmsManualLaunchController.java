@@ -6,8 +6,10 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO
 import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestCaseCountRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
@@ -67,7 +69,11 @@ public class TmsManualLaunchController {
       description = "Adds the test cases given by testCaseIds and/or the whole subtrees of folderIds; "
           + "when both are empty, adds all test cases of the test plan. An unknown folder returns "
           + "404; more distinct test cases (testCaseIds and folder test cases together) than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan links "
+          + "an existing plan (id) or creates a new plan in the same transaction (name and "
+          + "milestoneId, optional description and attributes); id together with new-plan fields, "
+          + "or a new plan without name or milestoneId, returns 400. Create only links the plan: "
+          + "test cases join it when they are executed, as before."
   )
   public CreateTmsManualLaunchRS createManualLaunch(
       @Parameter(description = "Project key", required = true)
@@ -140,7 +146,12 @@ public class TmsManualLaunchController {
   @Operation(
       summary = "Patch Manual Launch",
       description = "testCaseIds are added to the launch; more distinct test cases than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan "
+          + "links an existing plan (id), creates and links a new plan (name and milestoneId, "
+          + "optional description and attributes), or unlinks the launch (empty object). When "
+          + "the launch is linked to another plan, its test cases are added to that plan; on "
+          + "unlink the previous plan keeps its test cases, and the launch's executions stop "
+          + "counting toward its coverage."
   )
   public TmsManualLaunchRS patchManualLaunch(
       @Parameter(description = "Project key", required = true)
@@ -174,6 +185,73 @@ public class TmsManualLaunchController {
             .extractMembershipDetails(user, projectKey),
         batchDeleteManualLaunchesRQ,
         user
+    );
+  }
+
+  /**
+   * Duplicates a manual launch with all or a filtered part of its test cases.
+   *
+   * @param projectKey the project key
+   * @param launchId   the source launch ID
+   * @param request    the new launch and the test case filter
+   * @param user       authenticated user
+   * @return the created launch
+   */
+  @PostMapping("/{launchId}/duplicate")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Duplicate a Manual Launch",
+      description = "Creates a manual launch with new executions (To run) of the test cases of the "
+          + "source launch, taken as they are now in the Test Case Library. Results, comments and "
+          + "attachments are not copied, and the source launch is not changed. Without "
+          + "testCaseFilter all test cases are copied. With it, only those whose execution has one "
+          + "of the statuses AND one of the priorities; a group with nothing in it does not "
+          + "filter, and both groups empty give an empty launch. testPlan works as in create, a "
+          + "new plan included, in one transaction. A Quick launch returns 400."
+  )
+  public CreateTmsManualLaunchRS duplicateManualLaunch(
+      @Parameter(description = "Project key", required = true)
+      @PathVariable String projectKey,
+      @Parameter(description = "Source launch ID", required = true)
+      @PathVariable Long launchId,
+      @Valid @RequestBody DuplicateTmsManualLaunchRQ request,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return tmsManualLaunchService.duplicate(
+        projectExtractor
+            .extractMembershipDetails(user, projectKey)
+            .getProjectId(),
+        user,
+        launchId,
+        request
+    );
+  }
+
+  /**
+   * Counts the executions of a manual launch by status and by priority.
+   *
+   * @param projectKey the project key
+   * @param launchId   the launch ID
+   * @param user       authenticated user
+   * @return the counts, 0 included
+   */
+  @GetMapping("/{launchId}/test-case/count")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
+  @Operation(
+      summary = "Count the executions of a Manual Launch by status and priority",
+      description = "Returns the number of executions of every status and every priority, "
+          + "0 included. Used by the filter of Duplicate launch."
+  )
+  public TmsManualLaunchTestCaseCountRS countManualLaunchTestCases(
+      @Parameter(description = "Project key", required = true)
+      @PathVariable String projectKey,
+      @Parameter(description = "Launch ID", required = true)
+      @PathVariable Long launchId,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return tmsManualLaunchService.countTestCases(
+        projectExtractor
+            .extractMembershipDetails(user, projectKey)
+            .getProjectId(),
+        launchId
     );
   }
 

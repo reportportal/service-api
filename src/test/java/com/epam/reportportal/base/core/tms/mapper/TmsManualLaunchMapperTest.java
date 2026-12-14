@@ -10,10 +10,14 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Launch
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.RetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.reporting.RetentionPolicy;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TmsManualLaunchMapperTest {
 
@@ -65,5 +69,32 @@ class TmsManualLaunchMapperTest {
     assertTrue(quickLaunchResult.getAttributes().isEmpty());
     assertTrue(mapper.convert(quickLaunch, null, new User(), null).getQuickLaunch());
     assertFalse(mapper.convert(new Launch(), null).getQuickLaunch());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void convert_withTestPlan_returnsPlanMilestoneOnlyWhenPlanHasOne(boolean hasMilestone) {
+    var launch = new Launch();
+    launch.setLaunchType(LaunchTypeEnum.MANUAL);
+    var testPlan = new TmsTestPlan();
+    testPlan.setId(5L);
+    testPlan.setName("Regression plan");
+    if (hasMilestone) {
+      var milestone = new TmsMilestone();
+      milestone.setId(7L);
+      milestone.setName("Release 2.0");
+      testPlan.setMilestone(milestone);
+    }
+
+    var result = new TmsManualLaunchMapperImpl().convert(launch, null, new User(), testPlan);
+
+    assertEquals(5L, result.getTestPlan().getId());
+    assertEquals("Regression plan", result.getTestPlan().getName());
+    if (hasMilestone) {
+      assertEquals(7L, result.getTestPlan().getMilestone().getId());
+      assertEquals("Release 2.0", result.getTestPlan().getMilestone().getName());
+    } else {
+      assertNull(result.getTestPlan().getMilestone());
+    }
   }
 }

@@ -67,7 +67,11 @@ public class TmsManualLaunchController {
       description = "Adds the test cases given by testCaseIds and/or the whole subtrees of folderIds; "
           + "when both are empty, adds all test cases of the test plan. An unknown folder returns "
           + "404; more distinct test cases (testCaseIds and folder test cases together) than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan links "
+          + "an existing plan (id) or creates a new plan in the same transaction (name and "
+          + "milestoneId, optional description and attributes); id together with new-plan fields, "
+          + "or a new plan without name or milestoneId, returns 400. Create only links the plan: "
+          + "test cases join it when they are executed, as before."
   )
   public CreateTmsManualLaunchRS createManualLaunch(
       @Parameter(description = "Project key", required = true)
@@ -140,7 +144,12 @@ public class TmsManualLaunchController {
   @Operation(
       summary = "Patch Manual Launch",
       description = "testCaseIds are added to the launch; more distinct test cases than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan "
+          + "links an existing plan (id), creates and links a new plan (name and milestoneId, "
+          + "optional description and attributes), or unlinks the launch (empty object). When "
+          + "the launch is linked to another plan, its test cases are added to that plan; on "
+          + "unlink the previous plan keeps its test cases, and the launch's executions stop "
+          + "counting toward its coverage."
   )
   public TmsManualLaunchRS patchManualLaunch(
       @Parameter(description = "Project key", required = true)

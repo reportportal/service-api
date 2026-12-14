@@ -19,6 +19,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestP
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import jakarta.validation.constraints.NotEmpty;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Pageable;
@@ -54,6 +55,18 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
    * @return true if a new association was inserted
    */
   boolean addTestCaseToTestPlan(Long projectId, Long testPlanId, Long testCaseId);
+
+  /**
+   * Adds the test cases of the project to a test plan, skipping those already in it. Used when a
+   * Manual Launch is linked to a plan: the test cases of the launch join the plan's coverage. The
+   * caller must verify that the test plan belongs to the project.
+   *
+   * @param projectId   the project ID
+   * @param testPlanId  the test plan ID
+   * @param testCaseIds the test case IDs
+   * @return the number of test cases that were added
+   */
+  int addMissingTestCasesToTestPlan(Long projectId, Long testPlanId, Collection<Long> testCaseIds);
 
   /**
    * Duplicates a test plan. The copy links the same test cases of the library as the source plan,

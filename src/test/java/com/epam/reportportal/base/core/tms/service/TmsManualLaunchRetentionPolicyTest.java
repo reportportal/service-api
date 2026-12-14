@@ -24,7 +24,6 @@ import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsManualLaunchFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.RetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -80,8 +79,6 @@ class TmsManualLaunchRetentionPolicyTest {
   @Mock
   private TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
   @Mock
-  private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
-  @Mock
   private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   private TmsManualLaunchServiceImpl service;
@@ -102,8 +99,8 @@ class TmsManualLaunchRetentionPolicyTest {
     service = new TmsManualLaunchServiceImpl(launchRepository, tmsManualLaunchFilterableRepository,
         tmsManualLaunchMapper, attributeService, testItemService, deleteLaunchHandler,
         testFolderItemService, tmsStepExecutionService, getUserHandler, tmsTestPlanService,
-        handler, tmsFolderTestCaseResolver, tmsTestCaseExecutionRepository,
-        new TmsAddTestCasesLimits(50000, 5000), tmsTestCaseSelectionResolver);
+        handler, tmsFolderTestCaseResolver, new TmsAddTestCasesLimits(50000, 5000),
+        tmsTestCaseSelectionResolver);
     service.setTmsTestCaseExecutionService(tmsTestCaseExecutionService);
     lenient().when(launchRepository.save(any(Launch.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));

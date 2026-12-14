@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.core.marketplace.handler;
 
+import com.epam.reportportal.base.model.marketplace.MarketplaceCompatibility;
 import com.epam.reportportal.base.core.marketplace.CompatibilityRange;
 import com.epam.reportportal.base.core.marketplace.EffectiveRange;
 import com.epam.reportportal.base.core.marketplace.MarketplaceLicence;
@@ -100,7 +101,7 @@ public class GetMarketplacePluginDetailHandlerImpl implements GetMarketplacePlug
       // still running here, and answering 404 would say the opposite of both halves. The registry
       // did answer, so the envelope stays ONLINE — the tombstone is something it told us.
       return new MarketplacePluginDetailResource(online(),
-          new MarketplacePluginResource(registryId, null, null, null, null, null, null),
+          new MarketplacePluginResource(registryId, null, null, null, null, null, null, null),
           List.of(), null, List.of(), null, null, MarketplaceState.removed(plugin.tombstone()),
           false);
     }
@@ -111,7 +112,8 @@ public class GetMarketplacePluginDetailHandlerImpl implements GetMarketplacePlug
     return new MarketplacePluginDetailResource(
         online(),
         new MarketplacePluginResource(detail.id(), detail.name(), detail.description(),
-            MarketplaceAuthor.nameOf(detail.author()), latest, detail.access(), detail.tier()),
+            MarketplaceAuthor.nameOf(detail.author()), latest, detail.access(), detail.tier(),
+            MarketplaceState.webLink(detail.homepage())),
         versions(registryId),
         changelog(latest, latestDetail),
         screenshots(latestDetail),
@@ -151,7 +153,14 @@ public class GetMarketplacePluginDetailHandlerImpl implements GetMarketplacePlug
     return new MarketplaceVersionResource(summary.version(), summary.publishedAt(),
         summary.blocked(), summary.blockedAt(), summary.blockReason(), compatible(summary),
         effectiveRange(summary), StringUtils.trimToNull(summary.compatibilityCeiling()),
-        StringUtils.trimToNull(summary.compatibilityCeilingReason()), summary.advisory());
+        StringUtils.trimToNull(summary.compatibilityCeilingReason()),
+        productVersion.failedBound(effectiveRange(summary), declared(summary.compatibility()),
+            summary.compatibilityCeiling()),
+        summary.advisory());
+  }
+
+  private static String declared(MarketplaceCompatibility compatibility) {
+    return compatibility == null ? null : compatibility.reportportal();
   }
 
   /** The range the version is judged by: the author's cut by any operator ceiling. */

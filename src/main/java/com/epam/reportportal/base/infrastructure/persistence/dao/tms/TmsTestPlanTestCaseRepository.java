@@ -3,6 +3,8 @@ package com.epam.reportportal.base.infrastructure.persistence.dao.tms;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportPortalRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanTestCaseId;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCasePriorityCount;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +19,38 @@ public interface TmsTestPlanTestCaseRepository extends
       + "FROM TmsTestPlanTestCase tptc "
       + "WHERE tptc.id.testPlanId = :testPlanId")
   List<Long> findTestCaseIdsByTestPlanId(@Param("testPlanId") Long testPlanId);
+
+  /**
+   * Finds the test cases of the test plan that have one of the priorities. The priority is compared
+   * in upper case, the same way as {@link #countTestCasesByPriority(Long)} groups it.
+   *
+   * @param testPlanId the test plan ID
+   * @param priorities upper-case priorities, not empty
+   * @return IDs of the matching test cases of the plan
+   */
+  @Query(value = """
+      SELECT tptc.test_case_id
+      FROM tms_test_plan_test_case tptc
+      JOIN tms_test_case tc ON tc.id = tptc.test_case_id
+      WHERE tptc.test_plan_id = :testPlanId AND UPPER(tc.priority) IN (:priorities)
+      """, nativeQuery = true)
+  List<Long> findTestCaseIdsByTestPlanIdAndPriorities(@Param("testPlanId") Long testPlanId,
+      @Param("priorities") Collection<String> priorities);
+
+  /**
+   * Counts the test cases of the test plan by priority, in upper case.
+   *
+   * @param testPlanId the test plan ID
+   * @return one row per priority that the plan's test cases have
+   */
+  @Query(value = """
+      SELECT UPPER(tc.priority) AS priority, COUNT(*) AS count
+      FROM tms_test_plan_test_case tptc
+      JOIN tms_test_case tc ON tc.id = tptc.test_case_id
+      WHERE tptc.test_plan_id = :testPlanId
+      GROUP BY UPPER(tc.priority)
+      """, nativeQuery = true)
+  List<TmsTestCasePriorityCount> countTestCasesByPriority(@Param("testPlanId") Long testPlanId);
 
   /**
    * Deletes the test cases from the test plan in one statement.

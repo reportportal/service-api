@@ -33,6 +33,7 @@ import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsManualLaunchFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -101,6 +102,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final TmsTestPlanService tmsTestPlanService;
   private final RetentionPolicyAttributeHandler retentionPolicyAttributeHandler;
   private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
 
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;

@@ -69,6 +69,11 @@ spring:
   ## Spring RabbitMQ properties
   rabbitmq:
     addresses: \${rp.amqp.addresses}
+  http:
+    clients:
+      # Bounds the shared RestClient used by the jobs/analyzer health and info calls
+      connect-timeout: 3s
+      read-timeout: 5s
   mvc:
     forwarded-headers:
       use-forwarded-prefix: true
@@ -104,6 +109,10 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+      # Liveness stays on the default livenessState only: a dependency outage must not restart the pod
+      group:
+        readiness:
+          include: readinessState,db,rabbit,diskSpace
   #security.sessions=never
   #security.basic.enabled=false
   server:

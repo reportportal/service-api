@@ -2,12 +2,17 @@ package com.epam.reportportal.base.core.tms.mapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanWithStatistic;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class TmsTestPlanMapperTest {
 
@@ -43,6 +48,29 @@ class TmsTestPlanMapperTest {
 
     assertNull(result.getMilestoneId());
     assertNull(result.getMilestone());
+  }
+
+  @Test
+  void buildDuplicateTestPlanResponse_countsOnlyTheLinkedTestCases() {
+    // a test case deleted while the copy is made is attempted but not linked
+    var statistic = BatchTestCaseOperationResultRS.builder().totalCount(2).successCount(1)
+        .failureCount(1).build();
+
+    var result = mapper.buildDuplicateTestPlanResponse(testPlan(milestone()), statistic);
+
+    assertEquals(1L, result.getExecutionStatistic().getTotal());
+    assertEquals(2, result.getDuplicationStatistic().getTotalCount());
+  }
+
+  @Test
+  void duplicateTestPlanRQ_keepsAnEmptyPriorityListWhenSerialized() {
+    var request = new DuplicateTmsTestPlanRQ();
+    request.setName("Nothing checked");
+    request.setPriorities(List.of());
+
+    var json = JsonMapper.builder().build().writeValueAsString(request);
+
+    assertTrue(json.contains("\"priorities\":[]"), json);
   }
 
   private static TmsMilestone milestone() {

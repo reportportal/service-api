@@ -32,4 +32,22 @@ public class TmsMilestoneCreateRQ {
 
   @JsonDeserialize(using = MultiFormatDateDeserializer.class)
   private Instant endDate;
+
+  /**
+   * Automatic status option: a Scheduled milestone moves to Testing on its start date.
+   * {@code null} means {@code false}.
+   */
+  private Boolean autoStartOnStartDate;
+
+  /**
+   * Automatic status option: a Scheduled milestone moves to Testing when the first test execution
+   * of any of its test plans gets a status. {@code null} means {@code false}.
+   */
+  private Boolean autoStartOnFirstExecution;
+
+  /**
+   * Automatic status option: a milestone that is not Completed (Scheduled included) moves to
+   * Completed when its deadline day is over. {@code null} means {@code false}.
+   */
+  private Boolean autoCompleteAfterDeadline;
 }

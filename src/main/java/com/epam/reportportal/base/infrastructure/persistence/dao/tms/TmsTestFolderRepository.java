@@ -335,15 +335,17 @@ public interface TmsTestFolderRepository extends ReportPortalRepository<TmsTestF
   Long countTestCasesByFolderId(@Param("folderId") Long folderId);
 
   /**
-   * Finds all test case IDs in a specific folder.
+   * Finds all test case IDs in a specific folder, in the folder's custom order: by position, test
+   * cases without a position last, then by ID.
    *
    * @param folderId The ID of the folder
-   * @return List of test case IDs
+   * @return List of test case IDs in custom order
    */
   @Query("""
       SELECT tc.id
       FROM TmsTestCase tc
       WHERE tc.testFolder.id = :folderId
+      ORDER BY tc.position ASC NULLS LAST, tc.id ASC
       """)
   List<Long> findTestCaseIdsByFolderId(@Param("folderId") Long folderId);
 

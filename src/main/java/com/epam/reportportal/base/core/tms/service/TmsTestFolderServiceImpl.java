@@ -882,6 +882,8 @@ public class TmsTestFolderServiceImpl implements TmsTestFolderService {
       TmsTestFolder targetFolder,
       TestCaseDuplicationStatistics testCaseStatistics) {
 
+    // Copies are created in the custom order of the source folder. They have no position, so
+    // their IDs give the copied folder the same order.
     var testCaseIds = tmsTestFolderRepository.findTestCaseIdsByFolderId(sourceFolder.getId());
 
     if (CollectionUtils.isEmpty(testCaseIds)) {

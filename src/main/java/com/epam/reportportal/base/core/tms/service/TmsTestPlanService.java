@@ -1,5 +1,7 @@
 package com.epam.reportportal.base.core.tms.service;
 
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
@@ -25,14 +27,15 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
   Page<TmsTestPlanRS> getByCriteria(Long projectId, Filter filter, Pageable pageable);
 
   /**
-   * Adds the explicit test cases and the whole subtrees of the given folders to a test plan. Explicit
-   * IDs report "not found" / "already exists" errors per ID; folder-resolved test cases already in
-   * the plan are counted as success.
+   * Adds the explicit test cases and the whole subtrees of the given folders to a test plan. Test
+   * cases already in the plan are skipped, whether given by ID or through a folder; unknown or
+   * repeated explicit IDs are reported as errors per ID.
    *
    * @param projectId project ID
    * @param testPlanId test plan ID
    * @param request explicit test case IDs and/or folder IDs
-   * @return the batch result; {@code successTestCaseIds} lists added and already present cases
+   * @return the batch result; {@code successTestCaseIds} lists the added cases and
+   *     {@code skippedTestCaseIds} the cases already in the plan
    */
   BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
       BatchAddTestCasesToPlanRQ request);
@@ -143,4 +146,19 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
   void deleteTestPlansByMilestoneId(Long projectId, Long milestoneId);
 
   Page<TmsManualLaunchTestPlanRS> getTestPlanNames(Long projectId, String search, Pageable pageable);
+
+  /**
+   * Creates a test plan and adds the given test cases and the whole subtrees of the given folders
+   * to it in one transaction. Without test cases and folders it creates the plan as
+   * {@link #create(long, TmsTestPlanRQ)} does. Repeated test case IDs are added once.
+   *
+   * @param projectId project ID
+   * @param request   the test plan fields and the optional test case IDs and folder IDs
+   * @return the created test plan; {@code addTestCasesStatistic} is set when test cases were given
+   * @throws ReportPortalException NOT_FOUND for an unknown milestone, test case or folder;
+   *     BAD_REQUEST_ERROR when the folders exceed the test plan limit, when the given folders
+   *     contain no test cases, or when not every test case could be added. In each case nothing
+   *     is created.
+   */
+  CreateTmsTestPlanRS createWithTestCases(long projectId, CreateTmsTestPlanRQ request);
 }

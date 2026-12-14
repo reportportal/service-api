@@ -47,9 +47,13 @@ class TmsQuickRunIntegrationTest extends BaseMvcTest {
   }
 
   private List<Integer> findLaunchIds(String quickLaunch) throws Exception {
+    return findLaunchIds("eq", quickLaunch);
+  }
+
+  private List<Integer> findLaunchIds(String operator, String quickLaunch) throws Exception {
     var response = mockMvc.perform(get(PROJECT_URL + "/launch/manual")
             .param("filter.eq.testPlanId", String.valueOf(TEST_PLAN_ID))
-            .param("filter.eq.quickLaunch", quickLaunch)
+            .param("filter." + operator + ".quickLaunch", quickLaunch)
             .param("page.size", "100")
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
@@ -118,6 +122,22 @@ class TmsQuickRunIntegrationTest extends BaseMvcTest {
 
     assertThat(findLaunchIds("true")).containsExactly(launchId);
     assertThat(findLaunchIds("false")).doesNotContain(launchId).contains(200, 202);
+  }
+
+  @Test
+  void quickLaunchFilter_WithNotEquals_ShouldInvertValue() throws Exception {
+    Integer launchId = read(quickRun(4L), "$.launchId");
+
+    assertThat(findLaunchIds("ne", "true")).doesNotContain(launchId).contains(200, 202);
+    assertThat(findLaunchIds("ne", "false")).containsExactly(launchId);
+  }
+
+  @Test
+  void quickLaunchFilter_WithUnsupportedOperator_ShouldReturnBadRequest() throws Exception {
+    mockMvc.perform(get(PROJECT_URL + "/launch/manual")
+            .param("filter.cnt.quickLaunch", "true")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

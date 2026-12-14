@@ -385,6 +385,41 @@ class TmsManualLaunchServiceImplTest {
   }
 
   @Test
+  void patch_OrphanQuickLaunchWithNewTestPlanFields_ShouldThrowBadRequestAndCreateNoPlan() {
+    markAsQuickLaunch();
+    launch.setTestPlanId(null);
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    var patchRq = patchRequest(rq -> rq.setTestPlan(
+        TmsManualLaunchTestPlanRQ.builder().name("X").milestoneId(7L).build()));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.patch(projectId, user, launchId, patchRq));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    verify(tmsTestPlanService, never()).create(anyLong(), any());
+    verify(tmsManualLaunchMapper, never()).patch(any(), any());
+    verify(launchRepository, never()).save(any());
+  }
+
+  @Test
+  void patch_OrphanQuickLaunchWithoutTestPlan_ShouldSucceed() {
+    markAsQuickLaunch();
+    launch.setTestPlanId(null);
+    when(launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId))
+        .thenReturn(Optional.of(launch));
+    when(launchRepository.save(launch)).thenReturn(launch);
+    when(tmsManualLaunchMapper.convert(eq(launch), any())).thenReturn(launchRS);
+    var patchRq = patchRequest(rq -> rq.setDescription("Updated"));
+
+    sut.patch(projectId, user, launchId, patchRq);
+
+    verify(tmsManualLaunchMapper).patch(launch, patchRq);
+    verify(tmsTestPlanService, never()).create(anyLong(), any());
+    assertNull(launch.getTestPlanId());
+  }
+
+  @Test
   void create_WithQuickLaunchMarkerInRequest_ShouldDropMarker() {
     createLaunchRQ.setAttributes(List.of(USER_ATTRIBUTE, QUICK_LAUNCH_MARKER));
     when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))

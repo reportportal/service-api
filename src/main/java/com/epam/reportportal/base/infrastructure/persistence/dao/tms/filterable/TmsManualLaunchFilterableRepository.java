@@ -18,6 +18,8 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.FilterableRepos
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -212,11 +214,17 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
 
   /**
    * Applies the "Quick launch" filter: {@code true} keeps only the Quick launches of test plans,
-   * {@code false} leaves them out (as in "Add to existing launch"). A negative condition inverts
-   * the value.
+   * {@code false} leaves them out (as in "Add to existing launch"). The {@code ne} operator and a
+   * negative condition invert the value; other operators are rejected.
    */
   private void applyQuickLaunchFilter(FilterCondition filterCondition,
       List<org.jooq.Condition> customConditions) {
+    var operator = filterCondition.getCondition();
+    if (operator != Condition.EQUALS && operator != Condition.NOT_EQUALS) {
+      throw new ReportPortalException(ErrorType.INCORRECT_FILTER_PARAMETERS,
+          "Filter '%s' supports only the 'eq' and 'ne' operators".formatted(
+              LaunchCriteriaConstant.CRITERIA_QUICK_LAUNCH));
+    }
     var quickLaunchAttribute = LAUNCH_ATTRIBUTE.as("quick_launch_attribute");
     var isQuickLaunch = DSL.exists(DSL.selectOne()
         .from(quickLaunchAttribute)
@@ -225,7 +233,8 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
         .and(quickLaunchAttribute.KEY.eq(TmsQuickLaunch.ATTRIBUTE_KEY)));
 
     var quickLaunchOnly =
-        Boolean.parseBoolean(filterCondition.getValue()) != filterCondition.isNegative();
+        Boolean.parseBoolean(filterCondition.getValue()) != filterCondition.isNegative()
+            != (operator == Condition.NOT_EQUALS);
     customConditions.add(quickLaunchOnly ? isQuickLaunch : DSL.not(isQuickLaunch));
   }
 

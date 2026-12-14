@@ -813,7 +813,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
           QUICK_LAUNCH_NAME_CHANGE.formatted(launch.getId()));
     }
     if (request.getTestPlan() != null
-        && !Objects.equals(request.getTestPlan().getId(), launch.getTestPlanId())) {
+        && (request.getTestPlan().hasNewTestPlanFields()
+        || !Objects.equals(request.getTestPlan().getId(), launch.getTestPlanId()))) {
       throw new ReportPortalException(BAD_REQUEST_ERROR,
           QUICK_LAUNCH_TEST_PLAN_CHANGE.formatted(launch.getId()));
     }

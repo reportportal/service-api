@@ -74,9 +74,6 @@ spring:
       # Bounds the shared RestClient used by the jobs/analyzer health and info calls
       connect-timeout: 3s
       read-timeout: 5s
-  mvc:
-    forwarded-headers:
-      use-forwarded-prefix: true
   lifecycle:
     timeout-per-shutdown-phase: 10s
   servlet:
@@ -134,7 +131,11 @@ server:
   port: 8585
   servlet:
     context-path: /
-  forward-headers-strategy: FRAMEWORK
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        use-prefix: true
   shutdown: graceful
 
 logging:

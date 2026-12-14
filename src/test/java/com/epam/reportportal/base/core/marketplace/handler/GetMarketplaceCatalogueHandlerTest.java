@@ -1027,6 +1027,7 @@ class GetMarketplaceCatalogueHandlerTest {
     assertEquals(">=25.1, <26.0", block.requires());
     assertEquals("<26.0", block.ceiling());
     assertEquals("Breaks the launch view on 26.0", block.ceilingReason());
+    assertEquals("ceiling", block.failedBound());
   }
 
   @Test
@@ -1036,6 +1037,7 @@ class GetMarketplaceCatalogueHandlerTest {
 
     assertTrue(block.compatible());
     assertEquals("Untested on 27", block.ceilingReason());
+    assertNull(block.failedBound());
   }
 
   @Test
@@ -1044,6 +1046,7 @@ class GetMarketplaceCatalogueHandlerTest {
 
     assertFalse(block.compatible());
     assertEquals("<26.0", block.requires());
+    assertEquals("upper", block.failedBound(), "the release moved past what the author declared");
   }
 
   @Test

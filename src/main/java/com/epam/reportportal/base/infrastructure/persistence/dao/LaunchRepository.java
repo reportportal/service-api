@@ -228,6 +228,31 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
   Optional<Launch> findManualLaunchByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 
   /**
+   * Finds the manual launches of a test plan that have a system attribute with the given key, the
+   * newest first.
+   *
+   * @param projectId  project ID
+   * @param testPlanId test plan ID
+   * @param key        system attribute key
+   * @return manual launches, the newest first
+   */
+  @Query("""
+      SELECT l FROM Launch l
+      WHERE l.projectId = :projectId
+        AND l.testPlanId = :testPlanId
+        AND l.launchType = 'MANUAL'
+        AND EXISTS (
+          SELECT 1 FROM LaunchAttribute a
+          WHERE a.launch = l AND a.system = true AND a.key = :key
+        )
+      ORDER BY l.id DESC
+      """)
+  List<Launch> findManualLaunchesByTestPlanIdAndSystemAttributeKey(
+      @Param("projectId") Long projectId,
+      @Param("testPlanId") Long testPlanId,
+      @Param("key") String key);
+
+  /**
    * Checks if launch exists by ID and project ID.
    *
    * @param launchId  launch ID

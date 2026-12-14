@@ -44,6 +44,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Launch
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
@@ -89,12 +90,14 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private static final String TEST_CASE_NOT_FOUND_BY_ID = "Test case with id: %d for project: %d";
   private static final String TOO_MANY_TEST_CASES =
       "Request contains %d test cases, the limit per request is %d";
+  private static final String QUICK_LAUNCH_NAME_CHANGE =
+      "The name of the Quick launch: %d cannot be changed";
+  private static final String QUICK_LAUNCH_TEST_PLAN_CHANGE =
+      "The test plan of the Quick launch: %d cannot be changed";
   private static final String TEST_PLAN_ID_WITH_NEW_PLAN_FIELDS =
       "Test plan must have either an id or the fields of a new test plan, not both";
   private static final String QUICK_LAUNCH_CANNOT_BE_DUPLICATED =
       "Quick launch %d cannot be duplicated";
-  // The system attribute of a Quick launch (EPMRPP-116282, TmsQuickLaunch once it is merged)
-  private static final String QUICK_LAUNCH_ATTRIBUTE_KEY = "quickLaunch";
   // Placeholder for an IN list that is not applied: an empty IN list is not valid SQL
   private static final List<String> NOT_FILTERED = List.of("");
   private static final String NEW_TEST_PLAN_WITHOUT_NAME = "New test plan must have a name";
@@ -155,7 +158,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     var sourceLaunch = launchRepository.findManualLaunchByIdAndProjectId(launchId, projectId)
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId)));
-    if (isQuickLaunch(sourceLaunch)) {
+    if (TmsQuickLaunch.isQuickLaunch(sourceLaunch)) {
       throw new ReportPortalException(BAD_REQUEST_ERROR,
           QUICK_LAUNCH_CANNOT_BE_DUPLICATED.formatted(launchId));
     }
@@ -206,6 +209,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private CreateTmsManualLaunchRS createLaunch(Long projectId, ReportPortalUser user,
       CreateTmsManualLaunchRQ request, List<Long> copiedTestCaseIds) {
     log.debug("Creating manual launch for project: {}", projectId);
+    request.setAttributes(withoutQuickLaunchMarker(request.getAttributes()));
 
     validateTestPlan(request.getTestPlan());
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
@@ -383,6 +387,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, LAUNCH_NOT_FOUND_BY_ID.formatted(launchId, projectId))
         );
+
+    if (TmsQuickLaunch.isQuickLaunch(existingLaunch)) {
+      verifyQuickLaunchPatch(existingLaunch, request);
+    }
+    request.setAttributes(withoutQuickLaunchMarker(request.getAttributes()));
 
     validateTestPlan(request.getTestPlan());
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
@@ -795,6 +804,23 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   }
 
   /**
+   * The Quick launch keeps its name and its test plan: the name says which test plan it belongs to,
+   * and a test plan has only one Quick launch.
+   */
+  private static void verifyQuickLaunchPatch(Launch launch, TmsManualLaunchRQ request) {
+    if (request.getName() != null && !request.getName().equals(launch.getName())) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          QUICK_LAUNCH_NAME_CHANGE.formatted(launch.getId()));
+    }
+    if (request.getTestPlan() != null
+        && (request.getTestPlan().hasNewTestPlanFields()
+        || !Objects.equals(request.getTestPlan().getId(), launch.getTestPlanId()))) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR,
+          QUICK_LAUNCH_TEST_PLAN_CHANGE.formatted(launch.getId()));
+    }
+  }
+
+  /**
    * Finds the test cases of the launch to copy. No filter: all of them. A filter with both groups
    * empty: none. Otherwise a group with nothing in it does not filter.
    */
@@ -829,16 +855,6 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   }
 
   /**
-   * Whether the launch is a Quick launch (EPMRPP-116282): it has the {@code quickLaunch} system
-   * attribute. Mirrors {@code TmsQuickLaunch.isQuickLaunch}, which can replace it once merged.
-   */
-  private static boolean isQuickLaunch(Launch launch) {
-    return launch.getAttributes() != null && launch.getAttributes().stream()
-        .anyMatch(attribute -> Boolean.TRUE.equals(attribute.isSystem())
-            && QUICK_LAUNCH_ATTRIBUTE_KEY.equals(attribute.getKey()));
-  }
-
-  /**
    * Rejects a test plan that has both an id and new-plan fields, or new-plan fields without a name
    * or a milestone, or with an attribute that has neither an id nor a key. An empty test plan (no
    * id, no new-plan fields) is valid: it means no plan.
@@ -860,6 +876,21 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
         .anyMatch(TmsManualLaunchServiceImpl::isInvalidAttribute)) {
       throw new ReportPortalException(BAD_REQUEST_ERROR, NEW_TEST_PLAN_INVALID_ATTRIBUTE);
     }
+  }
+
+  /**
+   * Drops the Quick launch marker from the attributes of a client request: only a Quick Run makes
+   * a launch the Quick launch of a test plan.
+   */
+  private static List<ItemAttributesRQ> withoutQuickLaunchMarker(
+      List<ItemAttributesRQ> attributes) {
+    if (attributes == null) {
+      return null;
+    }
+    return attributes.stream()
+        .filter(attribute -> !(attribute.isSystem()
+            && TmsQuickLaunch.ATTRIBUTE_KEY.equals(attribute.getKey())))
+        .collect(Collectors.toList());
   }
 
   /**

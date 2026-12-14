@@ -39,11 +39,12 @@ public interface GroupMembershipRepository extends
     ReportPortalRepository<GroupProject, GroupProjectId> {
 
   /**
-   * Finds all roles of the user in the project via group membership.
+   * Finds all roles of the user in the project via group membership, without caching.
    *
    * @param userId    user id
    * @param projectId project id
    * @return {@link List} of {@link ProjectRole}
+   * @see #findUserProjectRoles(Long, Long)
    */
   @Query(value = """
       SELECT DISTINCT gp.project_role
@@ -55,15 +56,29 @@ public interface GroupMembershipRepository extends
       """,
       nativeQuery = true
   )
+  List<ProjectRole> findUserProjectRolesRaw(
+      @Param("userId") Long userId,
+      @Param("projectId") Long projectId
+  );
+
+  /**
+   * Finds all roles of the user in the project via group membership.
+   *
+   * <p>The result is cached and the same instance is returned to every caller, so it is
+   * unmodifiable: copy it before adding or removing roles.
+   *
+   * @param userId    user id
+   * @param projectId project id
+   * @return unmodifiable {@link List} of {@link ProjectRole}
+   */
   @Cacheable(
       value = "groupUserProjectRolesCache",
       key = "#userId + '_' + #projectId",
       cacheManager = "caffeineCacheManager"
   )
-  List<ProjectRole> findUserProjectRoles(
-      @Param("userId") Long userId,
-      @Param("projectId") Long projectId
-  );
+  default List<ProjectRole> findUserProjectRoles(Long userId, Long projectId) {
+    return List.copyOf(findUserProjectRolesRaw(userId, projectId));
+  }
 
   /**
    * Finds a raw project details of the user in the project via group membership.

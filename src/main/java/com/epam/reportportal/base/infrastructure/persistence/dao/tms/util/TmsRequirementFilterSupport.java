@@ -52,7 +52,7 @@ public final class TmsRequirementFilterSupport {
   /**
    * Requirement values of the default version of the test case of the outer query
    * ({@code tms_test_case}), one value per line. It is the query criteria of the "requirement"
-   * filter of test cases and of the "testCaseRequirement" filter of folders, so that the filter
+   * filter of test cases and of the "test_case_requirement" filter of folders, so that the filter
    * resolver accepts the criteria and the folder query joins {@code tms_test_case}.
    *
    * <p>The list endpoints do not match on this joined text: {@link #withAnyRequirement} replaces

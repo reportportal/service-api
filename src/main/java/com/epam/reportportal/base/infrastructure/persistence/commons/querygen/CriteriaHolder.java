@@ -85,6 +85,12 @@ public class CriteriaHolder {
    */
   private boolean ignoreSelect;
 
+  /**
+   * If true - criteria can be used only for filtering and is rejected as a sorting parameter. Used for criteria whose
+   * query expression needs joins that the sorting query does not have.
+   */
+  private boolean sortingDisabled;
+
   public CriteriaHolder() {
     // added for deserialization from DB
   }
@@ -160,6 +166,14 @@ public class CriteriaHolder {
   public void setAllowedConditions(Set<Condition> allowedConditions) {
     this.allowedConditions = Preconditions.checkNotNull(allowedConditions,
         "Allowed conditions should not be null");
+  }
+
+  public boolean isSortingDisabled() {
+    return sortingDisabled;
+  }
+
+  public void setSortingDisabled(boolean sortingDisabled) {
+    this.sortingDisabled = sortingDisabled;
   }
 
   public void validateCondition(Condition condition, ErrorType errorType) {

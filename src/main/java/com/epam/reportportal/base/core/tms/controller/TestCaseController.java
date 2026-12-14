@@ -27,6 +27,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPorta
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsFolderSubtreeFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.model.Page;
@@ -132,12 +133,14 @@ public class TestCaseController {
       @FilterFor(TmsTestCase.class) Filter filter,
       @Parameter(hidden = true) HttpServletRequest request,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var projectId = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
+        .getProjectId();
+    var subtreeFilter = TmsFolderSubtreeFilterSupport.withTestFolderSubtree(filter, projectId);
     return tmsTestCaseService.getTestCasesByCriteria(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
+        projectId,
         TmsRequirementFilterSupport.withAnyRequirement(
-            TmsContentSearchFilterSupport.withAllValues(filter, request::getParameterValues,
+            TmsContentSearchFilterSupport.withAllValues(subtreeFilter, request::getParameterValues,
             CRITERIA_TMS_TEST_CASE_NAME, CRITERIA_TMS_TEST_CASE_DESCRIPTION,
             CRITERIA_TMS_TEST_CASE_PRECONDITION, CRITERIA_TMS_TEST_CASE_INSTRUCTIONS,
             CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT),

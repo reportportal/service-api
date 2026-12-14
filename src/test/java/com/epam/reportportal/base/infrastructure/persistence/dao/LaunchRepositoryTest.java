@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.model.analyzer.IndexLaunch;
@@ -47,6 +48,8 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launc
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JLaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JTestItemTypeEnum;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.google.common.collect.Comparators;
@@ -457,6 +460,24 @@ class LaunchRepositoryTest extends BaseMvcTest {
 
     assertTrue(
         Comparators.isInOrder(launchesPage.getContent(), Comparator.comparing(Launch::getUserId)));
+  }
+
+  @Test
+  void sortingByStatisticsWithSqlMetacharactersLatestTest() {
+    Filter filter = Filter.builder()
+        .withTarget(Launch.class)
+        .withCondition(FilterCondition.builder()
+            .withCondition(Condition.LOWER_THAN)
+            .withSearchCriteria(CRITERIA_ID)
+            .withValue("100")
+            .build())
+        .build();
+    PageRequest pageRequest = PageRequest.of(0, 10,
+        Sort.by(Sort.Direction.ASC, "statistics$defects$x) , (select 1"));
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> launchRepository.findAllLatestByFilter(filter, pageRequest));
+    assertEquals(ErrorType.INCORRECT_SORTING_PARAMETERS, exception.getErrorType());
   }
 
   @Test

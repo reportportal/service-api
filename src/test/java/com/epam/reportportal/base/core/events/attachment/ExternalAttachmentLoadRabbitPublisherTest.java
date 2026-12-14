@@ -40,7 +40,7 @@ class ExternalAttachmentLoadRabbitPublisherTest {
   void publishesEventToAttachmentExchangeWithExternalLoadRoutingKey() {
     ExternalAttachmentLoadRabbitPublisher publisher =
         new ExternalAttachmentLoadRabbitPublisher(amqpTemplate);
-    ExternalAttachmentLoadEvent event = new ExternalAttachmentLoadEvent("mobitru",
+    ExternalAttachmentLoadEvent event = new ExternalAttachmentLoadEvent("plugin-other-mobitru",
         "loadExternalAttachment", 123L, 456L, 789L, 100L, "device-1",
         "mobitru_mobile_recording_id");
 

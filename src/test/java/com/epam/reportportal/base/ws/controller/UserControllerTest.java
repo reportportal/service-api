@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.ws.controller;
 
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JStaleMaterializedView.STALE_MATERIALIZED_VIEW;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,7 +36,14 @@ import com.epam.reportportal.api.model.SearchCriteriaRQ;
 import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.base.core.user.ApiKeyHandler;
 import com.epam.reportportal.base.infrastructure.model.ValidationConstraints;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.WidgetRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.OrganizationType;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
+import com.epam.reportportal.base.infrastructure.persistence.entity.widget.Widget;
+import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetType;
 import com.epam.reportportal.base.model.ApiKeyRQ;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.user.ChangePasswordRQ;
@@ -43,7 +51,9 @@ import com.epam.reportportal.base.model.user.EditUserRQ;
 import com.epam.reportportal.base.model.user.ResetPasswordRQ;
 import com.epam.reportportal.base.model.user.RestorePasswordRQ;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import java.util.List;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,6 +83,26 @@ class UserControllerTest extends BaseMvcTest {
   private JsonMapper objectMapper;
   @Autowired
   private UserRepository userRepository;
+  @Autowired
+  private com.epam.reportportal.base.auth.userdetails.DefaultUserDetailsService userDetailsService;
+  @Autowired
+  @org.springframework.beans.factory.annotation.Qualifier("caffeineCacheManager")
+  private org.springframework.cache.CacheManager cacheManager;
+
+  @Autowired
+  private WidgetRepository widgetRepository;
+  @Autowired
+  private OrganizationRepository organizationRepository;
+  @Autowired
+  private ProjectRepository projectRepository;
+  @Autowired
+  private DSLContext dsl;
+
+  @org.junit.jupiter.api.AfterEach
+  void clearUserAuthDataCache() {
+    // the test transaction is rolled back but the cache is not: do not leak entries into other tests
+    cacheManager.getCache("userAuthDataCache").clear();
+  }
 
   @Test
   void deleteUserNegative() throws Exception {
@@ -85,6 +115,30 @@ class UserControllerTest extends BaseMvcTest {
   void deleteUserPositive() throws Exception {
     mockMvc.perform(delete(USERS_URL + "2").with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  @Sql({"/db/user/user-fill.sql", "/db/user/user-personal-project-widget.sql"})
+  void deleteUserWithRenderingWidgetInPersonalProject() throws Exception {
+    String login = userRepository.findById(2L).orElseThrow().getLogin();
+    List<String> healthCheck = List.of(WidgetType.COMPONENT_HEALTH_CHECK_TABLE.getType());
+    // the widget is reached both through its owner and through the personal project, so its view is
+    // registered as stale twice in the deletion transaction
+    assertEquals(List.of(100L), widgetRepository.findAllByOwnerAndWidgetTypeIn(login, healthCheck)
+        .stream().map(Widget::getId).toList());
+    assertEquals(List.of(100L), widgetRepository.findAllByProjectIdAndWidgetTypeIn(100L, healthCheck)
+        .stream().map(Widget::getId).toList());
+    assertEquals(100L, organizationRepository.findByOwnerIdAndOrganizationType(2L,
+        OrganizationType.PERSONAL).orElseThrow().getId());
+
+    mockMvc.perform(delete(USERS_URL + "2").with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    Assertions.assertTrue(userRepository.findById(2L).isEmpty());
+    Assertions.assertTrue(projectRepository.findById(100L).isEmpty());
+    assertEquals(List.of("widget_100_100"), dsl.select(STALE_MATERIALIZED_VIEW.NAME)
+        .from(STALE_MATERIALIZED_VIEW)
+        .fetch(STALE_MATERIALIZED_VIEW.NAME));
   }
 
   @Test
@@ -310,8 +364,74 @@ class UserControllerTest extends BaseMvcTest {
   }
 
   @Test
+  void ownEmailChangeByNonAdministratorIsForbidden() throws Exception {
+    final String newEmail = "default-new@reportportal.internal";
+    EditUserRQ rq = new EditUserRQ();
+    rq.setFullName("Renamed Default");
+    rq.setEmail(newEmail);
+    mockMvc.perform(put(USERS_URL + DEFAULT_USERNAME).with(token(oAuthHelper.getDefaultToken()))
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value(containsString("Only an administrator can change the email")));
+
+    var user = userRepository.findByLogin(DEFAULT_USERNAME).orElseThrow();
+    assertEquals(DEFAULT_USERNAME, user.getEmail());
+    Assertions.assertTrue(userRepository.findByEmail(newEmail).isEmpty());
+  }
+
+  @Test
+  void ownProfileEditWithUnchangedEmailByNonAdministratorIsAllowed() throws Exception {
+    EditUserRQ rq = new EditUserRQ();
+    rq.setFullName("Renamed Default");
+    rq.setEmail(DEFAULT_USERNAME);
+    mockMvc.perform(put(USERS_URL + DEFAULT_USERNAME).with(token(oAuthHelper.getDefaultToken()))
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isOk());
+
+    assertEquals("Renamed Default", userRepository.findByLogin(DEFAULT_USERNAME).orElseThrow().getFullName());
+  }
+
+  @Test
+  void emailChangeByAdministratorIsAppliedAndOldLoginIsNotServedFromCache() throws Exception {
+    final String newEmail = "default-new@reportportal.internal";
+    // password login resolves the account through this (cached, keyed by login) lookup: prime the cache for the old
+    // login, as a login attempt right before the change would
+    Assertions.assertEquals(DEFAULT_USERNAME, userDetailsService.loadUserByUsername(DEFAULT_USERNAME).getUsername());
+
+    EditUserRQ rq = new EditUserRQ();
+    rq.setEmail(newEmail);
+    mockMvc.perform(put(USERS_URL + DEFAULT_USERNAME).with(token(oAuthHelper.getSuperadminToken()))
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isOk());
+
+    var changed = userRepository.findByEmail(newEmail).orElseThrow();
+    assertEquals(newEmail, changed.getLogin());
+    Assertions.assertThrows(org.springframework.security.core.userdetails.UsernameNotFoundException.class,
+        () -> userDetailsService.loadUserByUsername(DEFAULT_USERNAME));
+    Assertions.assertEquals(newEmail, userDetailsService.loadUserByUsername(newEmail).getUsername());
+  }
+
+  @Test
   void getUserProjects() throws Exception {
-    mockMvc.perform(get(USERS_URL + "default/projects").with(token(oAuthHelper.getDefaultToken())))
+    mockMvc.perform(get(USERS_URL + DEFAULT_USERNAME + "/projects").with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @Sql("/db/user/user-viewer.sql")
+  void getUserProjectsOfAnotherUserIsForbidden() throws Exception {
+    String otherUserToken = oAuthHelper.createAccessToken("customeremail@domain.com", "1q2w3e", UserRole.USER);
+    mockMvc.perform(get(USERS_URL + DEFAULT_USERNAME + "/projects").with(token(otherUserToken)))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @Sql("/db/user/user-viewer.sql")
+  void getUserProjectsOfAnotherUserByAdministrator() throws Exception {
+    mockMvc.perform(get(USERS_URL + "customeremail@domain.com/projects").with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
   }
 

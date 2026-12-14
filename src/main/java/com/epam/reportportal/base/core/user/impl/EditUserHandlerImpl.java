@@ -86,6 +86,9 @@ public class EditUserHandlerImpl implements EditUserHandler {
   @Override
   public OperationCompletionRS editUser(String username, EditUserRQ editUserRq,
       ReportPortalUser editor) {
+    // Locked before the read: a concurrent edit of the same user commits first, and this one then reads the committed
+    // login and email instead of saving stale values over them. If that edit changed the login, the user is not found.
+    userRepository.findIdByLoginForUpdate(username);
     User user = userRepository.findByLogin(username)
         .orElseThrow(() -> new ReportPortalException(ErrorType.USER_NOT_FOUND, username));
 

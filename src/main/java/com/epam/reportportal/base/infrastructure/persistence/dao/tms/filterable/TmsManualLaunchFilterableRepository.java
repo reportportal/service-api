@@ -185,8 +185,9 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
 
   /**
    * Applies the "Launch completion" filter. {@code has_not_executed}: the launch has at least one
-   * execution in {@link #NOT_EXECUTED_STATUSES}. {@code done}: the launch has executions and none
-   * of them is in {@link #NOT_EXECUTED_STATUSES}.
+   * execution in {@link #NOT_EXECUTED_STATUSES}. {@code done}: no execution of the launch is in
+   * {@link #NOT_EXECUTED_STATUSES}, so a launch without executions is done too (the same rule as
+   * the "not executed" counter of the manual launches list).
    */
   private void applyCompletionFilter(FilterCondition filterCondition,
       List<org.jooq.Condition> customConditions) {
@@ -197,10 +198,6 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
           getBaseExecutionSelect().and(TEST_ITEM_RESULTS.STATUS.in(NOT_EXECUTED_STATUSES))
       ));
     } else if (DONE.equalsIgnoreCase(completionLogic)) {
-      customConditions.add(DSL.exists(
-          DSL.selectOne().from(TEST_CASE_EXECUTION_TABLE)
-              .where(TEST_CASE_EXECUTION_LAUNCH_ID.eq(LAUNCH.ID))
-      ));
       customConditions.add(DSL.notExists(
           getBaseExecutionSelect().and(TEST_ITEM_RESULTS.STATUS.in(NOT_EXECUTED_STATUSES))
       ));

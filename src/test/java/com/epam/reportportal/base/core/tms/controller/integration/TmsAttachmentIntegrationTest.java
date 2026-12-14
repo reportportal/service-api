@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,11 +18,14 @@ import com.epam.reportportal.base.auth.OAuthHelper;
 import com.epam.reportportal.base.core.tms.dto.UploadAttachmentRS;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsAttachmentRepository;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.jdbc.Sql;
 import tools.jackson.databind.json.JsonMapper;
 
 class TmsAttachmentIntegrationTest extends BaseMvcTest {
@@ -35,6 +39,9 @@ class TmsAttachmentIntegrationTest extends BaseMvcTest {
 
   @Autowired
   private TmsAttachmentRepository tmsAttachmentRepository;
+
+  @PersistenceContext
+  private EntityManager entityManager;
 
   @Test
   void uploadTmsAttachment_ShouldUploadSuccessfully_WhenValidFile() throws Exception {
@@ -100,7 +107,7 @@ class TmsAttachmentIntegrationTest extends BaseMvcTest {
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk())
         .andExpect(header().string("Content-Disposition",
-            "attachment; filename=\"download-test.txt\""))
+            "attachment; filename=\"download-test.txt\"; filename*=UTF-8''download-test.txt"))
         .andExpect(header().string("Content-Type", "text/plain"));
   }
 
@@ -240,6 +247,51 @@ class TmsAttachmentIntegrationTest extends BaseMvcTest {
     assertEquals(specialFileName, attachment.get().getFileName());
   }
 
+  @Test
+  @Sql("/db/tms/tms-test-plan/tms-test-plan-fill.sql")
+  void deleteTmsAttachment_ShouldReturnBadRequestAndKeepRow_WhenLinkedAndLinksCascade()
+      throws Exception {
+    // Given the link foreign keys of migration 232 (ON DELETE CASCADE), which the test schema
+    // does not have yet; DDL is transactional and rolled back with the test
+    for (var table : List.of("tms_text_manual_scenario_attachment", "tms_step_attachment",
+        "tms_manual_scenario_preconditions_attachment",
+        "tms_test_case_execution_comment_attachment")) {
+      entityManager.createNativeQuery("ALTER TABLE " + table
+          + " DROP CONSTRAINT " + table + "_fk_attachment, ADD CONSTRAINT " + table
+          + "_fk_attachment FOREIGN KEY (attachment_id) REFERENCES tms_attachment (id)"
+          + " ON DELETE CASCADE").executeUpdate();
+    }
+    // and an attachment linked to a text manual scenario
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_attachment (id, file_name, file_size, path_to_file, project_id) "
+            + "VALUES (9003, 'linked', 1, 'p/9003', 1)").executeUpdate();
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_text_manual_scenario_attachment (text_manual_scenario_id, attachment_id) "
+            + "VALUES (104, 9003)").executeUpdate();
+
+    // When deleting it, then it is refused as in use
+    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/attachment/9003")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(
+            containsString("Attachment 9003 is in use and cannot be deleted")));
+
+    // and the attachment and its link are kept
+    entityManager.clear();
+    assertTrue(tmsAttachmentRepository.findById(9003L).isPresent());
+    assertTrue(tmsAttachmentRepository.isAttachmentInUse(9003L));
+  }
+
+  @Test
+  @Sql("/db/tms/tms-test-plan/tms-test-plan-fill.sql")
+  void isAttachmentInUse_ReturnsFalse_WhenAttachmentHasNoLinks() {
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_attachment (id, file_name, file_size, path_to_file, project_id) "
+            + "VALUES (9004, 'unlinked', 1, 'p/9004', 1)").executeUpdate();
+
+    assertFalse(tmsAttachmentRepository.isAttachmentInUse(9004L));
+  }
+
   // Helper method to upload test attachments
   private UploadAttachmentRS uploadTestAttachment(String fileName, String contentType)
       throws Exception {
@@ -258,5 +310,28 @@ class TmsAttachmentIntegrationTest extends BaseMvcTest {
         .andReturn();
 
     return mapper.readValue(result.getResponse().getContentAsString(), UploadAttachmentRS.class);
+  }
+
+  @Test
+  @Sql("/db/tms/tms-test-plan/tms-test-plan-fill.sql")
+  void setExpirationForUnusedAttachments_SetsTtlOnlyOnUnreferencedAttachments() {
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_attachment (id, file_name, file_size, path_to_file, project_id) "
+            + "VALUES (9001, 'unused', 1, 'p/9001', 1), (9002, 'used', 1, 'p/9002', 1)")
+        .executeUpdate();
+    entityManager.createNativeQuery(
+        "INSERT INTO tms_text_manual_scenario_attachment (text_manual_scenario_id, attachment_id) "
+            + "VALUES (104, 9002)").executeUpdate();
+    var expiration = Instant.parse("2000-01-01T00:00:00Z");
+
+    tmsAttachmentRepository.setExpirationForUnusedAttachments(expiration);
+    entityManager.clear();
+
+    assertEquals(expiration, tmsAttachmentRepository.findById(9001L).orElseThrow().getExpiresAt());
+    assertEquals(null, tmsAttachmentRepository.findById(9002L).orElseThrow().getExpiresAt());
+
+    // 9001 is expired now and gets deleted; 9002 has no TTL and is kept
+    assertEquals(1, tmsAttachmentRepository.deleteIfExpired(9001L, Instant.now()));
+    assertEquals(0, tmsAttachmentRepository.deleteIfExpired(9002L, Instant.now()));
   }
 }

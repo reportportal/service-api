@@ -37,6 +37,9 @@ public final class UserUtils {
    * @return TRUE of email is valid
    */
   public static boolean isEmailValid(String email) {
+    if (email == null) {
+      return false;
+    }
     try {
       var internetAddress = new InternetAddress(email);
       internetAddress.validate();

@@ -30,10 +30,16 @@ class TmsManualLaunchCompletionFilterIntegrationTest extends BaseMvcTest {
 
   @Test
   void done_ShouldReturnLaunchesWithoutToRunAndInProgressExecutions() throws Exception {
-    // 100, 101, 102, 200: Passed / Failed, 201 and 203: with Skipped, 302: only Skipped.
-    // 305 (no executions) is in neither list.
+    // 100, 101, 102, 200: Passed / Failed, 201 and 203: with Skipped, 302: only Skipped,
+    // 305: no executions.
     assertThat(findLaunchIds("done"))
-        .containsExactlyInAnyOrder(100, 101, 102, 200, 201, 203, 302);
+        .containsExactlyInAnyOrder(100, 101, 102, 200, 201, 203, 302, 305);
+  }
+
+  @Test
+  void launchWithoutExecutions_ShouldBeDoneAndNotInHasNotExecuted() throws Exception {
+    assertThat(findLaunchIds("done")).contains(305);
+    assertThat(findLaunchIds("has_not_executed")).doesNotContain(305);
   }
 
   @Test
@@ -41,7 +47,7 @@ class TmsManualLaunchCompletionFilterIntegrationTest extends BaseMvcTest {
     assertThat(findLaunchIds("HAS_NOT_EXECUTED"))
         .containsExactlyInAnyOrder(202, 300, 301, 303, 304);
     assertThat(findLaunchIds("DONE"))
-        .containsExactlyInAnyOrder(100, 101, 102, 200, 201, 203, 302);
+        .containsExactlyInAnyOrder(100, 101, 102, 200, 201, 203, 302, 305);
   }
 
   private List<Integer> findLaunchIds(String completion) throws Exception {

@@ -46,6 +46,9 @@ import org.springframework.util.Assert;
  *   <li>Regular users may update only their own email and full name.</li>
  * </ul>
  *
+ * <p>Email changes are further restricted by {@link UserMutationService#updateEmail}: only an administrator may change
+ * an email, so a regular user's own email change is ACCESS_DENIED there.
+ *
  * @author <a href="mailto:siarhei_hrabko@epam.com">Siarhei Hrabko</a>
  */
 @Service
@@ -79,7 +82,9 @@ public class PatchUserHandler {
    * @throws IllegalArgumentException when an unexpected operation or path is encountered
    */
   public void patchUser(Long userId, List<PatchOperation> patchOperations) {
-    final User user = userService.findById(userId);
+    // Locked before the read: a concurrent edit of the same user (an email change in particular) commits first, and
+    // this one then works on the committed login and email instead of saving stale values over them.
+    final User user = userService.findByIdForUpdate(userId);
 
     patchOperations.forEach(operation -> {
       log.debug("Patch operation: {}", operation);

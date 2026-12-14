@@ -73,6 +73,17 @@ public class CriteriaHolderBuilder implements Supplier<CriteriaHolder> {
     return this;
   }
 
+  /**
+   * Marks the criteria as filter-only: a sort by it is rejected with
+   * {@link com.epam.reportportal.base.infrastructure.rules.exception.ErrorType#INCORRECT_SORTING_PARAMETERS}.
+   *
+   * @return this builder
+   */
+  public CriteriaHolderBuilder withSortingDisabled() {
+    this.criteriaHolder.setSortingDisabled(true);
+    return this;
+  }
+
   @Override
   public CriteriaHolder get() {
     return criteriaHolder;

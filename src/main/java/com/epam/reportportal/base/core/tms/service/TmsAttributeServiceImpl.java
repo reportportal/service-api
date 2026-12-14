@@ -11,7 +11,6 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
-import jakarta.persistence.EntityExistsException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -206,9 +205,8 @@ public class TmsAttributeServiceImpl implements TmsAttributeService {
 
   private void validateUniqueness(Long projectId, String key, String value) {
     if (tmsAttributeRepository.existsByProjectIdAndKeyAndValue(projectId, key, value)) {
-      throw new EntityExistsException(
-          "TMS Attribute with key '" + key + "' and value '" + value
-              + "' already exists in project '" + projectId + "'");
+      throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS,
+          Objects.isNull(value) ? key : key + ":" + value);
     }
   }
 }

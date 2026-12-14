@@ -32,7 +32,7 @@ import org.springframework.web.client.RestClient;
  */
 @Component
 @Slf4j
-public class AnalyzerInfoContributor implements ExtensionContributor {
+public class AnalyzerInfoContributor implements ExtensionContributor, AuthenticatedInfoOnly {
 
   private static final String ANALYZERS_KEY = "analyzers";
   private static final String ANALYZER_KEY = "analyzer";

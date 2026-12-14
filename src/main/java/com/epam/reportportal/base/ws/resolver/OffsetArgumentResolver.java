@@ -195,7 +195,8 @@ public class OffsetArgumentResolver implements HandlerMethodArgumentResolver {
       Optional<CriteriaHolder> criteriaHolder = filterTarget.getCriteriaByFilter(
           order.getProperty());
       BusinessRule
-          .expect(criteriaHolder, Preconditions.IS_PRESENT)
+          .expect(criteriaHolder.filter(it -> !it.isSortingDisabled()),
+              Preconditions.IS_PRESENT)
           .verify(ErrorType.INCORRECT_SORTING_PARAMETERS, order.getProperty());
       return new Sort.Order(order.getDirection(), order.getProperty());
     }).collect(toList()));

@@ -19,7 +19,6 @@ package com.epam.reportportal.auth.event;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
-import com.google.common.net.HttpHeaders;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,7 +29,10 @@ import org.springframework.security.authentication.event.AuthenticationFailureBa
 import org.springframework.stereotype.Component;
 
 /**
- * Initial implementation of authentication failures handler
+ * Counts failed logins per client address and blocks further attempts from that address for a short window once more
+ * than {@value #MAX_ATTEMPTS} failures (any usernames) were made from it. The client address is
+ * {@link HttpServletRequest#getRemoteAddr()}, i.e. whatever the servlet container / forwarded-header handling resolved,
+ * never a raw request header. The counters are in memory, i.e. per replica.
  *
  * @author Andrei_Ramanchuk
  */
@@ -45,7 +47,7 @@ public class UiAuthenticationFailureEventHandler implements
   @Inject
   private Provider<HttpServletRequest> request;
 
-  private LoadingCache<String, AtomicInteger> failures;
+  private final LoadingCache<String, AtomicInteger> failures;
 
   public UiAuthenticationFailureEventHandler() {
     super();
@@ -64,18 +66,22 @@ public class UiAuthenticationFailureEventHandler implements
     return null != attempts && attempts.get() > MAX_ATTEMPTS;
   }
 
-  private void onAjaxFailure(HttpServletRequest request) {
-    String clientIP = getClientIP(request);
-    failures.getUnchecked(clientIP).incrementAndGet();
-
+  /**
+   * Records a failed password check made outside the login endpoint (e.g. invitation activation for an existing
+   * account), so it counts towards the same limit as a failed login.
+   *
+   * @param request the request carrying the attempt
+   */
+  public void recordFailure(HttpServletRequest request) {
+    onAjaxFailure(request);
   }
 
-  private String getClientIP(HttpServletRequest request) {
-    String xfHeader = request.getHeader(HttpHeaders.X_FORWARDED_FOR);
-    if (xfHeader == null) {
-      return request.getRemoteAddr();
-    }
-    return xfHeader.split(",")[0];
+  private void onAjaxFailure(HttpServletRequest request) {
+    failures.getUnchecked(getClientIP(request)).incrementAndGet();
+  }
+
+  private static String getClientIP(HttpServletRequest request) {
+    return request.getRemoteAddr();
   }
 
   @Override

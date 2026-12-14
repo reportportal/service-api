@@ -23,6 +23,7 @@ import static java.util.Optional.ofNullable;
 import com.epam.reportportal.base.infrastructure.commons.template.TemplateEngine;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
+import com.epam.reportportal.base.infrastructure.net.OutboundAddressGuard;
 import com.epam.reportportal.base.infrastructure.persistence.entity.EmailSettingsEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
@@ -47,6 +48,7 @@ import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.jasypt.util.text.BasicTextEncryptor;
 import org.slf4j.Logger;
@@ -69,20 +71,24 @@ public class MailServiceFactory {
   private static final Logger LOGGER = LoggerFactory.getLogger(MailServiceFactory.class);
   private static final int DEFAULT_CONNECTION_TIMEOUT = 5000;
   private static final String FROM_ADDRESS = "fromAddress";
+  private static final String DEFAULT_SMTP_HOST = "localhost";
 
   private final TemplateEngine templateEngine;
   private final BasicTextEncryptor encryptor;
   private final IntegrationRepository integrationRepository;
   private final IntegrationTypeRepository integrationTypeRepository;
+  private final OutboundAddressGuard outboundAddressGuard;
 
   @Autowired
   public MailServiceFactory(TemplateEngine templateEngine, BasicTextEncryptor encryptor,
       IntegrationRepository integrationRepository,
-      IntegrationTypeRepository integrationTypeRepository) {
+      IntegrationTypeRepository integrationTypeRepository,
+      OutboundAddressGuard outboundAddressGuard) {
     this.templateEngine = templateEngine;
     this.encryptor = encryptor;
     this.integrationRepository = integrationRepository;
     this.integrationTypeRepository = integrationTypeRepository;
+    this.outboundAddressGuard = outboundAddressGuard;
   }
 
   /**
@@ -127,16 +133,27 @@ public class MailServiceFactory {
       if (ofNullable(config.get(EmailSettingsEnum.SSL_ENABLED.getAttribute())).map(
               e -> BooleanUtils.toBoolean(String.valueOf(e)))
           .orElse(false)) {
-        javaMailProperties.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
-        javaMailProperties.put("mail.smtp.socketFactory.fallback", "false");
+        // TLS is layered by Jakarta Mail over the guarded socket below.
+        javaMailProperties.put("mail.smtp.ssl.enable", true);
         javaMailProperties.put("mail.smtp.ssl.checkserveridentity", true);
       }
+
+      // Validate the host again at connect time and connect to the validated address, so a DNS
+      // answer that changes after the check below cannot redirect the connection (DNS rebinding).
+      javaMailProperties.put("mail.smtp.socketFactory", outboundAddressGuard.socketFactory());
+      javaMailProperties.put("mail.smtps.socketFactory", outboundAddressGuard.socketFactory());
 
       EmailService service = new EmailService(javaMailProperties);
       service.setTemplateEngine(templateEngine);
 
       EmailSettingsEnum.RP_HOST.getAttribute(config).ifPresent(service::setRpHost);
-      EmailSettingsEnum.HOST.getAttribute(config).ifPresent(service::setHost);
+      // SSRF guard: a project user controls the SMTP host. Without a host Jakarta Mail connects
+      // to localhost, so that is the host to check, not a reason to skip the check.
+      String host = EmailSettingsEnum.HOST.getAttribute(config)
+          .filter(StringUtils::isNotBlank)
+          .orElse(DEFAULT_SMTP_HOST);
+      outboundAddressGuard.assertAllowed(host);
+      service.setHost(host);
       service.setPort(ofNullable(config.get(EmailSettingsEnum.PORT.getAttribute())).map(
               p -> NumberUtils.toInt(String.valueOf(p), 25))
           .orElse(25));

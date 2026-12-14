@@ -61,6 +61,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.jdbc.Sql;
@@ -253,6 +255,20 @@ class TestItemControllerTest extends BaseMvcTest {
   void getTestItemsPositive() throws Exception {
     mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/item?filter.eq.launchId=1").with(
         token(oAuthHelper.getDefaultToken()))).andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "filter.eq.type=STEP&sort=endTime,ASC",
+      "filter.eq.type=STEP&sort=duration,ASC",
+      "filter.in.status=PASSED,FAILED&sort=endTime,ASC",
+      "filter.in.status=PASSED,FAILED&sort=duration,DESC",
+      "filter.has.compositeAttribute=key:value&sort=endTime,ASC"
+  })
+  void getTestItemsSortedByResultField(String query) throws Exception {
+    mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/item?filter.eq.launchId=1&" + query).with(
+            token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk());
   }
 
   @Test

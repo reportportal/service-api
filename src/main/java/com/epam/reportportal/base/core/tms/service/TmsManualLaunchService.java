@@ -3,6 +3,8 @@ package com.epam.reportportal.base.core.tms.service;
 import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsManualLaunchRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestCaseCountRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
@@ -42,6 +44,31 @@ public interface TmsManualLaunchService {
    * @return created manual launch response
    */
   CreateTmsManualLaunchRS create(Long projectId, ReportPortalUser user, CreateTmsManualLaunchRQ request);
+
+  /**
+   * Creates a manual launch with new executions of the test cases of another manual launch,
+   * optionally only those whose execution matches a status and priority filter. The test cases are
+   * taken as they are now in the Test Case Library; results, comments and attachments are not
+   * copied. The new launch, an optional new test plan and the executions are created in one
+   * transaction, as in {@link #create}. A Quick launch cannot be duplicated.
+   *
+   * @param projectId project ID
+   * @param user      the user
+   * @param launchId  the source launch ID
+   * @param request   name, description, attributes and test plan of the new launch, and the filter
+   * @return the created launch
+   */
+  CreateTmsManualLaunchRS duplicate(Long projectId, ReportPortalUser user, Long launchId,
+      DuplicateTmsManualLaunchRQ request);
+
+  /**
+   * Counts the executions of a manual launch by status and by priority.
+   *
+   * @param projectId project ID
+   * @param launchId  launch ID
+   * @return the count of every status and every priority, 0 included
+   */
+  TmsManualLaunchTestCaseCountRS countTestCases(Long projectId, Long launchId);
 
   /**
    * Gets manual launch by ID.

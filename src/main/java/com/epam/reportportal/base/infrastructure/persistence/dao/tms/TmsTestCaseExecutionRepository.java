@@ -4,6 +4,8 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ReportPortalRep
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecution;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCaseExecutionStatusCount;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCaseExecutionStatusCountByLaunch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCasePriorityCount;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -156,6 +158,46 @@ public interface TmsTestCaseExecutionRepository extends
    */
   @Query("SELECT e.testCaseId FROM TmsTestCaseExecution e WHERE e.launchId = :launchId")
   Set<Long> findTestCaseIdsByLaunchId(@Param("launchId") Long launchId);
+
+  /**
+   * Finds the test cases of the launch whose execution matches the filter. The status is the
+   * result of the execution's test item; the priority is the execution's, in upper case. Each
+   * group is applied only when its flag is set; the lists must not be empty.
+   *
+   * @param launchId         the launch ID
+   * @param filterByStatus   whether to filter by status
+   * @param statuses         statuses to keep
+   * @param filterByPriority whether to filter by priority
+   * @param priorities       upper-case priorities to keep
+   * @return distinct IDs of the matching test cases
+   */
+  @Query(value = """
+      SELECT DISTINCT e.test_case_id
+      FROM tms_test_case_execution e
+      LEFT JOIN test_item_results tir ON tir.result_id = e.test_item_id
+      WHERE e.launch_id = :launchId
+        AND (:filterByStatus = false OR CAST(tir.status AS VARCHAR) IN (:statuses))
+        AND (:filterByPriority = false OR UPPER(e.priority) IN (:priorities))
+      """, nativeQuery = true)
+  List<Long> findTestCaseIdsByLaunchIdAndFilter(@Param("launchId") Long launchId,
+      @Param("filterByStatus") boolean filterByStatus,
+      @Param("statuses") Collection<String> statuses,
+      @Param("filterByPriority") boolean filterByPriority,
+      @Param("priorities") Collection<String> priorities);
+
+  /**
+   * Counts the executions of the launch by priority, in upper case.
+   *
+   * @param launchId the launch ID
+   * @return one row per priority that the executions have
+   */
+  @Query(value = """
+      SELECT UPPER(e.priority) AS priority, COUNT(*) AS count
+      FROM tms_test_case_execution e
+      WHERE e.launch_id = :launchId
+      GROUP BY UPPER(e.priority)
+      """, nativeQuery = true)
+  List<TmsTestCasePriorityCount> countByLaunchIdGroupByPriority(@Param("launchId") Long launchId);
 
   /**
    * Finds execution by test case execution ID and launch ID.

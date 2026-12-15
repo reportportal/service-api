@@ -34,6 +34,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCase
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsManualLaunchFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCaseExecutionStatusCount;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCasePriorityCount;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -235,7 +236,8 @@ class TmsManualLaunchServiceImplDuplicateTest {
 
   @Test
   void duplicateOfQuickLaunchIsRejected() {
-    sourceLaunch.setAttributes(Set.of(new LaunchAttribute("quickLaunch", "true", true)));
+    sourceLaunch.setAttributes(Set.of(new LaunchAttribute(TmsQuickLaunch.ATTRIBUTE_KEY,
+        TmsQuickLaunch.ATTRIBUTE_VALUE, true)));
     stubSourceLaunch();
 
     var exception = assertThrows(ReportPortalException.class,
@@ -247,7 +249,8 @@ class TmsManualLaunchServiceImplDuplicateTest {
 
   @Test
   void duplicateOfLaunchWithUserAttributeNamedQuickLaunchIsAllowed() {
-    sourceLaunch.setAttributes(Set.of(new LaunchAttribute("quickLaunch", "true", false)));
+    sourceLaunch.setAttributes(Set.of(new LaunchAttribute(TmsQuickLaunch.ATTRIBUTE_KEY,
+        TmsQuickLaunch.ATTRIBUTE_VALUE, false)));
     stubSourceLaunch();
     when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(SOURCE_LAUNCH_ID))
         .thenReturn(Set.of());

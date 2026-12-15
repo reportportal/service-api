@@ -4,6 +4,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_LAUNCH_TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.LAUNCH_FETCHER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JLaunch.LAUNCH;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JLaunchAttribute.LAUNCH_ATTRIBUTE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItemResults.TEST_ITEM_RESULTS;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
@@ -15,7 +16,10 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Qu
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant;
 import com.epam.reportportal.base.infrastructure.persistence.dao.FilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -163,6 +167,10 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
             filterCondition.getSearchCriteria())) {
           applyCompletionFilter(filterCondition, customConditions);
           conditionsToRemove.add(condition);
+        } else if (LaunchCriteriaConstant.CRITERIA_QUICK_LAUNCH.equals(
+            filterCondition.getSearchCriteria())) {
+          applyQuickLaunchFilter(filterCondition, customConditions);
+          conditionsToRemove.add(condition);
         }
       }
     }
@@ -202,6 +210,32 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
           getBaseExecutionSelect().and(TEST_ITEM_RESULTS.STATUS.in(NOT_EXECUTED_STATUSES))
       ));
     }
+  }
+
+  /**
+   * Applies the "Quick launch" filter: {@code true} keeps only the Quick launches of test plans,
+   * {@code false} leaves them out (as in "Add to existing launch"). The {@code ne} operator and a
+   * negative condition invert the value; other operators are rejected.
+   */
+  private void applyQuickLaunchFilter(FilterCondition filterCondition,
+      List<org.jooq.Condition> customConditions) {
+    var operator = filterCondition.getCondition();
+    if (operator != Condition.EQUALS && operator != Condition.NOT_EQUALS) {
+      throw new ReportPortalException(ErrorType.INCORRECT_FILTER_PARAMETERS,
+          "Filter '%s' supports only the 'eq' and 'ne' operators".formatted(
+              LaunchCriteriaConstant.CRITERIA_QUICK_LAUNCH));
+    }
+    var quickLaunchAttribute = LAUNCH_ATTRIBUTE.as("quick_launch_attribute");
+    var isQuickLaunch = DSL.exists(DSL.selectOne()
+        .from(quickLaunchAttribute)
+        .where(quickLaunchAttribute.LAUNCH_ID.eq(LAUNCH.ID))
+        .and(quickLaunchAttribute.SYSTEM.isTrue())
+        .and(quickLaunchAttribute.KEY.eq(TmsQuickLaunch.ATTRIBUTE_KEY)));
+
+    var quickLaunchOnly =
+        Boolean.parseBoolean(filterCondition.getValue()) != filterCondition.isNegative()
+            != (operator == Condition.NOT_EQUALS);
+    customConditions.add(quickLaunchOnly ? isQuickLaunch : DSL.not(isQuickLaunch));
   }
 
   private SelectConditionStep<Record1<Integer>> getBaseExecutionSelect() {

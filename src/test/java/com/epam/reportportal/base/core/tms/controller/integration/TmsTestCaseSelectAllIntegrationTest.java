@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.GetAttributesByTestCaseIdsRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
@@ -249,6 +250,56 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
     flushAndClear();
     assertEquals(expected, count("SELECT COUNT(*) FROM tms_test_plan_test_case "
         + "WHERE test_plan_id = " + TEST_PLAN_ID + " AND test_case_id" + SEEDED));
+  }
+
+  @Test
+  void createTestPlanWithSelectionShouldAddTheList() throws Exception {
+    var expected = expectedCount();
+    var request = createTestPlanRequest("Select all plan");
+    request.setSelection(selectAll());
+
+    var body = perform(post(PROJECT_URL + "/tms/test-plan"), request)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.addTestCasesStatistic.successCount").value(expected))
+        .andExpect(jsonPath("$.addTestCasesStatistic.failureCount").value(0))
+        .andReturn().getResponse().getContentAsString();
+
+    flushAndClear();
+    var testPlanId = mapper.readTree(body).get("id").asLong();
+    assertEquals(List.of(920001L, 920002L, 920004L, 920005L, 920006L, 920007L, 920008L, 920011L,
+            920012L, 920013L, 920014L),
+        ids("SELECT test_case_id FROM tms_test_plan_test_case WHERE test_plan_id = "
+            + testPlanId + " ORDER BY test_case_id"));
+  }
+
+  static Stream<Arguments> invalidCreateTestPlanSelections() {
+    return Stream.of(
+        Arguments.of("nothing matches", null, TmsBatchSelectionRQ.builder().selectAll(true)
+            .filter(Map.of("filter.cnt.name", List.of("No such test case"))).build()),
+        Arguments.of("IDs and a selection", List.of(920001L), selectAll()),
+        Arguments.of("selectAll false", null,
+            TmsBatchSelectionRQ.builder().filter(LIST_FILTER).build()));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidCreateTestPlanSelections")
+  void createTestPlanWithInvalidSelectionShouldReturnBadRequestAndCreateNothing(String name,
+      List<Long> testCaseIds, TmsBatchSelectionRQ selection) throws Exception {
+    var request = createTestPlanRequest("Invalid select all plan " + name);
+    request.setTestCaseIds(testCaseIds);
+    request.setSelection(selection);
+
+    perform(post(PROJECT_URL + "/tms/test-plan"), request).andExpect(status().isBadRequest());
+
+    flushAndClear();
+    assertThat(count("SELECT COUNT(*) FROM tms_test_plan WHERE name = '"
+        + request.getName() + "'")).as(name).isZero();
+  }
+
+  private static CreateTmsTestPlanRQ createTestPlanRequest(String name) {
+    var request = new CreateTmsTestPlanRQ();
+    request.setName(name);
+    return request;
   }
 
   @Test

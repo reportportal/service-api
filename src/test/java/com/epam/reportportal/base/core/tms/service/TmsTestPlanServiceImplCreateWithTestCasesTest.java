@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestPlanMapper;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
@@ -88,6 +89,8 @@ class TmsTestPlanServiceImplCreateWithTestCasesTest {
   private TmsTestFolderService tmsTestFolderService;
   @Mock
   private TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @InjectMocks
   private TmsTestPlanServiceImpl sut;
@@ -130,6 +133,49 @@ class TmsTestPlanServiceImplCreateWithTestCasesTest {
         .insertTestPlanTestCasesInProject(PROJECT_ID, TEST_PLAN_ID, List.of(1L, 2L, 3L));
     assertEquals(3, result.getAddTestCasesStatistic().getSuccessCount());
     assertEquals(0, result.getAddTestCasesStatistic().getFailureCount());
+  }
+
+  @Test
+  void shouldCreatePlanWithTheTestCasesOfASelection() {
+    var selection = TmsBatchSelectionRQ.builder().selectAll(true).excludedIds(List.of(4L)).build();
+    var request = request(null, null);
+    request.setSelection(selection);
+    when(tmsTestCaseSelectionResolver.resolveForTestPlan(PROJECT_ID, selection))
+        .thenReturn(List.of(3L, 5L, 6L));
+    stubInsertReturnsAllIds();
+    var response = stubResponse();
+
+    var result = sut.createWithTestCases(PROJECT_ID, request);
+
+    assertSame(response, result);
+    verify(tmsTestPlanTestCaseRepository)
+        .insertTestPlanTestCasesInProject(PROJECT_ID, TEST_PLAN_ID, List.of(3L, 5L, 6L));
+    verify(tmsTestCaseService, never()).validateTestCasesExist(anyLong(), anyList());
+    verifyNoInteractions(tmsFolderTestCaseResolver);
+    assertEquals(3, result.getAddTestCasesStatistic().getSuccessCount());
+    assertEquals(0, result.getAddTestCasesStatistic().getFailureCount());
+  }
+
+  @Test
+  void shouldCreateNothingWhenSelectionResolutionFails() {
+    var selection = TmsBatchSelectionRQ.builder().selectAll(true).build();
+    var request = request(null, null);
+    request.setSelection(selection);
+    // An empty selection or one over the limit of a test plan
+    when(tmsTestCaseSelectionResolver.resolveForTestPlan(PROJECT_ID, selection))
+        .thenThrow(new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "limit"));
+
+    assertCreatesNothing(request, ErrorType.BAD_REQUEST_ERROR);
+  }
+
+  @Test
+  void shouldCreateNothingWhenSelectionIsOfTestPlan() {
+    var request = request(null, null);
+    request.setSelection(
+        TmsBatchSelectionRQ.builder().selectAll(true).testPlanId(TEST_PLAN_ID).build());
+
+    assertCreatesNothing(request, ErrorType.BAD_REQUEST_ERROR);
+    verifyNoInteractions(tmsTestCaseSelectionResolver);
   }
 
   @Test

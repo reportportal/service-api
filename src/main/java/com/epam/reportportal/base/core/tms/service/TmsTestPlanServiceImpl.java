@@ -65,6 +65,8 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   private static final int INSERT_CHUNK_SIZE = 1000;
   private static final String NO_TEST_CASES_TO_ADD =
       "The folders contain no test cases, so the test plan would be created empty";
+  private static final String SELECTION_OF_TEST_PLAN =
+      "A new test plan takes a selection of the Test Case Library list, not of a test plan";
   private static final String NOT_ALL_TEST_CASES_ADDED =
       "Only %d of %d test cases could be added to the new test plan, so it was not created";
 
@@ -114,8 +116,14 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
     if (!testCaseIds.isEmpty()) {
       tmsTestCaseService.validateTestCasesExist(projectId, testCaseIds);
     }
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId,
-        request.getFolderIds());
+    // The new plan takes the Test Case Library list; a selection of a plan's list is rejected
+    if (request.getSelection() != null && request.getSelection().getTestPlanId() != null) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, SELECTION_OF_TEST_PLAN);
+    }
+    // A "select all" selection is added like folders, as when adding to an existing plan
+    var folderTestCaseIds = request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
     var testCaseIdsToAdd = new LinkedHashSet<>(testCaseIds);
     testCaseIdsToAdd.addAll(folderTestCaseIds);
     if (request.hasTestCases() && testCaseIdsToAdd.isEmpty()) {

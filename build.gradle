@@ -314,10 +314,21 @@ test {
             logger.lifecycle("SLOW TEST ${descriptor.className} > ${descriptor.name}: ${millis / 1000}s")
         }
     }
+    // At the end, the slowest classes, so a fast and a slow run can be compared line by line.
+    def slowestClassesShown = (project.findProperty('slowestClassesShown') ?: 20) as int
+    def classMillis = [:]
     afterSuite { descriptor, result ->
         def millis = result.endTime - result.startTime
-        if (descriptor.className != null && millis >= slowClassMillis) {
-            logger.lifecycle("SLOW CLASS ${descriptor.className}: ${millis / 1000}s")
+        if (descriptor.className != null) {
+            classMillis[descriptor.className] = millis
+            if (millis >= slowClassMillis) {
+                logger.lifecycle("SLOW CLASS ${descriptor.className}: ${millis / 1000}s")
+            }
+        } else if (descriptor.parent == null && !classMillis.isEmpty()) {
+            logger.lifecycle("SLOWEST ${slowestClassesShown} TEST CLASSES of ${classMillis.size()} (whole run: ${millis / 1000}s):")
+            classMillis.sort { -it.value }.take(slowestClassesShown).each { name, ms ->
+                logger.lifecycle("  ${ms / 1000}s ${name}")
+            }
         }
     }
 }

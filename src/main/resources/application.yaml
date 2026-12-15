@@ -144,8 +144,8 @@ logging:
     org.hibernate.stat: info
     org.springframework.security: info
     org.springframework.web.bind: fatal
-    com.epam.reportportal.base.ws.controller: debug
-    com.epam.reportportal.base.ws.rabbit: debug
+    com.epam.reportportal.base.ws.controller: info
+    com.epam.reportportal.base.ws.rabbit: info
     org.elasticsearch.client.RestClient: error
     org.opensaml: error
 

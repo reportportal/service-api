@@ -28,6 +28,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
@@ -732,6 +733,24 @@ class TmsTestPlanServiceImplTest {
     assertEquals(addedIds, result.getSuccessTestCaseIds());
     assertEquals(skippedIds, result.getSkippedTestCaseIds());
     assertEquals(errors, result.getErrors());
+  }
+
+  @Test
+  void shouldRemoveTheSelectedTestCasesOfThePlan() {
+    var request = BatchRemoveTestCasesFromPlanRQ.builder()
+        .selection(TmsBatchSelectionRQ.builder().selectAll(true).build())
+        .build();
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
+    when(tmsTestCaseSelectionResolver.resolveForTestPlanRemoval(projectId, testPlanId, request))
+        .thenReturn(List.of(10L));
+    when(tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId))
+        .thenReturn(List.of(10L, 20L));
+    when(tmsTestPlanTestCaseRepository.deleteByTestPlanIdAndTestCaseIds(testPlanId, List.of(10L)))
+        .thenReturn(List.of(10L));
+
+    sut.removeTestCasesFromPlan(projectId, testPlanId, request);
+
+    verify(tmsTestPlanMapper).convertToRS(eq(1), eq(1), anyList());
   }
 
   @Test

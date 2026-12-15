@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -127,6 +128,8 @@ class TmsManualLaunchServiceImplTest {
   private TmsAddTestCasesLimits tmsAddTestCasesLimits;
   @Mock
   private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
+  @Mock
+  private TmsTestCaseExecutionSelectionResolver tmsTestCaseExecutionSelectionResolver;
   @InjectMocks
   private TmsManualLaunchServiceImpl sut;
   private MembershipDetails membershipDetails;
@@ -163,6 +166,10 @@ class TmsManualLaunchServiceImplTest {
     sut.setTmsTestCaseService(tmsTestCaseService);
     sut.setTransactionManager(transactionManager);
     lenient().when(tmsAddTestCasesLimits.getLaunchMaxTestCases()).thenReturn(LAUNCH_MAX_TEST_CASES);
+    // Without a selection the resolver returns the IDs of the request
+    lenient().when(tmsTestCaseExecutionSelectionResolver.resolveForDelete(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<BatchDeleteTestCaseExecutionsRQ>getArgument(1)
+            .getExecutionIds());
   }
 
   // -------------------------------------------------------------------------
@@ -769,6 +776,23 @@ class TmsManualLaunchServiceImplTest {
     // attributes are removed by DeleteLaunchHandler via orphanRemoval, not by a bulk delete
     verifyNoInteractions(tmsManualLaunchAttributeService);
     verify(deleteLaunchHandler).deleteLaunch(launchId, membershipDetails, user);
+  }
+
+  @Test
+  void batchDeleteTestCaseExecutions_WithSelection_ShouldDeleteResolvedExecutions() {
+    var rq = BatchDeleteTestCaseExecutionsRQ.builder()
+        .selection(TmsBatchSelectionRQ.builder().selectAll(true).build())
+        .build();
+    when(launchRepository.existsByIdAndProjectId(launchId, projectId)).thenReturn(true);
+    // doReturn: the passthrough answer of setUp would get a null request here
+    doReturn(List.of(7L)).when(tmsTestCaseExecutionSelectionResolver)
+        .resolveForDelete(launchId, rq);
+    when(tmsTestCaseExecutionService.findExecutionIdsInLaunch(List.of(7L), launchId))
+        .thenReturn(List.of(7L));
+
+    sut.batchDeleteTestCaseExecutions(projectId, launchId, rq);
+
+    verify(tmsTestCaseExecutionService).deleteTestCaseExecutionFromLaunch(projectId, launchId, 7L);
   }
 
   @Test

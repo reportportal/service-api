@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.reporting.async.producer;
 
-import static com.epam.reportportal.base.reporting.async.config.RabbitManagementConfiguration.REPLY_TIMEOUT_MS;
 import static com.epam.reportportal.base.reporting.async.config.ReportingTopologyConfiguration.DEFAULT_CONSISTENT_HASH_ROUTING_KEY;
 import static com.epam.reportportal.base.reporting.async.config.ReportingTopologyConfiguration.REPORTING_EXCHANGE;
 import static java.util.Optional.ofNullable;
@@ -124,7 +123,7 @@ public class LogProducer implements CreateLogHandler {
             return message;
           }
       );
-      operations.waitForConfirms(REPLY_TIMEOUT_MS);
+      PublisherConfirms.waitForConfirms(operations, RequestType.LOG, request.getUuid());
       return null;
     });
 

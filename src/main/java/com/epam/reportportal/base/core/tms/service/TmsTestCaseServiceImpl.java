@@ -99,6 +99,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   private final TmsTestPlanTestCaseRepository tmsTestPlanTestCaseRepository;
   private final ApplicationEventPublisher eventPublisher;
   private final TmsTestCaseActivityResourceMapper tmsTestCaseActivityResourceMapper;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   private TmsTestFolderService tmsTestFolderService;
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
@@ -342,14 +343,16 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Transactional
   public void delete(MembershipDetails membershipDetails, ReportPortalUser user,
       @Valid BatchDeleteTestCasesRQ deleteRequest) {
-    validateTestCasesExist(membershipDetails.getProjectId(), deleteRequest.getTestCaseIds());
-    tmsTestCaseAttributeService.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
-    tmsTestCaseVersionService.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
-    tmsTestPlanTestCaseRepository.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForEdit(
+        membershipDetails.getProjectId(), deleteRequest);
+    validateTestCasesExist(membershipDetails.getProjectId(), testCaseIds);
+    tmsTestCaseAttributeService.deleteAllByTestCaseIds(testCaseIds);
+    tmsTestCaseVersionService.deleteAllByTestCaseIds(testCaseIds);
+    tmsTestPlanTestCaseRepository.deleteAllByTestCaseIds(testCaseIds);
     tmsTestCaseRepository.deleteAllByTestCaseIds(
-        membershipDetails.getProjectId(), deleteRequest.getTestCaseIds()
+        membershipDetails.getProjectId(), testCaseIds
     );
-    deleteRequest.getTestCaseIds().forEach(testCaseId -> eventPublisher.publishEvent(
+    testCaseIds.forEach(testCaseId -> eventPublisher.publishEvent(
         tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user,
             testCaseId)
     ));
@@ -359,7 +362,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Transactional
   public BatchPatchTestCasesRS patch(long projectId,
       @Valid BatchPatchTestCasesRQ patchRequest) {
-    var testCaseIds = patchRequest.getTestCaseIds();
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForEdit(projectId, patchRequest);
     validateTestCasesExist(projectId, testCaseIds);
     Long testFolderId = null;
     if (nonNull(patchRequest.getTestFolderId())
@@ -391,9 +394,11 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
         appendToCustomOrder(projectId, testFolderId, movedInIds);
       }
     }
-    return tmsTestCaseMapper.toBatchPatchTestCasesRS(
-        testFolderId, patchRequest
-    );
+    var response = tmsTestCaseMapper.toBatchPatchTestCasesRS(testFolderId, patchRequest);
+    if (patchRequest.getSelection() != null) {
+      response.setTestCaseIds(testCaseIds);
+    }
+    return response;
   }
 
   @Override
@@ -870,7 +875,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Override
   @Transactional
   public void patchTestCaseAttributes(Long projectId, BatchPatchTestCaseAttributesRQ patchRequest) {
-    validateTestCasesExist(projectId, patchRequest.getTestCaseIds());
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForEdit(projectId, patchRequest);
+    validateTestCasesExist(projectId, testCaseIds);
 
     var keysToRemove = Optional
         .ofNullable(patchRequest.getAttributeKeysToRemove())
@@ -894,7 +900,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       );
       if (!attributeIdsToRemove.isEmpty()) {
         tmsTestCaseAttributeService.deleteByTestCaseIdsAndAttributeIds(
-            patchRequest.getTestCaseIds(), attributeIdsToRemove
+            testCaseIds, attributeIdsToRemove
         );
       }
     }
@@ -905,7 +911,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       );
       if (!attributeIdsToAdd.isEmpty()) {
         tmsTestCaseAttributeService.addAttributesToTestCases(
-            patchRequest.getTestCaseIds(), attributeIdsToAdd
+            testCaseIds, attributeIdsToAdd
         );
       }
     }
@@ -936,7 +942,9 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       ReportPortalUser user,
       BatchDuplicateTestCasesRQ duplicateRequest) {
     var projectId = membershipDetails.getProjectId();
-    validateTestCasesExist(projectId, duplicateRequest.getTestCaseIds());
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForDuplicate(projectId,
+        duplicateRequest);
+    validateTestCasesExist(projectId, testCaseIds);
 
     var targetFolderId = tmsTestFolderService.resolveTargetFolderId(
         projectId,
@@ -944,8 +952,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
         duplicateRequest.getTestFolder()
     );
 
-    var duplicatedTestCases = duplicateRequest
-        .getTestCaseIds()
+    var duplicatedTestCases = testCaseIds
         .stream()
         .map(testCaseId -> duplicateTestCase(membershipDetails, user, projectId, testCaseId,
             targetFolderId))

@@ -21,6 +21,19 @@ public interface TmsTestPlanTestCaseRepository extends
   List<Long> findTestCaseIdsByTestPlanId(@Param("testPlanId") Long testPlanId);
 
   /**
+   * Checks whether the test case is in the test plan.
+   *
+   * @param testPlanId test plan ID
+   * @param testCaseId test case ID
+   * @return true if the test case is in the test plan
+   */
+  @Query("SELECT COUNT(tptc) > 0 "
+      + "FROM TmsTestPlanTestCase tptc "
+      + "WHERE tptc.id.testPlanId = :testPlanId AND tptc.id.testCaseId = :testCaseId")
+  boolean existsByTestPlanIdAndTestCaseId(@Param("testPlanId") Long testPlanId,
+      @Param("testCaseId") Long testCaseId);
+
+  /**
    * Finds the test cases of the test plan that have one of the priorities. The priority is compared
    * in upper case, the same way as {@link #countTestCasesByPriority(Long)} groups it.
    *

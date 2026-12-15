@@ -9,6 +9,7 @@ import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.TmsQuickRunRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
@@ -16,6 +17,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
+import com.epam.reportportal.base.core.tms.service.TmsQuickLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsTestPlanService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -60,6 +62,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TmsTestPlanController {
 
   private final TmsTestPlanService tmsTestPlanService;
+  private final TmsQuickLaunchService tmsQuickLaunchService;
   private final ProjectExtractor projectExtractor;
 
   /**
@@ -211,7 +214,10 @@ public class TmsTestPlanController {
           + "folder, are skipped (skippedCount, skippedTestCaseIds); unknown or repeated IDs are "
           + "reported as errors. totalCount = successCount + skippedCount + failureCount. "
           + "An unknown folder returns 404; folders with more test cases than "
-          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
+          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400. Instead of IDs "
+          + "and folders, a \"select all\" selection (the filter parameters of the Test Case "
+          + "Library list and the unchecked IDs) adds the test cases of the list like a folder, "
+          + "with the same limit."
   )
   @ApiResponse(responseCode = "204", description = "Test cases added to test plan successfully")
   public BatchTestCaseOperationResultRS addTestCasesToPlan(@PathVariable String projectKey,
@@ -237,7 +243,10 @@ public class TmsTestPlanController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Remove test cases from test plan",
-      description = "Removes multiple test cases from a test plan by their IDs."
+      description = "Removes multiple test cases from a test plan by their IDs, or by a "
+          + "\"select all\" selection: the filter parameters of the test case list of the plan "
+          + "and the unchecked IDs. A selection without test cases or over "
+          + "rp.tms.select-all.max-test-cases.edit (default 20000) returns 400."
   )
   @ApiResponse(responseCode = "204", description = "Test cases removed from test plan successfully")
   public BatchTestCaseOperationResultRS removeTestCasesFromPlan(@PathVariable String projectKey,
@@ -249,7 +258,7 @@ public class TmsTestPlanController {
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         testPlanId,
-        removeRequest.getTestCaseIds());
+        removeRequest);
   }
 
   /**
@@ -313,6 +322,40 @@ public class TmsTestPlanController {
         projectExtractor
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
+        testPlanId,
+        testCaseId
+    );
+  }
+
+  /**
+   * Runs a test case of the test plan in the Quick launch of the test plan.
+   *
+   * @param projectKey the project key
+   * @param testPlanId the test plan ID
+   * @param testCaseId the test case ID
+   * @param user       authenticated user
+   * @return the Quick launch and the execution of the test case in it
+   */
+  @PostMapping("/{testPlanId}/test-case/{id}/quick-run")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Quick Run a test case of the test plan",
+      description = "Runs the test case in the Quick launch of the test plan: one shared manual "
+          + "launch per test plan, linked to it. Creates the Quick launch \"Quick launch for {test "
+          + "plan name}\" when the test plan has none (launchCreated = true), adds the test case "
+          + "to it when it is not there yet, and sets a new or To run execution to In progress. An "
+          + "execution that is In progress, Passed, Failed or Skipped is not changed. Returns 404 "
+          + "when the test case is not in the test plan."
+  )
+  @ApiResponse(responseCode = "200", description = "The execution of the test case in the Quick launch")
+  public TmsQuickRunRS quickRunTestCase(
+      @PathVariable String projectKey,
+      @PathVariable("testPlanId") Long testPlanId,
+      @PathVariable("id") Long testCaseId,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return tmsQuickLaunchService.quickRun(
+        projectExtractor.extractMembershipDetails(user, EntityUtils.normalizeId(projectKey)),
+        user,
         testPlanId,
         testCaseId
     );

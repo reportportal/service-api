@@ -14,6 +14,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestPlanMapper;
@@ -78,6 +79,7 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   private final TmsTestPlanExecutionService tmsTestPlanExecutionService;
   private final TmsTestFolderService tmsTestFolderService;
   private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @Override
   @Transactional(readOnly = true)
@@ -243,7 +245,10 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   public BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
       BatchAddTestCasesToPlanRQ request) {
     verifyTestPlanExists(projectId, testPlanId);
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
+    // A "select all" selection is added like folders: test cases already in the plan are skipped
+    var folderTestCaseIds = request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
     return addTestCasesToPlan(projectId, testPlanId,
         request.getTestCaseIds() != null ? request.getTestCaseIds() : List.of(), folderTestCaseIds);
   }
@@ -313,6 +318,15 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
       }
     }
     return BatchTestCaseOperationResultRS.ofAdd(successTestCaseIds, skippedTestCaseIds, errors);
+  }
+
+  @Override
+  @Transactional
+  public BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
+      BatchRemoveTestCasesFromPlanRQ request) {
+    verifyTestPlanExists(projectId, testPlanId);
+    return removeTestCasesFromPlan(projectId, testPlanId,
+        tmsTestCaseSelectionResolver.resolveForTestPlanRemoval(projectId, testPlanId, request));
   }
 
   @Override

@@ -90,6 +90,7 @@ public class SecurityConfiguration {
             "/api-docs/**",
             "/documentation.html",
             "/health",
+            "/health/**",
             "/info"))
         .authorizeHttpRequests(authorize -> authorize
             .requestMatchers(HttpMethod.GET, "/invitations/*")
@@ -105,6 +106,7 @@ public class SecurityConfiguration {
                 "/v1/public/integration/grafana/**",
                 "/documentation.html",
                 "/health",
+                "/health/**",
                 "/info",
                 "/api-docs")
             .permitAll()

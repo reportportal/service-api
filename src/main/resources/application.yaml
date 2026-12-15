@@ -69,6 +69,11 @@ spring:
   ## Spring RabbitMQ properties
   rabbitmq:
     addresses: \${rp.amqp.addresses}
+  http:
+    clients:
+      # Bounds the shared RestClient used by the jobs/analyzer health and info calls
+      connect-timeout: 3s
+      read-timeout: 5s
   lifecycle:
     timeout-per-shutdown-phase: 10s
   servlet:
@@ -101,6 +106,10 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+      # Liveness stays on the default livenessState only: a dependency outage must not restart the pod
+      group:
+        readiness:
+          include: readinessState,db,rabbit,diskSpace
   #security.sessions=never
   #security.basic.enabled=false
   server:
@@ -135,8 +144,8 @@ logging:
     org.hibernate.stat: info
     org.springframework.security: info
     org.springframework.web.bind: fatal
-    com.epam.reportportal.base.ws.controller: debug
-    com.epam.reportportal.base.ws.rabbit: debug
+    com.epam.reportportal.base.ws.controller: info
+    com.epam.reportportal.base.ws.rabbit: info
     org.elasticsearch.client.RestClient: error
     org.opensaml: error
 
@@ -259,6 +268,15 @@ rp:
       max-test-cases:
         plan: 50000
         launch: 5000
+    # Max test cases of one "select all" batch request: delete, move, change priority and tags
+    # (edit; below the bind-parameter limit of their IN lists) and duplicate (copies every case,
+    # like adding to a launch); max executions of one "select all" delete of launch executions
+    # (deleted one by one with their items)
+    select-all:
+      max-test-cases:
+        edit: 20000
+        duplicate: 5000
+      max-executions: 5000
     # TMS sync: Jira HTTP retry (exponential backoff from initial to max interval; Retry-After is honored)
     sync:
       jira:

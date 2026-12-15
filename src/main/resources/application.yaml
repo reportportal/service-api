@@ -457,7 +457,7 @@ rp:
       id: plugin-import-junit
       version: 6.0.2-develop
       url: >-
-        https://raw.githubusercontent.com/reportportal/plugin-import-junit/95f8fc5beb7e512e0961ad01ff230e382abf8984/jars/plugin-junit-6.0.2-develop.jar
+        https://raw.githubusercontent.com/reportportal/plugin-import-junit/bc5763d6b745de9c7411e633cb30626ae3a35b2e/jars/plugin-junit-6.0.2-develop.jar
       sha256: 8877413c9f0c91aa7416263c30161aff664ad7c86e4dc3d6be7ebcd2cd89ad8d
 
   binarystore:

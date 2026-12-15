@@ -76,11 +76,13 @@ public class TmsTestPlanController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Create test plan",
-      description = "Creates a test plan. With testCaseIds and/or folderIds (whole subtrees) the "
+      description = "Creates a test plan. With testCaseIds and/or folderIds (whole subtrees), or "
+          + "with a \"select all\" selection of the Test Case Library list instead of them, the "
           + "test cases are added to the new plan in the same transaction, and the response has "
           + "addTestCasesStatistic. If any part fails, nothing is created: an unknown milestone, "
-          + "test case or folder returns 404; folders without test cases or with more than "
-          + "rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400."
+          + "test case or folder returns 404; folders or a selection without test cases or with "
+          + "more than rp.tms.add-by-folder.max-test-cases.plan (default 50000) return 400, as "
+          + "does a selection combined with testCaseIds or folderIds."
   )
   public CreateTmsTestPlanRS createTestPlan(@PathVariable String projectKey,
       @Valid @RequestBody CreateTmsTestPlanRQ testPlan,

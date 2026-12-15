@@ -19,6 +19,7 @@ package com.epam.reportportal.base.core.tms.dto.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.GetAttributesByTestCaseIdsRQ;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -127,7 +128,19 @@ class TmsBatchSelectionValidationTest {
                 .folderIds(folderIds).selection(selectAll(true)).build()),
         Arguments.of("create launch", (BiFunction<List<Long>, List<Long>, Object>)
             (ids, folderIds) -> CreateTmsManualLaunchRQ.builder().testCaseIds(ids)
-                .folderIds(folderIds).selection(selectAll(true)).build()));
+                .folderIds(folderIds).selection(selectAll(true)).build()),
+        Arguments.of("create test plan", (BiFunction<List<Long>, List<Long>, Object>)
+            (ids, folderIds) -> createTestPlan(ids, folderIds, selectAll(true))));
+  }
+
+  private static CreateTmsTestPlanRQ createTestPlan(List<Long> ids, List<Long> folderIds,
+      TmsBatchSelectionRQ selection) {
+    var request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+    request.setTestCaseIds(ids);
+    request.setFolderIds(folderIds);
+    request.setSelection(selection);
+    return request;
   }
 
   @ParameterizedTest(name = "{0}")
@@ -139,6 +152,22 @@ class TmsBatchSelectionValidationTest {
     assertThat(violations(build.apply(null, null))).as(request).isEmpty();
     assertThat(violations(build.apply(IDS, null))).as(request).containsExactly(aloneMessage);
     assertThat(violations(build.apply(null, IDS))).as(request).containsExactly(aloneMessage);
+  }
+
+  @Test
+  void createTestPlanShouldValidateItsSelection() {
+    assertThat(violations(createTestPlan(null, null, null))).isEmpty();
+    assertThat(violations(createTestPlan(null, null, selectAll(false))))
+        .containsExactly("selection.selectAll must be true");
+  }
+
+  @Test
+  void createTestPlanShouldNotSerializeTheValidationProperties() {
+    var json = JsonMapper.builder().build()
+        .writeValueAsString(createTestPlan(null, null, selectAll(true)));
+
+    assertThat(json).contains("\"selection\"").doesNotContain("selectionAlone")
+        .doesNotContain("hasTestCases");
   }
 
   @Test

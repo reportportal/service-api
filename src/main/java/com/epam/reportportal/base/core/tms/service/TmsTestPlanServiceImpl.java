@@ -114,8 +114,10 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
     if (!testCaseIds.isEmpty()) {
       tmsTestCaseService.validateTestCasesExist(projectId, testCaseIds);
     }
-    var folderTestCaseIds = tmsFolderTestCaseResolver.resolveForTestPlan(projectId,
-        request.getFolderIds());
+    // A "select all" selection is added like folders, as when adding to an existing plan
+    var folderTestCaseIds = request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
     var testCaseIdsToAdd = new LinkedHashSet<>(testCaseIds);
     testCaseIdsToAdd.addAll(folderTestCaseIds);
     if (request.hasTestCases() && testCaseIdsToAdd.isEmpty()) {

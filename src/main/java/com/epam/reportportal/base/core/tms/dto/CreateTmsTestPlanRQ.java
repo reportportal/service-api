@@ -49,7 +49,8 @@ public class CreateTmsTestPlanRQ extends TmsTestPlanRQ
   private List<@NotNull Long> folderIds;
 
   @Valid
-  @Schema(description = "All test cases of the Test Case Library list, instead of IDs and folders")
+  @Schema(description = "All test cases of the Test Case Library list, instead of IDs and "
+      + "folders; a selection with testPlanId is rejected")
   private TmsBatchSelectionRQ selection;
 
   /**

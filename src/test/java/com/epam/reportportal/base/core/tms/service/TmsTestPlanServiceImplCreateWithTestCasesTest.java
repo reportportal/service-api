@@ -169,6 +169,16 @@ class TmsTestPlanServiceImplCreateWithTestCasesTest {
   }
 
   @Test
+  void shouldCreateNothingWhenSelectionIsOfTestPlan() {
+    var request = request(null, null);
+    request.setSelection(
+        TmsBatchSelectionRQ.builder().selectAll(true).testPlanId(TEST_PLAN_ID).build());
+
+    assertCreatesNothing(request, ErrorType.BAD_REQUEST_ERROR);
+    verifyNoInteractions(tmsTestCaseSelectionResolver);
+  }
+
+  @Test
   void shouldCreatePlanWithoutStatisticWhenNoTestCasesAreGiven() {
     var response = stubResponse();
 

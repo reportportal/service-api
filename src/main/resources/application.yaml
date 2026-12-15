@@ -448,16 +448,17 @@ rp:
       # Nothing is installed unless the jar downloaded from the HTTPS url has exactly this SHA-256. It installs the
       # plugin when absent and upgrades an older install; it never downgrades. To change the version, change all
       # four values together (url may point at a mirror). The pinned jar is the Spring Boot 4 / Jackson 3 build
-      # 6.0.1-develop that limits the expanded size of imported ZIP archives, addressed by the commit that
-      # published it in https://github.com/reportportal/plugin-import-junit so the url is immutable. An instance
-      # that already has an earlier 6.0.1-develop build keeps it, since the version is the same. The 6.0.0 release
-      # is built for Spring Boot 3 and cannot be loaded by this service; move the pin to the first plugin release
-      # built for Spring Boot 4 when it is published.
-      id: junit
-      version: 6.0.1-develop
+      # 6.0.2-develop that limits the expanded size of imported ZIP archives, addressed by the commit that
+      # published it in https://github.com/reportportal/plugin-import-junit so the url is immutable. The id must equal
+      # the jar's Plugin-Id: it is the integration type name, and migration 233 renamed the old 'junit' row to
+      # 'plugin-import-junit', so an install from 6.0.1-develop or earlier is upgraded in place to this version. The
+      # 6.0.0 release is built for Spring Boot 3 and cannot be loaded by this service; move the pin to the first
+      # plugin release built for Spring Boot 4 when it is published.
+      id: plugin-import-junit
+      version: 6.0.2-develop
       url: >-
-        https://raw.githubusercontent.com/reportportal/plugin-import-junit/2c2472d1bd6443869b19071b92491618b8cee127/jars/plugin-junit-6.0.1-develop.jar
-      sha256: 36d0da31dbfa98fa812664ca526a7122f1e544354f96bfd128bfe5e0dc0b33f7
+        https://raw.githubusercontent.com/reportportal/plugin-import-junit/95f8fc5beb7e512e0961ad01ff230e382abf8984/jars/plugin-junit-6.0.2-develop.jar
+      sha256: 8877413c9f0c91aa7416263c30161aff664ad7c86e4dc3d6be7ebcd2cd89ad8d
 
   binarystore:
     thumbnail:

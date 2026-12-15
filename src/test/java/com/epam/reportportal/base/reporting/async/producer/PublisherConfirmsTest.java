@@ -3,6 +3,7 @@ package com.epam.reportportal.base.reporting.async.producer;
 import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static com.epam.reportportal.base.infrastructure.persistence.util.MembershipUtils.rpUserToMembership;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -12,6 +13,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPorta
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.reporting.StartLaunchRQ;
 import com.epam.reportportal.base.reporting.async.config.RequestType;
@@ -44,8 +46,13 @@ class PublisherConfirmsTest {
   void nackedMessageFails() {
     when(operations.waitForConfirms(anyLong())).thenReturn(false);
 
-    assertThrows(ReportPortalException.class,
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> PublisherConfirms.waitForConfirms(operations, RequestType.LOG, "log-uuid"));
+
+    assertEquals(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, exception.getErrorType());
+    assertEquals("Unclassified Report Portal Error. The message broker rejected (nack) the LOG "
+            + "request for 'log-uuid', so it was not saved. Retry the request.",
+        exception.getMessage());
   }
 
   @Test

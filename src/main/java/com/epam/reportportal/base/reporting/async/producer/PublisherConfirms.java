@@ -47,8 +47,19 @@ final class PublisherConfirms {
    */
   static void waitForConfirms(RabbitOperations operations, RequestType requestType, String uuid) {
     if (!operations.waitForConfirms(REPLY_TIMEOUT_MS)) {
-      LOGGER.error("Message broker rejected {} request '{}'", requestType, uuid);
-      throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR);
+      String details = rejectedMessageDetails(requestType, uuid);
+      LOGGER.error(details);
+      throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, details);
     }
+  }
+
+  /**
+   * What happened to a message the broker refused, for the client and for the log: which request,
+   * for which entity, and that it was not saved.
+   */
+  static String rejectedMessageDetails(RequestType requestType, String uuid) {
+    return String.format(
+        "The message broker rejected (nack) the %s request for '%s', so it was not saved. "
+            + "Retry the request.", requestType, uuid);
   }
 }

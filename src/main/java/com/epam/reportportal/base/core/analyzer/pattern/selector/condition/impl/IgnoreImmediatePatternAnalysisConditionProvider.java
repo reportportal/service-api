@@ -20,19 +20,24 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ItemAttributeConstant.KEY_VALUE_SEPARATOR;
 
 import com.epam.reportportal.base.core.analyzer.auto.strategy.analyze.AnalyzeItemsMode;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
+import java.util.List;
+import org.jooq.Operator;
 
 /**
- * Excludes the latest run from immediate pattern re-analysis.
+ * Excludes items that were already pattern-analyzed when they finished: items with
+ * {@code immediatePatternAnalysis=true} and items with {@code immediateAutoAnalysis=true}.
  *
  * @author <a href="mailto:pavel_bortnik@epam.com">Pavel Bortnik</a>
  */
 public class IgnoreImmediatePatternAnalysisConditionProvider extends
     AbstractPatternConditionProvider {
 
-  private static final String IMMEDIATE_PATTERN_ANALYSIS = "immediatePatternAnalysis";
+  static final String IMMEDIATE_PATTERN_ANALYSIS = "immediatePatternAnalysis";
+  static final String IMMEDIATE_AUTO_ANALYSIS = "immediateAutoAnalysis";
 
   public IgnoreImmediatePatternAnalysisConditionProvider(AnalyzeItemsMode analyzeItemsMode) {
     super(analyzeItemsMode);
@@ -40,11 +45,18 @@ public class IgnoreImmediatePatternAnalysisConditionProvider extends
 
   @Override
   protected ConvertibleCondition provideCondition() {
+    return new CompositeFilterCondition(
+        List.of(hasNoTrueAttribute(IMMEDIATE_PATTERN_ANALYSIS),
+            hasNoTrueAttribute(IMMEDIATE_AUTO_ANALYSIS)),
+        Operator.AND);
+  }
+
+  private static ConvertibleCondition hasNoTrueAttribute(String key) {
     return FilterCondition.builder()
         .withCondition(Condition.HAS)
         .withNegative(true)
         .withSearchCriteria(CRITERIA_COMPOSITE_SYSTEM_ATTRIBUTE)
-        .withValue(IMMEDIATE_PATTERN_ANALYSIS + KEY_VALUE_SEPARATOR + Boolean.TRUE)
+        .withValue(key + KEY_VALUE_SEPARATOR + Boolean.TRUE)
         .build();
   }
 }

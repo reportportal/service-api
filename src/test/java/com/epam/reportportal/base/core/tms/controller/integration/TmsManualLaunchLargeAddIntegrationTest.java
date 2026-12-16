@@ -21,6 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,10 +61,31 @@ class TmsManualLaunchLargeAddIntegrationTest extends BaseMvcTest {
   @PersistenceContext
   private EntityManager entityManager;
 
+  private ScheduledExecutorService stackSampler;
+
+  /** CI diagnostics: where the test thread is, every 2 minutes once the test passes 1 minute. */
+  @BeforeEach
+  void sampleStacks() {
+    var testThread = Thread.currentThread();
+    stackSampler = Executors.newSingleThreadScheduledExecutor();
+    stackSampler.scheduleAtFixedRate(() -> {
+      var dump = new StringBuilder("DIAG STACK of ").append(testThread.getName()).append('\n');
+      for (var frame : testThread.getStackTrace()) {
+        dump.append("DIAG   at ").append(frame).append('\n');
+      }
+      System.out.print(dump);
+    }, Long.getLong("diag.stackDelaySeconds", 60), 120, TimeUnit.SECONDS);
+  }
+
+  @AfterEach
+  void stopSampling() {
+    stackSampler.shutdownNow();
+  }
+
   @BeforeEach
   void seed() {
     // CI diagnostics: log the plan of every statement slower than the threshold to the server log
-    var threshold = System.getProperty("diag.explainMillis", "500");
+    var threshold = System.getProperty("diag.explainMillis", "200");
     entityManager.createNativeQuery("LOAD 'auto_explain'").executeUpdate();
     entityManager.createNativeQuery("SET auto_explain.log_min_duration = " + threshold)
         .executeUpdate();

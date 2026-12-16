@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.jdbc.Sql;
@@ -59,6 +60,13 @@ class TmsManualLaunchLargeAddIntegrationTest extends BaseMvcTest {
 
   @BeforeEach
   void seed() {
+    // CI diagnostics: log the plan of every statement slower than the threshold to the server log
+    var threshold = System.getProperty("diag.explainMillis", "500");
+    entityManager.createNativeQuery("LOAD 'auto_explain'").executeUpdate();
+    entityManager.createNativeQuery("SET auto_explain.log_min_duration = " + threshold)
+        .executeUpdate();
+    entityManager.createNativeQuery("SET auto_explain.log_nested_statements = on").executeUpdate();
+    System.out.println("DIAG auto_explain on, threshold " + threshold + " ms");
     insertFolder(ROOT, null);
     insertFolder(CHILD, ROOT);
     insertFolder(GRANDCHILD, CHILD);
@@ -68,6 +76,18 @@ class TmsManualLaunchLargeAddIntegrationTest extends BaseMvcTest {
     insertTestCases(GRANDCHILD, 910901L, 911200L);
     insertTestCases(SECOND_CHILD, 911201L, 911500L);
     insertTestCases(ROOT, 911501L, 911600L);
+  }
+
+  /** CI diagnostics: planner statistics of the busiest tables, to compare fast and slow runs. */
+  @AfterEach
+  void printTableStatistics() {
+    @SuppressWarnings("unchecked")
+    List<Object[]> stats = entityManager.createNativeQuery(
+        "SELECT s.relname, c.reltuples, s.n_live_tup, s.n_mod_since_analyze, s.last_analyze, "
+            + "s.last_autoanalyze, s.autoanalyze_count FROM pg_stat_user_tables s "
+            + "JOIN pg_class c ON c.oid = s.relid "
+            + "ORDER BY s.n_live_tup + s.n_mod_since_analyze DESC LIMIT 15").getResultList();
+    stats.forEach(row -> System.out.println("DIAG STATS " + Arrays.toString(row)));
   }
 
   @Test

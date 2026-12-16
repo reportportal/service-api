@@ -314,6 +314,19 @@ test {
             logger.lifecycle("SLOW TEST ${descriptor.className} > ${descriptor.name}: ${millis / 1000}s")
         }
     }
+    // CI diagnostics: forward what the slow-add test class and the embedded Postgres print
+    def diagLines = 0
+    def diagLimit = (project.findProperty('diagLines') ?: 6000) as int
+    onOutput { descriptor, event ->
+        if (descriptor.className?.endsWith('TmsManualLaunchLargeAddIntegrationTest') && diagLines < diagLimit) {
+            event.message.readLines().findAll { (it.contains('gres:pid(') && it.contains('EmbeddedPostgres      :')) || it.startsWith('DIAG') }.each { line ->
+                if (diagLines++ < diagLimit) {
+                    logger.lifecycle("DIAG ${line}")
+                }
+            }
+        }
+    }
+    systemProperty 'diag.explainMillis', (project.findProperty('diagExplainMillis') ?: '500')
     // At the end, the slowest classes, so a fast and a slow run can be compared line by line.
     def slowestClassesShown = (project.findProperty('slowestClassesShown') ?: 20) as int
     def classMillis = [:]

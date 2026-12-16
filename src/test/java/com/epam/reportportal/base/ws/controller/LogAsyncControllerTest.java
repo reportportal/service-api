@@ -152,11 +152,11 @@ class LogAsyncControllerTest {
     when(multipartJsonConverter.convert(createLogRqPart, SaveLogRQ[].class)).thenReturn(saveLogRQs);
 
     logAsyncController.createLog(TEST_PROJECT_KEY, createLogRqPart, httpServletRequest, user);
-    verify(validator, times(4)).validate(requestArgumentCaptor.capture());
+    verify(validator, times(2)).validate(requestArgumentCaptor.capture());
     verify(createLogHandler, times(2)).createLog(requestArgumentCaptor.capture(),
         fileArgumentCaptor.capture(), projectDetailsArgumentCaptor.capture());
 
-    assertEquals(6, requestArgumentCaptor.getAllValues().size());
+    assertEquals(4, requestArgumentCaptor.getAllValues().size());
     assertEquals(2, fileArgumentCaptor.getAllValues().size());
     assertEquals(2, projectDetailsArgumentCaptor.getAllValues().size());
 

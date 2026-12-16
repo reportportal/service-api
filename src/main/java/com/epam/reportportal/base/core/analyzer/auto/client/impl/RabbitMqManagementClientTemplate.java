@@ -21,6 +21,7 @@ import static com.epam.reportportal.base.core.analyzer.auto.client.impl.Analyzer
 import static java.util.Comparator.comparingInt;
 
 import com.epam.reportportal.base.core.analyzer.auto.client.RabbitMqManagementClient;
+import com.epam.reportportal.base.core.configs.rabbit.RabbitVirtualHosts;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.rabbitmq.http.client.Client;
@@ -50,7 +51,7 @@ public class RabbitMqManagementClientTemplate implements RabbitMqManagementClien
     this.rabbitClient = rabbitClient;
     this.virtualHost = virtualHost;
     try {
-      rabbitClient.createVhost(virtualHost);
+      RabbitVirtualHosts.createIfMissing(rabbitClient, virtualHost);
     } catch (Exception e) {
       throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
           "Unable to create RabbitMq virtual host");

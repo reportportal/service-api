@@ -471,6 +471,7 @@ rp:
         secret-key: \${rp.jwt.signing-key}
         algorithm: HS256
         authorities-claim: authorities
+        audiences: reportportal
 
   session:
     live: 86400

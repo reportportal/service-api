@@ -27,11 +27,13 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ServerSettingsR
 import com.epam.reportportal.base.infrastructure.persistence.entity.ServerSettings;
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -153,25 +155,33 @@ public class MultiIdentityProviderConfig {
 
   private JwtDecoder createJwtDecoder(String name, JwtIssuer config) {
     var decoder = buildJwtDecoder(name, config);
-    decoder.setJwtValidator(createJwtValidator(config));
+    decoder.setJwtValidator(createJwtValidator(name, config));
     return decoder;
   }
 
   /**
-   * Creates the token validator for a provider: timestamps and issuer always, audience when configured.
+   * Creates the token validator for a provider: timestamps, issuer and audience are always validated. A provider
+   * without allowed audiences is a misconfiguration, since its tokens could have been minted for any other client.
    *
+   * @param name   provider name
    * @param config provider configuration
    * @return JWT validator
+   * @throws IllegalStateException if no allowed audiences are configured
    */
-  static OAuth2TokenValidator<Jwt> createJwtValidator(JwtIssuer config) {
-    List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
-    validators.add(JwtValidators.createDefaultWithIssuer(config.getIssuerUri()));
-    if (StringUtils.isNotBlank(config.getAudience())) {
-      String audience = config.getAudience().trim();
-      validators.add(new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
-          aud -> aud != null && aud.contains(audience)));
+  static OAuth2TokenValidator<Jwt> createJwtValidator(String name, JwtIssuer config) {
+    Set<String> allowedAudiences = Optional.ofNullable(config.getAudiences()).orElseGet(List::of).stream()
+        .filter(StringUtils::isNotBlank)
+        .map(String::trim)
+        .collect(Collectors.toUnmodifiableSet());
+    if (allowedAudiences.isEmpty()) {
+      throw new IllegalStateException(
+          "Identity provider '" + name + "' has no allowed audiences: set rp.oauth2.providers." + name + ".audiences");
     }
-    return new DelegatingOAuth2TokenValidator<>(validators);
+    return new DelegatingOAuth2TokenValidator<>(
+        JwtValidators.createDefaultWithIssuer(config.getIssuerUri()),
+        new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
+            aud -> aud != null && aud.stream().anyMatch(allowedAudiences::contains))
+    );
   }
 
   private NimbusJwtDecoder buildJwtDecoder(String name, JwtIssuer config) {

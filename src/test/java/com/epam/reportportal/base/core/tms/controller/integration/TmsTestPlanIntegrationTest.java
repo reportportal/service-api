@@ -91,6 +91,7 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
     TmsTestPlanRQ tmsTestPlan = new TmsTestPlanRQ();
     tmsTestPlan.setName("name3");
     tmsTestPlan.setDescription("description3");
+    tmsTestPlan.setMilestoneId((long) MILESTONE_FOR_TEST_PLANS_ID);
     tmsTestPlan.setAttributes(List.of(attribute));
 
     String jsonContent = objectMapper.writeValueAsString(tmsTestPlan);
@@ -479,6 +480,7 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
     TmsTestPlanRQ tmsTestPlan = new TmsTestPlanRQ();
     tmsTestPlan.setName("updated_name5");
     tmsTestPlan.setDescription("updated_name5");
+    tmsTestPlan.setMilestoneId((long) MILESTONE_FOR_TEST_PLANS_ID);
     tmsTestPlan.setAttributes(List.of(attribute));
 
     String jsonContent = objectMapper.writeValueAsString(tmsTestPlan);
@@ -494,6 +496,21 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
     assertTrue(testPlan.isPresent());
     assertEquals(tmsTestPlan.getName(), testPlan.get().getName());
     assertEquals(tmsTestPlan.getDescription(), testPlan.get().getDescription());
+    assertEquals((long) MILESTONE_FOR_TEST_PLANS_ID, testPlan.get().getMilestone().getId());
+  }
+
+  @Test
+  void updateTestPlanWithoutMilestoneReturnsBadRequestIntegrationTest() throws Exception {
+    TmsTestPlanRQ tmsTestPlan = new TmsTestPlanRQ();
+    tmsTestPlan.setName("updated_without_milestone");
+
+    mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/5")
+            .contentType("application/json")
+            .content(objectMapper.writeValueAsString(tmsTestPlan))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    assertEquals("name5", testPlanRepository.findById(5L).orElseThrow().getName());
   }
 
   @Test
@@ -1254,6 +1271,7 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
     TmsTestPlanRQ emptyTestPlan = new TmsTestPlanRQ();
     emptyTestPlan.setName("Empty Test Plan");
     emptyTestPlan.setDescription("Test plan with no test cases");
+    emptyTestPlan.setMilestoneId((long) MILESTONE_FOR_TEST_PLANS_ID);
 
     String jsonContent = objectMapper.writeValueAsString(emptyTestPlan);
 

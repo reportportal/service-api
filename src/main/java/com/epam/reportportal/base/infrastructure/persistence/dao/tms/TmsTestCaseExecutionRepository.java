@@ -21,6 +21,17 @@ import org.springframework.data.repository.query.Param;
 public interface TmsTestCaseExecutionRepository extends
     ReportPortalRepository<TmsTestCaseExecution, Long> {
 
+  /**
+   * Locks the execution row until the end of the transaction, to serialize writers that read the comment and then
+   * rewrite it.
+   *
+   * @param executionId the execution ID
+   * @return the ID if the execution exists, empty otherwise
+   */
+  @Query(value = "SELECT id FROM tms_test_case_execution WHERE id = :executionId FOR UPDATE",
+      nativeQuery = true)
+  Optional<Long> lockById(@Param("executionId") Long executionId);
+
   @Query("""
       SELECT e
       FROM TmsTestCaseExecution e

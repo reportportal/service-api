@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,7 +13,9 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentAttachmentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionCommentAttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttachment;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecution;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecutionComment;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -32,10 +35,13 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
 
   private final Long commentId = 100L;
   private final Long projectId = 400L;
+  private final Long executionId = 500L;
   @Mock
   private TmsAttachmentService tmsAttachmentService;
   @Mock
   private TmsTestCaseExecutionCommentAttachmentRepository tmsTestCaseExecutionCommentAttachmentRepository;
+  @Mock
+  private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   @InjectMocks
   private TmsTestCaseExecutionCommentAttachmentServiceImpl sut;
   private TmsTestCaseExecutionComment existingComment;
@@ -45,6 +51,9 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
   void setUp() {
     existingComment = new TmsTestCaseExecutionComment();
     existingComment.setId(commentId);
+    var execution = new TmsTestCaseExecution();
+    execution.setId(executionId);
+    existingComment.setExecution(execution);
 
     commentRQ = new TmsTestCaseExecutionCommentRQ();
   }
@@ -108,6 +117,18 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
   // -------------------------------------------------------------------------
   // UPDATE
   // -------------------------------------------------------------------------
+
+  @Test
+  void updateAttachments_ShouldLockTheExecutionBeforeReplacingTheList() {
+    existingComment.setAttachments(new HashSet<>(List.of(new TmsAttachment())));
+    commentRQ.setAttachments(List.of());
+
+    sut.updateAttachments(projectId, existingComment, commentRQ);
+
+    var order = inOrder(tmsTestCaseExecutionRepository, tmsTestCaseExecutionCommentAttachmentRepository);
+    order.verify(tmsTestCaseExecutionRepository).lockById(executionId);
+    order.verify(tmsTestCaseExecutionCommentAttachmentRepository).deleteByExecutionCommentId(commentId);
+  }
 
   @Test
   void updateAttachments_WithExistingAttachments_ShouldDeleteOldAndCreateNew() {

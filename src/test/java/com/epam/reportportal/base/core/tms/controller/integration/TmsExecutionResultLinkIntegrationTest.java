@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -129,6 +130,104 @@ class TmsExecutionResultLinkIntegrationTest extends BaseMvcTest {
     assertEquals(JsonPath.<Number>read(first, "$.testItemId").longValue(),
         JsonPath.<Number>read(second, "$.testItemId").longValue(),
         "repeat must not create a retry item");
+  }
+
+  @Test
+  void signedLink_Get_ShouldReturnExecutionAndCurrentResultWithoutToken() throws Exception {
+    var link = issueLink(10L);
+    var attachmentId = uploadViaLink(link);
+    mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content(resultBody("PASSED", attachmentId)))
+        .andExpect(status().isOk());
+
+    var body = mockMvc.perform(get(link.resultUrl()))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+
+    assertEquals(10, JsonPath.<Number>read(body, "$.executionId").intValue());
+    assertNotNull(JsonPath.read(body, "$.testCaseName"));
+    assertEquals("PASSED", JsonPath.read(body, "$.executionStatus"));
+    assertNotNull(JsonPath.read(body, "$.finishedAt"));
+    assertEquals("from device", JsonPath.read(body, "$.executionComment.comment"));
+    assertEquals(java.util.List.of(attachmentId),
+        JsonPath.<java.util.List<Number>>read(body, "$.executionComment.attachments[*].id").stream()
+            .map(Number::longValue).toList());
+    // only what the external system needs: no internal ids or bug tracker data
+    var allowed = java.util.Set.of("executionId", "testCaseId", "testCaseName", "displayId", "description",
+        "preconditions", "requirements", "attributes", "steps", "instructions", "expectedResult",
+        "executionStatus", "finishedAt", "executionComment");
+    var returned = JsonPath.<java.util.Map<String, Object>>read(body, "$").keySet();
+    assertTrue(allowed.containsAll(returned), "unexpected fields: " + returned);
+    assertNotNull(JsonPath.read(body, "$.steps"));
+  }
+
+  @Test
+  void signedLink_Get_TamperedOrForeignLink_ShouldBeRejected() throws Exception {
+    var link = issueLink(10L);
+
+    mockMvc.perform(get(link.resultUrl().replaceAll("sig=(.)", "sig=x$1")))
+        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(link.resultUrl().replace("/execution/10/", "/execution/11/")))
+        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(link.resultUrl().replace("/launch/200/", "/launch/201/")))
+        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(link.resultUrl().replace("/project/" + PROJECT_KEY + "/", "/project/other_project/")))
+        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(link.resultUrl().replaceAll("[?].*", "")))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void signedLink_PatchWithNewAttachments_ShouldAddThemToTheExistingOnesWithoutDuplicates()
+      throws Exception {
+    var link = issueLink(10L);
+    var first = uploadViaLink(link);
+    var second = uploadViaLink(link);
+
+    mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content(resultBody("FAILED", first)))
+        .andExpect(status().isOk());
+    mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content(resultBody("PASSED", second)))
+        .andExpect(status().isOk());
+    var body = mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content(resultBody("PASSED", second)))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+
+    assertEquals("PASSED", JsonPath.read(body, "$.executionStatus"));
+    var ids = JsonPath.<java.util.List<Number>>read(body, "$.executionComment.attachments[*].id")
+        .stream().map(Number::longValue).sorted().toList();
+    assertEquals(java.util.List.of(first, second).stream().sorted().toList(), ids);
+  }
+
+  @Test
+  void signedLink_PatchWithMalformedAttachmentIds_ShouldBeRejected() throws Exception {
+    var link = issueLink(10L);
+
+    mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content("{\"status\":\"PASSED\",\"executionComment\":{\"attachments\":[{\"id\":\"abc\"}]}}"))
+        .andExpect(status().isBadRequest());
+    mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content("{\"status\":\"PASSED\",\"executionComment\":{\"attachments\":[null]}}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void signedLink_PatchWithoutExecutionComment_ShouldKeepExistingAttachments() throws Exception {
+    var link = issueLink(10L);
+    var attachmentId = uploadViaLink(link);
+    mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content(resultBody("PASSED", attachmentId)))
+        .andExpect(status().isOk());
+
+    var body = mockMvc.perform(patch(link.resultUrl()).contentType(APPLICATION_JSON)
+            .content("{\"status\":\"FAILED\"}"))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+
+    assertEquals("FAILED", JsonPath.read(body, "$.executionStatus"));
+    assertEquals(1, JsonPath.<java.util.List<?>>read(body, "$.executionComment.attachments").size());
   }
 
   @Test

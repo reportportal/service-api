@@ -51,6 +51,7 @@ import com.epam.reportportal.base.core.marketplace.exception.RegistryResponseExc
 import com.epam.reportportal.base.core.marketplace.exception.RegistryUnreachableException;
 import com.epam.reportportal.base.core.marketplace.exception.VersionBlockedException;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
+import com.epam.reportportal.base.core.plugin.PluginStateChangedMessage;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ServerSettingsRepository;
@@ -897,6 +898,18 @@ class InstallMarketplacePluginHandlerTest {
     assertEquals("jira", event.getValue().getPluginActivityResource().getName());
     assertEquals(7L, event.getValue().getUserId());
     assertEquals("admin", event.getValue().getUserLogin());
+  }
+
+  @Test
+  void happyPathBroadcastsThePluginStateChangeSoOtherInstancesLoadItImmediately() {
+    registryServes(version("public", ">=25.1", sha256(JAR), false, null));
+    publicPluginAt("https://cdn.example/jira-1.4.2.jar");
+
+    handler().install(PLUGIN_ID, new MarketplaceInstallRQ("1.4.2"), user);
+
+    var message = ArgumentCaptor.forClass(PluginStateChangedMessage.class);
+    verify(eventPublisher).publishEvent(message.capture());
+    assertEquals("jira", message.getValue().getPluginId());
   }
 
   @Test

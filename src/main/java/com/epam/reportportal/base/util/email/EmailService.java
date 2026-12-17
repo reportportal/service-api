@@ -269,7 +269,7 @@ public class EmailService extends JavaMailSenderImpl {
    *
    * @param subject    Letter's subject
    * @param recipients Letter's recipients
-   * @param url        ReportPortal URL
+   * @param url        Password-restore link, used as given (the integration's {@code rpHost} does not rewrite it)
    * @param login      User's login
    */
   public void sendRestorePasswordEmail(
@@ -284,7 +284,8 @@ public class EmailService extends JavaMailSenderImpl {
 
           Map<String, Object> email = new HashMap<>();
           email.put("login", login);
-          email.put("url", getUrl(url));
+          // The link is built from rp.ui.base-url only; the integration's rpHost must not redirect it elsewhere.
+          email.put("url", url);
           String text = templateEngine.merge("restore-password-template.ftl", email);
           message.setText(text, true);
 

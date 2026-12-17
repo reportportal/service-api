@@ -1,13 +1,20 @@
 package com.epam.reportportal.base.core.tms.service;
 
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestPlanMapper;
@@ -23,17 +30,21 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestP
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
-import jakarta.validation.constraints.NotEmpty;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.ListUtils;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -51,6 +62,13 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
       "Test plan '%s' is not under the specified project.";
   private static final String TMS_MILESTONE_NOT_FOUND_BY_ID =
       "TMS Milestone with id: %d for project: %d";
+  private static final int INSERT_CHUNK_SIZE = 1000;
+  private static final String NO_TEST_CASES_TO_ADD =
+      "The folders contain no test cases, so the test plan would be created empty";
+  private static final String SELECTION_OF_TEST_PLAN =
+      "A new test plan takes a selection of the Test Case Library list, not of a test plan";
+  private static final String NOT_ALL_TEST_CASES_ADDED =
+      "Only %d of %d test cases could be added to the new test plan, so it was not created";
 
   private final LaunchRepository launchRepository;
   private final TmsTestPlanRepository testPlanRepository;
@@ -62,6 +80,8 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   private final TmsTestCaseService tmsTestCaseService;
   private final TmsTestPlanExecutionService tmsTestPlanExecutionService;
   private final TmsTestFolderService tmsTestFolderService;
+  private final TmsFolderTestCaseResolver tmsFolderTestCaseResolver;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @Override
   @Transactional(readOnly = true)
@@ -78,16 +98,65 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Transactional
   public TmsTestPlanRS create(long projectId, TmsTestPlanRQ testPlanRQ) {
     verifyMilestoneExistsIfPresent(projectId, testPlanRQ);
-    var tmsTestPlan = tmsTestPlanMapper.convertFromRQ(projectId, testPlanRQ);
-
-    testPlanRepository.save(tmsTestPlan);
-
-    tmsTestPlanAttributeService.createTestPlanAttributes(projectId, tmsTestPlan,
-        testPlanRQ.getAttributes());
+    var tmsTestPlan = saveTestPlan(projectId, testPlanRQ);
 
     return tmsTestPlanMapper.convertTmsTestPlanWithStatisticToRS(
         tmsTestPlanExecutionService.enrichWithStatistics(tmsTestPlan)
     );
+  }
+
+  @Override
+  @Transactional
+  public CreateTmsTestPlanRS createWithTestCases(long projectId, CreateTmsTestPlanRQ request) {
+    // Everything is checked before the plan is saved, so a failed request creates nothing
+    verifyMilestoneExistsIfPresent(projectId, request);
+    var testCaseIds = request.getTestCaseIds() != null
+        ? List.copyOf(new LinkedHashSet<>(request.getTestCaseIds()))
+        : List.<Long>of();
+    if (!testCaseIds.isEmpty()) {
+      tmsTestCaseService.validateTestCasesExist(projectId, testCaseIds);
+    }
+    // The new plan takes the Test Case Library list; a selection of a plan's list is rejected
+    if (request.getSelection() != null && request.getSelection().getTestPlanId() != null) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, SELECTION_OF_TEST_PLAN);
+    }
+    // A "select all" selection is added like folders, as when adding to an existing plan
+    var folderTestCaseIds = request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
+    var testCaseIdsToAdd = new LinkedHashSet<>(testCaseIds);
+    testCaseIdsToAdd.addAll(folderTestCaseIds);
+    if (request.hasTestCases() && testCaseIdsToAdd.isEmpty()) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, NO_TEST_CASES_TO_ADD);
+    }
+
+    var tmsTestPlan = saveTestPlan(projectId, request);
+
+    BatchTestCaseOperationResultRS addTestCasesStatistic = null;
+    if (request.hasTestCases()) {
+      addTestCasesStatistic = addTestCasesToPlan(projectId, tmsTestPlan.getId(), testCaseIds,
+          folderTestCaseIds);
+      // A test case deleted after the check is not inserted: roll back instead of a partial plan
+      if (addTestCasesStatistic.getSuccessCount() != testCaseIdsToAdd.size()) {
+        throw new ReportPortalException(BAD_REQUEST_ERROR, NOT_ALL_TEST_CASES_ADDED.formatted(
+            addTestCasesStatistic.getSuccessCount(), testCaseIdsToAdd.size()));
+      }
+    }
+
+    var response = tmsTestPlanMapper.convertToCreateTmsTestPlanRS(
+        tmsTestPlanExecutionService.enrichWithStatistics(tmsTestPlan));
+    response.setAddTestCasesStatistic(addTestCasesStatistic);
+    return response;
+  }
+
+  private TmsTestPlan saveTestPlan(long projectId, TmsTestPlanRQ request) {
+    var tmsTestPlan = tmsTestPlanMapper.convertFromRQ(projectId, request);
+
+    testPlanRepository.save(tmsTestPlan);
+
+    tmsTestPlanAttributeService.createTestPlanAttributes(projectId, tmsTestPlan,
+        request.getAttributes());
+    return tmsTestPlan;
   }
 
   @Override
@@ -173,14 +242,34 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
                 testPlanIds.getTotalElements()));
   }
 
+  private BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
+      List<Long> testCaseIds) {
+    verifyTestPlanExists(projectId, testPlanId);
+    return addTestCasesToPlan(projectId, testPlanId, testCaseIds, List.of());
+  }
+
   @Override
   @Transactional
   public BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
-      @NotEmpty List<Long> testCaseIds) {
+      BatchAddTestCasesToPlanRQ request) {
     verifyTestPlanExists(projectId, testPlanId);
+    // A "select all" selection is added like folders: test cases already in the plan are skipped
+    var folderTestCaseIds = request.getSelection() != null
+        ? tmsTestCaseSelectionResolver.resolveForTestPlan(projectId, request.getSelection())
+        : tmsFolderTestCaseResolver.resolveForTestPlan(projectId, request.getFolderIds());
+    return addTestCasesToPlan(projectId, testPlanId,
+        request.getTestCaseIds() != null ? request.getTestCaseIds() : List.of(), folderTestCaseIds);
+  }
 
+  /**
+   * Adds the explicit and the folder-resolved test cases. A test case already in the plan is
+   * skipped, whether it was given by ID or reached through a folder; an unknown or repeated
+   * explicit ID is an error.
+   */
+  private BatchTestCaseOperationResultRS addTestCasesToPlan(Long projectId, Long testPlanId,
+      List<Long> testCaseIds, List<Long> folderTestCaseIds) {
     var errors = new ArrayList<BatchTestCaseOperationError>();
-    var totalCount = testCaseIds.size();
+    var skippedTestCaseIds = new ArrayList<Long>();
 
     // Get existing test case IDs for the project
     var existingTestCaseIds = new HashSet<>(
@@ -192,38 +281,60 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId)
     );
 
+    var requestedTestCaseIds = new HashSet<Long>();
     var testCaseIdsToAdd = new LinkedHashSet<Long>();
     for (var testCaseId : testCaseIds) {
-      // Check if a test case exists
-      if (!existingTestCaseIds.contains(testCaseId)) {
+      if (!requestedTestCaseIds.add(testCaseId)) {
+        errors.add(new BatchTestCaseOperationError(testCaseId,
+            String.format("Test case with id %s is repeated in the request", testCaseId)));
+      } else if (!existingTestCaseIds.contains(testCaseId)) {
         errors.add(new BatchTestCaseOperationError(testCaseId,
             String.format("Test case with id %s not found", testCaseId)));
+      } else if (testCaseIdsAreInTestPlan.contains(testCaseId)) {
+        skippedTestCaseIds.add(testCaseId);
+      } else {
+        testCaseIdsToAdd.add(testCaseId);
+      }
+    }
+
+    for (var testCaseId : folderTestCaseIds) {
+      if (!requestedTestCaseIds.add(testCaseId)) {
         continue;
       }
-
-      // Check if already added to the plan (or requested twice)
-      if (testCaseIdsAreInTestPlan.contains(testCaseId) || !testCaseIdsToAdd.add(testCaseId)) {
-        errors.add(new BatchTestCaseOperationError(
-            testCaseId,
-            String.format("Test case with id %s already exists in test plan", testCaseId)
-        ));
+      if (testCaseIdsAreInTestPlan.contains(testCaseId)) {
+        skippedTestCaseIds.add(testCaseId);
+      } else {
+        testCaseIdsToAdd.add(testCaseId);
       }
     }
 
+    // Count only the rows the statement really inserted: a concurrent request may have won
     var addedTestCaseIds = new HashSet<Long>();
-    if (!testCaseIdsToAdd.isEmpty()) {
-      // Count only the rows the statement really inserted: a concurrent request may have won
-      addedTestCaseIds.addAll(tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(
-          projectId, testPlanId, List.copyOf(testCaseIdsToAdd)));
-      for (var testCaseId : testCaseIdsToAdd) {
-        if (!addedTestCaseIds.contains(testCaseId)) {
-          errors.add(new BatchTestCaseOperationError(testCaseId,
-              String.format("Test case with id %s already exists in test plan", testCaseId)));
-        }
-      }
+    for (var chunk : ListUtils.partition(List.copyOf(testCaseIdsToAdd), INSERT_CHUNK_SIZE)) {
+      addedTestCaseIds.addAll(
+          tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId, testPlanId,
+              chunk));
     }
 
-    return tmsTestPlanMapper.convertToRS(totalCount, addedTestCaseIds.size(), errors);
+    var successTestCaseIds = new ArrayList<Long>();
+    for (var testCaseId : testCaseIdsToAdd) {
+      if (addedTestCaseIds.contains(testCaseId)) {
+        successTestCaseIds.add(testCaseId);
+      } else {
+        // Not inserted: a concurrent request has just added it to the plan
+        skippedTestCaseIds.add(testCaseId);
+      }
+    }
+    return BatchTestCaseOperationResultRS.ofAdd(successTestCaseIds, skippedTestCaseIds, errors);
+  }
+
+  @Override
+  @Transactional
+  public BatchTestCaseOperationResultRS removeTestCasesFromPlan(Long projectId, Long testPlanId,
+      BatchRemoveTestCasesFromPlanRQ request) {
+    verifyTestPlanExists(projectId, testPlanId);
+    return removeTestCasesFromPlan(projectId, testPlanId,
+        tmsTestCaseSelectionResolver.resolveForTestPlanRemoval(projectId, testPlanId, request));
   }
 
   @Override
@@ -275,9 +386,21 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
 
   @Override
   @Transactional
+  public int addMissingTestCasesToTestPlan(Long projectId, Long testPlanId,
+      Collection<Long> testCaseIds) {
+    var addedCount = 0;
+    for (var chunk : ListUtils.partition(List.copyOf(testCaseIds), INSERT_CHUNK_SIZE)) {
+      addedCount += tmsTestPlanTestCaseRepository.insertTestPlanTestCasesInProject(projectId,
+          testPlanId, chunk).size();
+    }
+    return addedCount;
+  }
+
+  @Override
+  @Transactional
   public DuplicateTmsTestPlanRS duplicate(MembershipDetails membershipDetails,
       ReportPortalUser user, Long testPlanId,
-      TmsTestPlanRQ duplicateTestPlanRQ) {
+      DuplicateTmsTestPlanRQ duplicateTestPlanRQ) {
     var projectId = membershipDetails.getProjectId();
     // Get original test plan
     var originalTestPlan = testPlanRepository
@@ -298,18 +421,58 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
         projectId, duplicatedTestPlan, duplicateTestPlanRQ.getAttributes()
     );
 
-    // Get test case IDs from the original plan
-    var originalTestCaseIds = tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(
-        originalTestPlan.getId());
-
-    // Process test case duplication and addition to plan
-    var duplicateTestCasesStatistic = processBatchTestCaseDuplication(membershipDetails,
-        user,
-        duplicatedTestPlan.getId(),
-        originalTestCaseIds);
+    // A test plan references the test cases of the library: the copy links the same test cases
+    var testCaseIds = findTestCaseIdsToCopy(originalTestPlan.getId(),
+        duplicateTestPlanRQ.getPriorities());
+    var linkedTestCasesStatistic = testCaseIds.isEmpty()
+        ? tmsTestPlanMapper.convertToRS(0, 0, List.of())
+        : addTestCasesToPlan(projectId, duplicatedTestPlan.getId(), testCaseIds);
 
     return tmsTestPlanMapper.buildDuplicateTestPlanResponse(duplicatedTestPlan,
-        duplicateTestCasesStatistic);
+        linkedTestCasesStatistic);
+  }
+
+  /**
+   * Finds the test cases of the plan to link to its copy.
+   *
+   * @param testPlanId the source test plan ID
+   * @param priorities null for all test cases; otherwise only those of these priorities, so an empty
+   *                   list gives none
+   * @return test case IDs
+   */
+  private List<Long> findTestCaseIdsToCopy(Long testPlanId, List<TmsTestCasePriority> priorities) {
+    if (priorities == null) {
+      return tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanId(testPlanId);
+    }
+    var priorityNames = priorities.stream()
+        .filter(Objects::nonNull)
+        .map(TmsTestCasePriority::name)
+        .collect(Collectors.toSet());
+    if (priorityNames.isEmpty()) {
+      return List.of();
+    }
+    return tmsTestPlanTestCaseRepository.findTestCaseIdsByTestPlanIdAndPriorities(testPlanId,
+        priorityNames);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Map<TmsTestCasePriority, Long> countTestCasesByPriority(long projectId,
+      Long testPlanId) {
+    verifyTestPlanExists(projectId, testPlanId);
+    var counts = new EnumMap<TmsTestCasePriority, Long>(TmsTestCasePriority.class);
+    for (var priority : TmsTestCasePriority.values()) {
+      counts.put(priority, 0L);
+    }
+    var priorityNames = Arrays.stream(TmsTestCasePriority.values())
+        .map(TmsTestCasePriority::name)
+        .collect(Collectors.toSet());
+    // a value outside the known priorities cannot be chosen in the filter, so it is not counted
+    tmsTestPlanTestCaseRepository.countTestCasesByPriority(testPlanId).stream()
+        .filter(row -> priorityNames.contains(row.getPriority()))
+        .forEach(row -> counts.put(TmsTestCasePriority.valueOf(row.getPriority()),
+            row.getCount()));
+    return counts;
   }
 
   @Override

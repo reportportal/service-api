@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,7 +13,9 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -21,7 +24,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.events.domain.tms.TestCaseCreatedEvent;
@@ -43,8 +45,12 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseIdsOrSelection;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseActivityResourceMapper;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseMapper;
 import com.epam.reportportal.base.core.tms.mapper.exporter.TmsTestCaseExporter;
@@ -97,6 +103,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TmsTestCaseServiceImplTest {
 
+  private static final List<Long> SELECTED_TEST_CASE_IDS = List.of(7L, 8L);
+
   private static final String TEST_FOLDER_NOT_FOUND_BY_ID =
       "Test Folder with id: %d for project: %d";
 
@@ -147,6 +155,9 @@ class TmsTestCaseServiceImplTest {
 
   @Mock
   private TmsTestCaseActivityResourceMapper tmsTestCaseActivityResourceMapper;
+
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   @Mock
   private HttpServletResponse response;
@@ -201,6 +212,13 @@ class TmsTestCaseServiceImplTest {
     lenient().when(membershipDetails.getProjectId()).thenReturn(projectId);
     lenient().when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(anyLong(), anyList()))
         .thenAnswer(invocation -> invocation.getArgument(1));
+    // Without a selection the resolver returns the IDs of the request
+    lenient().when(tmsTestCaseSelectionResolver.resolveForEdit(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
+    lenient().when(tmsTestCaseSelectionResolver.resolveForDuplicate(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
 
     lenient().when(tmsTestCaseActivityResourceMapper.buildActivityResource(any(), any()))
         .thenReturn(mock(TestCaseActivityResource.class));
@@ -3294,5 +3312,257 @@ class TmsTestCaseServiceImplTest {
         () -> sut.getTestCaseInTestPlan(projectId, testPlanId, testCaseId1));
     verify(tmsTestPlanTestCaseRepository).findTestCaseIdsByTestPlanId(testPlanId);
     verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  private static TmsBatchSelectionRQ selectAll() {
+    return TmsBatchSelectionRQ.builder().selectAll(true).excludedIds(List.of(9L)).build();
+  }
+
+  @Test
+  void delete_WithSelection_ShouldDeleteResolvedTestCases() {
+    var request = BatchDeleteTestCasesRQ.builder().selection(selectAll()).build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+
+    sut.delete(membershipDetails, user, request);
+
+    verify(tmsTestCaseAttributeService).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestCaseVersionService).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(projectId, SELECTED_TEST_CASE_IDS);
+  }
+
+  @Test
+  void patch_WithSelection_ShouldPatchAndReturnResolvedTestCases() {
+    var request = BatchPatchTestCasesRQ.builder().selection(selectAll()).priority("HIGH").build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsTestCaseMapper.toBatchPatchTestCasesRS(null, request))
+        .thenReturn(BatchPatchTestCasesRS.builder().priority("HIGH").build());
+
+    var response = sut.patch(projectId, request);
+
+    verify(tmsTestCaseRepository).patch(eq(projectId), eq(SELECTED_TEST_CASE_IDS), isNull(),
+        any());
+    assertEquals(SELECTED_TEST_CASE_IDS, response.getTestCaseIds());
+  }
+
+  @Test
+  void patchTestCaseAttributes_WithSelection_ShouldPatchResolvedTestCases() {
+    var request = BatchPatchTestCaseAttributesRQ.builder()
+        .selection(selectAll())
+        .attributeKeysToAdd(Set.of("smoke"))
+        .build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsAttributeService.resolveTagIdsByKeys(projectId, Set.of("smoke")))
+        .thenReturn(List.of(3L));
+
+    sut.patchTestCaseAttributes(projectId, request);
+
+    verify(tmsTestCaseAttributeService).addAttributesToTestCases(SELECTED_TEST_CASE_IDS,
+        List.of(3L));
+  }
+
+  @Test
+  void duplicate_WithSelection_ShouldValidateResolvedTestCases() {
+    var request = BatchDuplicateTestCasesRQ.builder()
+        .selection(selectAll())
+        .testFolderId(testFolderId)
+        .build();
+    when(tmsTestCaseSelectionResolver.resolveForDuplicate(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId,
+        SELECTED_TEST_CASE_IDS)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.duplicate(membershipDetails, user, request));
+
+    assertEquals(NOT_FOUND, exception.getErrorType());
+    verify(tmsTestFolderService, never()).resolveTargetFolderId(anyLong(), any(), any());
+  }
+
+  @Test
+  void reorder_ShouldMoveBlockBeforeAnchorKeepingCurrentOrder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L, 12L, 13L, 14L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(14L, 12L)).beforeTestCaseId(11L).build());
+
+    verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(10L, 12L, 14L, 11L, 13L));
+  }
+
+  @Test
+  void reorder_ShouldLockFolderBeforeReadingCustomOrder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(11L)).beforeTestCaseId(10L).build());
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository).lockTestFoldersForCustomOrder(1L, List.of(60L));
+    order.verify(tmsTestCaseRepository).findIdsInCustomOrderForUpdate(1L, 60L);
+    order.verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(11L, 10L));
+  }
+
+  @Test
+  void reorder_ShouldMoveBlockAfterAnchor() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L, 12L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(10L)).afterTestCaseId(12L).build());
+
+    verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(11L, 12L, 10L));
+  }
+
+  @Test
+  void reorder_ShouldRejectTestCaseFromAnotherFolder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L));
+    var request = BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(99L)).beforeTestCaseId(10L).build();
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.reorder(1L, 60L, request));
+
+    assertTrue(exception.getMessage().contains("[99]"));
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
+  }
+
+  @Test
+  void reorder_ShouldRejectRequestWithoutAnchor() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    var request = BatchReorderTestCasesRQ.builder().testCaseIds(List.of(10L)).build();
+
+    assertThrows(ReportPortalException.class, () -> sut.reorder(1L, 60L, request));
+    verify(tmsTestCaseRepository, never()).findIdsInCustomOrderForUpdate(anyLong(), anyLong());
+  }
+
+  @Test
+  void patch_WithBatchMoveToAnotherFolder_ShouldAppendMovedInTestCasesToEndOfCustomOrder() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(3L, 1L, 2L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    // Before the move folder 5 holds 1 and 7; after it, 2 and 3 have no position yet
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(1L, 7L))
+        .thenReturn(List.of(1L, 7L, 2L, 3L));
+
+    sut.patch(projectId, patchRequest);
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository).patch(projectId, List.of(3L, 1L, 2L), 5L, null);
+    // 1 was already in the folder and keeps its place; 3 and 2 go last, in request order
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 5L, List.of(1L, 7L, 3L, 2L));
+  }
+
+  @Test
+  void patch_WithBatchMove_ShouldLockSourceAndTargetFoldersBeforeTouchingTestCases() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(3L, 4L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    when(tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, List.of(3L, 4L)))
+        .thenReturn(List.of(8L, 2L));
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(7L))
+        .thenReturn(List.of(7L, 3L, 4L));
+
+    sut.patch(projectId, patchRequest);
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository)
+        .lockTestFoldersForCustomOrder(projectId, Set.of(2L, 5L, 8L));
+    order.verify(tmsTestCaseRepository).findIdsInCustomOrderForUpdate(projectId, 5L);
+    order.verify(tmsTestCaseRepository).patch(projectId, List.of(3L, 4L), 5L, null);
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 5L, List.of(7L, 3L, 4L));
+  }
+
+  @Test
+  void patch_WithBatchMoveToSameFolder_ShouldNotChangeCustomOrder() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(1L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(7L, 1L));
+
+    sut.patch(projectId, patchRequest);
+
+    verify(tmsTestCaseRepository).patch(projectId, List.of(1L), 5L, null);
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
+  }
+
+  @Test
+  void patch_WithBatchPriorityOnly_ShouldNotTouchCustomOrder() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(1L))
+        .priority("HIGH")
+        .build();
+
+    sut.patch(projectId, patchRequest);
+
+    verify(tmsTestCaseRepository, never()).findIdsInCustomOrderForUpdate(anyLong(), anyLong());
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
+  }
+
+  @Test
+  void patch_WhenTestCaseMovesToAnotherFolder_ShouldAppendItToEndOfCustomOrder() {
+    when(membershipDetails.getProjectId()).thenReturn(projectId);
+    var targetFolder = new TmsTestFolder();
+    targetFolder.setId(9L);
+    testCase.setPosition(2L);
+    var moveRQ = new TmsTestCaseRQ();
+    moveRQ.setTestFolderId(9L);
+    var convertedTestCase = new TmsTestCase();
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.of(testCase));
+    when(tmsTestFolderService.existsById(projectId, 9L)).thenReturn(true);
+    when(tmsTestCaseMapper.convertFromPatchRQ(projectId, moveRQ, 9L)).thenReturn(convertedTestCase);
+    doAnswer(invocation -> {
+      testCase.setTestFolder(targetFolder);
+      return null;
+    }).when(tmsTestCaseMapper).patch(testCase, convertedTestCase);
+    when(tmsTestCaseMapper.convert(eq(testCase), any(), any())).thenReturn(testCaseRS);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 9L))
+        .thenReturn(List.of(testCaseId, 20L, 21L));
+
+    var result = sut.patch(membershipDetails, user, testCaseId, moveRQ);
+
+    assertEquals(testCaseRS, result);
+    assertNull(testCase.getPosition());
+    var order = inOrder(tmsTestCaseMapper, tmsTestCaseRepository);
+    order.verify(tmsTestCaseMapper).convert(eq(testCase), any(), any());
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 9L,
+        List.of(20L, 21L, testCaseId));
+  }
+
+  @Test
+  void patch_WhenTestCaseStaysInFolder_ShouldNotChangeCustomOrder() {
+    when(membershipDetails.getProjectId()).thenReturn(projectId);
+    var renameRQ = new TmsTestCaseRQ();
+    renameRQ.setName("Renamed");
+    var convertedTestCase = new TmsTestCase();
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.of(testCase));
+    when(tmsTestCaseMapper.convertFromPatchRQ(projectId, renameRQ, null))
+        .thenReturn(convertedTestCase);
+    when(tmsTestCaseMapper.convert(eq(testCase), any(), any())).thenReturn(testCaseRS);
+
+    assertEquals(testCaseRS, sut.patch(membershipDetails, user, testCaseId, renameRQ));
+
+    verify(tmsTestCaseRepository, never()).findIdsInCustomOrderForUpdate(anyLong(), anyLong());
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
   }
 }

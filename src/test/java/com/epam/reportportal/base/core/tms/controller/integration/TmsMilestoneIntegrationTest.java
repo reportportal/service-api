@@ -281,6 +281,42 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getMilestonesByCriteria_byNameOrTestPlanName_shouldMatchMilestoneAndPlanNamesOnce()
+      throws Exception {
+    // 110 matches by two plan names (one row, counted once), 111 by its own name (no plans).
+    // 112 and its plan are in another project; plan 413 has no milestone.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.cnt.nameOrTestPlanName", "quokka")
+            .param("sort", "startDate,desc")
+            .param("offset", "0")
+            .param("limit", "10")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.content[0].id").value(111))
+        .andExpect(jsonPath("$.content[0].name").value("Milestone 111 Quokka release"))
+        .andExpect(jsonPath("$.content[1].id").value(110))
+        .andExpect(jsonPath("$.content[1].testPlans.length()").value(3));
+  }
+
+  @Test
+  void getMilestonesByCriteria_byNameOrTestPlanName_shouldPageMatchedMilestones()
+      throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.cnt.nameOrTestPlanName", "Quokka")
+            .param("sort", "startDate,desc")
+            .param("offset", "1")
+            .param("limit", "1")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(110))
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.page.totalPages").value(2));
+  }
+
+  @Test
   void getMilestonesByCriteria_byCompleted_shouldFilterCompletedMilestones() throws Exception {
     mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
             .param("filter.in.id", "100,102,104")
@@ -289,6 +325,18 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[0].id").value(104));
+  }
+
+  @Test
+  void getMilestonesByCriteria_byNameOrTestPlanName_shouldNotMatchAcrossNames()
+      throws Exception {
+    // "Checkout" ends the milestone name and "Quokka" starts a plan name: no match across them.
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone")
+            .param("filter.cnt.nameOrTestPlanName", "Checkout Quokka")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0))
+        .andExpect(jsonPath("$.page.totalElements").value(0));
   }
 
   // ========== Patch Tests ==========

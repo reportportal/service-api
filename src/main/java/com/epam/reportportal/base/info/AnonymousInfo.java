@@ -53,7 +53,10 @@ public final class AnonymousInfo {
       // instance id sent with every analytics event, the login page's included
       "server.details.instance",
       // registration and password restore forms validate the password length
-      "server.password.min.length"
+      "server.password.min.length",
+      // the UI reads the add-by-folder limits from /info once at startup, usually before sign-in
+      "tms.add-by-folder.max-test-cases.plan",
+      "tms.add-by-folder.max-test-cases.launch"
   );
 
   /**

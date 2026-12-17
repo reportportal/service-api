@@ -155,6 +155,8 @@ import org.jooq.JSON;
 import org.jooq.Record;
 import org.jooq.RecordMapper;
 import org.jooq.Result;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -164,6 +166,8 @@ import tools.jackson.databind.json.JsonMapper;
  * @author Pavel Bortnik
  */
 public class RecordMappers {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(RecordMappers.class);
 
   private static final JsonMapper objectMapper;
 
@@ -552,7 +556,9 @@ public class RecordMappers {
         ActivityDetails details = objectMapper.readValue(s, ActivityDetails.class);
         activity.setDetails(details);
       } catch (JacksonException e) {
-        throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, e);
+        LOGGER.error("Unable to parse details of activity {}", activity.getId(), e);
+        throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
+            "Unable to parse activity details");
       }
     });
     activity.setSubjectId(r.get(ACTIVITY.SUBJECT_ID));

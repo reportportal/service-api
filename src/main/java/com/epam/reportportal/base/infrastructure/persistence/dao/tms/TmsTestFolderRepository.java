@@ -229,6 +229,17 @@ public interface TmsTestFolderRepository extends ReportPortalRepository<TmsTestF
       @Param("folderId") Long folderId);
 
   /**
+   * Returns those of the given folder IDs that exist in the project.
+   *
+   * @param projectId the project ID
+   * @param ids       folder IDs to check
+   * @return IDs of the folders that belong to the project
+   */
+  @Query("SELECT tf.id FROM TmsTestFolder tf WHERE tf.project.id = :projectId AND tf.id IN :ids")
+  List<Long> findExistingIdsByProjectIdAndIdIn(@Param("projectId") Long projectId,
+      @Param("ids") Collection<Long> ids);
+
+  /**
    * Finds all folder IDs in the hierarchy starting from a given folder.
    *
    * <p>This method uses a recursive CTE to traverse the folder hierarchy and return all folder
@@ -324,15 +335,17 @@ public interface TmsTestFolderRepository extends ReportPortalRepository<TmsTestF
   Long countTestCasesByFolderId(@Param("folderId") Long folderId);
 
   /**
-   * Finds all test case IDs in a specific folder.
+   * Finds all test case IDs in a specific folder, in the folder's custom order: by position, test
+   * cases without a position last, then by ID.
    *
    * @param folderId The ID of the folder
-   * @return List of test case IDs
+   * @return List of test case IDs in custom order
    */
   @Query("""
       SELECT tc.id
       FROM TmsTestCase tc
       WHERE tc.testFolder.id = :folderId
+      ORDER BY tc.position ASC NULLS LAST, tc.id ASC
       """)
   List<Long> findTestCaseIdsByFolderId(@Param("folderId") Long folderId);
 

@@ -117,7 +117,8 @@ class AnonymousInfoTest {
   @Test
   void allowListsAreExactlyWhatTheUiNeedsBeforeLogin() {
     assertEquals(Set.of("name", "version"), AnonymousInfo.BUILD_KEYS);
-    assertEquals(Set.of("server.analytics.all", "server.details.instance", "server.password.min.length"),
+    assertEquals(Set.of("server.analytics.all", "server.details.instance", "server.password.min.length",
+            "tms.add-by-folder.max-test-cases.plan", "tms.add-by-folder.max-test-cases.launch"),
         AnonymousInfo.SERVER_SETTINGS_KEYS);
     assertEquals(Set.of("ga_measurement_id", "instance_type"), AnonymousInfo.ENVIRONMENT_KEYS);
   }

@@ -23,6 +23,7 @@ import static java.util.Optional.ofNullable;
 import com.epam.reportportal.base.infrastructure.commons.template.TemplateEngine;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
+import com.epam.reportportal.base.infrastructure.net.OutboundAddressGuard;
 import com.epam.reportportal.base.infrastructure.persistence.entity.EmailSettingsEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
@@ -30,6 +31,15 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.integration.
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import jakarta.mail.AuthenticationFailedException;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.AddressException;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.SocketException;
+import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,11 +48,14 @@ import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.jasypt.util.text.BasicTextEncryptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailSendException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,20 +71,24 @@ public class MailServiceFactory {
   private static final Logger LOGGER = LoggerFactory.getLogger(MailServiceFactory.class);
   private static final int DEFAULT_CONNECTION_TIMEOUT = 5000;
   private static final String FROM_ADDRESS = "fromAddress";
+  private static final String DEFAULT_SMTP_HOST = "localhost";
 
   private final TemplateEngine templateEngine;
   private final BasicTextEncryptor encryptor;
   private final IntegrationRepository integrationRepository;
   private final IntegrationTypeRepository integrationTypeRepository;
+  private final OutboundAddressGuard outboundAddressGuard;
 
   @Autowired
   public MailServiceFactory(TemplateEngine templateEngine, BasicTextEncryptor encryptor,
       IntegrationRepository integrationRepository,
-      IntegrationTypeRepository integrationTypeRepository) {
+      IntegrationTypeRepository integrationTypeRepository,
+      OutboundAddressGuard outboundAddressGuard) {
     this.templateEngine = templateEngine;
     this.encryptor = encryptor;
     this.integrationRepository = integrationRepository;
     this.integrationTypeRepository = integrationTypeRepository;
+    this.outboundAddressGuard = outboundAddressGuard;
   }
 
   /**
@@ -103,26 +120,40 @@ public class MailServiceFactory {
       javaMailProperties.put("mail.smtp.writetimeout", 20000);
       javaMailProperties.put("mail.smtp.connectiontimeout", DEFAULT_CONNECTION_TIMEOUT);
       javaMailProperties.put("mail.smtp.auth", authRequired);
-      javaMailProperties.put("mail.smtp.starttls.enable",
-          authRequired
-              && ofNullable(config.get(EmailSettingsEnum.STAR_TLS_ENABLED.getAttribute())).map(
-              e -> BooleanUtils.toBoolean(
-                  String.valueOf(e))).orElse(false)
-      );
+      boolean starTlsEnabled = authRequired
+          && ofNullable(config.get(EmailSettingsEnum.STAR_TLS_ENABLED.getAttribute())).map(
+          e -> BooleanUtils.toBoolean(
+              String.valueOf(e))).orElse(false);
+      javaMailProperties.put("mail.smtp.starttls.enable", starTlsEnabled);
+      if (starTlsEnabled) {
+        javaMailProperties.put("mail.smtp.starttls.required", true);
+        javaMailProperties.put("mail.smtp.ssl.checkserveridentity", true);
+      }
 
       if (ofNullable(config.get(EmailSettingsEnum.SSL_ENABLED.getAttribute())).map(
               e -> BooleanUtils.toBoolean(String.valueOf(e)))
           .orElse(false)) {
-        javaMailProperties.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
-        javaMailProperties.put("mail.smtp.socketFactory.fallback", "false");
+        // TLS is layered by Jakarta Mail over the guarded socket below.
+        javaMailProperties.put("mail.smtp.ssl.enable", true);
         javaMailProperties.put("mail.smtp.ssl.checkserveridentity", true);
       }
+
+      // Validate the host again at connect time and connect to the validated address, so a DNS
+      // answer that changes after the check below cannot redirect the connection (DNS rebinding).
+      javaMailProperties.put("mail.smtp.socketFactory", outboundAddressGuard.socketFactory());
+      javaMailProperties.put("mail.smtps.socketFactory", outboundAddressGuard.socketFactory());
 
       EmailService service = new EmailService(javaMailProperties);
       service.setTemplateEngine(templateEngine);
 
       EmailSettingsEnum.RP_HOST.getAttribute(config).ifPresent(service::setRpHost);
-      EmailSettingsEnum.HOST.getAttribute(config).ifPresent(service::setHost);
+      // SSRF guard: a project user controls the SMTP host. Without a host Jakarta Mail connects
+      // to localhost, so that is the host to check, not a reason to skip the check.
+      String host = EmailSettingsEnum.HOST.getAttribute(config)
+          .filter(StringUtils::isNotBlank)
+          .orElse(DEFAULT_SMTP_HOST);
+      outboundAddressGuard.assertAllowed(host);
+      service.setHost(host);
       service.setPort(ofNullable(config.get(EmailSettingsEnum.PORT.getAttribute())).map(
               p -> NumberUtils.toInt(String.valueOf(p), 25))
           .orElse(25));
@@ -222,6 +253,84 @@ public class MailServiceFactory {
     } catch (Exception e) {
       throw emailConfigurationFail(e);
     }
+  }
+
+  /**
+   * Maps a failure of a test email / connection test (a checked {@link MessagingException} or Spring's unchecked
+   * {@code MailException} family, e.g. {@code MailAuthenticationException}, {@code MailSendException}) to
+   * {@link ErrorType#EMAIL_CONFIGURATION_IS_INCORRECT}. The message names the cause without echoing server banners:
+   * only the SMTP reason phrase of non-authentication, non-connection failures is included.
+   *
+   * @param e the failure
+   * @return exception to throw
+   */
+  public static ReportPortalException toConfigurationError(Exception e) {
+    List<Throwable> failures = failures(e);
+    String reason;
+    if (hasCause(failures, AddressException.class)) {
+      // Raised locally while building the message (e.g. no sender address configured), before any SMTP exchange.
+      reason = "The sender email address is missing or invalid. Check the sender address of the integration.";
+    } else if (e instanceof MailAuthenticationException
+        || hasCause(failures, AuthenticationFailedException.class)) {
+      reason = "Authentication failed. Check the username and password.";
+    } else if (hasCause(failures, ConnectException.class) || hasCause(failures, UnknownHostException.class)
+        || hasCause(failures, NoRouteToHostException.class) || hasCause(failures, SocketException.class)
+        || hasCause(failures, java.net.SocketTimeoutException.class)
+        || (e.getMessage() != null && e.getMessage().startsWith("Mail server connection failed"))) {
+      reason = "Unable to connect to the mail server. Check the host, port and security settings.";
+    } else {
+      reason = "The mail server rejected the message: " + reasonPhrase(failures);
+    }
+    return new ReportPortalException(EMAIL_CONFIGURATION_IS_INCORRECT,
+        "Please, check your configuration. " + reason);
+  }
+
+  /**
+   * The failure and, for a {@link MailSendException} raised after the connection was made, the per-message delivery
+   * exceptions: Spring keeps those in {@link MailSendException#getMessageExceptions()}, not in the cause chain.
+   */
+  private static List<Throwable> failures(Exception e) {
+    List<Throwable> failures = new ArrayList<>();
+    failures.add(e);
+    if (e instanceof MailSendException sendException) {
+      failures.addAll(Arrays.asList(sendException.getMessageExceptions()));
+    }
+    return failures;
+  }
+
+  private static boolean hasCause(List<Throwable> failures, Class<? extends Throwable> type) {
+    for (Throwable failure : failures) {
+      for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+        if (type.isInstance(t)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * First line of the innermost {@link MessagingException} message of the first failure that has one, truncated.
+   * {@link MailSendException#getMessage()} is not used: it concatenates every nested exception with full server
+   * replies.
+   */
+  private static String reasonPhrase(List<Throwable> failures) {
+    String message = null;
+    for (Throwable failure : failures) {
+      for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+        if (t instanceof MessagingException && t.getMessage() != null) {
+          message = t.getMessage();
+        }
+      }
+      if (message != null) {
+        break;
+      }
+    }
+    if (message == null) {
+      return "unknown error";
+    }
+    String firstLine = message.lines().findFirst().orElse("").trim();
+    return firstLine.length() > 200 ? firstLine.substring(0, 200) : firstLine;
   }
 
   private ReportPortalException emailConfigurationFail(Throwable e) {

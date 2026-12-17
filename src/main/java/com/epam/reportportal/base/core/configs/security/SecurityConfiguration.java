@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.access.PermissionEvaluator;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.expression.method.MethodSecurityExpressionHandler;
@@ -89,10 +90,14 @@ public class SecurityConfiguration {
             "/api-docs/**",
             "/documentation.html",
             "/health",
+            "/health/**",
             "/info"))
         .authorizeHttpRequests(authorize -> authorize
+            .requestMatchers(HttpMethod.GET, "/invitations/*")
+            .permitAll()
+            .requestMatchers(HttpMethod.PUT, "/invitations/*")
+            .permitAll()
             .requestMatchers(
-                "/invitations/**",
                 "/v1/users/password/reset",
                 "/v1/users/password/reset/*",
                 "/v1/users/password/restore",
@@ -101,6 +106,7 @@ public class SecurityConfiguration {
                 "/v1/public/integration/grafana/**",
                 "/documentation.html",
                 "/health",
+                "/health/**",
                 "/info",
                 "/api-docs")
             .permitAll()

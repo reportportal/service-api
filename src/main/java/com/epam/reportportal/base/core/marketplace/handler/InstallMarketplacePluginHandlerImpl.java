@@ -34,6 +34,7 @@ import com.epam.reportportal.base.core.marketplace.exception.RegistryResponseExc
 import com.epam.reportportal.base.core.marketplace.exception.RegistryUnreachableException;
 import com.epam.reportportal.base.core.marketplace.exception.VersionBlockedException;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
+import com.epam.reportportal.base.core.plugin.PluginStateChangedMessage;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
@@ -104,7 +105,7 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
    * @param licence                   premium licence state of this instance
    * @param pluginBox                 the existing PF4J upload path
    * @param integrationTypeRepository local integration types
-   * @param eventPublisher            publisher of the plugin upload event
+   * @param eventPublisher            publisher of the plugin upload and state-change events
    */
   public InstallMarketplacePluginHandlerImpl(MarketplaceClient client,
       MarketplaceArtifactFetcher fetcher, ProductVersion productVersion, MarketplaceLicence licence,
@@ -374,13 +375,17 @@ public class InstallMarketplacePluginHandlerImpl implements InstallMarketplacePl
     return integrationTypeRepository.save(installed);
   }
 
-  /** The event an upload publishes, so existing listeners cannot tell the two apart. */
+  /**
+   * The events an upload publishes, so existing listeners cannot tell the two apart. Without the
+   * state-change broadcast, the other instances would only pick the plugin up at their next poll.
+   */
   private void publish(IntegrationType installed, ReportPortalUser user) {
     var activity = new PluginActivityResource();
     activity.setId(installed.getId());
     activity.setName(installed.getName());
     eventPublisher.publishEvent(
         new PluginUploadedEvent(activity, user.getUserId(), user.getUsername()));
+    eventPublisher.publishEvent(new PluginStateChangedMessage(installed.getName()));
   }
 
   /**

@@ -154,6 +154,10 @@ public class GetLogHandlerImpl implements GetLogHandler {
   @Override
   public long getPageNumber(Long logId, MembershipDetails membershipDetails,
       Filter filterable, Pageable pageable) {
+    // Ownership only: the log row carries its item and launch, while LogService would also load the message.
+    Log log = logRepository.findById(logId)
+        .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
+    validateOwnership(log.getId(), log.getTestItem(), log.getLaunch(), membershipDetails);
     return logRepository.getPageNumber(logId,
         logFilterPreparator.prepare(filterable, membershipDetails.getProjectId()),
         pageable);
@@ -430,12 +434,17 @@ public class GetLogHandlerImpl implements GetLogHandler {
    * @param membershipDetails Project details
    */
   private void validate(LogFull log, MembershipDetails membershipDetails) {
-    Long launchProjectId = ofNullable(log.getTestItem()).map(
+    validateOwnership(log.getId(), log.getTestItem(), log.getLaunch(), membershipDetails);
+  }
+
+  private void validateOwnership(Long logId, TestItem testItem, Launch launch,
+      MembershipDetails membershipDetails) {
+    Long launchProjectId = ofNullable(testItem).map(
             it -> testItemService.getEffectiveLaunch(it).getProjectId())
-        .orElseGet(() -> log.getLaunch().getProjectId());
+        .orElseGet(() -> launch.getProjectId());
 
     expect(launchProjectId, equalTo(membershipDetails.getProjectId())).verify(FORBIDDEN_OPERATION,
-        formattedSupplier("Log '{}' is not under '{}' project", log.getId(),
+        formattedSupplier("Log '{}' is not under '{}' project", logId,
             membershipDetails.getProjectName()
         )
     );

@@ -147,6 +147,7 @@ public class StatusCodeMapping {
       put(ErrorType.AMBIGUOUS_TEST_ITEM_STATUS, HttpStatus.BAD_REQUEST);
       put(ErrorType.UNCLASSIFIED_ERROR, HttpStatus.INTERNAL_SERVER_ERROR);
       put(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR);
+      put(ErrorType.TMS_RESULT_LINK_NOT_CONFIGURED, HttpStatus.INTERNAL_SERVER_ERROR);
       put(ErrorType.BINARY_DATA_CANNOT_BE_SAVED, HttpStatus.BAD_REQUEST);
       put(ErrorType.UNABLE_POST_TICKET, HttpStatus.BAD_REQUEST);
       put(ErrorType.FORBIDDEN_OPERATION, HttpStatus.BAD_REQUEST);

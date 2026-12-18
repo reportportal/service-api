@@ -254,8 +254,6 @@ class TmsManualScenarioServiceImplTest {
     var existingManualScenario = createExistingManualScenario();
     testCaseVersion.setManualScenario(existingManualScenario);
 
-    when(tmsManualScenarioMapper.createTmsManualScenario(textScenarioRQ))
-        .thenReturn(manualScenario);
     when(tmsManualScenarioImplServiceFactory.getTmsManualScenarioService(
         TmsManualScenarioType.TEXT))
         .thenReturn(tmsManualScenarioImplService);
@@ -268,7 +266,7 @@ class TmsManualScenarioServiceImplTest {
 
     // Then
     assertThat(result).isEqualTo(existingManualScenario);
-    verify(tmsManualScenarioMapper).patch(existingManualScenario, manualScenario);
+    verify(tmsManualScenarioMapper).patch(existingManualScenario, textScenarioRQ);
     verify(tmsManualScenarioPreconditionsService).patchPreconditions(
         eq(PROJECT_ID), eq(existingManualScenario), any());
     verify(tmsManualScenarioRequirementService).patchRequirements(eq(existingManualScenario),
@@ -304,8 +302,6 @@ class TmsManualScenarioServiceImplTest {
     var existingManualScenario = createExistingManualScenario();
     testCaseVersion.setManualScenario(existingManualScenario);
 
-    when(tmsManualScenarioMapper.createTmsManualScenario(textScenarioRQ))
-        .thenReturn(manualScenario);
     when(tmsManualScenarioImplServiceFactory.getTmsManualScenarioService(
         TmsManualScenarioType.TEXT))
         .thenReturn(tmsManualScenarioImplService);

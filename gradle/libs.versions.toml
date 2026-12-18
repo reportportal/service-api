@@ -2,7 +2,7 @@
 # Development versions
 
 # Platform versions
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 zonky-postgres-bom = "18.7.0"
 # Jackson 2 (com.fasterxml.jackson) is still pulled in transitively; Jackson 3 (tools.jackson) comes from Spring Boot
 jackson2 = "2.23.0"

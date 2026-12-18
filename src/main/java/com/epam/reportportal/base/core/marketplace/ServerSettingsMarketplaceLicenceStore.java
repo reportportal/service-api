@@ -21,6 +21,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.ServerSettin
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jasypt.exceptions.EncryptionOperationNotPossibleException;
 import org.jasypt.util.text.BasicTextEncryptor;
 import org.springframework.stereotype.Component;
@@ -42,6 +43,9 @@ public class ServerSettingsMarketplaceLicenceStore implements MarketplaceLicence
 
   static final String CUSTOMER_ID_KEY = "marketplace.licence.customerId";
   static final String PRIVATE_KEY_KEY = "marketplace.licence.privateKey";
+
+  /** What an issued key is written in: base64, possibly with the line breaks of a paste. */
+  private static final Pattern BASE64_TEXT = Pattern.compile("[A-Za-z0-9+/=\\s]*");
 
   private final ServerSettingsRepository repository;
   private final BasicTextEncryptor encryptor;
@@ -115,14 +119,27 @@ public class ServerSettingsMarketplaceLicenceStore implements MarketplaceLicence
    * A row that will not decrypt means the instance secret changed under stored credentials. That
    * is a licence this instance cannot use, and the fix is the same as never having had one — set
    * it again — so it is reported as such rather than handed on as a key that cannot sign.
+   *
+   * <p>The encryption has no integrity check, so a wrong secret is only noticed through the
+   * padding, and about one wrong secret in 256 gets past it and decrypts to random bytes. Those are
+   * recognised as not base64, which every issued key is.
    */
   private String decrypt(String stored) {
+    String decrypted;
     try {
-      return encryptor.decrypt(stored);
+      decrypted = encryptor.decrypt(stored);
     } catch (EncryptionOperationNotPossibleException e) {
-      throw new ReportPortalException(ErrorType.MARKETPLACE_LICENCE_NOT_CONFIGURED,
-          "the stored licence credentials cannot be decrypted with this instance's secret; set"
-              + " them again");
+      throw cannotDecrypt();
     }
+    if (!BASE64_TEXT.matcher(decrypted).matches()) {
+      throw cannotDecrypt();
+    }
+    return decrypted;
+  }
+
+  private static ReportPortalException cannotDecrypt() {
+    return new ReportPortalException(ErrorType.MARKETPLACE_LICENCE_NOT_CONFIGURED,
+        "the stored licence credentials cannot be decrypted with this instance's secret; set"
+            + " them again");
   }
 }

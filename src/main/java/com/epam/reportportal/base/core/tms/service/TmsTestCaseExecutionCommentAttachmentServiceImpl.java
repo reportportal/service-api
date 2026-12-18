@@ -2,6 +2,7 @@ package com.epam.reportportal.base.core.tms.service;
 
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionCommentAttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecutionComment;
 import java.util.HashSet;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ public class TmsTestCaseExecutionCommentAttachmentServiceImpl implements
 
   private final TmsAttachmentService tmsAttachmentService;
   private final TmsTestCaseExecutionCommentAttachmentRepository tmsTestCaseExecutionCommentAttachmentRepository;
+  private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
 
   @Override
   @Transactional
@@ -65,6 +67,10 @@ public class TmsTestCaseExecutionCommentAttachmentServiceImpl implements
   public void updateAttachments(Long projectId, TmsTestCaseExecutionComment existingComment,
       TmsTestCaseExecutionCommentRQ commentRQ) {
     log.debug("Updating attachments for execution comment: {}", existingComment.getId());
+
+    // Replacing the list must not interleave with a result delivered through a signed link, which reads the list under
+    // this same lock and then adds to it; otherwise one of the two writes silently drops the other's attachments.
+    tmsTestCaseExecutionRepository.lockById(existingComment.getExecution().getId());
 
     // Delete existing relationships
     if (CollectionUtils.isNotEmpty(existingComment.getAttachments())) {

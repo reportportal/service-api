@@ -24,13 +24,11 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestIte
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItemResults;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -57,19 +55,6 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
       WHERE l.retentionPolicy <> :policy
       """)
   int updateLaunchesRetentionPolicy(RetentionPolicyEnum policy);
-
-  /**
-   * Finds launch by {@link Launch#id} and sets a lock on the found launch row in the database. Required for fetching
-   * launch from the concurrent environment to provide synchronization between dependant entities
-   *
-   * @param id {@link Launch#id}
-   * @return {@link Optional} with {@link Launch} object
-   */
-  @Query(value = "SELECT l FROM Launch l WHERE l.id = :id")
-  @Lock(value = LockModeType.PESSIMISTIC_WRITE)
-  Optional<Launch> findByIdForUpdate(@Param("id") Long id);
-
-  void deleteByProjectId(Long projectId);
 
   Optional<Launch> findByUuid(String uuid);
 
@@ -130,9 +115,6 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
           + " AND CAST(tir.status AS VARCHAR) NOT IN (:statuses))", nativeQuery = true)
   boolean hasRootItemsWithStatusNotEqual(@Param("launchId") Long launchId,
       @Param("statuses") String... statuses);
-
-  @Query(value = "SELECT exists(SELECT 1 FROM test_item ti WHERE ti.launch_id = :launchId LIMIT 1)", nativeQuery = true)
-  boolean hasItems(@Param("launchId") Long launchId);
 
   /**
    * Finds the latest(that has max {@link Launch#number} {@link Launch} with specified {@code name} and

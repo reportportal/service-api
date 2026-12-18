@@ -165,12 +165,6 @@ class LogRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void hasLogsTest() {
-    assertTrue(logRepository.hasLogs(3L));
-    assertFalse(logRepository.hasLogs(100L));
-  }
-
-  @Test
   void findByTestItemIdWithLimitTest() {
     final long itemId = 3L;
 

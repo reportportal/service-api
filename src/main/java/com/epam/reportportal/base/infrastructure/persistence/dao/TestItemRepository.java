@@ -178,17 +178,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
       Pageable pageable);
 
   /**
-   * Retrieve list of test item ids for provided launch
-   *
-   * @param launchId Launch id
-   * @return List of test item ids
-   */
-  @Query(value = "SELECT item_id FROM test_item WHERE launch_id = :launchId UNION "
-      + "SELECT item_id FROM test_item WHERE retry_of IS NOT NULL AND retry_of IN "
-      + "(SELECT item_id FROM test_item WHERE launch_id = :launchId);", nativeQuery = true)
-  List<Long> findIdsByLaunchId(@Param("launchId") Long launchId);
-
-  /**
    * Retrieve the {@link List} of the {@link TestItem#getItemId()} by launch ID, {@link StatusEnum#name()} and
    * {@link TestItem#isHasChildren()} == false ordered by id. Not paged: callers that change the status of the returned
    * items must collect the ids once and then process them in chunks.
@@ -331,17 +320,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    * @return true if the item exists
    */
   boolean existsByUuid(String uuid);
-
-  /**
-   * Execute sql-function that changes a structure of retries assigning {@link TestItem#getRetryOf()} value of the
-   * previously inserted retries and previous retries' parent to the new inserted parent id
-   *
-   * @param itemId      Previous retries' parent {@link TestItem#getItemId()}
-   * @param retryParent The new-inserted {@link TestItem#getItemId()}
-   */
-  @Deprecated
-  @Query(value = "SELECT handle_retry(:itemId, :retryParent)", nativeQuery = true)
-  void handleRetry(@Param("itemId") Long itemId, @Param("retryParent") Long retryParent);
 
   @Query(value = "DELETE FROM test_item WHERE test_item.item_id = :itemId", nativeQuery = true)
   void deleteTestItem(@Param(value = "itemId") Long itemId);

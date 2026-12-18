@@ -19,8 +19,7 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
 import java.util.List;
 
-public interface IssueEntityRepository extends ReportPortalRepository<IssueEntity, Long>,
-    IssueEntityRepositoryCustom {
+public interface IssueEntityRepository extends ReportPortalRepository<IssueEntity, Long> {
 
   List<IssueEntity> findAllByIssueTypeId(Long id);
 }

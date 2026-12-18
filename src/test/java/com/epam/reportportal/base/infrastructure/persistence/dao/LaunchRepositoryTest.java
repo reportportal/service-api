@@ -29,7 +29,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -110,14 +109,6 @@ class LaunchRepositoryTest extends BaseMvcTest {
   void updateRetentionPolicy() {
     var updatedCount = launchRepository.updateLaunchesRetentionPolicy(RetentionPolicyEnum.REGULAR);
     assertEquals(1, updatedCount);
-  }
-
-  @Test
-  void deleteByProjectId() {
-    final Long projectId = 1L;
-    launchRepository.deleteByProjectId(projectId);
-    final List<Launch> launches = launchRepository.findAll();
-    launches.forEach(it -> assertNotEquals(projectId, it.getProjectId()));
   }
 
   @Test
@@ -305,15 +296,6 @@ class LaunchRepositoryTest extends BaseMvcTest {
     assertTrue(hasItemsWithStatusNotEqual);
     assertFalse(launchRepository.hasRootItemsWithStatusNotEqual(100L, StatusEnum.PASSED.name(),
         StatusEnum.FAILED.name()));
-  }
-
-  @Test
-  void hasItems() {
-    boolean hasItems = launchRepository.hasItems(300L);
-    assertFalse(hasItems);
-
-    hasItems = launchRepository.hasItems(200L);
-    assertTrue(hasItems);
   }
 
   @Test

@@ -40,12 +40,6 @@ public interface WidgetRepository extends ReportPortalRepository<Widget, Long> {
   Optional<Widget> findByIdAndProjectId(Long id, Long projectId);
 
   /**
-   * @param projectId Id of the {@link Project} whose widgets will be extracted
-   * @return The {@link List} of the {@link Widget}
-   */
-  List<Widget> findAllByProjectId(Long projectId);
-
-  /**
    * Checks the existence of the {@link Widget} with specified name for a user on a project
    *
    * @param name      {@link Widget#getName()}

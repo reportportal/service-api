@@ -120,11 +120,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   }
 
   @Override
-  public boolean hasLogs(Long itemId) {
-    return dsl.fetchExists(dsl.selectOne().from(LOG).where(LOG.ITEM_ID.eq(itemId)));
-  }
-
-  @Override
   public List<Log> findByTestItemId(Long itemId, int limit) {
     if (itemId == null || limit <= 0) {
       return new ArrayList<>();

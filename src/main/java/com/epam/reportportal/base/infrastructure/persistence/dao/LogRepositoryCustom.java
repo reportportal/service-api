@@ -39,14 +39,6 @@ import org.springframework.data.domain.Pageable;
 public interface LogRepositoryCustom extends FilterableRepository<Log> {
 
   /**
-   * Checks if the test item has any logs.
-   *
-   * @param itemId Item id
-   * @return true if logs were found
-   */
-  boolean hasLogs(Long itemId);
-
-  /**
    * Load specified number of last logs for specified test item. binaryData field will be loaded if it specified in
    * appropriate input parameter, all other fields will be fully loaded.
    *

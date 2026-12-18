@@ -19,7 +19,6 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
@@ -47,18 +46,6 @@ public class WidgetRepositoryTest extends BaseMvcTest {
 
   @Autowired
   private WidgetRepository repository;
-
-  @Test
-  void findAllByProjectId() {
-    final long superadminProjectId = 1L;
-
-    final List<Widget> widgets = repository.findAllByProjectId(superadminProjectId);
-
-    assertNotNull(widgets, "Widgets not found");
-    assertEquals(5, widgets.size(), "Unexpected widgets size");
-    widgets.forEach(
-        it -> assertEquals(superadminProjectId, (long) it.getProject().getId(), "Widget has incorrect project id"));
-  }
 
   @Test
   public void shouldFindByIdAndProjectIdWhenExists() {

@@ -28,13 +28,10 @@ import static org.jooq.impl.DSL.not;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.QueryUtils;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.ItemAttributePojo;
-import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.records.JItemAttributeRecord;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
-import org.jooq.InsertValuesStep4;
 import org.jooq.Record;
 import org.jooq.Record1;
 import org.jooq.SelectConditionStep;
@@ -183,21 +180,6 @@ public class ItemAttributeRepositoryCustomImpl implements ItemAttributeRepositor
         .and(TEST_ITEM.HAS_STATS)
         .and(not(TEST_ITEM.HAS_CHILDREN))
         .fetch(ITEM_ATTRIBUTE.VALUE);
-  }
-
-  @Override
-  public int saveMultiple(List<ItemAttributePojo> itemAttributes) {
-
-    InsertValuesStep4<JItemAttributeRecord, Long, String, String, Boolean> columns = dslContext.insertInto(
-            ITEM_ATTRIBUTE)
-        .columns(ITEM_ATTRIBUTE.ITEM_ID, ITEM_ATTRIBUTE.KEY, ITEM_ATTRIBUTE.VALUE,
-            ITEM_ATTRIBUTE.SYSTEM);
-
-    itemAttributes.forEach(
-        pojo -> columns.values(pojo.getReferenceId(), pojo.getKey(), pojo.getValue(),
-            pojo.isSystem()));
-
-    return columns.execute();
   }
 
   private Condition prepareFetchingValuesCondition(TableField<? extends Record, Long> field,

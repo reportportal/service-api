@@ -127,17 +127,6 @@ public interface ItemAttributeRepositoryCustom {
       boolean system);
 
   /**
-   * Save item attribute by {@link TestItem#itemId}
-   *
-   * @param itemId   {@link ItemAttribute#testItem} ID
-   * @param key      {@link ItemAttribute#key}
-   * @param value    {@link ItemAttribute#value}
-   * @param isSystem {@link ItemAttribute#system}
-   * @return 1 if inserted, otherwise 0
-   */
-  int saveByItemId(Long itemId, String key, String value, boolean isSystem);
-
-  /**
    * Method for batch inserting of the {@link ItemAttribute}. Used for performance improvement
    *
    * @param itemAttributes The {@link List} of the {@link ItemAttributePojo}

@@ -28,8 +28,7 @@ import org.springframework.data.repository.query.Param;
  *
  * @author Pavel Bortnik
  */
-public interface WidgetRepository extends ReportPortalRepository<Widget, Long>,
-    WidgetRepositoryCustom {
+public interface WidgetRepository extends ReportPortalRepository<Widget, Long> {
 
   /**
    * Finds widget by 'id' and 'project id'

@@ -23,5 +23,4 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
  */
 public interface UserCreationBidRepositoryCustom {
 
-  int deleteAllByEmail(String email);
 }

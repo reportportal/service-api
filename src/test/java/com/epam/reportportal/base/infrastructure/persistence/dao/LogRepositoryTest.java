@@ -43,7 +43,6 @@ import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.google.common.collect.Lists;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -166,20 +165,6 @@ class LogRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void deleteByPeriodAndTestItemIdsTest() {
-    int removedLogsCount = logRepository.deleteByPeriodAndTestItemIds(
-        Duration.ofDays(13).plusHours(20), Collections.singleton(3L));
-    assertEquals(3, removedLogsCount, "Incorrect count of deleted logs");
-  }
-
-  @Test
-  void deleteByPeriodAndLaunchIdsTest() {
-    int removedLogsCount = logRepository.deleteByPeriodAndLaunchIds(
-        Duration.ofDays(13).plusHours(20), Collections.singleton(3L));
-    assertEquals(1, removedLogsCount, "Incorrect count of deleted logs");
-  }
-
-  @Test
   void hasLogsTest() {
     assertTrue(logRepository.hasLogs(3L));
     assertFalse(logRepository.hasLogs(100L));
@@ -207,62 +192,6 @@ class LogRepositoryTest extends BaseMvcTest {
     assertTrue(!logs.isEmpty(), "Logs should not be empty");
     logs.forEach(
         it -> assertEquals(itemId, it.getTestItem().getItemId(), "Log has incorrect item id"));
-  }
-
-  @Test
-  void findIdsByTestItemId() {
-    final long itemId = 3L;
-
-    final List<Long> logIds = logRepository.findIdsByTestItemId(itemId);
-
-    assertNotNull(logIds, "Log ids should not be null");
-    assertTrue(!logIds.isEmpty(), "Log ids should not be empty");
-    assertEquals(7, logIds.size());
-  }
-
-  @Test
-  void findItemLogIdsByLaunchId() {
-    List<Long> logIdsByLaunch = logRepository.findItemLogIdsByLaunchIdAndLogLevelGte(1L,
-        LogLevel.DEBUG.toInt());
-    assertEquals(7, logIdsByLaunch.size());
-  }
-
-  @Test
-  void findItemLogIdsByLaunchIds() {
-    List<Long> logIds = logRepository.findItemLogIdsByLaunchIdsAndLogLevelGte(Arrays.asList(1L, 2L),
-        LogLevel.DEBUG.toInt());
-    assertEquals(7, logIds.size());
-  }
-
-  @Test
-  void findIdsByItemIds() {
-    List<Long> errorIds = logRepository.findIdsUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(
-        1L,
-        Arrays.asList(1L, 2L, 3L),
-        LogLevel.DEBUG.toInt()
-    );
-    List<Log> errorLogs = logRepository.findAllById(errorIds);
-    errorLogs.forEach(log -> assertEquals(40000, log.getLogLevel()));
-    assertEquals(7, errorIds.size());
-    assertEquals(7, errorLogs.size());
-
-    List<Long> ids = logRepository.findIdsByTestItemIdsAndLogLevelGte(Arrays.asList(1L, 2L, 3L),
-        LogLevel.FATAL.toInt());
-    assertEquals(0, ids.size());
-  }
-
-  @Test
-  void findIdsByItemIdsAndLogLevelGte() {
-    List<Long> errorIds = logRepository.findIdsByTestItemIdsAndLogLevelGte(
-        Arrays.asList(1L, 2L, 3L), LogLevel.DEBUG.toInt());
-    List<Log> errorLogs = logRepository.findAllById(errorIds);
-    errorLogs.forEach(log -> assertEquals(40000, log.getLogLevel()));
-    assertEquals(7, errorIds.size());
-    assertEquals(7, errorLogs.size());
-
-    List<Long> ids = logRepository.findIdsByTestItemIdsAndLogLevelGte(Arrays.asList(1L, 2L, 3L),
-        LogLevel.FATAL.toInt());
-    assertEquals(0, ids.size());
   }
 
   @Test

@@ -33,7 +33,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
@@ -93,14 +92,6 @@ public class WidgetRepositoryTest extends BaseMvcTest {
   void existsByNameAndOwnerAndProjectId() {
     assertTrue(repository.existsByNameAndOwnerAndProjectId("INVESTIGATED PERCENTAGE OF LAUNCHES", "superadmin", 1L));
     assertFalse(repository.existsByNameAndOwnerAndProjectId("not exist name", "default", 2L));
-  }
-
-  @Test
-  void deleteRelationByFilterIdAndNotOwnerTest() {
-
-    int removedCount = repository.deleteRelationByFilterIdAndNotOwner(2L, "superadmin");
-
-    Assertions.assertEquals(1, removedCount);
   }
 
   @Test

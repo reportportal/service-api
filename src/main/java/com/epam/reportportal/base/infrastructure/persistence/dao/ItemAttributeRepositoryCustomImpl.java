@@ -186,16 +186,6 @@ public class ItemAttributeRepositoryCustomImpl implements ItemAttributeRepositor
   }
 
   @Override
-  public int saveByItemId(Long itemId, String key, String value, boolean isSystem) {
-    return dslContext.insertInto(ITEM_ATTRIBUTE)
-        .columns(ITEM_ATTRIBUTE.KEY, ITEM_ATTRIBUTE.VALUE, ITEM_ATTRIBUTE.ITEM_ID,
-            ITEM_ATTRIBUTE.SYSTEM)
-        .values(key, value, itemId, isSystem)
-        .execute();
-  }
-
-
-  @Override
   public int saveMultiple(List<ItemAttributePojo> itemAttributes) {
 
     InsertValuesStep4<JItemAttributeRecord, Long, String, String, Boolean> columns = dslContext.insertInto(
@@ -222,5 +212,4 @@ public class ItemAttributeRepositoryCustomImpl implements ItemAttributeRepositor
     }
     return condition;
   }
-
 }

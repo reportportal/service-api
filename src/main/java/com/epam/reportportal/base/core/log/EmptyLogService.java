@@ -29,62 +29,21 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 /**
- * It's temporary class, that's used for gracefully migration logs to Elasticsearch. Will be removed in the future.
- * That's why, for instance, some methods may be duplicated with ElasticLogService instead of moving it to some parent
- * class.
+ * {@link LogService} backed by the PostgreSQL log tables.
  */
 @Service
+@RequiredArgsConstructor
 public class EmptyLogService implements LogService {
 
   private final LogRepository logRepository;
   private final TestItemRepository testItemRepository;
-
-  public EmptyLogService(LogRepository logRepository, TestItemRepository testItemRepository) {
-    this.logRepository = logRepository;
-    this.testItemRepository = testItemRepository;
-  }
-
-  @Override
-  public void saveLogMessage(LogFull logFull, Long launchId) {
-
-  }
-
-  @Override
-  public void saveLogMessageList(List<LogFull> logFullList, Long launchId) {
-
-  }
-
-  @Override
-  public void deleteLogMessage(Long projectId, Long logId) {
-
-  }
-
-  @Override
-  public void deleteLogMessageByTestItemSet(Long projectId, Set<Long> itemIds) {
-
-  }
-
-  @Override
-  public void deleteLogMessageByLaunch(Long projectId, Long launchId) {
-
-  }
-
-  @Override
-  public void deleteLogMessageByLaunchList(Long projectId, List<Long> launchIds) {
-
-  }
-
-  @Override
-  public void deleteLogMessageByProject(Long projectId) {
-
-  }
 
   @Override
   public Map<Long, List<IndexLog>> findAllIndexUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(

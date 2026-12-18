@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import com.epam.reportportal.base.core.tms.dto.CountOfChildTestItemsByParentId;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItemAttachment;
@@ -28,7 +27,6 @@ import jakarta.persistence.QueryHint;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.Modifying;
@@ -75,9 +73,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
       LIMIT 1;
       """, nativeQuery = true)
   Long findIdWithMaxStepsBeforeFailed(@Param("itemId") Long itemId);
-
-  @Query(value = "SELECT * FROM test_item WHERE item_id = (SELECT parent_id FROM test_item WHERE item_id = :childId)", nativeQuery = true)
-  Optional<TestItem> findParentByChildId(@Param("childId") Long childId);
 
   @Query(value = """
       SELECT ti.* FROM test_item ti
@@ -269,8 +264,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
       @Param("launchId") Long launchId, @Param("parentPath") String parentPath,
       @Param("status") StatusEnum status);
 
-  List<TestItem> findTestItemsByUniqueId(String uniqueId);
-
   List<TestItem> findTestItemsByLaunchId(Long launchId);
 
   /**
@@ -340,42 +333,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   boolean existsByUuid(String uuid);
 
   /**
-   * Finds {@link TestItem#getItemId()} by {@link TestItem#getUuid()} and sets a lock on the found 'item' row in the
-   * database. Required for fetching 'item' from the concurrent environment to provide synchronization between dependant
-   * entities
-   *
-   * @param uuid {@link TestItem#getUuid()}
-   * @return {@link Optional} with {@link TestItem} object
-   */
-  @Query(value = "SELECT ti.item_id FROM test_item ti WHERE ti.uuid = :uuid FOR UPDATE", nativeQuery = true)
-  Optional<Long> findIdByUuidForUpdate(@Param("uuid") String uuid);
-
-  /**
-   * Finds all {@link TestItem} by specified launch id
-   *
-   * @param launchId {@link Launch#getId()}
-   * @return {@link List} of {@link TestItem} ordered by {@link TestItem#getStartTime()} ascending
-   */
-  List<TestItem> findTestItemsByLaunchIdOrderByStartTimeAsc(Long launchId);
-
-  /**
-   * Execute sql-function that changes a structure of retries according to the MAX {@link TestItem#getStartTime()}. If
-   * the new-inserted {@link TestItem} with specified {@link TestItem#getItemId()} is a retry and it has
-   * {@link TestItem#getStartTime()} greater than MAX {@link TestItem#getStartTime()} of the other {@link TestItem} with
-   * the same {@link TestItem#getUniqueId()} then all those test items become retries of the new-inserted one: theirs
-   * {@link TestItem#isHasRetries()} flag is set to 'false' and {@link TestItem#getRetryOf()} gets the new-inserted
-   * {@link TestItem#getItemId()} value. The same operation applies to the new-inserted {@link TestItem} if its
-   * {@link TestItem#getStartTime()} is less than MAX {@link TestItem#getStartTime()} of the other {@link TestItem} with
-   * the same {@link TestItem#getUniqueId()}
-   *
-   * @param itemId The new-inserted {@link TestItem#getItemId()}
-   * @deprecated {@link TestItemRepository#handleRetry(Long, Long)} should be used instead
-   */
-  @Deprecated
-  @Query(value = "SELECT handle_retries(:itemId)", nativeQuery = true)
-  void handleRetries(@Param("itemId") Long itemId);
-
-  /**
    * Execute sql-function that changes a structure of retries assigning {@link TestItem#getRetryOf()} value of the
    * previously inserted retries and previous retries' parent to the new inserted parent id
    *
@@ -397,29 +354,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    */
   @Query(value = "SELECT EXISTS(SELECT 1 FROM test_item t WHERE t.path::text LIKE :itemPath || '.%' LIMIT 1)", nativeQuery = true)
   boolean hasChildren(@Param("itemId") Long itemId, @Param("itemPath") String itemPath);
-
-  /**
-   * Checks does test item have children with {@link TestItem#isHasStats()} == true.
-   *
-   * @param itemId Parent item id
-   * @return True if has
-   */
-  @Query(value = "SELECT EXISTS(SELECT 1 FROM test_item t WHERE t.parent_id = :itemId AND t.has_stats)", nativeQuery = true)
-  boolean hasChildrenWithStats(@Param("itemId") Long itemId);
-
-  /**
-   * Checks does test item have parent with provided status.
-   *
-   * @param itemId   Cuttent item id
-   * @param itemPath Current item path in a tree
-   * @param status   {@link StatusEnum}
-   * @return 'True' if has, otherwise 'false'
-   */
-  @Query(value =
-      "SELECT EXISTS(SELECT 1 FROM test_item ti JOIN test_item_results tir ON ti.item_id = tir.result_id"
-          + " WHERE :itemPath LIKE ti.path::text || '.%' AND ti.has_stats = TRUE AND ti.item_id != :itemId AND tir.status = CAST(:#{#status.name()} AS STATUS_ENUM) LIMIT 1)", nativeQuery = true)
-  boolean hasParentWithStatus(@Param("itemId") Long itemId, @Param("itemPath") String itemPath,
-      @Param("status") StatusEnum status);
 
   /**
    * Check for existence of descendants with statuses NOT EQUAL to provided status
@@ -509,41 +443,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   Optional<TestItem> findByPath(@Param("path") String path);
 
   /**
-   * Finds latest {@link TestItem#getItemId()} with specified {@code uniqueId}, {@code launchId}, {@code parentId}
-   *
-   * @param uniqueId {@link TestItem#getUniqueId()}
-   * @param launchId {@link TestItem#getLaunchId()}
-   * @param parentId {@link TestItem#getParentId()}
-   * @return {@link Optional} of {@link TestItem} if exists otherwise {@link Optional#empty()}
-   */
-  @Query(value =
-      "SELECT t.item_id FROM test_item t WHERE t.unique_id = :uniqueId AND t.launch_id = :launchId "
-          + " AND t.parent_id = :parentId AND t.has_stats AND t.retry_of IS NULL"
-          + " ORDER BY t.start_time DESC, t.item_id DESC LIMIT 1 FOR UPDATE", nativeQuery = true)
-  Optional<Long> findLatestIdByUniqueIdAndLaunchIdAndParentId(@Param("uniqueId") String uniqueId,
-      @Param("launchId") Long launchId,
-      @Param("parentId") Long parentId);
-
-  /**
-   * Finds latest {@link TestItem#getItemId()} with specified {@code uniqueId}, {@code launchId}, {@code parentId} and
-   * not equal {@code itemId}
-   *
-   * @param uniqueId {@link TestItem#getUniqueId()}
-   * @param launchId {@link TestItem#getLaunchId()}
-   * @param parentId {@link TestItem#getParentId()}
-   * @param itemId   {@link TestItem#getItemId()} ()}
-   * @return {@link Optional} of {@link TestItem} if exists otherwise {@link Optional#empty()}
-   */
-  @Query(value =
-      "SELECT t.item_id FROM test_item t WHERE t.unique_id = :uniqueId AND t.launch_id = :launchId "
-          + " AND t.parent_id = :parentId AND t.item_id != :itemId AND t.has_stats AND t.retry_of IS NULL"
-          + " ORDER BY t.start_time DESC, t.item_id DESC LIMIT 1 FOR UPDATE", nativeQuery = true)
-  Optional<Long> findLatestIdByUniqueIdAndLaunchIdAndParentIdAndItemIdNotEqual(
-      @Param("uniqueId") String uniqueId,
-      @Param("launchId") Long launchId, @Param("parentId") Long parentId,
-      @Param("itemId") Long itemId);
-
-  /**
    * Finds all descendants ids of {@link TestItem} with {@code path} include its own id
    *
    * @param path Path of {@link TestItem}
@@ -553,37 +452,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   List<Long> selectAllDescendantsIds(@Param("path") String path);
 
   void deleteAllByItemIdIn(Collection<Long> ids);
-
-  /**
-   * Finds latest root(without any parent) {@link TestItem} with specified {@code testCaseHash} and {@code launchId}
-   *
-   * @param testCaseHash {@link TestItem#getTestCaseHash()}
-   * @param launchId     {@link TestItem#getLaunchId()}
-   * @return {@link Optional} of {@link TestItem#getItemId()} if exists otherwise {@link Optional#empty()}
-   */
-  @Query(value =
-      "SELECT t.item_id FROM test_item t WHERE t.test_case_hash = :testCaseHash AND t.launch_id = :launchId AND t.parent_id IS NULL "
-          + " ORDER BY t.start_time DESC, t.item_id DESC LIMIT 1 FOR UPDATE", nativeQuery = true)
-  Optional<Long> findLatestIdByTestCaseHashAndLaunchIdWithoutParents(
-      @Param("testCaseHash") Integer testCaseHash,
-      @Param("launchId") Long launchId);
-
-  /**
-   * Finds latest {@link TestItem#getItemId()} with specified {@code testCaseHash}, {@code launchId} and
-   * {@code parentId}
-   *
-   * @param testCaseHash {@link TestItem#getTestCaseHash()}
-   * @param launchId     {@link TestItem#getLaunchId()}
-   * @param parentId     {@link TestItem#getParentId()}
-   * @return {@link Optional} of {@link TestItem#getItemId()} if exists otherwise {@link Optional#empty()}
-   */
-  @Query(value =
-      "SELECT t.item_id FROM test_item t WHERE t.test_case_hash = :testCaseHash AND t.launch_id = :launchId "
-          + " AND t.parent_id = :parentId AND t.has_stats AND t.retry_of IS NULL"
-          + " ORDER BY t.start_time DESC, t.item_id DESC LIMIT 1 FOR UPDATE", nativeQuery = true)
-  Optional<Long> findLatestIdByTestCaseHashAndLaunchIdAndParentId(
-      @Param("testCaseHash") Integer testCaseHash,
-      @Param("launchId") Long launchId, @Param("parentId") Long parentId);
 
   @Query(value = "SELECT t.name FROM test_item t WHERE t.item_id = :itemId", nativeQuery = true)
   Optional<String> findItemNameByItemId(Long itemId);
@@ -671,37 +539,6 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   long countByParentIdAndType(
       @Param("parentId") Long parentId,
       @Param("type") TestItemTypeEnum type);
-
-  /**
-   * Finds all nested steps (hasStats=false) under a parent item.
-   *
-   * @param parentId parent item ID
-   * @return list of nested step items
-   */
-  @Query("SELECT ti FROM TestItem ti WHERE ti.parentId = :parentId AND ti.hasStats = false " +
-      "ORDER BY ti.itemId ASC")
-  List<TestItem> findNestedStepsByParentId(@Param("parentId") Long parentId);
-
-  /**
-   * Finds all direct children of a parent item.
-   *
-   * @param parentId parent item ID
-   * @return list of direct child items
-   */
-  @Query("SELECT ti FROM TestItem ti WHERE ti.parentId = :parentId ORDER BY ti.itemId ASC")
-  List<TestItem> findDirectChildrenByParentId(@Param("parentId") Long parentId);
-
-  @Query("""
-      SELECT new com.epam.reportportal.base.core.tms.dto.CountOfChildTestItemsByParentId(ti.parentId, COUNT(ti.itemId))
-      FROM TestItem ti
-      WHERE ti.parentId IN :parentIds
-        AND ti.type = :type
-      GROUP BY ti.parentId
-      """)
-  List<CountOfChildTestItemsByParentId> countChildrenByParentIdsAndType(
-      @Param("parentIds") List<Long> parentIds,
-      @Param("type") TestItemTypeEnum type
-  );
 
   /**
    * Finds all ancestor test item IDs in the hierarchy starting from a given list of items.

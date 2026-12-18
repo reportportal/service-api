@@ -24,7 +24,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_LAUNCH_MODE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TEST_CASE_HASH;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_UNIQUE_ID;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.RETRY_PARENT;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.ATTACHMENTS_COUNT;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.HAS_CONTENT;
@@ -77,7 +76,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Launch
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.ItemPathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.LaunchPathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedStep;
@@ -124,7 +122,6 @@ import org.jooq.SelectOnConditionStep;
 import org.jooq.SelectQuery;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -592,58 +589,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
   }
 
   @Override
-  public List<TestItem> selectAllDescendants(Long itemId) {
-    return commonTestItemDslSelect().where(TEST_ITEM.PARENT_ID.eq(itemId))
-        .fetch(TEST_ITEM_RECORD_MAPPER);
-  }
-
-  @Override
-  public List<TestItem> selectAllDescendantsWithChildren(Long itemId) {
-    JTestItem childTestItem = JTestItem.TEST_ITEM.as("cti");
-    return commonTestItemDslSelect().where(TEST_ITEM.PARENT_ID.eq(itemId))
-        .and(DSL.exists(dsl.selectOne()
-            .from(TEST_ITEM)
-            .join(childTestItem)
-            .on(TEST_ITEM.ITEM_ID.eq(childTestItem.PARENT_ID))
-            .where(TEST_ITEM.PARENT_ID.eq(itemId))))
-        .fetch(TEST_ITEM_RECORD_MAPPER);
-  }
-
-  @Override
-  public List<Long> findTestItemIdsByLaunchId(Long launchId, Pageable pageable) {
-    JTestItem retryParent = TEST_ITEM.as(RETRY_PARENT);
-    return dsl.select(TEST_ITEM.ITEM_ID)
-        .from(TEST_ITEM)
-        .leftJoin(retryParent)
-        .on(TEST_ITEM.RETRY_OF.eq(retryParent.ITEM_ID))
-        .where(TEST_ITEM.LAUNCH_ID.eq(launchId).or(retryParent.LAUNCH_ID.eq(launchId)))
-        .orderBy(TEST_ITEM.ITEM_ID)
-        .limit(pageable.getPageSize())
-        .offset(retrieveOffsetAndApplyBoundaries(pageable))
-        .fetchInto(Long.class);
-  }
-
-  @Override
-  public List<TestItem> selectItemsInStatusByLaunch(Long launchId, StatusEnum... statuses) {
-    List<JStatusEnum> jStatuses =
-        Arrays.stream(statuses).map(it -> JStatusEnum.valueOf(it.name()))
-            .collect(toList());
-    return commonTestItemDslSelect().where(
-            TEST_ITEM.LAUNCH_ID.eq(launchId).and(TEST_ITEM_RESULTS.STATUS.in(jStatuses)))
-        .fetch(TEST_ITEM_RECORD_MAPPER);
-  }
-
-  @Override
-  public List<TestItem> selectItemsInStatusByParent(Long itemId, StatusEnum... statuses) {
-    List<JStatusEnum> jStatuses =
-        Arrays.stream(statuses).map(it -> JStatusEnum.valueOf(it.name()))
-            .collect(toList());
-    return commonTestItemDslSelect().where(
-            TEST_ITEM.PARENT_ID.eq(itemId).and(TEST_ITEM_RESULTS.STATUS.in(jStatuses)))
-        .fetch(TEST_ITEM_RECORD_MAPPER);
-  }
-
-  @Override
   public Boolean hasItemsInStatusByLaunch(Long launchId, StatusEnum... statuses) {
     List<JStatusEnum> jStatuses =
         Arrays.stream(statuses).map(it -> JStatusEnum.valueOf(it.name()))
@@ -655,68 +600,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .where(TEST_ITEM.LAUNCH_ID.eq(launchId))
         .and(TEST_ITEM_RESULTS.STATUS.in(jStatuses))
         .limit(1));
-  }
-
-  @Override
-  public List<TestItem> findAllNotInIssueByLaunch(Long launchId, String locator) {
-    return commonTestItemDslSelect().join(ISSUE)
-        .on(ISSUE.ISSUE_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE_TYPE)
-        .on(ISSUE.ISSUE_TYPE.eq(ISSUE_TYPE.ID))
-        .where(TEST_ITEM.LAUNCH_ID.eq(launchId))
-        .and(ISSUE_TYPE.LOCATOR.ne(locator))
-        .fetch(TEST_ITEM_RECORD_MAPPER);
-  }
-
-  @Override
-  public List<Long> selectIdsNotInIssueByLaunch(Long launchId, String locator) {
-    return dsl.select(TEST_ITEM.ITEM_ID)
-        .from(TEST_ITEM)
-        .join(TEST_ITEM_RESULTS)
-        .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE)
-        .on(ISSUE.ISSUE_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE_TYPE)
-        .on(ISSUE.ISSUE_TYPE.eq(ISSUE_TYPE.ID))
-        .where(TEST_ITEM.LAUNCH_ID.eq(launchId))
-        .and(ISSUE_TYPE.LOCATOR.ne(locator))
-        .fetchInto(Long.class);
-  }
-
-  @Override
-  public List<TestItem> findAllNotInIssueGroupByLaunch(Long launchId,
-      TestItemIssueGroup issueGroup) {
-    return dsl.select()
-        .from(TEST_ITEM)
-        .join(TEST_ITEM_RESULTS)
-        .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE)
-        .on(ISSUE.ISSUE_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE_TYPE)
-        .on(ISSUE.ISSUE_TYPE.eq(ISSUE_TYPE.ID))
-        .join(ISSUE_GROUP)
-        .on(ISSUE_TYPE.ISSUE_GROUP_ID.eq(ISSUE_GROUP.ISSUE_GROUP_ID))
-        .where(TEST_ITEM.LAUNCH_ID.eq(launchId)
-            .and(ISSUE_GROUP.ISSUE_GROUP_.ne(JIssueGroupEnum.valueOf(issueGroup.getValue()))))
-        .fetch(TEST_ITEM_RECORD_MAPPER);
-
-  }
-
-  @Override
-  public List<Long> selectIdsNotInIssueGroupByLaunch(Long launchId, TestItemIssueGroup issueGroup) {
-    return dsl.select(TEST_ITEM.ITEM_ID)
-        .from(TEST_ITEM)
-        .join(TEST_ITEM_RESULTS)
-        .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE)
-        .on(ISSUE.ISSUE_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE_TYPE)
-        .on(ISSUE.ISSUE_TYPE.eq(ISSUE_TYPE.ID))
-        .join(ISSUE_GROUP)
-        .on(ISSUE_TYPE.ISSUE_GROUP_ID.eq(ISSUE_GROUP.ISSUE_GROUP_ID))
-        .where(TEST_ITEM.LAUNCH_ID.eq(launchId)
-            .and(ISSUE_GROUP.ISSUE_GROUP_.ne(JIssueGroupEnum.valueOf(issueGroup.getValue()))))
-        .fetchInto(Long.class);
   }
 
   @Override
@@ -819,17 +702,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .and(TEST_ITEM_RESULTS.STATUS.in(jStatuses))
         .and(TEST_ITEM.START_TIME.lt(TimestampUtils.getInstantBackFromNow(period)))
         .limit(1));
-  }
-
-  @Override
-  public List<TestItem> selectItemsInIssueByLaunch(Long launchId, String issueType) {
-    return commonTestItemDslSelect().join(ISSUE)
-        .on(ISSUE.ISSUE_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .join(ISSUE_TYPE)
-        .on(ISSUE.ISSUE_TYPE.eq(ISSUE_TYPE.ID))
-        .where(TEST_ITEM.LAUNCH_ID.eq(launchId))
-        .and(ISSUE_TYPE.LOCATOR.eq(issueType))
-        .fetch(TEST_ITEM_RECORD_MAPPER::map);
   }
 
   @Override
@@ -942,21 +814,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
   }
 
   @Override
-  public int updateStatusAndEndTimeById(Long itemId, JStatusEnum status, Instant endTime) {
-
-    return dsl.update(TEST_ITEM_RESULTS)
-        .set(TEST_ITEM_RESULTS.STATUS, status)
-        .set(TEST_ITEM_RESULTS.END_TIME, endTime)
-        .set(TEST_ITEM_RESULTS.DURATION,
-            dsl.select(DSL.extract(endTime, DatePart.EPOCH)
-                .minus(DSL.extract(TEST_ITEM.START_TIME, DatePart.EPOCH))
-                .cast(Double.class)).from(TEST_ITEM).where(TEST_ITEM.ITEM_ID.eq(itemId))
-        )
-        .where(TEST_ITEM_RESULTS.RESULT_ID.eq(itemId))
-        .execute();
-  }
-
-  @Override
   public int updateStatusAndEndTimeByRetryOfId(Long retryOfId, JStatusEnum from, JStatusEnum to,
       Instant endTime) {
     return dsl.update(TEST_ITEM_RESULTS)
@@ -973,12 +830,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
             .where(TEST_ITEM.RETRY_OF.eq(retryOfId))))
         .and(TEST_ITEM_RESULTS.STATUS.eq(from))
         .execute();
-  }
-
-  @Override
-  public TestItemTypeEnum getTypeByItemId(Long itemId) {
-    return dsl.select(TEST_ITEM.TYPE).from(TEST_ITEM).where(TEST_ITEM.ITEM_ID.eq(itemId))
-        .fetchOneInto(TestItemTypeEnum.class);
   }
 
   @Override
@@ -1036,18 +887,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
   }
 
   @Override
-  public List<Long> selectLogIdsWithLogLevelCondition(Collection<Long> itemIds, Integer logLevel) {
-    return dsl.selectDistinct(LOG.ID)
-        .from(TEST_ITEM)
-        .join(LOG)
-        .on(TEST_ITEM.ITEM_ID.eq(LOG.ITEM_ID))
-        .where(TEST_ITEM.ITEM_ID.in(itemIds))
-        .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
-        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
-        .fetchInto(Long.class);
-  }
-
-  @Override
   public List<Long> selectIdsUnderByStringLogMessage(Long launchId, Collection<Long> itemIds,
       Integer logLevel, String pattern) {
     final JTestItem child = TEST_ITEM.as(CHILD_ITEM_TABLE);
@@ -1066,26 +905,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .and(LOG.LOG_MESSAGE.like("%" + DSL.escape(pattern, '\\') + "%"))
         .groupBy(TEST_ITEM.ITEM_ID)
-        .fetchInto(Long.class);
-  }
-
-  @Override
-  public List<Long> selectLogIdsUnderWithLogLevelCondition(Long launchId, Collection<Long> itemIds,
-      Integer logLevel) {
-    final JTestItem child = TEST_ITEM.as(CHILD_ITEM_TABLE);
-
-    return dsl.selectDistinct(LOG.ID)
-        .from(TEST_ITEM)
-        .join(child)
-        .on(castToText(fieldName(child.getName(), TEST_ITEM.PATH.getName()))
-            .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
-        .and(TEST_ITEM.ITEM_ID.notEqual(child.ITEM_ID))
-        .join(LOG)
-        .on(child.ITEM_ID.eq(LOG.ITEM_ID))
-        .where(TEST_ITEM.ITEM_ID.in(itemIds))
-        .and(child.LAUNCH_ID.eq(launchId))
-        .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
-        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .fetchInto(Long.class);
   }
 

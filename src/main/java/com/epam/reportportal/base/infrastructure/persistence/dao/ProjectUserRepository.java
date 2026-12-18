@@ -83,15 +83,6 @@ public interface ProjectUserRepository
   List<Long> deleteByUserIdAndProjectIds(@Param("userId") Long userId, @Param("projectIds") List<Long> projectIds);
 
   /**
-   * Deletes all entries from the project_user table for the specified project ID with user IDs in the provided list.
-   *
-   * @param projectId The ID of the project whose user associations should be deleted.
-   * @param userIds   The list of user IDs to delete.
-   */
-  void deleteByProject_IdAndUser_IdIn(Long projectId, List<Long> userIds);
-
-
-  /**
    * Deletes all entries from the project_user table for the specified project ID.
    *
    * @param projectId The ID of the project whose user associations should be deleted.

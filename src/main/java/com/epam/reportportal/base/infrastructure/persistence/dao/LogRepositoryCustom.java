@@ -26,7 +26,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestIte
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import java.time.Duration;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Page;
@@ -110,23 +109,6 @@ public interface LogRepositoryCustom extends FilterableRepository<Log> {
 
   List<Long> findIdsByFilter(Queryable filter);
 
-  List<Long> findIdsByTestItemId(Long testItemId);
-
-  /**
-   * @param launchId {@link} ID of the {@link Launch} to search {@link Log} under
-   * @param itemIds  {@link List} of the {@link Log#getTestItem()} IDs
-   * @param logLevel {@link Log#getLogLevel()}
-   * @return {@link List} of {@link Log#getId()}
-   */
-  List<Long> findIdsUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(Long launchId,
-      List<Long> itemIds, int logLevel);
-
-  List<Long> findItemLogIdsByLaunchIdAndLogLevelGte(Long launchId, int logLevel);
-
-  List<Long> findItemLogIdsByLaunchIdsAndLogLevelGte(List<Long> launchIds, int logLevel);
-
-  List<Long> findIdsByTestItemIdsAndLogLevelGte(List<Long> itemIds, int logLevel);
-
   /**
    * Get the specified log's page number
    *
@@ -147,20 +129,6 @@ public interface LogRepositoryCustom extends FilterableRepository<Log> {
    * @return true if logs(the log) exist(exists)
    */
   boolean hasLogsAddedLately(Duration period, Long launchId, StatusEnum... statuses);
-
-  /**
-   * @param period      {@link Duration}
-   * @param testItemIds Collection of the {@link TestItem#itemId} referenced from {@link Log#testItem}
-   * @return Count of removed logs
-   */
-  int deleteByPeriodAndTestItemIds(Duration period, Collection<Long> testItemIds);
-
-  /**
-   * @param period    {@link Duration}
-   * @param launchIds Collection of the {@link Launch#getId()} referenced from {@link Log#getLaunch()}
-   * @return Count of removed logs
-   */
-  int deleteByPeriodAndLaunchIds(Duration period, Collection<Long> launchIds);
 
   /**
    * Retrieve {@link Log} and {@link TestItem} entities' ids, differentiated by entity type
@@ -216,18 +184,6 @@ public interface LogRepositoryCustom extends FilterableRepository<Log> {
    * @return list of entries (logId, pageNumber, logLevel)
    */
   List<LogPageEntry> findLogIdsWithPage(Queryable filter, Pageable pageable);
-
-  /**
-   * Retrieves log message id of specified test item with log level greater or equals than {@code level}
-   *
-   * @param launchId @link TestItem#getLaunchId()}
-   * @param itemId   ID of {@link Log#getTestItem()}
-   * @param path     {@link TestItem#getPath()}
-   * @param level    log level
-   * @return {@link List} of {@link String} of log messages
-   */
-  List<Long> findIdsByLaunchIdAndItemIdAndPathAndLevelGte(Long launchId, Long itemId, String path,
-      Integer level);
 
   int deleteByProjectId(Long projectId);
 

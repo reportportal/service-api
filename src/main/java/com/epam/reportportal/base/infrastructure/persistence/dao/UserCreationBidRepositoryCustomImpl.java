@@ -16,8 +16,6 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JUserCreationBid.USER_CREATION_BID;
-
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
@@ -32,9 +30,4 @@ import org.springframework.stereotype.Repository;
 public class UserCreationBidRepositoryCustomImpl implements UserCreationBidRepositoryCustom {
 
   private final DSLContext dsl;
-
-  @Override
-  public int deleteAllByEmail(String email) {
-    return dsl.deleteFrom(USER_CREATION_BID).where(USER_CREATION_BID.EMAIL.eq(email)).execute();
-  }
 }

@@ -41,7 +41,6 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Co
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.RetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -55,16 +54,12 @@ import com.fasterxml.jackson.annotation.JsonCreator.Mode;
 import com.google.common.collect.Comparators;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.commons.collections4.CollectionUtils;
 import org.assertj.core.util.Lists;
 import org.hamcrest.Matchers;
@@ -126,15 +121,6 @@ class LaunchRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findAllByName() {
-    final String launchName = "launch name 1";
-    final List<Launch> launches = launchRepository.findAllByName(launchName);
-    assertNotNull(launches);
-    assertTrue(!launches.isEmpty());
-    launches.forEach(it -> assertEquals(launchName, it.getName()));
-  }
-
-  @Test
   void findByUuid() {
     final String uuid = "uuid 11";
     final Optional<Launch> launch = launchRepository.findByUuid(uuid);
@@ -152,83 +138,12 @@ class LaunchRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findIdsByProjectIdAndStartTimeBeforeLimit() {
-    List<Long> ids = launchRepository.findIdsByProjectIdAndStartTimeBefore(1L,
-        Instant.now().minusSeconds(Duration.ofDays(13).getSeconds()),
-        5
-    );
-    assertEquals(5, ids.size());
-  }
-
-  @Test
-  void findIdsByProjectIdAndStartTimeBeforeLimitWithOffset() {
-    List<Long> ids = launchRepository.findIdsByProjectIdAndStartTimeBefore(1L,
-        Instant.now().minusSeconds(Duration.ofDays(13).getSeconds()),
-        3,
-        10L
-    );
-    assertEquals(2, ids.size());
-  }
-
-  @Test
-  void deleteAllByIds() {
-    int removedCount = launchRepository.deleteAllByIdIn(Arrays.asList(1L, 2L, 3L));
-    assertEquals(3, removedCount);
-  }
-
-  @Test
-  void streamLaunchIdsWithStatusTest() {
-
-    Stream<Long> stream = launchRepository.streamIdsWithStatusAndStartTimeBefore(1L,
-        StatusEnum.IN_PROGRESS,
-        Instant.now().minusSeconds(Duration.ofDays(13).getSeconds()),
-        LaunchTypeEnum.MANUAL
-    );
-
-    assertNotNull(stream);
-    List<Long> ids = stream.collect(Collectors.toList());
-    assertTrue(CollectionUtils.isNotEmpty(ids));
-    assertEquals(12L, ids.size());
-  }
-
-  @Test
-  void streamLaunchIdsTest() {
-
-    Stream<Long> stream = launchRepository.streamIdsByStartTimeBefore(1L,
-        Instant.now().minusSeconds(Duration.ofDays(13).getSeconds())
-    );
-
-    assertNotNull(stream);
-    List<Long> ids = stream.collect(Collectors.toList());
-    assertTrue(CollectionUtils.isNotEmpty(ids));
-    assertEquals(12L, ids.size());
-  }
-
-  @Test
   void findByProjectIdAndStartTimeGreaterThanAndMode() {
     List<Launch> launches = launchRepository.findByProjectIdAndStartTimeGreaterThanAndMode(1L,
         Instant.now().minus(30, ChronoUnit.DAYS),
         LaunchModeEnum.DEFAULT
     );
     assertEquals(12, launches.size());
-  }
-
-  @Test
-  void loadLaunchesHistory() {
-    final String launchName = "launch name 1";
-    final long projectId = 1L;
-    final long startingLaunchId = 2L;
-    final int historyDepth = 2;
-
-    List<Launch> launches = launchRepository.findLaunchesHistory(historyDepth, startingLaunchId,
-        launchName, projectId);
-    assertNotNull(launches);
-    assertEquals(historyDepth, launches.size());
-    launches.forEach(it -> {
-      assertThat(it.getName(), Matchers.equalToIgnoringCase(launchName));
-      assertEquals(projectId, (long) it.getProjectId());
-      assertTrue(it.getId() <= startingLaunchId);
-    });
   }
 
   @Test
@@ -390,17 +305,6 @@ class LaunchRepositoryTest extends BaseMvcTest {
     assertTrue(hasItemsWithStatusNotEqual);
     assertFalse(launchRepository.hasRootItemsWithStatusNotEqual(100L, StatusEnum.PASSED.name(),
         StatusEnum.FAILED.name()));
-  }
-
-  @Test
-  void hasItemsWithStatusEqual() {
-    boolean hasItemsWithStatusEqual = launchRepository.hasItemsWithStatusEqual(100L,
-        StatusEnum.IN_PROGRESS);
-    assertFalse(hasItemsWithStatusEqual);
-
-    hasItemsWithStatusEqual = launchRepository.hasItemsWithStatusEqual(200L,
-        StatusEnum.IN_PROGRESS);
-    assertTrue(hasItemsWithStatusEqual);
   }
 
   @Test

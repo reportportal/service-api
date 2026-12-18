@@ -100,18 +100,27 @@ class TmsManualLaunchLargeAddIntegrationTest extends BaseMvcTest {
     insertTestCases(GRANDCHILD, 910901L, 911200L);
     insertTestCases(SECOND_CHILD, 911201L, 911500L);
     insertTestCases(ROOT, 911501L, 911600L);
+    analyzeTables("after seed");
   }
 
-  /** CI diagnostics: planner statistics of the busiest tables, to compare fast and slow runs. */
-  @AfterEach
-  void printTableStatistics() {
+  /** CI diagnostics: tables this class fills or reads, analyzed so plans see their real size. */
+  private static final List<String> DIAG_TABLES = List.of("tms_test_folder", "tms_test_case",
+      "tms_test_case_version", "tms_manual_scenario", "tms_steps_manual_scenario", "tms_step",
+      "tms_step_attachment", "tms_attachment", "tms_test_case_attribute", "launch", "test_item",
+      "tms_test_folder_test_item", "tms_test_case_execution", "tms_step_execution");
+
+  private void analyzeTables(String when) {
+    if (Boolean.parseBoolean(System.getProperty("diag.analyze", "true"))) {
+      entityManager.flush();
+      entityManager.createNativeQuery("ANALYZE " + String.join(", ", DIAG_TABLES))
+          .executeUpdate();
+    }
     @SuppressWarnings("unchecked")
     List<Object[]> stats = entityManager.createNativeQuery(
-        "SELECT s.relname, c.reltuples, s.n_live_tup, s.n_mod_since_analyze, s.last_analyze, "
-            + "s.last_autoanalyze, s.autoanalyze_count FROM pg_stat_user_tables s "
-            + "JOIN pg_class c ON c.oid = s.relid "
-            + "ORDER BY s.n_live_tup + s.n_mod_since_analyze DESC LIMIT 15").getResultList();
-    stats.forEach(row -> System.out.println("DIAG STATS " + Arrays.toString(row)));
+        "SELECT relname, reltuples, relpages FROM pg_class WHERE relname IN ("
+            + DIAG_TABLES.stream().map(name -> "'" + name + "'").collect(Collectors.joining(", "))
+            + ") ORDER BY relname").getResultList();
+    stats.forEach(row -> System.out.println("DIAG STATS " + when + " " + Arrays.toString(row)));
   }
 
   @Test
@@ -187,6 +196,7 @@ class TmsManualLaunchLargeAddIntegrationTest extends BaseMvcTest {
 
   private void assertLaunchContent(long launchId) {
     flushAndClear();
+    analyzeTables("before asserts");
     var range = " BETWEEN " + FIRST_TEST_CASE_ID + " AND " + LAST_TEST_CASE_ID;
 
     // one execution with its own TEST item per test case

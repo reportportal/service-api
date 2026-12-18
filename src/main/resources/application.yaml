@@ -268,6 +268,9 @@ rp:
       max-test-cases:
         plan: 50000
         launch: 5000
+    # TMS env only: remove before merging to develop. Full external API base used in Mobitru result links.
+    execution-link:
+      public-base-url: http://tms.epmrpp.reportportal.io/api
     # Max test cases of one "select all" batch request: delete, move, change priority and tags
     # (edit; below the bind-parameter limit of their IN lists) and duplicate (copies every case,
     # like adding to a launch); max executions of one "select all" delete of launch executions

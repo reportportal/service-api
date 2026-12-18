@@ -34,7 +34,7 @@ class IntegrationControllerGlobalListTest {
 
   private final GetIntegrationHandler getHandler = mock(GetIntegrationHandler.class);
   private final IntegrationController controller =
-      new IntegrationController(null, null, getHandler, null, null);
+      new IntegrationController(null, null, getHandler, null, null, null);
 
   private static IntegrationResource resource(long id, String group) {
     var type = new IntegrationTypeResource();

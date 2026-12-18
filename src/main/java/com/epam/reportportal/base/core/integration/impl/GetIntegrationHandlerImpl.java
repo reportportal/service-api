@@ -18,19 +18,14 @@ package com.epam.reportportal.base.core.integration.impl;
 
 import static com.epam.reportportal.base.ws.converter.converters.IntegrationConverter.TO_INTEGRATION_RESOURCE;
 
-import com.epam.reportportal.base.core.bts.handler.GetBugTrackingSystemHandler;
 import com.epam.reportportal.base.core.integration.GetIntegrationHandler;
 import com.epam.reportportal.base.core.integration.util.IntegrationService;
-import com.epam.reportportal.base.core.integration.util.validator.IntegrationValidator;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
-import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppliers;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.integration.IntegrationResource;
@@ -55,21 +50,18 @@ public class GetIntegrationHandlerImpl implements GetIntegrationHandler {
   private final IntegrationRepository integrationRepository;
   private final IntegrationTypeRepository integrationTypeRepository;
   private final ProjectRepository projectRepository;
-  private final GetBugTrackingSystemHandler getBugTrackingSystemHandler;
 
   @Autowired
   public GetIntegrationHandlerImpl(@Qualifier("integrationServiceMapping")
       Map<String, IntegrationService> integrationServiceMapping,
       @Qualifier("basicIntegrationServiceImpl") IntegrationService integrationService,
       IntegrationRepository integrationRepository,
-      IntegrationTypeRepository integrationTypeRepository, ProjectRepository projectRepository,
-      GetBugTrackingSystemHandler getBugTrackingSystemHandler) {
+      IntegrationTypeRepository integrationTypeRepository, ProjectRepository projectRepository) {
     this.integrationServiceMapping = integrationServiceMapping;
     this.basicIntegrationService = integrationService;
     this.integrationRepository = integrationRepository;
     this.integrationTypeRepository = integrationTypeRepository;
     this.projectRepository = projectRepository;
-    this.getBugTrackingSystemHandler = getBugTrackingSystemHandler;
   }
 
   @Override
@@ -109,67 +101,6 @@ public class GetIntegrationHandlerImpl implements GetIntegrationHandler {
   @Override
   public Optional<Integration> findFirstEnabledGlobalByTypeName(String typeName) {
     return findFirstEnabledByTypeName(null, null, typeName);
-  }
-
-  @Override
-  public Integration getEnabledBtsIntegration(MembershipDetails membershipDetails,
-      String url, String btsProject) {
-
-    Project project = projectRepository.findById(membershipDetails.getProjectId()).orElseThrow(
-        () -> new ReportPortalException(ErrorType.PROJECT_ID_NOT_FOUND,
-            membershipDetails.getProjectId()
-        ));
-
-    Integration integration =
-        getBugTrackingSystemHandler.getEnabledProjectIntegration(membershipDetails, url, btsProject)
-            .orElseGet(() -> {
-              Integration globalIntegration =
-                  getBugTrackingSystemHandler.getEnabledGlobalIntegration(url, btsProject)
-                      .orElseThrow(
-                          () -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, url));
-
-              IntegrationValidator.validateProjectLevelIntegrationConstraints(project,
-                  globalIntegration
-              );
-
-              return globalIntegration;
-            });
-    validateIntegration(integration);
-    return integration;
-  }
-
-  @Override
-  public Integration getEnabledBtsIntegration(MembershipDetails membershipDetails,
-      Long integrationId) {
-
-    Project project = projectRepository.findById(membershipDetails.getProjectId()).orElseThrow(
-        () -> new ReportPortalException(ErrorType.PROJECT_ID_NOT_FOUND,
-            membershipDetails.getProjectId()
-        ));
-
-    Integration integration =
-        getBugTrackingSystemHandler.getEnabledProjectIntegration(membershipDetails, integrationId)
-            .orElseGet(() -> {
-              Integration globalIntegration =
-                  getBugTrackingSystemHandler.getEnabledGlobalIntegration(integrationId)
-                      .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND,
-                          integrationId
-                      ));
-
-              IntegrationValidator.validateProjectLevelIntegrationConstraints(
-                  project, globalIntegration);
-
-              return globalIntegration;
-            });
-    validateIntegration(integration);
-    return integration;
-  }
-
-  @Override
-  public Integration getEnabledBtsIntegration(Long integrationId) {
-
-    return getBugTrackingSystemHandler.getEnabledGlobalIntegration(integrationId)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, integrationId));
   }
 
   @Override
@@ -234,20 +165,5 @@ public class GetIntegrationHandlerImpl implements GetIntegrationHandler {
             this.basicIntegrationService
         );
     return integrationService.checkConnection(integration);
-  }
-
-  private void validateIntegration(Integration integration) {
-    BusinessRule.expect(integration, i -> integration.getType().isEnabled())
-        .verify(ErrorType.UNABLE_INTERACT_WITH_INTEGRATION,
-            Suppliers.formattedSupplier("'{}' type integrations are disabled by Administrator",
-                integration.getType().getName()
-            ).get()
-        );
-    BusinessRule.expect(integration, Integration::isEnabled)
-        .verify(ErrorType.UNABLE_INTERACT_WITH_INTEGRATION,
-            Suppliers.formattedSupplier("Integration with ID = '{}' is disabled",
-                integration.getId()
-            ).get()
-        );
   }
 }

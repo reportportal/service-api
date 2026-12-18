@@ -17,7 +17,6 @@
 package com.epam.reportportal.base.core.integration;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
-import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.model.integration.IntegrationResource;
 import java.util.List;
 import java.util.Optional;
@@ -64,14 +63,6 @@ public interface GetIntegrationHandler {
    * @return the matching integration, or empty if none is enabled globally
    */
   Optional<Integration> findFirstEnabledGlobalByTypeName(String typeName);
-
-  Integration getEnabledBtsIntegration(MembershipDetails membershipDetails, String url,
-      String btsProject);
-
-  Integration getEnabledBtsIntegration(MembershipDetails membershipDetails,
-      Long integrationId);
-
-  Integration getEnabledBtsIntegration(Long integrationId);
 
   List<IntegrationResource> getGlobalIntegrations();
 

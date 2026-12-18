@@ -170,8 +170,7 @@ public class TmsManualScenarioServiceImpl implements TmsManualScenarioService {
     var existingManualScenario = testCaseVersion.getManualScenario();
 
     if (Objects.nonNull(existingManualScenario)) {
-      tmsManualScenarioMapper.patch(existingManualScenario,
-          tmsManualScenarioMapper.createTmsManualScenario(testCaseManualScenarioRQ));
+      tmsManualScenarioMapper.patch(existingManualScenario, testCaseManualScenarioRQ);
 
       tmsManualScenarioPreconditionsService.patchPreconditions(
           projectId, existingManualScenario, testCaseManualScenarioRQ.getPreconditions()

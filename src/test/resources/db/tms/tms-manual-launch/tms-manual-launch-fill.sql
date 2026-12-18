@@ -667,6 +667,11 @@ VALUES
     (1, 'LAUNCH',    7),   -- L-1..L-7    for project 1 (only MANUAL)
     (2, 'LAUNCH',    1);   -- L-1         for project 2
 
+-- Milestone for test plans created in the tests
+INSERT INTO tms_milestone (id, "name", status, start_date, end_date, "type", project_id, display_id)
+VALUES (920001, 'Select all milestone', 'SCHEDULED',
+        '2026-01-01 00:00:00.000', '2026-03-31 23:59:59.000', 'RELEASE', 1, 'M-920001');
+
 -- =====================================================
 -- RESET SEQUENCES
 -- =====================================================
@@ -689,3 +694,5 @@ SELECT setval('test_item_item_id_seq',                             (SELECT COALE
 SELECT setval('tms_test_case_execution_id_seq',                    (SELECT COALESCE(MAX(id), 1) FROM tms_test_case_execution));
 SELECT setval('tms_test_case_execution_comment_id_seq',            (SELECT COALESCE(MAX(id), 1) FROM tms_test_case_execution_comment));
 SELECT setval('tms_test_folder_test_item_id_seq',                  (SELECT COALESCE(MAX(id), 1) FROM tms_test_folder_test_item));
+
+

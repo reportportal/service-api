@@ -139,6 +139,7 @@ public class LogAsyncController {
       HttpServletRequest request,
       @AuthenticationPrincipal ReportPortalUser user) {
 
+    var membershipDetails = projectExtractor.extractMembershipDetails(user, projectKey);
     SaveLogRQ[] createLogRqs = ArrayUtils.nullToEmpty(
         multipartJsonConverter.convert(createLogRqPart, SaveLogRQ[].class), SaveLogRQ[].class);
     /*
@@ -158,8 +159,7 @@ public class LogAsyncController {
            * There is no filename in request. Use simple save
            * method
            */
-          responseItem = createLog(projectKey, createLogRq, user);
-
+          responseItem = createLogHandler.createLog(createLogRq, null, membershipDetails);
         } else {
           /* Find by request part */
           MultipartFile data = findByFileName(filename, uploadedFiles);
@@ -172,8 +172,7 @@ public class LogAsyncController {
            * stream, try to detect real content type of binary
            * data
            */
-          responseItem = createLogHandler.createLog(createLogRq, data,
-              projectExtractor.extractMembershipDetails(user, projectKey));
+          responseItem = createLogHandler.createLog(createLogRq, data, membershipDetails);
         }
         response.addResponse(new BatchElementCreatedRS(responseItem.getId()));
       } catch (Exception e) {

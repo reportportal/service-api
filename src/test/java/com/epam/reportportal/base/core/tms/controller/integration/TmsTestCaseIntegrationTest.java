@@ -1,15 +1,15 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
-import static org.hamcrest.Matchers.in;
-import static org.hamcrest.Matchers.everyItem;
-import static org.hamcrest.Matchers.equalTo;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.in;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -768,6 +768,24 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     assertTrue(testCase.isPresent());
     assertEquals("Updated Test Case 17", testCase.get().getName());
     assertEquals(7L, testCase.get().getTestFolder().getId());
+  }
+
+  @Test
+  void patchTestCaseWithExplicitNullClearsExecutionEstimationTime() throws Exception {
+    var scenario = manualScenarioRepository.findById(3L).orElseThrow();
+    assertEquals(20, scenario.getExecutionEstimationTime());
+
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/6")
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"manualScenario":{"manualScenarioType":"TEXT","executionEstimationTime":null}}
+                """)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    entityManager.flush();
+    entityManager.clear();
+    assertNull(manualScenarioRepository.findById(3L).orElseThrow().getExecutionEstimationTime());
   }
 
   @Test

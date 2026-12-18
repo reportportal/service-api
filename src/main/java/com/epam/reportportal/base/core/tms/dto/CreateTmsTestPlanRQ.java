@@ -20,6 +20,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseSourcesOrSelection;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,7 +33,8 @@ import org.apache.commons.collections4.CollectionUtils;
 /**
  * Creates a test plan and, optionally, adds test cases to it in the same operation: by
  * {@code testCaseIds} and {@code folderIds}, or by a "select all" {@code selection} of the Test
- * Case Library list. Without them it is a plain {@link TmsTestPlanRQ}.
+ * Case Library list. Without them, it is a plain {@link TmsTestPlanRQ}. A new test plan always
+ * belongs to a Milestone, so {@code milestoneId} is required.
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -52,6 +54,18 @@ public class CreateTmsTestPlanRQ extends TmsTestPlanRQ
   @Schema(description = "All test cases of the Test Case Library list, instead of IDs and "
       + "folders; a selection with testPlanId is rejected")
   private TmsBatchSelectionRQ selection;
+
+  /**
+   * The Milestone of the new test plan: required, unlike on update, patch and duplicate.
+   *
+   * @return the Milestone ID
+   */
+  @NotNull
+  @Override
+  @Schema(description = "Milestone of the new test plan", requiredMode = RequiredMode.REQUIRED)
+  public Long getMilestoneId() {
+    return super.getMilestoneId();
+  }
 
   /**
    * Whether the request asks to add test cases to the new test plan.

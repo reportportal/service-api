@@ -1,9 +1,12 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao.custom;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.LogMessage;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -36,7 +39,6 @@ public class ElasticSearchClient {
 
   public static final String INDEX_PREFIX = "logs-reportportal-";
   public static final String CREATE_COMMAND = "{\"create\":{ }}\n";
-  public static final String ELASTIC_DATETIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS";
   public static final Integer MAX_RESULT_REQUEST = 5000;
   public static final String LOG_MESSAGE_FIELD_NAME = "message";
   private static final String ITEM_ID_FIELD = "itemId";
@@ -234,22 +236,26 @@ public class ElasticSearchClient {
   }
 
   private LogMessage convertElasticDataToLogMessage(Long projectId, Map<String, Object> source) {
-    String timestampString = (String) source.get("@timestamp");
-    if (timestampString.lastIndexOf(".") > -1) {
-      int millsNumber = timestampString.length() - timestampString.lastIndexOf(".") - 1;
-      if (millsNumber < 6) {
-        timestampString += "0".repeat(6 - millsNumber);
-      }
-    } else {
-      timestampString += "." + "0".repeat(6);
-    }
-    var dateTime = LocalDateTime.parse(timestampString,
-            DateTimeFormatter.ofPattern(ELASTIC_DATETIME_FORMAT))
-        .toInstant(ZoneOffset.UTC);
+    var dateTime = parseTimestamp((String) source.get("@timestamp"));
     return new LogMessage(((Integer) source.get("id")).longValue(), dateTime,
         (String) source.get(LOG_MESSAGE_FIELD_NAME), ((Integer) source.get(ITEM_ID_FIELD)).longValue(),
         ((Integer) source.get(LAUNCH_ID_FIELD)).longValue(), projectId
     );
+  }
+
+  /**
+   * Parses the {@code @timestamp} of an indexed log. Accepts 0 to 9 fraction digits, with or without an offset: older
+   * documents hold a local date-time in UTC, newer ones an ISO instant.
+   *
+   * @param timestamp Stored value
+   * @return Log time
+   */
+  static Instant parseTimestamp(String timestamp) {
+    TemporalAccessor parsed = DateTimeFormatter.ISO_DATE_TIME.parseBest(timestamp, OffsetDateTime::from,
+        LocalDateTime::from);
+    return parsed instanceof OffsetDateTime offsetDateTime
+        ? offsetDateTime.toInstant()
+        : ((LocalDateTime) parsed).toInstant(ZoneOffset.UTC);
   }
 
   private void deleteLogsByTermsAndProjectId(Long projectId, Map<String, Object> terms) {

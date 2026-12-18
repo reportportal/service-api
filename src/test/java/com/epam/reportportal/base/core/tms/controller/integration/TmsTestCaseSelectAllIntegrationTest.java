@@ -74,6 +74,7 @@ import tools.jackson.databind.json.JsonMapper;
 class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
 
   private static final String PROJECT_URL = "/v1/project/superadmin_personal";
+  private static final long MILESTONE_ID = 920001L;
   private static final String TEST_CASE_URL = PROJECT_URL + "/tms/test-case";
   private static final long ROOT = 92001L;
   private static final long CHILD = 92002L;
@@ -299,6 +300,7 @@ class TmsTestCaseSelectAllIntegrationTest extends BaseMvcTest {
   private static CreateTmsTestPlanRQ createTestPlanRequest(String name) {
     var request = new CreateTmsTestPlanRQ();
     request.setName(name);
+    request.setMilestoneId(MILESTONE_ID);
     return request;
   }
 

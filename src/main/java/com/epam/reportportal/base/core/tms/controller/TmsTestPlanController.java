@@ -13,6 +13,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsQuickRunRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.UpdateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
@@ -76,7 +77,8 @@ public class TmsTestPlanController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Create test plan",
-      description = "Creates a test plan. With testCaseIds and/or folderIds (whole subtrees), or "
+      description = "Creates a test plan in a milestone: milestoneId is required, without it 400 "
+          + "is returned. With testCaseIds and/or folderIds (whole subtrees), or "
           + "with a \"select all\" selection of the Test Case Library list instead of them, the "
           + "test cases are added to the new plan in the same transaction, and the response has "
           + "addTestCasesStatistic. If any part fails, nothing is created: an unknown milestone, "
@@ -123,7 +125,7 @@ public class TmsTestPlanController {
    *
    * @param projectKey The key of the project.
    * @param testPlanId The ID of the test plan to update.
-   * @param testPlan   Updated test plan data ({@link TmsTestPlanRQ}).
+   * @param testPlan   Updated test plan data ({@link UpdateTmsTestPlanRQ}), milestoneId required.
    * @return Updated test plan details ({@link TmsTestPlanRS}).
    */
   @PutMapping("/{id}")
@@ -131,7 +133,7 @@ public class TmsTestPlanController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   public TmsTestPlanRS updateTestPlan(@PathVariable String projectKey,
       @PathVariable("id") Long testPlanId,
-      @RequestBody TmsTestPlanRQ testPlan,
+      @Valid @RequestBody UpdateTmsTestPlanRQ testPlan,
       @AuthenticationPrincipal ReportPortalUser user) {
     return tmsTestPlanService.update(
         projectExtractor

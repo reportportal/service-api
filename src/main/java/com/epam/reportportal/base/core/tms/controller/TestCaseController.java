@@ -206,7 +206,9 @@ public class TestCaseController {
   @PatchMapping("/{testCaseId}")
   @Operation(
       summary = "Partially update a test case",
-      description = "Applies a set of modifications to an existing test case in a project."
+      description = "Applies a set of modifications to an existing test case in a project. "
+          + "Omit manualScenario.executionEstimationTime to keep the estimate, "
+          + "send null to clear it, or send a positive number of minutes to update it."
   )
   @ApiResponse(responseCode = "200", description = "Test case patched successfully")
   public TmsTestCaseRS patchTestCase(@PathVariable("projectKey") String projectKey,

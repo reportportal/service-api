@@ -54,6 +54,7 @@ class TmsTestPlanCreateWithTestCasesIntegrationTest extends BaseMvcTest {
   private static final long CHILD_FOLDER_ID = 95002L;
   private static final long EMPTY_FOLDER_ID = 95003L;
   private static final long FOREIGN_FOLDER_ID = 95004L;
+  private static final long FOREIGN_MILESTONE_ID = 95005L;
   private static final long UNKNOWN_ID = 99999L;
 
   private final JsonMapper objectMapper = JsonMapper.builder().build();
@@ -121,6 +122,33 @@ class TmsTestPlanCreateWithTestCasesIntegrationTest extends BaseMvcTest {
       assertTrue(findTestPlan(failure.request().getName()).isEmpty(),
           failure.request().getName());
     }
+  }
+
+  @Test
+  void createTestPlanWithoutMilestoneReturnsBadRequestAndCreatesNothingIntegrationTest()
+      throws Exception {
+    var withoutMilestone = request("Without milestone", List.of(10L), null);
+    withoutMilestone.setMilestoneId(null);
+
+    create(withoutMilestone).andExpect(status().isBadRequest());
+
+    assertTrue(findTestPlan("Without milestone").isEmpty());
+  }
+
+  @Test
+  void createTestPlanWithMilestoneOfAnotherProjectReturnsNotFoundIntegrationTest()
+      throws Exception {
+    entityManager.createNativeQuery("INSERT INTO tms_milestone (id, name, status, start_date, "
+            + "end_date, type, project_id, display_id) VALUES (" + FOREIGN_MILESTONE_ID
+            + ", 'Foreign milestone', 'SCHEDULED', '2026-01-01 00:00:00', "
+            + "'2026-01-31 00:00:00', 'RELEASE', 2, 'M-" + FOREIGN_MILESTONE_ID + "')")
+        .executeUpdate();
+    var foreignMilestone = request("Foreign milestone", null, null);
+    foreignMilestone.setMilestoneId(FOREIGN_MILESTONE_ID);
+
+    create(foreignMilestone).andExpect(status().isNotFound());
+
+    assertTrue(findTestPlan("Foreign milestone").isEmpty());
   }
 
   private record Failure(CreateTmsTestPlanRQ request, HttpStatus status) {

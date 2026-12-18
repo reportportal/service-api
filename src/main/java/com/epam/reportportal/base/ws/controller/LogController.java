@@ -169,6 +169,7 @@ public class LogController {
       @Schema(implementation = SaveLogRQ[].class) Part createLogRqPart,
       HttpServletRequest request, @AuthenticationPrincipal ReportPortalUser user) {
 
+    var membershipDetails = projectExtractor.extractMembershipDetails(user, projectKey);
     SaveLogRQ[] createLogRqs = ArrayUtils.nullToEmpty(
         multipartJsonConverter.convert(createLogRqPart, SaveLogRQ[].class), SaveLogRQ[].class);
     /*
@@ -188,8 +189,7 @@ public class LogController {
            * There is no filename in request. Use simple save
            * method
            */
-          responseItem = createLog(projectKey, createLogRq, user);
-
+          responseItem = createLogHandler.createLog(createLogRq, null, membershipDetails);
         } else {
           /* Find by request part */
           MultipartFile data = findByFileName(filename, uploadedFiles);
@@ -205,9 +205,7 @@ public class LogController {
            * data
            */
           //noinspection ConstantConditions
-          responseItem = createLogHandler.createLog(createLogRq, data,
-              projectExtractor.extractMembershipDetails(user, projectKey)
-          );
+          responseItem = createLogHandler.createLog(createLogRq, data, membershipDetails);
         }
         response.addResponse(new BatchElementCreatedRS(responseItem.getId()));
       } catch (Exception e) {

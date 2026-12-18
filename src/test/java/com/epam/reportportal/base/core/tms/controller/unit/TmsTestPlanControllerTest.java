@@ -26,6 +26,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.UpdateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
@@ -128,6 +129,7 @@ public class TmsTestPlanControllerTest {
   void createTestPlanTest() throws Exception {
     CreateTmsTestPlanRQ tmsTestPlanRequest = new CreateTmsTestPlanRQ();
     tmsTestPlanRequest.setName("Plan");
+    tmsTestPlanRequest.setMilestoneId(7L);
     CreateTmsTestPlanRS testPlan = new CreateTmsTestPlanRS();
     testPlan.setId(testPlanId);
     given(tmsTestPlanService.createWithTestCases(projectId, tmsTestPlanRequest))
@@ -171,6 +173,19 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.addTestCasesStatistic.successCount").value(3));
 
     verify(tmsTestPlanService).createWithTestCases(projectId, request);
+  }
+
+  @Test
+  void createTestPlanWithoutMilestoneTest() throws Exception {
+    CreateTmsTestPlanRQ request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(tmsTestPlanService);
   }
 
   @Test
@@ -362,7 +377,8 @@ public class TmsTestPlanControllerTest {
   @Test
   void updateTestPlanTest() throws Exception {
     Long testPlanId = 2L;
-    TmsTestPlanRQ tmsTestPlanRequest = new TmsTestPlanRQ();
+    UpdateTmsTestPlanRQ tmsTestPlanRequest = new UpdateTmsTestPlanRQ();
+    tmsTestPlanRequest.setMilestoneId(7L);
     TmsTestPlanRS testPlan = new TmsTestPlanRS();
     String jsonContent = objectMapper.writeValueAsString(tmsTestPlanRequest);
 
@@ -377,6 +393,19 @@ public class TmsTestPlanControllerTest {
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
     verify(tmsTestPlanService).update(projectId, testPlanId, tmsTestPlanRequest);
+  }
+
+  @Test
+  void updateTestPlanWithoutMilestoneTest() throws Exception {
+    TmsTestPlanRQ request = new TmsTestPlanRQ();
+    request.setName("Plan");
+
+    mockMvc.perform(put("/v1/project/{projectKey}/tms/test-plan/{testPlanId}", projectKey, 2L)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(tmsTestPlanService);
   }
 
   @Test

@@ -137,6 +137,7 @@ class TmsBatchSelectionValidationTest {
       TmsBatchSelectionRQ selection) {
     var request = new CreateTmsTestPlanRQ();
     request.setName("Plan");
+    request.setMilestoneId(3L);
     request.setTestCaseIds(ids);
     request.setFolderIds(folderIds);
     request.setSelection(selection);

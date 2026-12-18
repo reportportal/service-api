@@ -49,7 +49,6 @@ import com.epam.reportportal.base.model.project.ProjectInfoResource;
 import com.epam.reportportal.base.model.project.ProjectResource;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
-import com.epam.reportportal.base.model.project.email.ProjectNotificationConfigDTO;
 import com.epam.reportportal.base.model.user.UserResource;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ProjectExtractor;
@@ -133,19 +132,6 @@ public class ProjectController {
       @RequestBody @Validated UpdateProjectRQ updateProjectRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     return updateProjectHandler.updateProject(normalizeId(projectKey), updateProjectRQ, user);
-  }
-
-  @Transactional
-  @PutMapping("/{projectKey}/notification")
-  @ResponseStatus(OK)
-  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @Operation(summary = "Update project notifications configuration")
-  public OperationCompletionRS updateProjectNotificationConfig(@PathVariable String projectKey,
-      @RequestBody @Validated ProjectNotificationConfigDTO updateProjectNotificationConfigRQ,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return updateProjectHandler.updateProjectNotificationConfig(normalizeId(projectKey), user,
-        updateProjectNotificationConfigRQ
-    );
   }
 
   @DeleteMapping

@@ -38,7 +38,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogicalOperator;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectAttribute;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
@@ -46,11 +45,7 @@ import com.epam.reportportal.base.model.project.AssignUsersRQ;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
 import com.epam.reportportal.base.model.project.config.ProjectConfigurationUpdate;
-import com.epam.reportportal.base.model.project.email.ProjectNotificationConfigDTO;
-import com.epam.reportportal.base.model.project.email.SenderCaseDTO;
-import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.google.common.collect.Sets;
 import com.rabbitmq.http.client.Client;
 import com.rabbitmq.http.client.domain.ExchangeInfo;
 import java.util.ArrayList;
@@ -603,31 +598,6 @@ class ProjectControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.default_personal").value(false))
         .andExpect(jsonPath("$.test_project").value(false));
 
-  }
-
-  @Test
-  void updateProjectNotificationConfig() throws Exception {
-    ProjectNotificationConfigDTO request = new ProjectNotificationConfigDTO();
-
-    SenderCaseDTO senderCaseDTO = new SenderCaseDTO();
-    senderCaseDTO.setSendCase("always");
-    senderCaseDTO.setRecipients(Collections.singletonList("default@example.com"));
-    senderCaseDTO.setLaunchNames(Collections.singletonList("test launch"));
-    senderCaseDTO.setEnabled(true);
-    senderCaseDTO.setRuleName("rule #1");
-    AttributeResource launchAttribute = new AttributeResource();
-    launchAttribute.setKey("key");
-    launchAttribute.setValue("val");
-    senderCaseDTO.setAttributes(Sets.newHashSet(launchAttribute));
-    senderCaseDTO.setAttributesOperator(LogicalOperator.AND.getOperator());
-
-    request.setSenderCases(singletonList(senderCaseDTO));
-
-    mockMvc.perform(
-        put("/v1/project/default_personal/notification")
-            .with(token(oAuthHelper.getDefaultToken()))
-            .contentType(APPLICATION_JSON)
-            .content(objectMapper.writeValueAsBytes(request))).andExpect(status().isOk());
   }
 
   @Test

@@ -33,8 +33,6 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectReposito
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.PluginTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
-import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationTypeDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
@@ -55,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -67,16 +66,13 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @SuppressWarnings("unchecked")
+@RequiredArgsConstructor
 public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler {
 
   private static final String ASYNC_MODE = "async";
 
   //Required field for user authorization in plugin
   private static final String PROJECT_ID = "projectId";
-  private static final String PROJECT_NAME = "projectName";
-  private static final String PUBLIC_COMMAND_PREFIX = "public_";
-  private static final String ACCESS_TYPE_KEY = "accessType";
-  private static final String ACCESS_TYPE_PUBLIC = "public";
 
   private final IntegrationRepository integrationRepository;
   private final IntegrationTypeRepository integrationTypeRepository;
@@ -87,65 +83,6 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
   private final ProjectRepository projectRepository;
   private final ProjectExtractor projectExtractor;
   private final OrganizationUserRepository organizationUserRepository;
-
-  public ExecuteIntegrationHandlerImpl(IntegrationRepository integrationRepository,
-      IntegrationTypeRepository integrationTypeRepository, BuiltinCommandResolver builtinCommandResolver,
-      PluginBox pluginBox, ProjectRepository projectRepository, ProjectExtractor projectExtractor,
-      OrganizationUserRepository organizationUserRepository) {
-    this.integrationRepository = integrationRepository;
-    this.integrationTypeRepository = integrationTypeRepository;
-    this.builtinCommandResolver = builtinCommandResolver;
-    this.pluginBox = pluginBox;
-    this.projectRepository = projectRepository;
-    this.projectExtractor = projectExtractor;
-    this.organizationUserRepository = organizationUserRepository;
-  }
-
-  @Override
-  public Object executeCommand(MembershipDetails membershipDetails, String pluginName,
-      String command, Map<String, Object> executionParams) {
-    ReportPortalExtensionPoint pluginInstance = pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Plugin for '{}' isn't installed", pluginName).get()
-        ));
-    executionParams.put(PROJECT_ID, membershipDetails.getProjectId());
-    executionParams.put(PROJECT_NAME, membershipDetails.getProjectKey());
-    var pluginCommand = ofNullable(pluginInstance.getCommonCommand(command))
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Command '{}' is not found in plugin {}.", command, pluginName).get()
-        ));
-    return pluginCommand.executeCommand(executionParams);
-  }
-
-  @Override
-  public Object executePublicCommand(String pluginName, String command,
-      Map<String, Object> executionParams) {
-    BusinessRule.expect(command, c -> c.startsWith(PUBLIC_COMMAND_PREFIX))
-        .verify(ACCESS_DENIED, formattedSupplier("Command '{}' is not public.", command).get());
-    // Anonymous callers may only reach plugins that declare the public access type, the same
-    // criterion the public plugin listing uses.
-    boolean publicPlugin = integrationTypeRepository.findByName(pluginName)
-        .map(IntegrationType::getDetails)
-        .map(IntegrationTypeDetails::getDetails)
-        .map(details -> details.get(ACCESS_TYPE_KEY))
-        .map(ACCESS_TYPE_PUBLIC::equals)
-        .orElse(false);
-    if (!publicPlugin) {
-      throw new ReportPortalException(ACCESS_DENIED,
-          formattedSupplier("Plugin '{}' is not public.", pluginName).get());
-    }
-    ReportPortalExtensionPoint pluginInstance = pluginBox.getInstance(pluginName,
-            ReportPortalExtensionPoint.class)
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Plugin for '{}' isn't installed", pluginName).get()
-        ));
-    return ofNullable(pluginInstance.getCommonCommand(command))
-        .map(it -> it.executeCommand(executionParams))
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Public command '{}' is not found in plugin {}.", command,
-                pluginName).get()
-        ));
-  }
 
   @Override
   public Object executeCommand(MembershipDetails membershipDetails, Long integrationId,

@@ -16,10 +16,8 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectAttribute;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -39,15 +37,6 @@ public interface ProjectRepositoryCustom extends FilterableRepository<Project> {
    * @return {@link Optional} with {@link Project}
    */
   Optional<Project> findRawByName(String name);
-
-  /**
-   * Find projects info by filter with paging
-   *
-   * @param filter   Filter
-   * @param pageable Paging
-   * @return Page of project info objects
-   */
-  Page<ProjectInfo> findProjectInfoByFilter(Queryable filter, Pageable pageable);
 
   List<Project> findAllByUserLogin(String login);
 

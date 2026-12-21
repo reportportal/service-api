@@ -18,9 +18,6 @@ package com.epam.reportportal.base.ws.controller;
 
 import static java.util.Collections.singletonList;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.containsStringIgnoringCase;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,7 +37,6 @@ import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectAttribute;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
@@ -448,31 +444,6 @@ class ProjectControllerTest extends BaseMvcTest {
     mockMvc.perform(delete("/v1/project/test_project/preference/1").with(
             token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
-  }
-
-  @Sql("/db/test-item/test-item-fill.sql")
-  @Test
-  void getAllProjectInfo() throws Exception {
-    mockMvc.perform(get("/v1/project/list").with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content", hasSize(2)));
-  }
-
-  @Test
-  void getAllProjectInfoWithUnknownSortIsBadRequest() throws Exception {
-    mockMvc.perform(get("/v1/project/list").param("page.sort", "statisticsFoo,ASC")
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_SORTING_PARAMETERS.getCode()))
-        .andExpect(jsonPath("$.message", not(containsStringIgnoringCase("select"))));
-  }
-
-  @Test
-  void getAllProjectInfoWithMixedBetweenSeparatorsIsBadRequest() throws Exception {
-    mockMvc.perform(get("/v1/project/list").param("filter.btw.creationDate", "1,2;3;+03:00")
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_FILTER_PARAMETERS.getCode()));
   }
 
   @Test

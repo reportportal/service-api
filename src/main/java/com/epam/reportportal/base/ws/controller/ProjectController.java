@@ -26,21 +26,16 @@ import com.epam.reportportal.base.core.preference.GetPreferenceHandler;
 import com.epam.reportportal.base.core.preference.UpdatePreferenceHandler;
 import com.epam.reportportal.base.core.project.DeleteProjectHandler;
 import com.epam.reportportal.base.core.project.GetProjectHandler;
-import com.epam.reportportal.base.core.project.GetProjectInfoHandler;
 import com.epam.reportportal.base.core.project.UpdateProjectHandler;
 import com.epam.reportportal.base.core.user.GetUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.model.DeleteBulkRS;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.preference.PreferenceResource;
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
-import com.epam.reportportal.base.model.project.ProjectInfoResource;
 import com.epam.reportportal.base.model.project.ProjectResource;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
@@ -54,7 +49,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.Principal;
 import java.util.List;
-import org.jooq.Operator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -84,7 +78,6 @@ public class ProjectController {
 
   private final ProjectExtractor projectExtractor;
   private final GetProjectHandler getProjectHandler;
-  private final GetProjectInfoHandler projectInfoHandler;
   private final UpdateProjectHandler updateProjectHandler;
   private final DeleteProjectHandler deleteProjectHandler;
   private final GetUserHandler getUserHandler;
@@ -93,13 +86,11 @@ public class ProjectController {
 
   @Autowired
   public ProjectController(ProjectExtractor projectExtractor, GetProjectHandler getProjectHandler,
-      GetProjectInfoHandler projectInfoHandler,
       UpdateProjectHandler updateProjectHandler, DeleteProjectHandler deleteProjectHandler,
       GetUserHandler getUserHandler, GetPreferenceHandler getPreference,
       UpdatePreferenceHandler updatePreference) {
     this.projectExtractor = projectExtractor;
     this.getProjectHandler = getProjectHandler;
-    this.projectInfoHandler = projectInfoHandler;
     this.updateProjectHandler = updateProjectHandler;
     this.deleteProjectHandler = deleteProjectHandler;
     this.getUserHandler = getUserHandler;
@@ -260,20 +251,6 @@ public class ProjectController {
     return getPreference.getPreference(projectExtractor.extractMembershipDetails(user, projectKey),
         user
     );
-  }
-
-  @Deprecated
-  @Transactional(readOnly = true)
-  @PreAuthorize(IS_ADMIN)
-  @GetMapping(value = "/list")
-  @ResponseStatus(HttpStatus.OK)
-  public Page<ProjectInfoResource> getAllProjectsInfo(
-      @FilterFor(ProjectInfo.class) Filter filter,
-      @FilterFor(ProjectInfo.class) Queryable predefinedFilter,
-      @SortFor(ProjectInfo.class) Pageable pageable,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return projectInfoHandler.getAllProjectsInfo(
-        new CompositeFilter(Operator.AND, filter, predefinedFilter), pageable);
   }
 
 }

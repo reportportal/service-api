@@ -16,19 +16,14 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.OrganizationCriteriaConstant.CRITERIA_ORG_ID;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_NAME;
 import static java.util.Optional.ofNullable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ProjectAttributeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import java.util.List;
 import java.util.Optional;
@@ -117,30 +112,6 @@ class ProjectRepositoryTest extends BaseMvcTest {
   void shouldNotFindProjectByName() {
     final Optional<Project> project = projectRepository.findRawByName("some_random_name");
     assertFalse(project.isPresent());
-  }
-
-  @Test
-  void findProjectInfoByFilterWithPagination() {
-    final Page<ProjectInfo> projectInfoPage = projectRepository.findProjectInfoByFilter(
-        new Filter(ProjectInfo.class,
-            Condition.EQUALS,
-            false,
-            "default_personal",
-            CRITERIA_PROJECT_NAME
-        ), PageRequest.of(0, 10));
-    assertEquals(1, projectInfoPage.getTotalElements());
-  }
-
-  @Test
-  void findProjectInfoByOrgIdFilterWithPagination() {
-    final Page<ProjectInfo> projectInfoPage = projectRepository.findProjectInfoByFilter(
-        new Filter(ProjectInfo.class,
-            Condition.EQUALS,
-            false,
-            "1",
-            CRITERIA_ORG_ID
-        ), PageRequest.of(0, 10));
-    assertEquals(2, projectInfoPage.getTotalElements());
   }
 
   @Test

@@ -60,9 +60,6 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
 
   Optional<Launch> findByUuidAndProjectId(String uuid, Long projectId);
 
-  List<Launch> findByProjectIdAndStartTimeGreaterThanAndMode(Long projectId, Instant after,
-      LaunchModeEnum mode);
-
   /**
    * Finds launch IDs filtered by status, project, and start-time cutoff, excluding launches of the specified launch
    * type.

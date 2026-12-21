@@ -326,26 +326,6 @@ public class ProjectController {
   }
 
   @Transactional(readOnly = true)
-  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @GetMapping("/list/{projectKey}")
-  @ResponseStatus(HttpStatus.OK)
-  public ProjectInfoResource getProjectInfo(@PathVariable String projectKey,
-      @RequestParam(value = "interval", required = false, defaultValue = "3M") String interval,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return projectInfoHandler.getProjectInfo(projectKey, interval);
-  }
-
-  @Transactional(readOnly = true)
-  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @GetMapping("/{projectKey}/widget/{widgetCode}")
-  @ResponseStatus(HttpStatus.OK)
-  public Map<String, ?> getProjectWidget(@PathVariable String projectKey,
-      @RequestParam(value = "interval", required = false, defaultValue = "3M") String interval,
-      @PathVariable String widgetCode, @AuthenticationPrincipal ReportPortalUser user) {
-    return projectInfoHandler.getProjectInfoWidgetContent(projectKey, interval, widgetCode);
-  }
-
-  @Transactional(readOnly = true)
   @PreAuthorize(IS_ADMIN)
   @GetMapping(value = "/names")
   @ResponseStatus(HttpStatus.OK)

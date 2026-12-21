@@ -16,12 +16,9 @@
 
 package com.epam.reportportal.base.core.project;
 
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.email.ProjectInfoWidget;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.InfoInterval;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.project.ProjectInfoResource;
-import java.util.Map;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -40,23 +37,4 @@ public interface GetProjectInfoHandler {
    */
   Page<ProjectInfoResource> getAllProjectsInfo(Queryable filter, Pageable pageable);
 
-  /**
-   * Get project info
-   *
-   * @param projectName Project name
-   * @param interval    Interval
-   * @return Project info resource
-   */
-  ProjectInfoResource getProjectInfo(String projectName, String interval);
-
-  /**
-   * Get widget data content for specified project by specified {@link InfoInterval} and {@link ProjectInfoWidget}
-   *
-   * @param projectName Project name
-   * @param interval    Interval
-   * @param widgetCode  Project Info Widget code
-   * @return Map of widget data content
-   */
-  Map<String, ?> getProjectInfoWidgetContent(String projectName, String interval,
-      String widgetCode);
 }

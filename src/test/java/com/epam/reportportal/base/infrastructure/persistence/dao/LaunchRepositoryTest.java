@@ -129,15 +129,6 @@ class LaunchRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findByProjectIdAndStartTimeGreaterThanAndMode() {
-    List<Launch> launches = launchRepository.findByProjectIdAndStartTimeGreaterThanAndMode(1L,
-        Instant.now().minus(30, ChronoUnit.DAYS),
-        LaunchModeEnum.DEFAULT
-    );
-    assertEquals(12, launches.size());
-  }
-
-  @Test
   void findAllLatestLaunchesTest() {
     Page<Launch> allLatestByFilter = launchRepository.findAllLatestByFilter(buildDefaultFilter(1L),
         PageRequest.of(0, 2, Sort.by(Sort.Direction.ASC, "number"))

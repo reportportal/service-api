@@ -18,12 +18,15 @@ package com.epam.reportportal.base.job.service;
 
 import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
 import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
+import com.epam.reportportal.base.core.launch.util.InstanceBaseUrlStore;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.Organization;
 import java.time.Duration;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +53,10 @@ public class BrokenLaunchInterruptService {
   private final TestItemStatisticsService statisticsService;
 
   private final LaunchChangesHandler launchChangesHandler;
+
+  private final OrganizationRepository organizationRepository;
+
+  private final InstanceBaseUrlStore instanceBaseUrlStore;
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void interruptIfStillBroken(Long launchId, Long organizationId, Duration maxDuration) {
@@ -96,7 +103,12 @@ public class BrokenLaunchInterruptService {
   }
 
   private void publishFinishEvent(Launch launch, Long organizationId) {
-    final LaunchFinishedEvent launchFinishedEvent = new LaunchFinishedEvent(launch, organizationId);
+    // No request here: take the base URL remembered from API requests, so notifications get a launch link
+    String baseUrl = instanceBaseUrlStore.find().orElse(null);
+    String orgSlug = organizationRepository.findById(organizationId).map(Organization::getSlug)
+        .orElse(null);
+    final LaunchFinishedEvent launchFinishedEvent =
+        new LaunchFinishedEvent(launch, baseUrl, organizationId, orgSlug);
     eventPublisher.publishEvent(launchFinishedEvent);
   }
 }

@@ -1,10 +1,12 @@
 package com.epam.reportportal.base.core.tms.controller.unit;
 
+import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -12,17 +14,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 
 import com.epam.reportportal.base.core.tms.controller.TmsTestPlanController;
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.TmsQuickRunRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
+import com.epam.reportportal.base.core.tms.dto.UpdateTmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchRemoveTestCasesFromPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.service.TmsQuickLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsTestPlanService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -32,10 +40,11 @@ import com.epam.reportportal.base.util.OffsetRequest;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
 import com.epam.reportportal.base.ws.resolver.OffsetArgumentResolver;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -50,6 +59,7 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 public class TmsTestPlanControllerTest {
 
@@ -61,18 +71,20 @@ public class TmsTestPlanControllerTest {
   @Mock
   private TmsTestPlanService tmsTestPlanService;
   @Mock
+  private TmsQuickLaunchService tmsQuickLaunchService;
+  @Mock
   private ProjectExtractor projectExtractor;
   @InjectMocks
   private TmsTestPlanController testPlanController;
   private MockMvc mockMvc;
   private ReportPortalUser testUser;
   private MembershipDetails membershipDetails;
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @BeforeEach
   public void setup() {
     MockitoAnnotations.openMocks(this);
-    objectMapper = new ObjectMapper();
+    objectMapper = JsonMapper.builder().build();
 
     // Create a test user
     testUser = ReportPortalUser.userBuilder()
@@ -115,18 +127,79 @@ public class TmsTestPlanControllerTest {
 
   @Test
   void createTestPlanTest() throws Exception {
-    TmsTestPlanRQ tmsTestPlanRequest = new TmsTestPlanRQ();
-    TmsTestPlanRS testPlan = new TmsTestPlanRS();
-    given(tmsTestPlanService.create(projectId, tmsTestPlanRequest)).willReturn(testPlan);
+    CreateTmsTestPlanRQ tmsTestPlanRequest = new CreateTmsTestPlanRQ();
+    tmsTestPlanRequest.setName("Plan");
+    tmsTestPlanRequest.setMilestoneId(7L);
+    CreateTmsTestPlanRS testPlan = new CreateTmsTestPlanRS();
+    testPlan.setId(testPlanId);
+    given(tmsTestPlanService.createWithTestCases(projectId, tmsTestPlanRequest))
+        .willReturn(testPlan);
     String jsonContent = objectMapper.writeValueAsString(tmsTestPlanRequest);
 
+    // a plain create keeps its response: no statistic of added test cases
     mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
             .contentType(MediaType.APPLICATION_JSON)
             .content(jsonContent))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(testPlanId))
+        .andExpect(jsonPath("$.addTestCasesStatistic").doesNotExist());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).create(projectId, tmsTestPlanRequest);
+    verify(tmsTestPlanService).createWithTestCases(projectId, tmsTestPlanRequest);
+  }
+
+  @Test
+  void createTestPlanWithTestCasesTest() throws Exception {
+    CreateTmsTestPlanRQ request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+    request.setMilestoneId(7L);
+    request.setTestCaseIds(List.of(1L, 2L));
+    request.setFolderIds(List.of(testFolderId));
+    CreateTmsTestPlanRS testPlan = new CreateTmsTestPlanRS();
+    testPlan.setId(testPlanId);
+    testPlan.setName("Plan");
+    testPlan.setAddTestCasesStatistic(BatchTestCaseOperationResultRS.builder()
+        .totalCount(3)
+        .successCount(3)
+        .failureCount(0)
+        .build());
+    given(tmsTestPlanService.createWithTestCases(projectId, request)).willReturn(testPlan);
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Plan"))
+        .andExpect(jsonPath("$.addTestCasesStatistic.successCount").value(3));
+
+    verify(tmsTestPlanService).createWithTestCases(projectId, request);
+  }
+
+  @Test
+  void createTestPlanWithoutMilestoneTest() throws Exception {
+    CreateTmsTestPlanRQ request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(tmsTestPlanService);
+  }
+
+  @Test
+  void createTestPlanWithTooManyFoldersTest() throws Exception {
+    CreateTmsTestPlanRQ request = new CreateTmsTestPlanRQ();
+    request.setName("Plan");
+    request.setFolderIds(LongStream.rangeClosed(1, 101).boxed().toList());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan", projectKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(tmsTestPlanService);
   }
 
   @Test
@@ -304,7 +377,8 @@ public class TmsTestPlanControllerTest {
   @Test
   void updateTestPlanTest() throws Exception {
     Long testPlanId = 2L;
-    TmsTestPlanRQ tmsTestPlanRequest = new TmsTestPlanRQ();
+    UpdateTmsTestPlanRQ tmsTestPlanRequest = new UpdateTmsTestPlanRQ();
+    tmsTestPlanRequest.setMilestoneId(7L);
     TmsTestPlanRS testPlan = new TmsTestPlanRS();
     String jsonContent = objectMapper.writeValueAsString(tmsTestPlanRequest);
 
@@ -319,6 +393,19 @@ public class TmsTestPlanControllerTest {
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
     verify(tmsTestPlanService).update(projectId, testPlanId, tmsTestPlanRequest);
+  }
+
+  @Test
+  void updateTestPlanWithoutMilestoneTest() throws Exception {
+    TmsTestPlanRQ request = new TmsTestPlanRQ();
+    request.setName("Plan");
+
+    mockMvc.perform(put("/v1/project/{projectKey}/tms/test-plan/{testPlanId}", projectKey, 2L)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(tmsTestPlanService);
   }
 
   @Test
@@ -386,7 +473,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(addRequest);
 
-    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, addRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -401,7 +488,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.errors").isArray());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, addRequest);
   }
 
   @Test
@@ -422,7 +509,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(addRequest);
 
-    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, addRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -436,7 +523,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, addRequest);
   }
 
   @Test
@@ -458,6 +545,67 @@ public class TmsTestPlanControllerTest {
   }
 
   @Test
+  void addTestCasesToPlanByFoldersTest() throws Exception {
+    // Given
+    Long testPlanId = 5L;
+    BatchAddTestCasesToPlanRQ addRequest = BatchAddTestCasesToPlanRQ.builder()
+        .folderIds(List.of(7L, 8L))
+        .build();
+    BatchTestCaseOperationResultRS expectedResult = BatchTestCaseOperationResultRS.builder()
+        .totalCount(2)
+        .successCount(2)
+        .failureCount(0)
+        .successTestCaseIds(List.of(70L, 80L))
+        .errors(Collections.emptyList())
+        .build();
+    String jsonContent = objectMapper.writeValueAsString(addRequest);
+
+    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, addRequest))
+        .willReturn(expectedResult);
+
+    // When & Then
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case/batch",
+            projectKey, testPlanId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(jsonContent))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successTestCaseIds[1]").value(80));
+
+    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, addRequest);
+  }
+
+  @Test
+  void addTestCasesToPlanWithoutTestCasesAndFoldersTest() throws Exception {
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case/batch",
+            projectKey, 6L)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"testCaseIds\":[],\"folderIds\":[]}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void addTestCasesToPlanWithTooManyFoldersTest() throws Exception {
+    BatchAddTestCasesToPlanRQ addRequest = BatchAddTestCasesToPlanRQ.builder()
+        .folderIds(LongStream.rangeClosed(1, 101).boxed().toList())
+        .build();
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case/batch",
+            projectKey, 6L)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(addRequest)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void addTestCasesToPlanWithNullFolderIdTest() throws Exception {
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case/batch",
+            projectKey, 6L)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"folderIds\":[null]}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void addTestCasesToPlanWithPartialSuccessTest() throws Exception {
     // Given
     Long testPlanId = 9L;
@@ -475,7 +623,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(addRequest);
 
-    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, addRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -489,7 +637,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(1));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, addRequest);
   }
 
   @Test
@@ -510,7 +658,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -525,7 +673,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.errors").isArray());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -546,7 +694,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -560,7 +708,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -599,7 +747,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -613,7 +761,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -634,7 +782,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(removeRequest);
 
-    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.removeTestCasesFromPlan(projectId, testPlanId, removeRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -648,7 +796,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(1));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).removeTestCasesFromPlan(projectId, testPlanId, removeRequest);
   }
 
   @Test
@@ -669,7 +817,7 @@ public class TmsTestPlanControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(addRequest);
 
-    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, testCaseIds))
+    given(tmsTestPlanService.addTestCasesToPlan(projectId, testPlanId, addRequest))
         .willReturn(expectedResult);
 
     // When & Then
@@ -683,7 +831,7 @@ public class TmsTestPlanControllerTest {
         .andExpect(jsonPath("$.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, testCaseIds);
+    verify(tmsTestPlanService).addTestCasesToPlan(projectId, testPlanId, addRequest);
   }
 
   @Test
@@ -691,7 +839,7 @@ public class TmsTestPlanControllerTest {
     // Given
     Long testPlanId = 2L;
     Long duplicatedTestPlanId = 3L;
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
+    DuplicateTmsTestPlanRQ duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
     duplicateTestPlanRQ.setName("Duplicated Test Plan");
     duplicateTestPlanRQ.setDescription("This is a duplicated test plan");
 
@@ -721,7 +869,7 @@ public class TmsTestPlanControllerTest {
     // Given
     Long testPlanId = 5L;
     Long duplicatedTestPlanId = 6L;
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
+    DuplicateTmsTestPlanRQ duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
     duplicateTestPlanRQ.setName("Another Duplicated Test Plan");
     duplicateTestPlanRQ.setDescription("Test plan duplicated in different project");
 
@@ -751,7 +899,7 @@ public class TmsTestPlanControllerTest {
     // Given
     Long testPlanId = 7L;
     Long duplicatedTestPlanId = 8L;
-    TmsTestPlanRQ duplicateTestPlanRQ = new TmsTestPlanRQ();
+    DuplicateTmsTestPlanRQ duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
     // Minimal data - only required fields if any
 
     DuplicateTmsTestPlanRS expectedResult = DuplicateTmsTestPlanRS.builder()
@@ -776,6 +924,42 @@ public class TmsTestPlanControllerTest {
   }
 
   @Test
+  void duplicateTestPlan_ShouldPassThePriorityFilter() throws Exception {
+    var duplicateTestPlanRQ = new DuplicateTmsTestPlanRQ();
+    duplicateTestPlanRQ.setName("Blockers");
+    duplicateTestPlanRQ.setPriorities(
+        List.of(TmsTestCasePriority.BLOCKER, TmsTestCasePriority.CRITICAL));
+    given(tmsTestPlanService.duplicate(membershipDetails, testUser, testPlanId, duplicateTestPlanRQ))
+        .willReturn(DuplicateTmsTestPlanRS.builder().id(9L).build());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/duplicate",
+            projectKey, testPlanId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Blockers\",\"priorities\":[\"BLOCKER\",\"CRITICAL\"]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(9L));
+
+    verify(tmsTestPlanService).duplicate(membershipDetails, testUser, testPlanId,
+        duplicateTestPlanRQ);
+  }
+
+  @Test
+  void countTestCasesByPriority_ShouldReturnCountPerPriority() throws Exception {
+    var counts = new EnumMap<TmsTestCasePriority, Long>(TmsTestCasePriority.class);
+    counts.put(TmsTestCasePriority.BLOCKER, 2L);
+    counts.put(TmsTestCasePriority.LOW, 0L);
+    given(tmsTestPlanService.countTestCasesByPriority(projectId, testPlanId)).willReturn(counts);
+
+    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{id}/test-case/count-by-priority",
+            projectKey, testPlanId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.BLOCKER").value(2))
+        .andExpect(jsonPath("$.LOW").value(0));
+
+    verify(tmsTestPlanService).countTestCasesByPriority(projectId, testPlanId);
+  }
+
+  @Test
   void getTestCasesAddedToPlan_ShouldReturnPagedTestCases() throws Exception {
     // Given
     var testCaseInPlanRS = TmsTestCaseInTestPlanRS.builder()
@@ -796,9 +980,10 @@ public class TmsTestPlanControllerTest {
         .willReturn(page);
 
     // When/Then
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case?filter.eq.testFolderId={testFolderId}",
-            projectKey, testPlanId, testFolderId)
-            .contentType(MediaType.APPLICATION_JSON))
+    mockMvc.perform(
+            get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case?filter.eq.testFolderId={testFolderId}",
+                projectKey, testPlanId, testFolderId)
+                .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content").isArray())
         .andExpect(jsonPath("$.content.length()").value(1))
@@ -832,11 +1017,12 @@ public class TmsTestPlanControllerTest {
         .willReturn(page);
 
     // When/Then
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case?filter.eq.testFolderId={testFolderId}",
-            projectKey, testPlanId, testFolderId)
-            .param("offset", "20")
-            .param("limit", "20")
-            .contentType(MediaType.APPLICATION_JSON))
+    mockMvc.perform(
+            get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case?filter.eq.testFolderId={testFolderId}",
+                projectKey, testPlanId, testFolderId)
+                .param("offset", "20")
+                .param("limit", "20")
+                .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content").isArray())
         .andExpect(jsonPath("$.content.length()").value(1))
@@ -872,6 +1058,30 @@ public class TmsTestPlanControllerTest {
   }
 
   @Test
+  void quickRunTestCase_ShouldReturnExecutionInQuickLaunch() throws Exception {
+    given(tmsQuickLaunchService.quickRun(membershipDetails, testUser, testPlanId, testCaseId))
+        .willReturn(TmsQuickRunRS.builder()
+            .launchId(5L)
+            .launchName("Quick launch for Sprint 25")
+            .launchCreated(true)
+            .testCaseId(testCaseId)
+            .executionId(7L)
+            .executionStatus("IN_PROGRESS")
+            .build());
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case/{id}/quick-run",
+            projectKey, testPlanId, testCaseId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.launchId").value(5))
+        .andExpect(jsonPath("$.launchName").value("Quick launch for Sprint 25"))
+        .andExpect(jsonPath("$.launchCreated").value(true))
+        .andExpect(jsonPath("$.executionId").value(7))
+        .andExpect(jsonPath("$.executionStatus").value("IN_PROGRESS"));
+
+    verify(tmsQuickLaunchService).quickRun(membershipDetails, testUser, testPlanId, testCaseId);
+  }
+
+  @Test
   void getTestCasesAddedToPlan_WithEmptyResults_ShouldReturnEmptyPage() throws Exception {
     // Given
     Page<TmsTestCaseInTestPlanRS> emptyPage = new Page<>(
@@ -887,9 +1097,10 @@ public class TmsTestPlanControllerTest {
         .willReturn(emptyPage);
 
     // When/Then
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case?filter.eq.testFolderId={testFolderId}",
-            projectKey, testPlanId, testFolderId)
-            .contentType(MediaType.APPLICATION_JSON))
+    mockMvc.perform(
+            get("/v1/project/{projectKey}/tms/test-plan/{testPlanId}/test-case?filter.eq.testFolderId={testFolderId}",
+                projectKey, testPlanId, testFolderId)
+                .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content").isArray())
         .andExpect(jsonPath("$.content.length()").value(0))
@@ -1042,7 +1253,7 @@ public class TmsTestPlanControllerTest {
             .param("sort", "name,asc")
             .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content" ).isArray())
+        .andExpect(jsonPath("$.content").isArray())
         .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[0].name").value("A Folder"))
         .andExpect(jsonPath("$.content[1].name").value("B Folder"));

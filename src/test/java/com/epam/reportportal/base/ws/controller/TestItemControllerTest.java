@@ -51,7 +51,6 @@ import com.epam.reportportal.base.reporting.ParameterResource;
 import com.epam.reportportal.base.reporting.StartTestItemRQ;
 import com.epam.reportportal.base.reporting.UpdateItemAttributeRQ;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
@@ -62,9 +61,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.jdbc.Sql;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
@@ -73,7 +75,7 @@ import org.springframework.test.context.jdbc.Sql;
 class TestItemControllerTest extends BaseMvcTest {
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @Autowired
   private TestItemRepository testItemRepository;
@@ -253,6 +255,20 @@ class TestItemControllerTest extends BaseMvcTest {
   void getTestItemsPositive() throws Exception {
     mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/item?filter.eq.launchId=1").with(
         token(oAuthHelper.getDefaultToken()))).andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "filter.eq.type=STEP&sort=endTime,ASC",
+      "filter.eq.type=STEP&sort=duration,ASC",
+      "filter.in.status=PASSED,FAILED&sort=endTime,ASC",
+      "filter.in.status=PASSED,FAILED&sort=duration,DESC",
+      "filter.has.compositeAttribute=key:value&sort=endTime,ASC"
+  })
+  void getTestItemsSortedByResultField(String query) throws Exception {
+    mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/item?filter.eq.launchId=1&" + query).with(
+            token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk());
   }
 
   @Test

@@ -24,6 +24,7 @@ import com.epam.reportportal.base.core.events.domain.IntegrationCreatedEvent;
 import com.epam.reportportal.base.core.events.domain.IntegrationUpdatedEvent;
 import com.epam.reportportal.base.core.integration.CreateIntegrationHandler;
 import com.epam.reportportal.base.core.integration.util.IntegrationService;
+import com.epam.reportportal.base.core.integration.util.IntegrationTargetChangeValidator;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
@@ -135,10 +136,12 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
       String pluginName, ReportPortalUser user) {
 
     Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
 
     IntegrationType integrationType = integrationTypeRepository.findByName(pluginName)
         .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, pluginName));
+
+    rejectAuthGroup(integrationType);
 
     IntegrationService integrationService =
         integrationServiceMapping.getOrDefault(integrationType.getName(),
@@ -186,8 +189,12 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
 
     Integration updatedIntegration;
     if (IntegrationGroupEnum.AUTH == integration.getType().getIntegrationGroup()) {
+      // Authentication integrations (LDAP, Active Directory, OAuth) hold secrets too: a changed server address must
+      // not keep a stored manager password or client secret, whatever the plugin's strategy does with the params.
+      IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
       updatedIntegration = createAuthIntegrationHandler.updateAuthIntegration(integration, updateRequest);
     } else {
+      IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
       IntegrationService integrationService =
           integrationServiceMapping.getOrDefault(integration.getType().getName(),
               this.basicIntegrationService
@@ -209,7 +216,7 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
       IntegrationRQ updateRequest, ReportPortalUser user) {
 
     Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
 
     final Integration integration = integrationRepository.findByIdAndProjectId(id, project.getId())
         .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, id));
@@ -222,6 +229,8 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
       }
       updateRequest.setName(name);
     });
+
+    IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
 
     IntegrationService integrationService =
         integrationServiceMapping.getOrDefault(integration.getType().getName(),
@@ -238,6 +247,13 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
 
     return new OperationCompletionRS(
         "Integration with id = " + updatedIntegration.getId() + " has been successfully updated.");
+  }
+
+  private void rejectAuthGroup(IntegrationType integrationType) {
+    if (IntegrationGroupEnum.AUTH == integrationType.getIntegrationGroup()) {
+      throw new ReportPortalException(ErrorType.INCORRECT_REQUEST,
+          "Authentication integrations can only be created at instance level");
+    }
   }
 
   private void validateGlobalIntegrationName(String integrationName,

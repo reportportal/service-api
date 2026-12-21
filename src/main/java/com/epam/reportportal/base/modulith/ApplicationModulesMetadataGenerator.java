@@ -36,8 +36,19 @@ public final class ApplicationModulesMetadataGenerator {
   private ApplicationModulesMetadataGenerator() {
   }
 
+  /**
+   * @param args a single argument: the resources root directory under which
+   *             {@link ApplicationModulesExporter#DEFAULT_LOCATION} is written
+   */
   public static void main(String[] args) throws IOException {
-    Path output = Path.of(args[0]);
+    if (args.length != 1) {
+      throw new IllegalArgumentException("Expected exactly one argument: the output resources root directory");
+    }
+    Path outputRoot = Path.of(args[0]).toAbsolutePath().normalize();
+    Path output = outputRoot.resolve(ApplicationModulesExporter.DEFAULT_LOCATION).normalize();
+    if (!output.startsWith(outputRoot)) {
+      throw new IllegalArgumentException("Resolved output path escapes the output root directory: " + output);
+    }
     Files.createDirectories(output.getParent());
 
     ApplicationModules modules = ApplicationModules.of(ReportPortalApp.class);

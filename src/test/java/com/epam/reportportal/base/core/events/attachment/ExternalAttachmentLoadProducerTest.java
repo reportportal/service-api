@@ -37,7 +37,7 @@ class ExternalAttachmentLoadProducerTest {
     ExternalAttachmentLoadProducer producer =
         new ExternalAttachmentLoadProducer(applicationEventPublisher);
 
-    producer.publish("mobitru", "loadExternalAttachment", 123L, 456L, 789L, 100L, "device-1",
+    producer.publish("plugin-other-mobitru", "loadExternalAttachment", 123L, 456L, 789L, 100L, "device-1",
         "mobitru_mobile_recording_id");
 
     ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
@@ -45,7 +45,7 @@ class ExternalAttachmentLoadProducerTest {
 
     assertThat(payloadCaptor.getValue()).isInstanceOf(ExternalAttachmentLoadEvent.class);
     ExternalAttachmentLoadEvent event = (ExternalAttachmentLoadEvent) payloadCaptor.getValue();
-    assertThat(event.getPluginId()).isEqualTo("mobitru");
+    assertThat(event.getPluginId()).isEqualTo("plugin-other-mobitru");
     assertThat(event.getPluginCommandName()).isEqualTo("loadExternalAttachment");
     assertThat(event.getLogId()).isEqualTo(123L);
     assertThat(event.getProjectId()).isEqualTo(456L);

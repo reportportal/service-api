@@ -1,9 +1,9 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
 import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
-import com.epam.reportportal.base.core.tms.dto.TmsTestCaseImportRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestCaseImportRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
@@ -97,8 +97,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "testFolder", expression = "java(convertToTmsTestFolder(testFolderId, projectId))")
   @Mapping(target = "attributes", ignore = true)
   @Mapping(target = "versions", ignore = true)
-  @Mapping(target = "priority", source = "tmsTestCaseRQ.priority",
-      qualifiedByName = "normalizePriority")
+  @Mapping(target = "priority", expression = "java(normalizePriority(tmsTestCaseRQ.getPriority()))")
   public abstract TmsTestCase convertFromRQ(Long projectId, TmsTestCaseRQ tmsTestCaseRQ,
       Long testFolderId);
 
@@ -107,8 +106,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "testFolder", expression = "java(convertToTmsTestFolder(testFolderId, projectId))")
   @Mapping(target = "attributes", ignore = true)
   @Mapping(target = "versions", ignore = true)
-  @Mapping(target = "priority", source = "tmsTestCaseRQ.priority",
-      qualifiedByName = "normalizePriorityForPatch")
+  @Mapping(target = "priority", expression = "java(normalizePriorityForPatch(tmsTestCaseRQ.getPriority()))")
   public abstract TmsTestCase convertFromPatchRQ(Long projectId, TmsTestCaseRQ tmsTestCaseRQ,
       Long testFolderId);
 
@@ -124,6 +122,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "position", ignore = true)
   public abstract void update(@MappingTarget TmsTestCase targetTestCase, TmsTestCase tmsTestCase);
 
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
@@ -136,6 +135,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "position", ignore = true)
   public abstract void patch(@MappingTarget TmsTestCase existingTestCase,
       TmsTestCase tmsTestCase);
 
@@ -164,6 +164,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateTestCaseDisplayId(originalTestCase.getProject().getId()))")
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "position", ignore = true) // the newest test case: last in custom order
   @Mapping(target = "name", source = "originalTestCase.name")
   @Mapping(target = "priority", source = "originalTestCase.priority")
   @Mapping(target = "description", source = "originalTestCase.description")
@@ -267,6 +268,8 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "id", source = "id")
   @Mapping(target = "name", source = "name")
   @Mapping(target = "number", source = "number")
+  @Mapping(target = "quickLaunch", expression = "java(com.epam.reportportal.base.infrastructure."
+      + "persistence.entity.tms.TmsQuickLaunch.isQuickLaunch(launch))")
   public abstract TmsTestCaseExecutionLaunchRS testItemToLaunchRS(
       Launch launch);
 
@@ -318,6 +321,10 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
     testCase.setSourceUpdatedAt(remoteTestCase.getUpdatedAt());
 
     if (localFolderId != null) {
+      if (testCase.getTestFolder() != null
+          && !localFolderId.equals(testCase.getTestFolder().getId())) {
+        testCase.setPosition(null); // moved to another folder: not ordered there yet
+      }
       testCase.setTestFolder(convertToTmsTestFolder(localFolderId, projectId));
     }
 

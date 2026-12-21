@@ -1,7 +1,8 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -21,7 +22,7 @@ public interface TmsMilestoneService {
    * @param milestoneRQ the milestone request data
    * @return created milestone details
    */
-  TmsMilestoneRS create(Long projectId, TmsMilestoneRQ milestoneRQ);
+  TmsMilestoneRS create(Long projectId, TmsMilestoneCreateRQ milestoneRQ);
 
   /**
    * Retrieves a milestone by its ID.
@@ -50,7 +51,7 @@ public interface TmsMilestoneService {
    * @param milestoneRQ the milestone patch data
    * @return updated milestone details
    */
-  TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestoneRQ milestoneRQ);
+  TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestonePatchRQ milestoneRQ);
 
   /**
    * Deletes a milestone by its ID.
@@ -88,5 +89,5 @@ public interface TmsMilestoneService {
    * @return duplicated milestone details
    */
   DuplicateTmsMilestoneRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user,
-      Long milestoneId, TmsMilestoneRQ duplicateMilestoneRQ);
+      Long milestoneId, TmsMilestoneCreateRQ duplicateMilestoneRQ);
 }

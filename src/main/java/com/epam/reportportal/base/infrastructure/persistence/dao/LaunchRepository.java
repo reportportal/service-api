@@ -16,7 +16,7 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import static org.hibernate.jpa.QueryHints.HINT_FETCH_SIZE;
+import static org.hibernate.jpa.AvailableHints.HINT_FETCH_SIZE;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -227,6 +228,31 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
   Optional<Launch> findManualLaunchByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 
   /**
+   * Finds the manual launches of a test plan that have a system attribute with the given key, the
+   * newest first.
+   *
+   * @param projectId  project ID
+   * @param testPlanId test plan ID
+   * @param key        system attribute key
+   * @return manual launches, the newest first
+   */
+  @Query("""
+      SELECT l FROM Launch l
+      WHERE l.projectId = :projectId
+        AND l.testPlanId = :testPlanId
+        AND l.launchType = 'MANUAL'
+        AND EXISTS (
+          SELECT 1 FROM LaunchAttribute a
+          WHERE a.launch = l AND a.system = true AND a.key = :key
+        )
+      ORDER BY l.id DESC
+      """)
+  List<Launch> findManualLaunchesByTestPlanIdAndSystemAttributeKey(
+      @Param("projectId") Long projectId,
+      @Param("testPlanId") Long testPlanId,
+      @Param("key") String key);
+
+  /**
    * Checks if launch exists by ID and project ID.
    *
    * @param launchId  launch ID
@@ -234,6 +260,17 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
    * @return true if launch exists in a project, false otherwise
    */
   boolean existsByIdAndProjectId(Long launchId, Long projectId);
+
+  /**
+   * Selects, in one query, those of the given launch IDs that belong to the project.
+   *
+   * @param ids       launch IDs
+   * @param projectId project ID
+   * @return IDs of the given launches that belong to the project
+   */
+  @Query("SELECT l.id FROM Launch l WHERE l.id IN :ids AND l.projectId = :projectId")
+  Set<Long> findIdsByIdInAndProjectId(@Param("ids") Collection<Long> ids,
+      @Param("projectId") Long projectId);
 
   /**
    * Checks if launch by type exists by ID and project ID.

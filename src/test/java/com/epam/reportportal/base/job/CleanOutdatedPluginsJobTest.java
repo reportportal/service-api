@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.job;
 
 import static java.util.Optional.ofNullable;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.internal.verification.VerificationModeFactory.times;
 
+import com.epam.reportportal.base.core.marketplace.PluginArtifacts;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
 import com.epam.reportportal.base.core.plugin.Plugin;
 import com.epam.reportportal.extension.common.ExtensionPoint;
@@ -34,11 +36,14 @@ import com.epam.reportportal.base.job.service.PluginLoaderService;
 import com.google.common.collect.Lists;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pf4j.PluginWrapper;
 
 /**
@@ -84,6 +89,25 @@ class CleanOutdatedPluginsJobTest {
     when(pluginBox.isInUploadingState(any(String.class))).thenReturn(false);
 
     cleanOutdatedPluginsJob.execute();
+  }
+
+  @Test
+  void stagingFileInUseSurvivesTheSweepAndIsCollectedOnceReleased(@TempDir Path tempDir)
+      throws IOException {
+    var job = new CleanOutdatedPluginsJob(tempDir.toString(), integrationTypeRepository, pluginBox,
+        pluginLoaderService);
+    when(pluginBox.isInUploadingState(any(String.class))).thenReturn(false);
+    Path staged = PluginArtifacts.createStagingFile(tempDir, "rp-default-junit-1.0-");
+    Path stray = Files.createFile(tempDir.resolve("stray.jar"));
+    try {
+      job.execute();
+
+      assertTrue(Files.exists(staged));
+      assertFalse(Files.exists(stray));
+    } finally {
+      PluginArtifacts.deleteStagingFile(staged);
+    }
+    assertFalse(PluginArtifacts.isStagingFileInUse(staged.getFileName().toString()));
   }
 
   @Test

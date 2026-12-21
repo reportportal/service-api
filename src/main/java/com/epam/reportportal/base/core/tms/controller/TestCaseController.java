@@ -19,6 +19,7 @@ import com.epam.reportportal.base.core.tms.validation.ValidTestFolderIdForUpsert
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsTestCaseListFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.OffsetRequest;
@@ -26,9 +27,11 @@ import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.resolver.FilterFor;
 import com.epam.reportportal.base.ws.resolver.PagingOffset;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -62,6 +65,12 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 @Valid
 public class TestCaseController {
+
+  private static final String SELECTION_NOTE = " The test cases are given by IDs (testCaseIds) "
+      + "or by a \"select all\" selection: the filter parameters of the Test Case Library list "
+      + "and the IDs unchecked after selecting all. A selection without test cases or over "
+      + "rp.tms.select-all.max-test-cases.edit (default 20000; .duplicate, default 5000, for "
+      + "duplicates) returns 400.";
 
   private final TmsTestCaseService tmsTestCaseService;
 
@@ -114,12 +123,15 @@ public class TestCaseController {
       @PathVariable("projectKey") String projectKey,
       @PagingOffset(sortable = TmsTestCase.class) OffsetRequest offsetRequest,
       @FilterFor(TmsTestCase.class) Filter filter,
+      @Parameter(hidden = true) HttpServletRequest request,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var projectId = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
+        .getProjectId();
     return tmsTestCaseService.getTestCasesByCriteria(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
-        filter,
+        projectId,
+        TmsTestCaseListFilterSupport.withListConditions(filter, projectId,
+            request::getParameterValues),
         offsetRequest);
   }
 
@@ -194,7 +206,9 @@ public class TestCaseController {
   @PatchMapping("/{testCaseId}")
   @Operation(
       summary = "Partially update a test case",
-      description = "Applies a set of modifications to an existing test case in a project."
+      description = "Applies a set of modifications to an existing test case in a project. "
+          + "Omit manualScenario.executionEstimationTime to keep the estimate, "
+          + "send null to clear it, or send a positive number of minutes to update it."
   )
   @ApiResponse(responseCode = "200", description = "Test case patched successfully")
   public TmsTestCaseRS patchTestCase(@PathVariable("projectKey") String projectKey,
@@ -244,7 +258,7 @@ public class TestCaseController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Delete multiple test cases",
-      description = "Deletes multiple test cases by their IDs within a project."
+      description = "Deletes multiple test cases within a project." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "204", description = "Test cases deleted successfully")
   public void deleteTestCases(@PathVariable("projectKey") String projectKey,
@@ -272,6 +286,7 @@ public class TestCaseController {
       summary = "Partially update multiple test cases",
       description = "Updates multiple test cases at once, "
           + "particularly useful for changing test case folder for multiple test cases."
+          + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Test cases updated successfully")
   public BatchPatchTestCasesRS batchPatchTestCases(@PathVariable("projectKey") String projectKey,
@@ -393,7 +408,7 @@ public class TestCaseController {
   @ResponseStatus(HttpStatus.OK)
   @Operation(
       summary = "Patch attributes from multiple test cases",
-      description = "Patch specific attributes for multiple test cases by their IDs."
+      description = "Patch specific attributes for multiple test cases." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Attributes patched successfully")
   public void patchTestCaseAttributes(@PathVariable("projectKey") String projectKey,
@@ -419,7 +434,8 @@ public class TestCaseController {
   @PostMapping("/batch/duplicate")
   @Operation(
       summary = "Duplicate multiple test cases",
-      description = "Creates full copies of multiple test cases including their default versions, manual scenarios, and attachments."
+      description = "Creates full copies of multiple test cases including their default "
+          + "versions, manual scenarios, and attachments." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Test cases duplicated successfully")
   public BatchDuplicateTestCasesRS duplicateTestCases(@PathVariable("projectKey") String projectKey,

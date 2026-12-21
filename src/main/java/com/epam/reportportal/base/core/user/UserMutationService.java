@@ -25,7 +25,12 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 public interface UserMutationService {
 
   /**
-   * Updates user email with validation and duplicate checking.
+   * Updates user email (and login) with validation and duplicate checking. Only an instance administrator may change an
+   * email, their own included; anyone else gets ACCESS_DENIED. Email equals login, so the change revokes the JWTs
+   * previously issued to the user (their old login and external id as subject) and their Grafana sessions, and moves
+   * the ownership of dashboards, widgets and filters to the new login. API keys are not revoked: they are bound to the
+   * user id and stay valid. A concurrent change of the same user's email that committed first makes this one fail
+   * with USER_NOT_FOUND. Sending the current email unchanged is a no-op for everyone.
    *
    * @param user     the user entity to update
    * @param rawEmail the new email address (will be normalized)

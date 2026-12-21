@@ -21,12 +21,14 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Fi
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition.ConditionBuilder;
 import java.util.Arrays;
 import java.util.Optional;
+import lombok.Getter;
 
 /**
  * List operations for SearchCriteria.
  *
  * @author Ryhor_Kukharenka
  */
+@Getter
 public enum FilterOperation {
 
   EQ(FilterCondition.builder().withCondition(Condition.EQUALS)),
@@ -38,7 +40,9 @@ public enum FilterOperation {
   GT(FilterCondition.builder().withCondition(Condition.GREATER_THAN)),
   GTE(FilterCondition.builder().withCondition(Condition.GREATER_THAN_OR_EQUALS)),
   LT(FilterCondition.builder().withCondition(Condition.LOWER_THAN)),
-  LTE(FilterCondition.builder().withCondition(Condition.LOWER_THAN_OR_EQUALS));
+  LTE(FilterCondition.builder().withCondition(Condition.LOWER_THAN_OR_EQUALS)),
+  HAS(FilterCondition.builder().withCondition(Condition.HAS)),
+  ANY(FilterCondition.builder().withCondition(Condition.ANY));
 
   private final ConditionBuilder conditionBuilder;
 
@@ -59,7 +63,4 @@ public enum FilterOperation {
             .findAny());
   }
 
-  public ConditionBuilder getConditionBuilder() {
-    return conditionBuilder;
-  }
 }

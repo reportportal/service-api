@@ -3,6 +3,8 @@ package com.epam.reportportal.base.core.tms.service;
 import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsManualLaunchRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestCaseCountRS;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
@@ -44,6 +46,31 @@ public interface TmsManualLaunchService {
   CreateTmsManualLaunchRS create(Long projectId, ReportPortalUser user, CreateTmsManualLaunchRQ request);
 
   /**
+   * Creates a manual launch with new executions of the test cases of another manual launch,
+   * optionally only those whose execution matches a status and priority filter. The test cases are
+   * taken as they are now in the Test Case Library; results, comments and attachments are not
+   * copied. The new launch, an optional new test plan and the executions are created in one
+   * transaction, as in {@link #create}. A Quick launch cannot be duplicated.
+   *
+   * @param projectId project ID
+   * @param user      the user
+   * @param launchId  the source launch ID
+   * @param request   name, description, attributes and test plan of the new launch, and the filter
+   * @return the created launch
+   */
+  CreateTmsManualLaunchRS duplicate(Long projectId, ReportPortalUser user, Long launchId,
+      DuplicateTmsManualLaunchRQ request);
+
+  /**
+   * Counts the executions of a manual launch by status and by priority.
+   *
+   * @param projectId project ID
+   * @param launchId  launch ID
+   * @return the count of every status and every priority, 0 included
+   */
+  TmsManualLaunchTestCaseCountRS countTestCases(Long projectId, Long launchId);
+
+  /**
    * Gets manual launch by ID.
    *
    * @param projectId project ID
@@ -73,20 +100,24 @@ public interface TmsManualLaunchService {
    * Patches manual launch.
    *
    * @param projectId project ID
+   * @param user ReportPortal user
    * @param launchId  launch ID
    * @param request   patch request
    * @return updated manual launch response
    */
-  TmsManualLaunchRS patch(long projectId, Long launchId, TmsManualLaunchRQ request);
+  TmsManualLaunchRS patch(long projectId, ReportPortalUser user, Long launchId,
+      TmsManualLaunchRQ request);
 
   /**
-   * Adds single test case to launch.
+   * Adds single test case to launch. A test case already in the launch is skipped, not rejected.
    *
    * @param projectId  project ID
    * @param launchId   launch ID
    * @param request    test case ID
+   * @return the result: the test case added (successCount 1) or skipped (skippedCount 1)
    */
-  void addTestCaseToLaunch(Long projectId, Long launchId, AddTestCaseToLaunchRQ request);
+  BatchTestCaseOperationResultRS addTestCaseToLaunch(Long projectId, Long launchId,
+      AddTestCaseToLaunchRQ request);
 
   /**
    * Adds multiple test cases to launch.

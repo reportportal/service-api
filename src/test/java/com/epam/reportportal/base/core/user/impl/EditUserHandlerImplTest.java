@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -384,5 +385,23 @@ class EditUserHandlerImplTest {
     assertEquals("You do not have enough permissions. Current Account Role can't update externalId",
         exception.getMessage()
     );
+  }
+
+  @Test
+  void editUserLocksTheUserRowBeforeReadingIt() {
+    User user = new User();
+    user.setLogin("test");
+    user.setUserType(UserType.INTERNAL);
+    when(userRepository.findByLogin("test")).thenReturn(Optional.of(user));
+    final EditUserRQ editUserRq = new EditUserRQ();
+    editUserRq.setFullName("New Name");
+
+    handler.editUser("test", editUserRq,
+        getRpUser("test", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L));
+
+    var order = inOrder(userRepository);
+    order.verify(userRepository).findIdByLoginForUpdate("test");
+    order.verify(userRepository).findByLogin("test");
+    order.verify(userRepository).save(user);
   }
 }

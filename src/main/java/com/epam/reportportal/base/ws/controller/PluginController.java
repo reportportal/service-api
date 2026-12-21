@@ -17,7 +17,6 @@
 package com.epam.reportportal.base.ws.controller;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
-import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
@@ -35,6 +34,7 @@ import com.epam.reportportal.base.model.integration.UpdatePluginStateRQ;
 import com.epam.reportportal.base.model.launch.LaunchImportRQ;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ProjectExtractor;
+import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -80,7 +80,7 @@ public class PluginController {
   private final ExecuteIntegrationHandler executeIntegrationHandler;
   private final ImportPluginCommandHandler importPluginCommandHandler;
   private final ProjectExtractor projectExtractor;
-  private final LaunchImportRqConverter launchImportRqConverter;
+  private final MultipartJsonConverter multipartJsonConverter;
 
   @Transactional
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -126,7 +126,7 @@ public class PluginController {
       value = "{projectKey}/{pluginName}/common/{command}",
       consumes = {APPLICATION_JSON_VALUE})
   @ResponseStatus(HttpStatus.OK)
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Execute command to the plugin instance")
   public Object executePluginCommand(@PathVariable String projectKey,
       @PathVariable("pluginName") String pluginName, @PathVariable("command") String command,
@@ -150,6 +150,6 @@ public class PluginController {
       @RequestPart(value = "launchImportRq", required = false)
       @Schema(implementation = LaunchImportRQ.class) Part launchImportRqPart) {
     return importPluginCommandHandler.execute(user, projectKey, pluginName, file,
-        launchImportRqConverter.convert(launchImportRqPart));
+        multipartJsonConverter.convert(launchImportRqPart, LaunchImportRQ.class));
   }
 }

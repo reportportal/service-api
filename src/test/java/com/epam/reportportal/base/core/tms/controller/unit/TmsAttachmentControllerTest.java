@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.unit;
 
+import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,7 +15,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 
 import com.epam.reportportal.base.core.tms.controller.TmsAttachmentController;
 import com.epam.reportportal.base.core.tms.dto.UploadAttachmentRS;
@@ -26,7 +26,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttac
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.util.ProjectExtractor;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -219,7 +218,7 @@ class TmsAttachmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"test.txt\""))
+            "attachment; filename=\"test.txt\"; filename*=UTF-8''test.txt"))
         .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain"))
         .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "22"));
 
@@ -251,7 +250,7 @@ class TmsAttachmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"image.png\""))
+            "attachment; filename=\"image.png\"; filename*=UTF-8''image.png"))
         .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/png"))
         .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "1024"));
 
@@ -433,7 +432,7 @@ class TmsAttachmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"" + fileName + "\""))
+            "attachment; filename=\"" + fileName + "\"; filename*=UTF-8''test%20file%20with%20russian%20characters.txt"))
         .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain"))
         .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "22"));
 

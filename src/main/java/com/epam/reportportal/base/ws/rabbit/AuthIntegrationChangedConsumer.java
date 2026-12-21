@@ -38,7 +38,7 @@ import org.springframework.stereotype.Component;
 /**
  * Reacts to {@link IntegrationCreatedEvent}, {@link IntegrationUpdatedEvent} and {@link IntegrationDeletedEvent}
  * broadcasts on the {@code domain.events} exchange (published by {@code DomainEventPublisher} on every service-api
- * instance) and, when the changed integration is of the "saml" auth type, republishes {@link SamlProvidersReloadEvent}
+ * instance) and, when the changed integration is of the "plugin-auth-saml" auth type, republishes {@link SamlProvidersReloadEvent}
  * on this instance's local event bus.
  *
  * <p>plugin-auth-saml already registers a listener for {@link SamlProvidersReloadEvent} directly on the host's
@@ -53,7 +53,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AuthIntegrationChangedConsumer {
 
-  private static final String SAML_TYPE_NAME = "saml";
+  private static final String SAML_TYPE_NAME = "plugin-auth-saml";
 
   private final IntegrationTypeRepository integrationTypeRepository;
   private final ApplicationEventPublisher eventPublisher;

@@ -23,6 +23,8 @@ import com.epam.reportportal.base.exception.rest.DefaultErrorResolver;
 import com.epam.reportportal.base.exception.rest.ReportPortalExceptionResolver;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import jakarta.servlet.http.HttpServletResponse;
+import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
@@ -32,6 +34,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -39,6 +42,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
@@ -67,6 +71,7 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler({
       MethodArgumentNotValidException.class,
+      HandlerMethodValidationException.class,
       MethodArgumentTypeMismatchException.class,
       HttpMessageNotReadableException.class,
       MissingServletRequestPartException.class,
@@ -98,10 +103,13 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler({BadCredentialsException.class, LockedException.class})
   @ResponseStatus(HttpStatus.UNAUTHORIZED)
-  public ErrorRS handle(BadCredentialsException exception) {
+  public ErrorRS handle(AuthenticationException exception) {
     return defaultErrorResolver.resolveError(exception).errorRs();
   }
 
+  // Hidden from the OpenAPI document: the forwarded response has the status and the body of the downstream
+  // service, 401 is used only when it cannot be forwarded. Otherwise every operation gets a 401 "string" response.
+  @Hidden
   @ExceptionHandler(ResponseForwardingException.class)
   @ResponseStatus(HttpStatus.UNAUTHORIZED)
   public ResponseEntity<String> handle(ResponseForwardingException exception) {
@@ -110,7 +118,13 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-  public ErrorRS handle(Exception exception) {
+  public ErrorRS handle(Exception exception, HttpServletResponse response) throws Exception {
+    if (response.isCommitted()) {
+      // The status and headers are already sent (e.g. a streamed export failed midway): an error
+      // body would only be appended to the partial output and end it as a complete 200 response.
+      // Rethrow so that the container aborts the connection.
+      throw exception;
+    }
     return defaultErrorResolver.resolveError(exception).errorRs();
   }
 

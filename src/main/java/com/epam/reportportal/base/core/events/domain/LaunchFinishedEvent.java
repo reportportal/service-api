@@ -55,6 +55,20 @@ public class LaunchFinishedEvent extends AbstractEvent<Void> {
   }
 
   /**
+   * Constructs a system-triggered LaunchFinishedEvent with link data for notifications.
+   *
+   * @param launch  The launch that finished
+   * @param baseUrl The base URL, may be null
+   * @param orgId   The organization ID
+   * @param orgSlug The organization slug, may be null
+   */
+  public LaunchFinishedEvent(Launch launch, String baseUrl, Long orgId, String orgSlug) {
+    this(launch, orgId);
+    this.baseUrl = baseUrl;
+    this.orgSlug = orgSlug;
+  }
+
+  /**
    * Constructs a LaunchFinishedEvent.
    *
    * @param launch    The launch that finished

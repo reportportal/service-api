@@ -77,9 +77,10 @@ public abstract class TmsManualScenarioMapper implements DtoMapper<TmsManualScen
   @Mapping(target = "textScenario", ignore = true)
   @Mapping(target = "stepsScenario", ignore = true)
   @Mapping(target = "requirements", ignore = true)
+  @Mapping(target = "type", source = "manualScenarioType")
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
       nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
-  public abstract void patch(@MappingTarget TmsManualScenario target, TmsManualScenario source);
+  public abstract void patch(@MappingTarget TmsManualScenario target, TmsManualScenarioRQ source);
 
   @Mapping(target = "id", ignore = true)
   @Mapping(target = "attributes", ignore = true)

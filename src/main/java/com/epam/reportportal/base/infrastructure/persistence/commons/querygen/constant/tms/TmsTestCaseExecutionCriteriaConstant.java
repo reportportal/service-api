@@ -21,4 +21,10 @@ public class TmsTestCaseExecutionCriteriaConstant {
   public static final String CRITERIA_TMS_TEST_CASE_EXECUTION_DISPLAY_ID = "displayId";
   public static final String CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_CASE_ATTRIBUTE_KEY = "attributeKey";
   public static final String CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_FOLDER_ID = "testFolderId";
+  /**
+   * Executions of a launch folder and of all its subfolders, at any depth. One launch folder id
+   * (the id of its SUITE test item, as for {@code testFolderId}), {@code eq} only.
+   */
+  public static final String CRITERIA_TMS_TEST_CASE_EXECUTION_TEST_FOLDER_ID_WITH_SUBFOLDERS =
+      "testFolderIdWithSubfolders";
 }

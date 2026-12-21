@@ -45,4 +45,14 @@ public class UserServiceImpl implements UserService {
         .orElseThrow(() -> new ReportPortalException(USER_NOT_FOUND,
             Suppliers.formattedSupplier("User with id '{}' not found", userId).get()));
   }
+
+  @Override
+  public User findByIdForUpdate(Long userId) {
+    userRepository.findIdByIdForUpdate(userId);
+    var user = findById(userId);
+    // The request may already hold this user (the owner permission check loads it before the handler), and findById
+    // returns that copy as it was read before the lock. Refresh it so the caller works on the committed row.
+    userRepository.refresh(user);
+    return user;
+  }
 }

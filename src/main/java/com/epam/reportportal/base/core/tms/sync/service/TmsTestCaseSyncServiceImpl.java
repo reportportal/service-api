@@ -20,6 +20,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttachment;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsSyncJob;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.sync.SyncError;
 import com.epam.reportportal.base.model.activity.TestCaseActivityResource;
@@ -30,8 +31,11 @@ import java.io.InputStream;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -101,17 +105,23 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
       Long projectId,
       TmsSyncConnector<Integration> connector,
       Integration integration,
-      List<RemoteTestCase> remoteTestCaseBatch,
+      List<RemoteTestCase> originalBatch,
       Long localFolderId) {
     var organizationId = projectRepository.findById(projectId)
         .map(Project::getOrganizationId)
         .orElse(null);
+    var remoteTestCaseBatch = deduplicateByExternalId(originalBatch);
+    var duplicatesCount = originalBatch.size() - remoteTestCaseBatch.size();
+    if (duplicatesCount > 0) {
+      log.warn("Remote batch of job {} contains {} duplicate test case id(s); using one record per id",
+          jobId, duplicatesCount);
+    }
     var existingTestCases = loadExistingTestCasesAndBeforeSnapshots(projectId, remoteTestCaseBatch);
     var testCaseSyncContext = new TestCaseSyncContext(
         projectId, connector, integration, localFolderId
     );
     var batchProcessingResult = processRemoteTestCaseBatch(
-        remoteTestCaseBatch, existingTestCases.testCases(), testCaseSyncContext
+        remoteTestCaseBatch, existingTestCases.testCases(), testCaseSyncContext, duplicatesCount
     );
 
     try {
@@ -130,6 +140,24 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
       recordRolledBackBatch(jobId, batchProcessingResult);
       throw e;
     }
+  }
+
+  /**
+   * Keeps a single record per remote id (the most recently updated one, the last one on a tie) so
+   * the entity, attributes and scenario of a test case always come from the same remote record.
+   */
+  private List<RemoteTestCase> deduplicateByExternalId(List<RemoteTestCase> batch) {
+    var byId = new LinkedHashMap<String, RemoteTestCase>();
+    for (var candidate : batch) {
+      byId.merge(candidate.getId(), candidate,
+          (kept, next) -> isOlder(next, kept) ? kept : next);
+    }
+    return new ArrayList<>(byId.values());
+  }
+
+  private boolean isOlder(RemoteTestCase candidate, RemoteTestCase other) {
+    return candidate.getUpdatedAt() != null && other.getUpdatedAt() != null
+        && candidate.getUpdatedAt().isBefore(other.getUpdatedAt());
   }
 
   /**
@@ -184,15 +212,17 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
   private BatchProcessingResult processRemoteTestCaseBatch(
       List<RemoteTestCase> remoteTestCaseBatch,
       Map<String, TmsTestCase> existingTestCases,
-      TestCaseSyncContext context) {
+      TestCaseSyncContext context,
+      int duplicatesCount) {
     var testCasesToSave = new ArrayList<TmsTestCase>();
     var isNewTestCaseMap = new HashMap<String, Boolean>();
     var attachmentsByTestCaseId = new HashMap<String, List<TmsAttachment>>();
     var storedAttachmentIds = new ArrayList<String>();
     var errors = new ArrayList<SyncError>();
-    var processedCount = 0;
+    // Dropped duplicates still count as processed (and skipped) so job totals match the remote page.
+    var processedCount = duplicatesCount;
     var importedCount = 0;
-    var skippedCount = 0;
+    var skippedCount = duplicatesCount;
     var failedCount = 0;
 
     for (var remoteTestCase : remoteTestCaseBatch) {
@@ -235,6 +265,47 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
     );
   }
 
+  /**
+   * The test cases to save were read in an earlier transaction, so their {@code position} can be
+   * stale: a reorder of the folder may have committed since. Locks the folders like a reorder does,
+   * then takes the current position of each existing test case; a test case that changes its folder
+   * has no position in the new one.
+   */
+  private void keepCurrentCustomOrder(Long projectId, List<TmsTestCase> testCases) {
+    var existingIds = testCases.stream()
+        .map(TmsTestCase::getId)
+        .filter(Objects::nonNull)
+        .toList();
+    if (existingIds.isEmpty()) {
+      return;
+    }
+    var folderIds = new HashSet<>(
+        tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, existingIds));
+    testCases.stream()
+        .map(TmsTestCase::getTestFolder)
+        .filter(Objects::nonNull)
+        .map(TmsTestFolder::getId)
+        .filter(Objects::nonNull)
+        .forEach(folderIds::add);
+    tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, folderIds);
+
+    var currentById = new HashMap<Long, Object[]>();
+    tmsTestCaseRepository.findFolderAndPositionByProjectIdAndIds(projectId, existingIds)
+        .forEach(row -> currentById.put(((Number) row[0]).longValue(), row));
+    for (var testCase : testCases) {
+      var current = testCase.getId() != null ? currentById.get(testCase.getId()) : null;
+      if (current == null) {
+        continue;
+      }
+      var currentFolderId = current[1] != null ? ((Number) current[1]).longValue() : null;
+      var sameFolder = testCase.getTestFolder() != null
+          && Objects.equals(currentFolderId, testCase.getTestFolder().getId());
+      testCase.setPosition(sameFolder && current[2] != null
+          ? ((Number) current[2]).longValue()
+          : null);
+    }
+  }
+
   private void persistTestCasesAndAttachments(
       Long projectId,
       Long organizationId,
@@ -254,6 +325,7 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
       return;
     }
 
+    keepCurrentCustomOrder(projectId, batchProcessingResult.testCasesToSave());
     var savedTestCasesByExternalId = tmsTestCaseRepository.saveAll(batchProcessingResult.testCasesToSave())
         .stream()
         .collect(Collectors.toMap(

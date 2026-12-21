@@ -35,9 +35,52 @@ public interface UserCreationBidRepository extends ReportPortalRepository<UserCr
   Optional<UserCreationBid> findByUuidAndType(@Param("uuid") String uuid,
       @Param("type") String type);
 
+  /**
+   * Same as {@link #findByUuidAndType(String, String)}, but locks the bid row until the transaction ends
+   * ({@code SELECT ... FOR UPDATE}). Activations of one invitation run one after another: a request that waits for the
+   * lock sees the bid as the other request left it, or no bid when that request deleted it.
+   *
+   * @param uuid the bid uuid
+   * @param type the bid type stored in {@code metadata.metadata.type}
+   * @return the locked bid, or empty when there is none
+   */
+  @Query(value = "SELECT bid.* FROM user_creation_bid bid WHERE bid.uuid = :uuid"
+      + " AND (bid.metadata -> 'metadata'->>'type' = :type) FOR UPDATE", nativeQuery = true)
+  Optional<UserCreationBid> findByUuidAndTypeForUpdate(@Param("uuid") String uuid, @Param("type") String type);
+
   @Modifying
   @Query(value = "DELETE FROM UserCreationBid u WHERE  u.lastModified < :date")
   int expireBidsOlderThan(@Param("date") Instant date);
+
+  /**
+   * Atomically increments the failed-activation counter kept in {@code metadata.metadata.activationFailures} of the
+   * bid. Native on purpose: it does not touch {@code last_modified} (which the JPA auditing listener would bump,
+   * extending the bid's lifetime) and concurrent increments serialize on the row lock. The persistence context is
+   * cleared so a stale copy of the bid is never flushed over the new value.
+   *
+   * @param uuid the bid uuid
+   * @param type the bid type stored in {@code metadata.metadata.type}
+   * @return number of updated rows
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(value = "UPDATE user_creation_bid SET metadata = jsonb_set(metadata, '{metadata,activationFailures}',"
+      + " to_jsonb(COALESCE((metadata -> 'metadata' ->> 'activationFailures')::int, 0) + 1))"
+      + " WHERE uuid = :uuid AND (metadata -> 'metadata' ->> 'type' = :type)", nativeQuery = true)
+  int incrementActivationFailures(@Param("uuid") String uuid, @Param("type") String type);
+
+  /**
+   * Deletes the bid when its failed-activation counter reached the limit.
+   *
+   * @param uuid  the bid uuid
+   * @param type  the bid type stored in {@code metadata.metadata.type}
+   * @param limit the number of failures that invalidates the bid
+   * @return number of deleted rows
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(value = "DELETE FROM user_creation_bid WHERE uuid = :uuid AND (metadata -> 'metadata' ->> 'type' = :type)"
+      + " AND COALESCE((metadata -> 'metadata' ->> 'activationFailures')::int, 0) >= :limit", nativeQuery = true)
+  int deleteIfActivationFailuresReached(@Param("uuid") String uuid, @Param("type") String type,
+      @Param("limit") int limit);
 
   Optional<UserCreationBid> findFirstByEmailOrderByLastModifiedDesc(String email);
 

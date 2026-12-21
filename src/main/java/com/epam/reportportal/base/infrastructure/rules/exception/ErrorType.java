@@ -63,9 +63,9 @@ public enum ErrorType {
   PAID_PLUGIN_REQUIRED(4021, "Plugin '{}' is required. {}"),
 
   /**
-   * If specified by id Project or by ProjectName not found
+   * If specified by id Project or by Project key not found
    */
-  PROJECT_NOT_FOUND(4040, "Project '{}' not found. Did you use correct project name?"),
+  PROJECT_KEY_NOT_FOUND(4040, "Project '{}' not found. Did you use correct project key?"),
 
   /**
    * If specified by id Launch not found
@@ -112,6 +112,16 @@ public enum ErrorType {
    * If specified by id Dashboard not found
    */
   DASHBOARD_NOT_FOUND(4049, "Dashboard with ID '{}' not found. Did you use correct Dashboard ID?"),
+
+  /**
+   * If specified by id Project or by Project name not found
+   */
+  PROJECT_NAME_NOT_FOUND(4050, "Project '{}' not found. Did you use correct project name?"),
+
+  /**
+   * If specified by id Project not found
+   */
+  PROJECT_ID_NOT_FOUND(4051, "Project id '{}' not found. Did you use correct project id?"),
 
   /**
    * If specified by id UserFilter not found
@@ -496,6 +506,58 @@ public enum ErrorType {
   PATTERN_ANALYSIS_ERROR(40042, "Pattern analysis error. {}"),
 
   /**
+   * A marketplace plugin version does not run on this ReportPortal release.
+   */
+  MARKETPLACE_PLUGIN_INCOMPATIBLE(40044, "Marketplace plugin is not compatible: {}"),
+
+  /**
+   * Compatibility could not be decided at all, so the install was refused rather than guessed.
+   */
+  MARKETPLACE_COMPATIBILITY_UNKNOWN(40045,
+      "Marketplace plugin compatibility cannot be determined: {}"),
+
+  /**
+   * A premium plugin was asked for on an instance holding no licence credentials.
+   */
+  MARKETPLACE_LICENCE_NOT_CONFIGURED(40046, "Marketplace licence is not configured: {}"),
+
+  /**
+   * The registry refused this instance's licence.
+   */
+  MARKETPLACE_LICENCE_REJECTED(40047, "Marketplace registry rejected the licence: {}"),
+
+  /**
+   * An operator blocked this version in the registry; the reason travels with the error.
+   */
+  MARKETPLACE_VERSION_BLOCKED(40048, "Marketplace plugin version is blocked: {}"),
+
+  /**
+   * The plugin was removed from the registry; the removal reason travels with the error.
+   */
+  MARKETPLACE_PLUGIN_REMOVED(40049, "Marketplace plugin was removed: {}"),
+
+  /**
+   * The registry could not be talked to; the host is named.
+   */
+  MARKETPLACE_REGISTRY_UNREACHABLE(40050, "Marketplace registry is unreachable: {}"),
+
+  /**
+   * The downloaded artifact did not match the checksum the registry published for it.
+   */
+  MARKETPLACE_CHECKSUM_MISMATCH(40051, "Marketplace artifact failed checksum verification: {}"),
+
+  /**
+   * The registry holds no such plugin or version. A healthy registry answering correctly, which is
+   * the opposite diagnosis from {@link #MARKETPLACE_REGISTRY_UNREACHABLE}.
+   */
+  MARKETPLACE_PLUGIN_NOT_FOUND(40052, "Marketplace registry has no such plugin or version: {}"),
+
+  /**
+   * The registry answered, but unusably — a garbled body, a bad download URL, a CDN that refused.
+   */
+  MARKETPLACE_REGISTRY_ERROR(40053, "Marketplace registry answered unusably: {}"),
+
+  /**
    * Bad save user filter request
    */
   PROJECT_DOESNT_CONTAIN_USER(4220, "Project '{}' doesn't contain user '{}'"),
@@ -503,7 +565,13 @@ public enum ErrorType {
   /**
    * Base ReportPortal Exception. Try to avoid this type and create more custom
    */
-  UNCLASSIFIED_REPORT_PORTAL_ERROR(5001, "Unclassified Report Portal Error"),
+  UNCLASSIFIED_REPORT_PORTAL_ERROR(5001, "Unclassified Report Portal Error. {}"),
+
+  /**
+   * A signed result link was requested but the server has no public base URL to put in it
+   */
+  TMS_RESULT_LINK_NOT_CONFIGURED(5002,
+      "Result links are not available: property '{}' is not configured"),
 
   /**
    * Incorrect update preference request

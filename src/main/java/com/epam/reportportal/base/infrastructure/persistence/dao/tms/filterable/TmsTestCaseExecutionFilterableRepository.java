@@ -127,6 +127,24 @@ public class TmsTestCaseExecutionFilterableRepository implements
    * @param sort   sorting
    * @return set of field names
    */
+  /**
+   * Finds the IDs of the executions of a launch that match a filter, without paging. At most
+   * {@code limit} IDs are loaded, so a caller that checks a maximum can load one more than it.
+   *
+   * @param launchId launch ID
+   * @param filter   filter of the executions
+   * @param limit    maximum number of IDs to load
+   * @return the IDs, in no particular order
+   */
+  public List<Long> findIdsByLaunchIdAndFilter(Long launchId, Filter filter, int limit) {
+    filter.withCondition(new FilterCondition(Condition.EQUALS, false, String.valueOf(launchId),
+        "launchId"));
+    return dsl.fetch(QueryBuilder.newBuilder(filter, extractFields(filter, Sort.unsorted()))
+            .with(limit)
+            .build())
+        .map(r -> r.get(0, Long.class));
+  }
+
   private Set<String> extractFields(Queryable filter, Sort sort) {
     Set<String> fields = filter.getFilterConditions()
         .stream()

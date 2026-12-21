@@ -22,6 +22,7 @@ import com.epam.reportportal.base.core.events.multicaster.DelegatingApplicationE
 import com.epam.reportportal.extension.event.LaunchAutoAnalysisFinishEvent;
 import com.epam.reportportal.extension.event.LaunchStartUniqueErrorAnalysisEvent;
 import com.epam.reportportal.extension.event.LaunchUniqueErrorAnalysisFinishEvent;
+import com.epam.reportportal.extension.event.TestItemTicketsChangedEvent;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -50,7 +51,8 @@ public class EventPublisherConfig {
         Set.of(
             LaunchAutoAnalysisFinishEvent.class,
             LaunchUniqueErrorAnalysisFinishEvent.class,
-            LaunchStartUniqueErrorAnalysisEvent.class
+            LaunchStartUniqueErrorAnalysisEvent.class,
+            TestItemTicketsChangedEvent.class
         ));
     eventMulticaster.setErrorHandler(loggingEventErrorHandler);
     return eventMulticaster;

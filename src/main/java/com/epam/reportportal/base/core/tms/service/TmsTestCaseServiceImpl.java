@@ -22,7 +22,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
-import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseActivityResourceMapper;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseMapper;
@@ -45,6 +45,9 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.PageableUtils;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
+import com.google.common.collect.Lists;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -55,7 +58,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -82,6 +84,11 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   private static final String TEST_FOLDER_NOT_FOUND_BY_ID =
       "Test Folder with id: %d for project: %d";
 
+  private static final int EXPORT_CHUNK_SIZE = 500;
+
+  @PersistenceContext
+  private EntityManager entityManager;
+
   private final TmsTestCaseMapper tmsTestCaseMapper;
   private final TmsTestCaseRepository tmsTestCaseRepository;
   private final TmsTestCaseFilterableRepository tmsTestCaseFilterableRepository;
@@ -92,6 +99,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   private final TmsTestPlanTestCaseRepository tmsTestPlanTestCaseRepository;
   private final ApplicationEventPublisher eventPublisher;
   private final TmsTestCaseActivityResourceMapper tmsTestCaseActivityResourceMapper;
+  private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
 
   private TmsTestFolderService tmsTestFolderService;
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
@@ -198,10 +206,13 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
           var before = tmsTestCaseActivityResourceMapper.buildActivityResource(existingTestCase,
               beforeVersion);
 
+          var folderIdBefore = existingTestCase.getTestFolder().getId();
+          var targetFolderId = getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
+              tmsTestCaseRQ.getTestFolder());
+          lockFoldersIfMoved(projectId, folderIdBefore, targetFolderId);
           tmsTestCaseMapper.update(existingTestCase,
-              tmsTestCaseMapper.convertFromRQ(projectId, tmsTestCaseRQ,
-                  getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
-                      tmsTestCaseRQ.getTestFolder())));
+              tmsTestCaseMapper.convertFromRQ(projectId, tmsTestCaseRQ, targetFolderId));
+          resetPositionIfFolderChanged(existingTestCase, folderIdBefore);
 
           tmsTestCaseAttributeService.updateTestCaseAttributes(projectId, existingTestCase,
               tmsTestCaseRQ.getAttributes());
@@ -217,7 +228,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
 
           var after = tmsTestCaseActivityResourceMapper.buildActivityResource(existingTestCase,
               defaultVersion);
-          
+
           tmsTestCaseActivityResourceMapper
               .buildTestCaseFieldChangedEvents(
                   membershipDetails,
@@ -225,10 +236,13 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
                   before,
                   after)
               .forEach(eventPublisher::publishEvent);
-          
-          return tmsTestCaseMapper.convert(
+
+          var response = tmsTestCaseMapper.convert(
               existingTestCase, defaultVersion, lastTestCaseExecution
           );
+          // Last step: writing the custom order clears the persistence context
+          appendToCustomOrderIfMoved(projectId, existingTestCase, folderIdBefore);
+          return response;
         })
         .orElseGet(() -> create(membershipDetails, user, tmsTestCaseRQ));
   }
@@ -245,10 +259,13 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
           var before = tmsTestCaseActivityResourceMapper.buildActivityResource(existingTestCase,
               beforeVersion);
 
+          var folderIdBefore = existingTestCase.getTestFolder().getId();
+          var targetFolderId = getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
+              tmsTestCaseRQ.getTestFolder());
+          lockFoldersIfMoved(projectId, folderIdBefore, targetFolderId);
           tmsTestCaseMapper.patch(existingTestCase,
-              tmsTestCaseMapper.convertFromPatchRQ(projectId, tmsTestCaseRQ,
-                  getTestFolderId(projectId, tmsTestCaseRQ.getTestFolderId(),
-                      tmsTestCaseRQ.getTestFolder())));
+              tmsTestCaseMapper.convertFromPatchRQ(projectId, tmsTestCaseRQ, targetFolderId));
+          resetPositionIfFolderChanged(existingTestCase, folderIdBefore);
 
           tmsTestCaseAttributeService.patchTestCaseAttributes(projectId, existingTestCase,
               tmsTestCaseRQ.getAttributes());
@@ -264,7 +281,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
 
           var after = tmsTestCaseActivityResourceMapper.buildActivityResource(existingTestCase,
               defaultVersion);
-          
+
           tmsTestCaseActivityResourceMapper
               .buildTestCaseFieldChangedEvents(
                   membershipDetails,
@@ -272,10 +289,13 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
                   before,
                   after)
               .forEach(eventPublisher::publishEvent);
-          
-          return tmsTestCaseMapper.convert(
+
+          var response = tmsTestCaseMapper.convert(
               existingTestCase, defaultVersion, lastTestCaseExecution
           );
+          // Last step: writing the custom order clears the persistence context
+          appendToCustomOrderIfMoved(projectId, existingTestCase, folderIdBefore);
+          return response;
         })
         .orElseThrow(() -> new ReportPortalException(
             NOT_FOUND, TEST_CASE_NOT_FOUND_BY_ID.formatted(testCaseId, projectId))
@@ -285,13 +305,19 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Override
   @Transactional
   public void delete(MembershipDetails membershipDetails, ReportPortalUser user, Long testCaseId) {
+    var tmsTestCase = tmsTestCaseRepository.findByProjectIdAndId(
+            membershipDetails.getProjectId(), testCaseId)
+        .orElseThrow(() -> new ReportPortalException(NOT_FOUND,
+            TEST_CASE_NOT_FOUND_BY_ID.formatted(testCaseId, membershipDetails.getProjectId()))
+        );
     tmsTestCaseAttributeService.deleteAllByTestCaseId(testCaseId);
     tmsTestCaseVersionService.deleteAllByTestCaseId(testCaseId);
     tmsTestPlanTestCaseRepository.deleteAllByTestCaseId(testCaseId);
-    tmsTestCaseRepository.deleteById(testCaseId);
+    tmsTestCaseRepository.delete(tmsTestCase);
 
     eventPublisher.publishEvent(
-        tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user, testCaseId)
+        tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user,
+            testCaseId)
     );
   }
 
@@ -308,7 +334,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
     tmsTestPlanTestCaseRepository.deleteAllByTestFolderId(projectId, folderId);
     tmsTestCaseRepository.deleteTestCasesByFolderId(projectId, folderId);
     testCaseIds.forEach(testCaseId -> eventPublisher.publishEvent(
-        tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user, testCaseId)
+        tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user,
+            testCaseId)
     ));
   }
 
@@ -316,15 +343,18 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Transactional
   public void delete(MembershipDetails membershipDetails, ReportPortalUser user,
       @Valid BatchDeleteTestCasesRQ deleteRequest) {
-    var testCaseIds = Optional
-        .ofNullable(tmsTestCaseRepository.findIdsByProjectId(membershipDetails.getProjectId()))
-        .orElseGet(ArrayList::new);
-    tmsTestCaseAttributeService.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
-    tmsTestCaseVersionService.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
-    tmsTestPlanTestCaseRepository.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
-    tmsTestCaseRepository.deleteAllByTestCaseIds(deleteRequest.getTestCaseIds());
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForEdit(
+        membershipDetails.getProjectId(), deleteRequest);
+    validateTestCasesExist(membershipDetails.getProjectId(), testCaseIds);
+    tmsTestCaseAttributeService.deleteAllByTestCaseIds(testCaseIds);
+    tmsTestCaseVersionService.deleteAllByTestCaseIds(testCaseIds);
+    tmsTestPlanTestCaseRepository.deleteAllByTestCaseIds(testCaseIds);
+    tmsTestCaseRepository.deleteAllByTestCaseIds(
+        membershipDetails.getProjectId(), testCaseIds
+    );
     testCaseIds.forEach(testCaseId -> eventPublisher.publishEvent(
-        tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user, testCaseId)
+        tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user,
+            testCaseId)
     ));
   }
 
@@ -332,7 +362,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Transactional
   public BatchPatchTestCasesRS patch(long projectId,
       @Valid BatchPatchTestCasesRQ patchRequest) {
-    var testCaseIds = patchRequest.getTestCaseIds();
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForEdit(projectId, patchRequest);
+    validateTestCasesExist(projectId, testCaseIds);
     Long testFolderId = null;
     if (nonNull(patchRequest.getTestFolderId())
         || (nonNull(patchRequest.getTestFolder())
@@ -346,14 +377,157 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
         : null;
     if (nonNull(testFolderId)
         || nonNull(priority)) {
+      if (nonNull(testFolderId)) {
+        var affectedFolderIds = new HashSet<>(
+            tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, testCaseIds));
+        affectedFolderIds.add(testFolderId);
+        tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, affectedFolderIds);
+      }
+      var movedInIds = nonNull(testFolderId)
+          ? findIdsOutsideFolder(projectId, testFolderId, testCaseIds)
+          : List.<Long>of();
       tmsTestCaseRepository.patch(projectId,
           testCaseIds,
           testFolderId,
           priority);
+      if (!movedInIds.isEmpty()) {
+        appendToCustomOrder(projectId, testFolderId, movedInIds);
+      }
     }
-    return tmsTestCaseMapper.toBatchPatchTestCasesRS(
-        testFolderId, patchRequest
-    );
+    var response = tmsTestCaseMapper.toBatchPatchTestCasesRS(testFolderId, patchRequest);
+    if (patchRequest.getSelection() != null) {
+      response.setTestCaseIds(testCaseIds);
+    }
+    return response;
+  }
+
+  @Override
+  @Transactional
+  public void reorder(long projectId, long testFolderId,
+      @Valid BatchReorderTestCasesRQ reorderRequest) {
+    if (!Boolean.TRUE.equals(tmsTestFolderService.existsById(projectId, testFolderId))) {
+      throw new ReportPortalException(
+          NOT_FOUND, TEST_FOLDER_NOT_FOUND_BY_ID.formatted(testFolderId, projectId));
+    }
+    var beforeId = reorderRequest.getBeforeTestCaseId();
+    var afterId = reorderRequest.getAfterTestCaseId();
+    if (nonNull(beforeId) == nonNull(afterId)) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "Exactly one of beforeTestCaseId and afterTestCaseId must be provided");
+    }
+    var anchorId = nonNull(beforeId) ? beforeId : afterId;
+    var movedIds = new HashSet<>(reorderRequest.getTestCaseIds());
+    if (movedIds.size() != reorderRequest.getTestCaseIds().size()) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "testCaseIds must not contain duplicates");
+    }
+    if (movedIds.contains(anchorId)) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "Test case %s cannot be moved relative to itself".formatted(anchorId));
+    }
+
+    tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, List.of(testFolderId));
+    var currentOrder = tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId,
+        testFolderId);
+    var folderIds = new HashSet<>(currentOrder);
+    var notInFolder = reorderRequest.getTestCaseIds().stream()
+        .filter(id -> !folderIds.contains(id))
+        .collect(Collectors.toList());
+    if (!folderIds.contains(anchorId)) {
+      notInFolder.add(anchorId);
+    }
+    if (!notInFolder.isEmpty()) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "Test cases %s are not in test folder %d".formatted(notInFolder, testFolderId));
+    }
+
+    // The moved test cases keep their current relative order
+    var movedBlock = currentOrder.stream().filter(movedIds::contains).toList();
+    var newOrder = new ArrayList<Long>(currentOrder.size());
+    for (var id : currentOrder) {
+      if (movedIds.contains(id)) {
+        continue;
+      }
+      if (id.equals(beforeId)) {
+        newOrder.addAll(movedBlock);
+      }
+      newOrder.add(id);
+      if (id.equals(afterId)) {
+        newOrder.addAll(movedBlock);
+      }
+    }
+    tmsTestCaseRepository.updatePositions(projectId, testFolderId, newOrder);
+  }
+
+  /**
+   * A test case that moves to another folder loses its place in the custom order of the old
+   * folder. {@link #appendToCustomOrderIfMoved} then puts it at the end of the new folder.
+   */
+  private static void resetPositionIfFolderChanged(TmsTestCase testCase, Long folderIdBefore) {
+    if (isMovedToAnotherFolder(testCase, folderIdBefore)) {
+      testCase.setPosition(null);
+    }
+  }
+
+  /**
+   * Locks the old and the new folder of a test case that moves, before the test case row is
+   * changed, so the lock order is the same as in the batch move.
+   */
+  private void lockFoldersIfMoved(long projectId, Long folderIdBefore, Long targetFolderId) {
+    if (nonNull(targetFolderId) && !Objects.equals(folderIdBefore, targetFolderId)) {
+      tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId,
+          List.of(folderIdBefore, targetFolderId));
+    }
+  }
+
+  private static boolean isMovedToAnotherFolder(TmsTestCase testCase, Long folderIdBefore) {
+    return nonNull(testCase.getTestFolder())
+        && !Objects.equals(folderIdBefore, testCase.getTestFolder().getId());
+  }
+
+  /**
+   * Puts a test case that moved to another folder at the end of that folder's custom order. Call
+   * it as the last step: writing the order clears the persistence context.
+   */
+  private void appendToCustomOrderIfMoved(long projectId, TmsTestCase testCase,
+      Long folderIdBefore) {
+    if (isMovedToAnotherFolder(testCase, folderIdBefore)) {
+      appendToCustomOrder(projectId, testCase.getTestFolder().getId(),
+          List.of(testCase.getId()));
+    }
+  }
+
+  /**
+   * Returns the test cases of the request that are not in the folder yet, in request order.
+   */
+  private List<Long> findIdsOutsideFolder(long projectId, long testFolderId,
+      List<Long> testCaseIds) {
+    var idsInFolder = new HashSet<>(
+        tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, testFolderId));
+    return testCaseIds.stream()
+        .distinct()
+        .filter(id -> !idsInFolder.contains(id))
+        .toList();
+  }
+
+  /**
+   * Puts test cases that were moved in from other folders strictly at the end of the folder's
+   * custom order, after all test cases that were there before, ordered or not. The folder is
+   * renumbered, so the test cases without a position keep their place before the moved ones.
+   *
+   * @param projectId    the project ID
+   * @param testFolderId the folder the test cases were moved to
+   * @param movedInIds   the moved test cases, in the order they are appended
+   */
+  private void appendToCustomOrder(long projectId, long testFolderId, List<Long> movedInIds) {
+    tmsTestCaseRepository.lockTestFoldersForCustomOrder(projectId, List.of(testFolderId));
+    var movedIn = new HashSet<>(movedInIds);
+    var newOrder = new ArrayList<Long>();
+    tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, testFolderId).stream()
+        .filter(id -> !movedIn.contains(id))
+        .forEach(newOrder::add);
+    newOrder.addAll(movedInIds);
+    tmsTestCaseRepository.updatePositions(projectId, testFolderId, newOrder);
   }
 
   @Override
@@ -384,7 +558,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
     var pathToFolderId = tmsTestFolderService.resolveFolderPathsBatch(
         projectId, baseFolderId, preparationResult.getUniquePaths());
     affectedFolderIds.addAll(pathToFolderId.values());
-    
+
     var keyToAttributeId = tmsAttributeService.resolveAttributes(
         projectId, preparationResult.getUniqueAttributeKeys());
 
@@ -397,7 +571,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
     // 7. Batch create all test cases
     importTestCases(membershipDetails, user, preparationResult.getPreparedTestCases(),
         keyToAttributeId);
-    
+
     return tmsTestFolderService.getFoldersWithCountByIds(projectId, affectedFolderIds);
   }
 
@@ -514,8 +688,10 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       var savedTestCase = savedTestCases.get(i);
       var defaultVersion = defaultVersions.get(i);
 
-      var resource = tmsTestCaseActivityResourceMapper.buildActivityResource(savedTestCase, defaultVersion);
-      var event = tmsTestCaseActivityResourceMapper.buildTestCaseImportedEvent(membershipDetails, user, resource);
+      var resource = tmsTestCaseActivityResourceMapper.buildActivityResource(savedTestCase,
+          defaultVersion);
+      var event = tmsTestCaseActivityResourceMapper.buildTestCaseImportedEvent(membershipDetails,
+          user, resource);
       eventPublisher.publishEvent(event);
     }
 
@@ -591,19 +767,52 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Transactional(readOnly = true)
   public void exportToFile(Long projectId, List<Long> testCaseIds, String format,
       boolean includeAttachments, HttpServletResponse response) {
-    List<TmsTestCaseRS> testCases;
+    var exporter = exporterFactory.getExporter(format);
 
+    List<Long> idsToExport;
+    boolean includeLastExecution;
     if (testCaseIds != null && !testCaseIds.isEmpty()) {
-      testCases = testCaseIds.stream()
-          .map(id -> getById(projectId, id))
-          .toList();
+      validateTestCasesExist(projectId, testCaseIds);
+      idsToExport = testCaseIds;
+      includeLastExecution = true;
     } else {
-      testCases = getTestCaseByProjectId(projectId);
+      idsToExport = tmsTestCaseRepository.findIdsByProjectId(projectId);
+      includeLastExecution = false;
     }
-    exporterFactory
-        .getExporter(format)
-        .export(testCases, includeAttachments, response);
 
+    // Loaded and written in chunks (3 queries per chunk); the persistence context is cleared after
+    // each chunk, so memory stays bounded by the chunk size
+    var testCases = Lists.partition(idsToExport, EXPORT_CHUNK_SIZE)
+        .stream()
+        .flatMap(chunk -> loadExportChunk(projectId, chunk, includeLastExecution).stream());
+    try {
+      exporter.export(testCases, includeAttachments, response);
+    } catch (RuntimeException e) {
+      // Rows are streamed while chunks are still loading, so the response may already be
+      // committed: the status cannot change to an error. Rethrow instead of ending the output
+      // cleanly so that the connection is aborted and the client sees a failed download rather
+      // than a truncated file.
+      if (e.getCause() instanceof IOException) {
+        // The client went away mid-download (Jackson wraps stream IOExceptions): not a server error
+        log.debug("Test case export for project {} (format {}) interrupted: {}", projectId, format,
+            e.getCause().toString());
+      } else {
+        log.error("Test case export failed for project {} ({} test cases, format {}), response "
+            + "committed: {}", projectId, idsToExport.size(), format, response.isCommitted(), e);
+      }
+      throw e;
+    }
+  }
+
+  private List<TmsTestCaseRS> loadExportChunk(long projectId, List<Long> chunk,
+      boolean includeLastExecution) {
+    var testCasesById = getByIdsMap(projectId, chunk, includeLastExecution);
+    var testCases = chunk.stream()
+        .map(testCasesById::get)
+        .filter(Objects::nonNull)
+        .toList();
+    entityManager.clear();
+    return testCases;
   }
 
   @Override
@@ -666,7 +875,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Override
   @Transactional
   public void patchTestCaseAttributes(Long projectId, BatchPatchTestCaseAttributesRQ patchRequest) {
-    validateTestCasesExist(projectId, patchRequest.getTestCaseIds());
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForEdit(projectId, patchRequest);
+    validateTestCasesExist(projectId, testCaseIds);
 
     var keysToRemove = Optional
         .ofNullable(patchRequest.getAttributeKeysToRemove())
@@ -690,7 +900,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       );
       if (!attributeIdsToRemove.isEmpty()) {
         tmsTestCaseAttributeService.deleteByTestCaseIdsAndAttributeIds(
-            patchRequest.getTestCaseIds(), attributeIdsToRemove
+            testCaseIds, attributeIdsToRemove
         );
       }
     }
@@ -701,7 +911,7 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       );
       if (!attributeIdsToAdd.isEmpty()) {
         tmsTestCaseAttributeService.addAttributesToTestCases(
-            patchRequest.getTestCaseIds(), attributeIdsToAdd
+            testCaseIds, attributeIdsToAdd
         );
       }
     }
@@ -732,7 +942,9 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       ReportPortalUser user,
       BatchDuplicateTestCasesRQ duplicateRequest) {
     var projectId = membershipDetails.getProjectId();
-    validateTestCasesExist(projectId, duplicateRequest.getTestCaseIds());
+    var testCaseIds = tmsTestCaseSelectionResolver.resolveForDuplicate(projectId,
+        duplicateRequest);
+    validateTestCasesExist(projectId, testCaseIds);
 
     var targetFolderId = tmsTestFolderService.resolveTargetFolderId(
         projectId,
@@ -740,10 +952,10 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
         duplicateRequest.getTestFolder()
     );
 
-    var duplicatedTestCases = duplicateRequest
-        .getTestCaseIds()
+    var duplicatedTestCases = testCaseIds
         .stream()
-        .map(testCaseId -> duplicateTestCase(membershipDetails, user, projectId, testCaseId, targetFolderId))
+        .map(testCaseId -> duplicateTestCase(membershipDetails, user, projectId, testCaseId,
+            targetFolderId))
         .toList();
     return BatchDuplicateTestCasesRS.builder()
         .testFolderId(targetFolderId)
@@ -762,22 +974,18 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Transactional
   public BatchTestCaseOperationResultRS duplicateTestCases(MembershipDetails membershipDetails,
       ReportPortalUser user, TmsTestFolder targetFolder, List<Long> testCaseIds) {
-    var errors = new ArrayList<BatchTestCaseOperationError>();
     var successfulIds = new ArrayList<Long>();
     var projectId = membershipDetails.getProjectId();
 
+    // All-or-nothing: a failure fails the whole request (and rolls back the transaction) instead
+    // of reporting a partial success that cannot be committed
     for (var testCaseId : testCaseIds) {
-      try {
-        var duplicated = duplicateTestCaseInternal(membershipDetails, user, projectId,
-            testCaseId, targetFolder);
-        successfulIds.add(duplicated.testCase().getId());
-      } catch (Exception e) {
-        errors.add(new BatchTestCaseOperationError(testCaseId,
-            "Failed to duplicate test case: " + e.getMessage()));
-      }
+      var duplicated = duplicateTestCaseInternal(membershipDetails, user, projectId,
+          testCaseId, targetFolder);
+      successfulIds.add(duplicated.testCase().getId());
     }
 
-    return tmsTestCaseMapper.toBatchOperationResult(successfulIds, errors);
+    return tmsTestCaseMapper.toBatchOperationResult(successfulIds, List.of());
   }
 
   private Long getTestFolderId(long projectId, Long testFolderId,
@@ -805,11 +1013,14 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
     var targetFolder = targetFolderId != null
         ? tmsTestFolderService.getEntityById(projectId, targetFolderId)
         : null;
-    var duplicated = duplicateTestCaseInternal(membershipDetails, user, projectId, testCaseId, targetFolder);
+    var duplicated = duplicateTestCaseInternal(membershipDetails, user, projectId, testCaseId,
+        targetFolder);
     return tmsTestCaseMapper.convert(duplicated.testCase(), duplicated.defaultVersion());
   }
 
-  private record DuplicatedTestCase(TmsTestCase testCase, TmsTestCaseVersion defaultVersion) {}
+  private record DuplicatedTestCase(TmsTestCase testCase, TmsTestCaseVersion defaultVersion) {
+
+  }
 
   private DuplicatedTestCase duplicateTestCaseInternal(MembershipDetails membershipDetails,
       ReportPortalUser user, long projectId, Long testCaseId, TmsTestFolder targetFolder) {
@@ -834,7 +1045,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
       tmsTestCaseAttributeService.duplicateTestCaseAttributes(originalTestCase, duplicatedTestCase);
     }
 
-    publishTestCaseCreatedEvent(membershipDetails, user, duplicatedTestCase, duplicatedDefaultVersion);
+    publishTestCaseCreatedEvent(membershipDetails, user, duplicatedTestCase,
+        duplicatedDefaultVersion);
 
     return new DuplicatedTestCase(duplicatedTestCase, duplicatedDefaultVersion);
   }
@@ -844,7 +1056,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
     if (membershipDetails != null && user != null) {
       var after = tmsTestCaseActivityResourceMapper.buildActivityResource(testCase, version);
       eventPublisher.publishEvent(
-          tmsTestCaseActivityResourceMapper.buildTestCaseCreatedEvent(membershipDetails, user, after)
+          tmsTestCaseActivityResourceMapper.buildTestCaseCreatedEvent(membershipDetails, user,
+              after)
       );
     }
   }
@@ -996,7 +1209,8 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
 
   @Override
   @Transactional(readOnly = true)
-  public Map<Long, TmsTestCaseRS> getByIdsMap(long projectId, List<Long> testCaseIds, boolean includeLastExecution) {
+  public Map<Long, TmsTestCaseRS> getByIdsMap(long projectId, List<Long> testCaseIds,
+      boolean includeLastExecution) {
     if (CollectionUtils.isEmpty(testCaseIds)) {
       return Collections.emptyMap();
     }
@@ -1051,37 +1265,27 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   private Filter enhanceFilterWithProjectIdAndTestPlanId(Filter originalFilter,
       Long projectId,
       Long testPlanId) {
-    var conditions = new ArrayList<>(originalFilter.getFilterConditions());
-
-    var hasProjectIdFilter = conditions
+    // Project and test plan always come from the path (the plan is verified against the project):
+    // caller-supplied projectId/testPlanId criteria are dropped
+    var conditions = new ArrayList<>(originalFilter.getFilterConditions()
         .stream()
-        .anyMatch(condition -> condition instanceof FilterCondition &&
-            ((FilterCondition) condition).getSearchCriteria()
-                .equals(CRITERIA_TMS_TEST_CASE_PROJECT_ID));
+        .filter(condition -> !(condition instanceof FilterCondition fc
+            && (CRITERIA_TMS_TEST_CASE_PROJECT_ID.equals(fc.getSearchCriteria())
+            || CRITERIA_TMS_TEST_CASE_PLAN_ID.equals(fc.getSearchCriteria()))))
+        .toList());
 
-    if (!hasProjectIdFilter) {
-      conditions.add(new FilterCondition(
-          Condition.EQUALS,
-          false,
-          String.valueOf(projectId),
-          CRITERIA_TMS_TEST_CASE_PROJECT_ID
-      ));
-    }
-
-    var hasTestPlanIdIdFilter = conditions
-        .stream()
-        .anyMatch(condition -> condition instanceof FilterCondition &&
-            ((FilterCondition) condition).getSearchCriteria()
-                .equals(CRITERIA_TMS_TEST_CASE_PLAN_ID));
-
-    if (!hasTestPlanIdIdFilter) {
-      conditions.add(new FilterCondition(
-          Condition.EQUALS,
-          false,
-          String.valueOf(testPlanId),
-          CRITERIA_TMS_TEST_CASE_PLAN_ID
-      ));
-    }
+    conditions.add(new FilterCondition(
+        Condition.EQUALS,
+        false,
+        String.valueOf(projectId),
+        CRITERIA_TMS_TEST_CASE_PROJECT_ID
+    ));
+    conditions.add(new FilterCondition(
+        Condition.EQUALS,
+        false,
+        String.valueOf(testPlanId),
+        CRITERIA_TMS_TEST_CASE_PLAN_ID
+    ));
 
     return new Filter(TmsTestCase.class, conditions);
   }

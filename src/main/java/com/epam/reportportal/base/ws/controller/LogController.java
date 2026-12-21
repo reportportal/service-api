@@ -52,21 +52,27 @@ import com.epam.reportportal.base.reporting.EntryCreatedAsyncRS;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
 import com.epam.reportportal.base.util.ProjectExtractor;
+import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter;
 import com.epam.reportportal.base.ws.resolver.FilterFor;
 import com.epam.reportportal.base.ws.resolver.SortFor;
 import com.google.common.collect.ImmutableMap;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.Part;
 import jakarta.validation.Validator;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.collections4.MultiValuedMap;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.SortDefault;
@@ -97,17 +103,22 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(name = "Log", description = "Logs API collection")
 public class LogController {
 
+  private static final Logger LOGGER = LoggerFactory.getLogger(LogController.class);
+
   private final ProjectExtractor projectExtractor;
   private final CreateLogHandler createLogHandler;
   private final DeleteLogHandler deleteLogHandler;
   private final GetLogHandler getLogHandler;
   private final SearchLogService searchLogService;
   private final Validator validator;
+  private final MultipartJsonConverter multipartJsonConverter;
 
   @Autowired
   public LogController(ProjectExtractor projectExtractor,
       @Autowired CreateLogHandler createLogHandler, DeleteLogHandler deleteLogHandler,
-      GetLogHandler getLogHandler, SearchLogService searchLogService, Validator validator) {
+      GetLogHandler getLogHandler, SearchLogService searchLogService, Validator validator,
+      MultipartJsonConverter multipartJsonConverter) {
+    this.multipartJsonConverter = multipartJsonConverter;
     this.projectExtractor = projectExtractor;
     this.createLogHandler = createLogHandler;
     this.deleteLogHandler = deleteLogHandler;
@@ -154,9 +165,13 @@ public class LogController {
   //	@Async
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   public ResponseEntity<BatchSaveOperatingRS> createLog(@PathVariable String projectKey,
-      @RequestPart(value = Constants.LOG_REQUEST_JSON_PART) SaveLogRQ[] createLogRQs,
+      @RequestPart(value = Constants.LOG_REQUEST_JSON_PART)
+      @Schema(implementation = SaveLogRQ[].class) Part createLogRqPart,
       HttpServletRequest request, @AuthenticationPrincipal ReportPortalUser user) {
 
+    var membershipDetails = projectExtractor.extractMembershipDetails(user, projectKey);
+    SaveLogRQ[] createLogRqs = ArrayUtils.nullToEmpty(
+        multipartJsonConverter.convert(createLogRqPart, SaveLogRQ[].class), SaveLogRQ[].class);
     /*
      * Since this is multipart request we can retrieve list of uploaded
      * attachments
@@ -165,7 +180,7 @@ public class LogController {
     BatchSaveOperatingRS response = new BatchSaveOperatingRS();
     EntryCreatedAsyncRS responseItem;
     /* Go through all provided save log request items */
-    for (SaveLogRQ createLogRq : createLogRQs) {
+    for (SaveLogRQ createLogRq : createLogRqs) {
       try {
         validateSaveRQ(validator, createLogRq);
         String filename = createLogRq.getFile() == null ? null : createLogRq.getFile().getName();
@@ -174,8 +189,7 @@ public class LogController {
            * There is no filename in request. Use simple save
            * method
            */
-          responseItem = createLog(projectKey, createLogRq, user);
-
+          responseItem = createLogHandler.createLog(createLogRq, null, membershipDetails);
         } else {
           /* Find by request part */
           MultipartFile data = findByFileName(filename, uploadedFiles);
@@ -191,15 +205,12 @@ public class LogController {
            * data
            */
           //noinspection ConstantConditions
-          responseItem = createLogHandler.createLog(createLogRq, data,
-              projectExtractor.extractMembershipDetails(user, projectKey)
-          );
+          responseItem = createLogHandler.createLog(createLogRq, data, membershipDetails);
         }
         response.addResponse(new BatchElementCreatedRS(responseItem.getId()));
       } catch (Exception e) {
-        response.addResponse(new BatchElementCreatedRS(ExceptionUtils.getStackTrace(e),
-            ExceptionUtils.getMessage(e)
-        ));
+        LOGGER.error("Unable to save log from the batch request", e);
+        response.addResponse(new BatchElementCreatedRS(ExceptionUtils.getMessage(e), null));
       }
     }
     return new ResponseEntity<>(response, CREATED);
@@ -324,6 +335,7 @@ public class LogController {
    * @return page of logs with their page locations
    */
   @GetMapping(value = "/locations/search/{parentId}")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get logs with location by search filter")
   @Transactional(readOnly = true)
   public Page<PagedLogResource> getLogsWithLocationBySearch(@PathVariable String projectKey,

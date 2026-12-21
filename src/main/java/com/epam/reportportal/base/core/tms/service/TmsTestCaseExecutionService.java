@@ -86,20 +86,28 @@ public interface TmsTestCaseExecutionService {
   /**
    * Adds test cases to launch (creates executions).
    *
-   * @param projectId
+   * <p>Test cases are processed in partitions of 1000. Before each partition after the first one
+   * that created executions, the persistence context is flushed and cleared, so its size (and the
+   * cost of every auto-flush) stays bounded by one partition. After a call with more than 1000
+   * test cases every entity the caller loaded before, the {@code launch} included, is detached:
+   * its pending changes are already written, but later changes must be made on a re-loaded
+   * instance.
+   *
+   * @param projectId   project ID
    * @param launch      launch entity
    * @param testCaseIds list of test case IDs
    */
   BatchTestCaseOperationResultRS addTestCasesToLaunch(long projectId, Launch launch, List<Long> testCaseIds);
 
   /**
-   * Adds a test case to launch (creates executions).
+   * Adds a test case to launch (creates executions), unless it is already in the launch.
    *
-   * @param projectId
+   * @param projectId   project ID
    * @param launch      launch entity
    * @param testCaseId  test case ID
+   * @return true if the execution was created, false if the test case was already in the launch
    */
-  void addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId);
+  boolean addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId);
 
   /**
    * Removes test case execution from launch.
@@ -232,6 +240,15 @@ public interface TmsTestCaseExecutionService {
   );
 
   boolean existsByTestCaseExecutionIdAndLaunchId(Long executionId, Long launchId);
+
+  /**
+   * Finds which of the given executions belong to the launch.
+   *
+   * @param executionIds test case execution IDs
+   * @param launchId     launch ID
+   * @return IDs of the executions that exist in the launch
+   */
+  List<Long> findExecutionIdsInLaunch(List<Long> executionIds, Long launchId);
 
   TmsTestCaseExecutionCommentRS putTestCaseExecutionComment(Long projectId, Long launchId,
       Long executionId, TmsTestCaseExecutionCommentRQ request);

@@ -1,7 +1,15 @@
 package com.epam.reportportal.base.core.tms.controller.integration;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.in;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -20,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.api.model.FilterOperation;
+import com.epam.reportportal.api.model.SearchCriteriaRQ;
+import com.epam.reportportal.api.model.SearchCriteriaSearchCriteriaInner;
 import com.epam.reportportal.base.core.tms.dto.DeleteTagsRQ;
 import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualScenarioAttachmentRQ;
@@ -31,6 +42,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsStepsManualScenarioRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseAttributeRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRS;
 import com.epam.reportportal.base.core.tms.dto.UploadAttachmentRS;
@@ -39,6 +51,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsAttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsManualScenarioAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsManualScenarioRepository;
@@ -52,21 +65,25 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTextManu
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import org.junit.jupiter.api.Disabled;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort.Direction;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlMergeMode;
+import org.springframework.test.context.jdbc.SqlMergeMode.MergeMode;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Integration tests for TestCaseController
@@ -75,7 +92,12 @@ import org.springframework.test.context.jdbc.Sql;
 @ExtendWith(MockitoExtension.class)
 public class TmsTestCaseIntegrationTest extends BaseMvcTest {
 
+  private static final String UUID_REGEX =
+      "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
   private static final String SUPERADMIN_PROJECT_KEY = "superadmin_personal";
+  private static final String FOLDER_VALIDATION_MESSAGE =
+      "Either testFolderId or testFolderName must be provided and not empty";
   private static final String DEFAULT_PROJECT_KEY = "default_personal";
 
   @Autowired
@@ -114,7 +136,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   @PersistenceContext
   private EntityManager entityManager;
 
-  private final ObjectMapper mapper = new ObjectMapper();
+  private final JsonMapper mapper = JsonMapper.builder().build();
 
   @Test
   void createTestCaseWithoutManualScenarioIntegrationTest() throws Exception {
@@ -310,9 +332,9 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             .contentType("application/json")
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(
-            content().string(
-                containsString("Validation failure")));
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(4001))
+        .andExpect(content().string(containsString(FOLDER_VALIDATION_MESSAGE)));
   }
 
   @Test
@@ -331,9 +353,9 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             .contentType("application/json")
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(
-            content().string(containsString(
-                "Validation failure")));
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(4001))
+        .andExpect(content().string(containsString(FOLDER_VALIDATION_MESSAGE)));
   }
 
   @Test
@@ -716,7 +738,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     // Given
     var manualScenarioRQ = TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(123)
+        .executionEstimationTime(JsonNullable.of(123))
         .requirements(List.of(TmsRequirementRQ.builder()
             .id("REQ-001")
             .value("http://requirements.com")
@@ -750,6 +772,24 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void patchTestCaseWithExplicitNullClearsExecutionEstimationTime() throws Exception {
+    var scenario = manualScenarioRepository.findById(3L).orElseThrow();
+    assertEquals(20, scenario.getExecutionEstimationTime());
+
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/6")
+            .contentType(APPLICATION_JSON)
+            .content("""
+                {"manualScenario":{"manualScenarioType":"TEXT","executionEstimationTime":null}}
+                """)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    entityManager.flush();
+    entityManager.clear();
+    assertNull(manualScenarioRepository.findById(3L).orElseThrow().getExecutionEstimationTime());
+  }
+
+  @Test
   void patchTestCaseWithExistingFolderIdIntegrationTest() throws Exception {
     // Given
     var attribute = new TmsTestCaseAttributeRQ();
@@ -776,6 +816,37 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     assertEquals(testCaseRQ.getName(), testCase.get().getName());
     assertEquals(testCaseRQ.getDescription(), testCase.get().getDescription());
     assertEquals(testCaseRQ.getTestFolderId(), testCase.get().getTestFolder().getId());
+    // Priority must stay unchanged when it is omitted from the PATCH request
+    // (regression test for the "move resets priority to UNSPECIFIED" bug)
+    assertEquals("LOW", testCase.get().getPriority());
+  }
+
+  @Test
+  void patchTestCaseWithoutPriorityShouldNotResetExistingPriorityIntegrationTest()
+      throws Exception {
+    // Given - test case 6 has priority LOW
+    Optional<TmsTestCase> before = testCaseRepository.findById(6L);
+    assertTrue(before.isPresent());
+    assertEquals("LOW", before.get().getPriority());
+
+    TmsTestCaseRQ testCaseRQ = new TmsTestCaseRQ();
+    testCaseRQ.setTestFolderId(6L);
+    // priority is intentionally omitted, simulating e.g. a Move / drag-and-drop
+    // PATCH, or any other partial update that does not send priority
+
+    String jsonContent = mapper.writeValueAsString(testCaseRQ);
+
+    // When
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/6")
+            .contentType("application/json")
+            .content(jsonContent)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    // Then - priority must remain untouched
+    Optional<TmsTestCase> testCase = testCaseRepository.findById(6L);
+    assertTrue(testCase.isPresent());
+    assertEquals("LOW", testCase.get().getPriority());
   }
 
   @Test
@@ -814,6 +885,8 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
 
     assertTrue(testFolder.isPresent());
     assertEquals("Patched New Folder", testFolder.get().getName());
+    // Priority must stay unchanged when it is omitted from the PATCH request
+    assertEquals("LOW", testCase.get().getPriority());
   }
 
   @Test
@@ -1190,7 +1263,8 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Either testFolderId or testFolderName must be provided and not empty")));
+        .andExpect(
+            content().string(containsString("Either testFolderId or testFolderName must be provided and not empty")));
   }
 
   @Test
@@ -1314,9 +1388,10 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   @Test
   void importTestCasesFromCsvIntegrationTest() throws Exception {
     // Given
-    var csvContent = "path,priority,summary,test steps,expected result,status,test type,description,labels,components,versions,bugs (not imported),requirements\n"
-        + "APP/Settings/Update user preferences,High,CSV Test Case 1,\"# Open 'Preferences' tab\n#* 'Theme' dropdown\n#* 'Language' dropdown\n#* 'Notifications' toggle\n#* 'Privacy' settings section\n# Save changes\",\"# 'Theme' dropdown shows available themes\n# 'Language' dropdown lists supported languages\n# 'Notifications' toggle is present and can be switched\n# 'Privacy' section is visible\n# Changes are saved and confirmation message appears\",Untested,Manual,,SmokeTest;v1.0,User management,,,REQ-1001\n"
-        + "APP/Settings/Update user preferences,Medium,CSV Test Case 2,\"# Click on 'Language' dropdown\n# Select 'Spanish'\n# Save changes\n# Refresh the page\",\"# 'Language' dropdown expands\n# 'Spanish' is selected\n# Confirmation message appears\n# Interface language changes to Spanish after refresh\",Untested,Manual,,Regression;v1.0,User management,,,REQ-1002";
+    var csvContent =
+        "path,priority,summary,test steps,expected result,status,test type,description,labels,components,versions,bugs (not imported),requirements\n"
+            + "APP/Settings/Update user preferences,High,CSV Test Case 1,\"# Open 'Preferences' tab\n#* 'Theme' dropdown\n#* 'Language' dropdown\n#* 'Notifications' toggle\n#* 'Privacy' settings section\n# Save changes\",\"# 'Theme' dropdown shows available themes\n# 'Language' dropdown lists supported languages\n# 'Notifications' toggle is present and can be switched\n# 'Privacy' section is visible\n# Changes are saved and confirmation message appears\",Untested,Manual,,SmokeTest;v1.0,User management,,,REQ-1001\n"
+            + "APP/Settings/Update user preferences,Medium,CSV Test Case 2,\"# Click on 'Language' dropdown\n# Select 'Spanish'\n# Save changes\n# Refresh the page\",\"# 'Language' dropdown expands\n# 'Spanish' is selected\n# Confirmation message appears\n# Interface language changes to Spanish after refresh\",Untested,Manual,,Regression;v1.0,User management,,,REQ-1002";
 
     MockMultipartFile file = new MockMultipartFile(
         "file",
@@ -1943,7 +2018,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
                 .content(jsonContent)
                 .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
-    
+
     // No error expected
   }
 
@@ -1979,7 +2054,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             .contentType("application/json")
             .content(jsonContent)
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isNotFound());
   }
 
   @Test
@@ -2302,6 +2377,40 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     duplicatedTestCases.forEach(testCase -> {
       assertEquals(10L, testCase.getTestFolder().getId());
     });
+  }
+
+  @Test
+  void duplicateTestCaseWithRequirements_CopyGetsNewRequirementIds() throws Exception {
+    var originalId = createTextTestCaseWithTwoRequirements(7L);
+    var originalRequirements = findRequirementsOfTestCase(originalId);
+
+    var duplicateRequest = BatchDuplicateTestCasesRQ.builder()
+        .testFolderId(10L)
+        .testCaseIds(List.of(originalId))
+        .build();
+    var result = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch/duplicate")
+                .contentType("application/json")
+                .content(mapper.writeValueAsString(duplicateRequest))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn();
+    var copy = mapper.readValue(result.getResponse().getContentAsString(),
+        BatchDuplicateTestCasesRS.class).getTestCases().getFirst();
+    var copyId = copy.getId();
+
+    assertNotEquals(originalId, copyId);
+    var copyRequirements = findRequirementsOfTestCase(copyId);
+    assertRequirementsCopied(originalRequirements, copyRequirements);
+    // The response carries the copied requirements, not an empty list
+    var responseRequirements = copy.getManualScenario().getRequirements();
+    assertEquals(2, responseRequirements.size());
+    assertEquals(copyRequirements.get(0)[0], responseRequirements.get(0).getId());
+    assertEquals(copyRequirements.get(1)[0], responseRequirements.get(1).getId());
+    // The original keeps its requirements unchanged
+    var originalAfter = findRequirementsOfTestCase(originalId);
+    assertEquals(originalRequirements.get(0)[0], originalAfter.get(0)[0]);
+    assertEquals(originalRequirements.get(1)[0], originalAfter.get(1)[0]);
   }
 
   @Test
@@ -3108,6 +3217,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     var patchRequest = TmsTestCaseRQ.builder()
         .manualScenario(TmsTextManualScenarioRQ
             .builder()
+            .manualScenarioType(TmsManualScenarioType.TEXT)
             .preconditions(preconditionsRQ)
             .build())
         .build();
@@ -3194,6 +3304,67 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void getTestCasesSortedByPriorityRankDescIntegrationTest() throws Exception {
+    // Given - 100 HIGH, 101 MEDIUM, 102 LOW, 103 HIGH; equal ranks are ordered by id
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "priorityRank,DESC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(100, 103, 101, 102)));
+  }
+
+  @Test
+  void getTestCasesSortedByPriorityRankAscIntegrationTest() throws Exception {
+    // Alphabetical order would be HIGH, HIGH, LOW, MEDIUM
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "priorityRank,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].priority", contains("LOW", "MEDIUM", "HIGH", "HIGH")))
+        .andExpect(jsonPath("$.content[*].id", contains(102, 101, 100, 103)));
+  }
+
+  @Test
+  void getTestCasesSortedByPriorityRankWithPriorityFilterAndPagingIntegrationTest()
+      throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("filter.in.priority", "HIGH,LOW")
+            .param("sort", "priorityRank,DESC")
+            .param("offset", "1")
+            .param("limit", "2")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(103, 102)))
+        .andExpect(jsonPath("$.page.totalElements").value(3));
+  }
+
+  @Test
+  void getTestCasesSortedByLastExecutionDescIntegrationTest() throws Exception {
+    // Given - latest executions: 103 (2023-10-08), 101 (2023-10-07), 100 (2023-10-06), 102 none
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "lastExecutionAt,DESC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(103, 101, 100, 102)));
+  }
+
+  @Test
+  void getTestCasesSortedByLastExecutionAscIntegrationTest() throws Exception {
+    // A test case without executions counts as the oldest
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.id", "100,101,102,103")
+            .param("sort", "lastExecutionAt,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(102, 100, 101, 103)))
+        .andExpect(jsonPath("$.page.totalElements").value(4));
+  }
+
+  @Test
   void getTestCaseByIdWithoutExecutionIntegrationTest() throws Exception {
     // Given - test case 102 has no executions
 
@@ -3225,5 +3396,843 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             jsonPath("$.description").value("Patched description for test case with execution"))
         .andExpect(
             jsonPath("$.lastExecutionAt").isNotEmpty()); // Should have the latest execution
+  }
+
+  // ---- Custom order (sort=position) ----
+
+  private static final String ORDER_FILL = "/db/tms/tms-test-case/tms-test-case-order-fill.sql";
+
+  private void reorder(long folderId, BatchReorderTestCasesRQ rq, int expectedStatus)
+      throws Exception {
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/" + folderId
+            + "/test-case/order")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(rq))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().is(expectedStatus));
+  }
+
+  private void expectCustomOrder(long folderId, Integer... ids) throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderId", String.valueOf(folderId))
+            .param("sort", "position,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(ids)));
+  }
+
+  private Long positionOf(long testCaseId) {
+    entityManager.flush();
+    entityManager.clear();
+    return testCaseRepository.findById(testCaseId).orElseThrow().getPosition();
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void customOrderWithoutPositionsFollowsCreationOrderIntegrationTest() throws Exception {
+    expectCustomOrder(60, 600, 601, 602, 603);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void reorderMovesTestCaseBeforeAnchorIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+
+    expectCustomOrder(60, 603, 600, 601, 602);
+    assertEquals(1L, positionOf(603));
+    assertEquals(4L, positionOf(602));
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void reorderMovesSeveralTestCasesAsBlockAfterAnchorIntegrationTest() throws Exception {
+    // Request order 602, 600; the block keeps the current order 600, 602
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(602L, 600L)).afterTestCaseId(603L).build(), 204);
+
+    expectCustomOrder(60, 601, 603, 600, 602);
+
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(600L)).beforeTestCaseId(601L).build(), 204);
+
+    expectCustomOrder(60, 600, 601, 603, 602);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void createdTestCaseGoesToEndOfCustomOrderIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+
+    var testCaseRQ = new TmsTestCaseRQ();
+    testCaseRQ.setName("Order Case New");
+    testCaseRQ.setTestFolderId(60L);
+    var response = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(testCaseRQ))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    var newId = mapper.readValue(response, TmsTestCaseRS.class).getId();
+
+    expectCustomOrder(60, 603, 600, 601, 602, newId.intValue());
+    assertNull(positionOf(newId));
+  }
+
+  private void batchMove(long folderId, Long... testCaseIds) throws Exception {
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(BatchPatchTestCasesRQ.builder()
+                .testCaseIds(List.of(testCaseIds)).testFolderId(folderId).build()))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void batchMoveToReorderedFolderGoesToEndIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+
+    // 604 moves in from folder 61; 601 is already in folder 60 and keeps its place
+    batchMove(60, 604L, 601L);
+
+    expectCustomOrder(60, 603, 600, 601, 602, 604);
+    assertEquals(5L, positionOf(604));
+    assertEquals(3L, positionOf(601));
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void batchMoveToNotReorderedFolderGoesToEndIntegrationTest() throws Exception {
+    // Folder 61 was never reordered; 600 and 602 are older than 604 but still go after it,
+    // in request order
+    batchMove(61, 602L, 600L);
+
+    expectCustomOrder(61, 604, 602, 600);
+    assertEquals(1L, positionOf(604));
+    assertEquals(3L, positionOf(600));
+    expectCustomOrder(60, 601, 603);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void movedInTestCaseGoesBeforeTestCasesCreatedLaterIntegrationTest() throws Exception {
+    batchMove(61, 600L);
+
+    var testCaseRQ = new TmsTestCaseRQ();
+    testCaseRQ.setName("Order Case New");
+    testCaseRQ.setTestFolderId(61L);
+    var response = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(testCaseRQ))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    var newId = mapper.readValue(response, TmsTestCaseRS.class).getId();
+
+    expectCustomOrder(61, 604, 600, newId.intValue());
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void patchKeepsPositionUnlessFolderChangesIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+
+    var rename = new TmsTestCaseRQ();
+    rename.setName("Order Case D renamed");
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/603")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(rename))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+    assertEquals(1L, positionOf(603));
+
+    var move = new TmsTestCaseRQ();
+    move.setTestFolderId(61L);
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/603")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(move))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Order Case D renamed"));
+    // A moved test case goes strictly to the end of the target folder, also after the older
+    // test cases without a position
+    assertEquals(2L, positionOf(603));
+    expectCustomOrder(61, 604, 603);
+    expectCustomOrder(60, 600, 601, 602);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void putToAnotherFolderGoesToEndIntegrationTest() throws Exception {
+    var update = new TmsTestCaseRQ();
+    update.setName("Order Case A moved");
+    update.setPriority("HIGH");
+    update.setTestFolderId(61L);
+    mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/600")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(update))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Order Case A moved"));
+
+    expectCustomOrder(61, 604, 600);
+    assertEquals(2L, positionOf(600));
+  }
+
+  private List<Integer> duplicateTestCases(long folderId, Long... testCaseIds) throws Exception {
+    var response = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/batch/duplicate")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(BatchDuplicateTestCasesRQ.builder()
+                    .testCaseIds(List.of(testCaseIds)).testFolderId(folderId).build()))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    return mapper.readValue(response, BatchDuplicateTestCasesRS.class).getTestCases().stream()
+        .map(testCase -> testCase.getId().intValue())
+        .toList();
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void duplicatedTestCaseGoesToEndOfCustomOrderIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+
+    var copies = duplicateTestCases(60, 600L);
+    expectCustomOrder(60, 603, 600, 601, 602, copies.get(0));
+
+    // Into another folder, also after a test case moved there before
+    batchMove(61, 601L);
+    var copiesInFolder61 = duplicateTestCases(61, 602L, 603L);
+    expectCustomOrder(61, 604, 601, copiesInFolder61.get(0), copiesInFolder61.get(1));
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void duplicatedFolderKeepsCustomOrderIntegrationTest() throws Exception {
+    // Custom order of folder 60: D, A, C, B (differs from creation order)
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(603L)).beforeTestCaseId(600L).build(), 204);
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(601L)).afterTestCaseId(602L).build(), 204);
+    expectCustomOrder(60, 603, 600, 602, 601);
+
+    var response = mockMvc.perform(
+            post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/60/duplicate")
+                .contentType(APPLICATION_JSON)
+                .content(mapper.writeValueAsString(
+                    TmsTestFolderRQ.builder().name("Order Folder copy").build()))
+                .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    var copiedFolderId = mapper.readTree(response).get("id").asLong();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderId", String.valueOf(copiedFolderId))
+            .param("sort", "position,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].name",
+            contains("Order Case D", "Order Case A", "Order Case C", "Order Case B")));
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void putInSameFolderKeepsPositionIntegrationTest() throws Exception {
+    reorder(60, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(600L)).afterTestCaseId(603L).build(), 204);
+    assertEquals(4L, positionOf(600));
+
+    var update = new TmsTestCaseRQ();
+    update.setName("Order Case A updated");
+    update.setPriority("HIGH");
+    update.setTestFolderId(60L);
+    mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/600")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(update))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    assertEquals(4L, positionOf(600));
+    expectCustomOrder(60, 601, 602, 603, 600);
+  }
+
+  @Test
+  @Sql(ORDER_FILL)
+  @SqlMergeMode(MergeMode.MERGE)
+  void reorderRejectsInvalidRequestsIntegrationTest() throws Exception {
+    // no anchor
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(600L)).build(), 400);
+    // both anchors
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(600L))
+        .beforeTestCaseId(601L).afterTestCaseId(602L).build(), 400);
+    // anchor is one of the moved test cases
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(600L, 601L))
+        .beforeTestCaseId(601L).build(), 400);
+    // duplicates
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(600L, 600L))
+        .beforeTestCaseId(601L).build(), 400);
+    // moved test case from another folder
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(604L))
+        .beforeTestCaseId(601L).build(), 400);
+    // anchor from another folder
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(600L))
+        .beforeTestCaseId(604L).build(), 400);
+    // empty list
+    reorder(60, BatchReorderTestCasesRQ.builder().testCaseIds(List.of())
+        .beforeTestCaseId(601L).build(), 400);
+    // unknown folder
+    reorder(99999, BatchReorderTestCasesRQ.builder().testCaseIds(List.of(600L))
+        .beforeTestCaseId(601L).build(), 404);
+
+    expectCustomOrder(60, 600, 601, 602, 603);
+  }
+
+  @Test
+  void createTestCaseWithoutRequirementIds_ServerMintsUuids() throws Exception {
+    var testCaseId = createTextTestCase(7L, List.of(
+        TmsRequirementRQ.builder().value("no-id-1").build(),
+        TmsRequirementRQ.builder().value("no-id-2").build()));
+
+    var requirements = findRequirementsOfTestCase(testCaseId);
+    assertEquals(2, requirements.size());
+    assertEquals("no-id-1", requirements.get(0)[1]);
+    assertEquals("no-id-2", requirements.get(1)[1]);
+    requirements.forEach(r -> assertTrue(((String) r[0]).matches(UUID_REGEX)));
+    assertNotEquals(requirements.get(0)[0], requirements.get(1)[0]);
+  }
+
+  @Test
+  void createTestCaseWithBlankRequirementId_TreatedAsAbsent() throws Exception {
+    var json = "{\"name\":\"Blank req id " + UUID.randomUUID() + "\",\"testFolderId\":7,"
+        + "\"manualScenario\":{\"manualScenarioType\":\"TEXT\",\"instructions\":\"i\","
+        + "\"expectedResult\":\"e\",\"requirements\":[{\"id\":\"\",\"value\":\"blank-id\"}]}}";
+
+    var result = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .contentType("application/json")
+            .content(json)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn();
+    var testCaseId = mapper.readValue(result.getResponse().getContentAsString(),
+        TmsTestCaseRS.class).getId();
+
+    var requirements = findRequirementsOfTestCase(testCaseId);
+    assertEquals(1, requirements.size());
+    assertTrue(((String) requirements.get(0)[0]).matches(UUID_REGEX));
+  }
+
+  @Test
+  void createTestCaseWithRequirementIdOfAnotherTestCase_Conflict() throws Exception {
+    var firstId = createTextTestCaseWithTwoRequirements(7L);
+    var foreignId = (String) findRequirementsOfTestCase(firstId).get(0)[0];
+
+    var testCaseRQ = TmsTestCaseRQ.builder()
+        .name("Foreign req id " + UUID.randomUUID())
+        .testFolderId(7L)
+        .manualScenario(textScenario(
+            List.of(TmsRequirementRQ.builder().id(foreignId).value("hijack").build())))
+        .build();
+    postTestCase(testCaseRQ).andExpect(status().isConflict());
+
+    assertEquals("req-value-1", findRequirementsOfTestCase(firstId).get(0)[1]);
+  }
+
+  @Test
+  void patchTestCaseAddingRequirementWithoutId_AppendsWithUuid() throws Exception {
+    var testCaseId = createTextTestCaseWithTwoRequirements(7L);
+    var before = findRequirementsOfTestCase(testCaseId);
+
+    var patchRQ = TmsTestCaseRQ.builder()
+        .manualScenario(textScenario(List.of(TmsRequirementRQ.builder().value("appended").build())))
+        .build();
+    mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/" + testCaseId)
+            .contentType("application/json")
+            .content(mapper.writeValueAsString(patchRQ))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        // The response lists each kept requirement once, followed by the appended one
+        .andExpect(jsonPath("$.manualScenario.requirements.length()").value(3))
+        .andExpect(jsonPath("$.manualScenario.requirements[0].id").value(before.get(0)[0]))
+        .andExpect(jsonPath("$.manualScenario.requirements[1].id").value(before.get(1)[0]))
+        .andExpect(jsonPath("$.manualScenario.requirements[2].value").value("appended"));
+
+    var after = findRequirementsOfTestCase(testCaseId);
+    assertEquals(3, after.size());
+    assertEquals(before.get(0)[0], after.get(0)[0]);
+    assertEquals(before.get(1)[0], after.get(1)[0]);
+    assertEquals("appended", after.get(2)[1]);
+    assertTrue(((String) after.get(2)[0]).matches(UUID_REGEX));
+  }
+
+  @Test
+  void putTestCaseResendingSameRequirementIds_KeepsIds() throws Exception {
+    var testCaseId = createTextTestCaseWithTwoRequirements(7L);
+    var before = findRequirementsOfTestCase(testCaseId);
+
+    putTestCase(testCaseId, List.of(
+        TmsRequirementRQ.builder().id((String) before.get(0)[0]).value("renamed-1").build(),
+        TmsRequirementRQ.builder().id((String) before.get(1)[0]).value("renamed-2").build()));
+
+    var after = findRequirementsOfTestCase(testCaseId);
+    assertEquals(2, after.size());
+    assertEquals(before.get(0)[0], after.get(0)[0]);
+    assertEquals(before.get(1)[0], after.get(1)[0]);
+    assertEquals("renamed-1", after.get(0)[1]);
+    assertEquals("renamed-2", after.get(1)[1]);
+  }
+
+  @Test
+  void putTestCaseWithRequirementIdsOmitted_ReplacesWithNewUuids() throws Exception {
+    var testCaseId = createTextTestCaseWithTwoRequirements(7L);
+    var before = findRequirementsOfTestCase(testCaseId);
+
+    putTestCase(testCaseId, List.of(
+        TmsRequirementRQ.builder().value("fresh-1").build(),
+        TmsRequirementRQ.builder().value("fresh-2").build()));
+
+    var after = findRequirementsOfTestCase(testCaseId);
+    assertEquals(2, after.size());
+    assertEquals("fresh-1", after.get(0)[1]);
+    assertEquals("fresh-2", after.get(1)[1]);
+    for (var row : after) {
+      assertTrue(((String) row[0]).matches(UUID_REGEX));
+      assertNotEquals(before.get(0)[0], row[0]);
+      assertNotEquals(before.get(1)[0], row[0]);
+    }
+    var remainingOldRows = entityManager.createNativeQuery(
+            "SELECT count(*) FROM tms_manual_scenario_requirement WHERE id IN (:ids)")
+        .setParameter("ids", List.of(before.get(0)[0], before.get(1)[0]))
+        .getSingleResult();
+    assertEquals(0L, ((Number) remainingOldRows).longValue());
+  }
+
+  private TmsTextManualScenarioRQ textScenario(List<TmsRequirementRQ> requirements) {
+    return TmsTextManualScenarioRQ.builder()
+        .manualScenarioType(TmsManualScenarioType.TEXT)
+        .requirements(requirements)
+        .instructions("instructions")
+        .expectedResult("expected")
+        .build();
+  }
+
+  private org.springframework.test.web.servlet.ResultActions postTestCase(TmsTestCaseRQ rq)
+      throws Exception {
+    return mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+        .contentType("application/json")
+        .content(mapper.writeValueAsString(rq))
+        .with(token(oAuthHelper.getSuperadminToken())));
+  }
+
+  private Long createTextTestCase(Long folderId, List<TmsRequirementRQ> requirements)
+      throws Exception {
+    var result = postTestCase(TmsTestCaseRQ.builder()
+        .name("Test case " + UUID.randomUUID())
+        .testFolderId(folderId)
+        .manualScenario(textScenario(requirements))
+        .build())
+        .andExpect(status().isOk())
+        .andReturn();
+    return mapper.readValue(result.getResponse().getContentAsString(),
+        TmsTestCaseRS.class).getId();
+  }
+
+  private void putTestCase(Long testCaseId, List<TmsRequirementRQ> requirements)
+      throws Exception {
+    var rq = TmsTestCaseRQ.builder()
+        .name("Updated " + UUID.randomUUID())
+        .testFolderId(7L)
+        .manualScenario(textScenario(requirements))
+        .build();
+    mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/" + testCaseId)
+            .contentType("application/json")
+            .content(mapper.writeValueAsString(rq))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+  }
+
+  private Long createTextTestCaseWithTwoRequirements(Long folderId) throws Exception {
+    var manualScenarioRQ = TmsTextManualScenarioRQ.builder()
+        .manualScenarioType(TmsManualScenarioType.TEXT)
+        .requirements(List.of(
+            TmsRequirementRQ.builder().id(UUID.randomUUID().toString()).value("req-value-1")
+                .build(),
+            TmsRequirementRQ.builder().id(UUID.randomUUID().toString()).value("req-value-2")
+                .build()))
+        .instructions("instructions")
+        .expectedResult("expected")
+        .build();
+    var testCaseRQ = TmsTestCaseRQ.builder()
+        .name("Test case with requirements " + UUID.randomUUID())
+        .testFolderId(folderId)
+        .manualScenario(manualScenarioRQ)
+        .build();
+
+    var result = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .contentType("application/json")
+            .content(mapper.writeValueAsString(testCaseRQ))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn();
+    return mapper.readValue(result.getResponse().getContentAsString(),
+        TmsTestCaseRS.class).getId();
+  }
+
+  /**
+   * Returns (id, value) of the requirements of a test case, ordered by number.
+   */
+  @SuppressWarnings("unchecked")
+  private List<Object[]> findRequirementsOfTestCase(Long testCaseId) {
+    entityManager.flush();
+    return entityManager.createNativeQuery(
+            "SELECT r.id, r.value FROM tms_manual_scenario_requirement r "
+                + "JOIN tms_manual_scenario ms ON ms.id = r.manual_scenario_id "
+                + "JOIN tms_test_case_version v ON v.id = ms.test_case_version_id "
+                + "WHERE v.test_case_id = :testCaseId ORDER BY r.number")
+        .setParameter("testCaseId", testCaseId)
+        .getResultList();
+  }
+
+  private void assertRequirementsCopied(List<Object[]> original, List<Object[]> copy) {
+    assertEquals(2, original.size());
+    assertEquals(2, copy.size());
+    for (int i = 0; i < 2; i++) {
+      assertEquals(original.get(i)[1], copy.get(i)[1]);
+      assertNotEquals(original.get(i)[0], copy.get(i)[0]);
+    }
+    assertEquals("req-value-1", original.get(0)[1]);
+    assertEquals("req-value-2", original.get(1)[1]);
+  }
+
+  // --- Filter by requirement (EPMRPP-123492) ---
+
+  /**
+   * Adds requirements: TC4 (folder 4, HIGH) a link with the id, TC7 (folder 4, LOW) the id in lower case, TC5 (folder
+   * 5, MEDIUM) another id, and the non-default version of TC18 the id.
+   */
+  private void insertRequirementFilterData() {
+    insertRequirement("REQ-F-1", "https://www.jira.example.com/browse/EPMRPP-123492", 1);
+    insertRequirement("REQ-F-2", "epmrpp-123492 login flow", 4);
+    insertRequirement("REQ-F-3", "EPMRPP-999", 2);
+    insertRequirement("REQ-F-4", "EPMRPP-123492", 16);
+  }
+
+  private void insertRequirement(String id, String value, long manualScenarioId) {
+    entityManager.createNativeQuery(
+            "INSERT INTO tms_manual_scenario_requirement (id, value, manual_scenario_id, number)"
+                + " VALUES (:id, :value, :scenarioId, 100)")
+        .setParameter("id", id)
+        .setParameter("value", value)
+        .setParameter("scenarioId", manualScenarioId)
+        .executeUpdate();
+  }
+
+  @Test
+  void getTestCasesByRequirement_ContainsIgnoringCase_DefaultVersionOnly() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "EPMRPP-123492")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 7)));
+  }
+
+  @Test
+  void getTestCasesByRequirement_SeveralValues_CombinedWithOr() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "EPMRPP-123492", " epmrpp-999 ", "", "EPMRPP-999")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(3))
+        .andExpect(jsonPath("$.page.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 5, 7)));
+  }
+
+  @Test
+  void getTestCasesByRequirement_CombinedWithPriorityAndFolder_WithAnd() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "EPMRPP-123492", "EPMRPP-999")
+            .param("filter.in.priority", "HIGH,MEDIUM")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(4));
+  }
+
+  @Test
+  void getTestCasesByRequirement_WildcardIsLiteral() throws Exception {
+    insertRequirementFilterData();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "%")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0));
+  }
+
+  @Test
+  void getTestCasesByRequirement_OnlyContainsAllowed() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.requirement", "EPMRPP-123492")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void getTestCasesByRequirement_ValueNeverSpansTwoRequirements() throws Exception {
+    // TC4 has two requirements; TC5 has one requirement with a line break
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    insertRequirement("REQ-F-7", "line A\nline B", 2);
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "first line\nsecond line")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(0));
+
+    var rq = new SearchCriteriaRQ().addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+        .filterKey("test_case_requirement").operation(FilterOperation.CNT)
+        .value("first line\nsecond line"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[?(@.id == 4)]", empty()));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.cnt.requirement", "LINE A\nline b")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(5));
+  }
+
+  @Test
+  void getTestCasesByNegatedRequirement_NoRequirementContainsValue() throws Exception {
+    // TC4 (folder 4) has two requirements; TC7 (folder 4) has none
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    insertRequirement("REQ-F-7", "line A\nline B", 2);
+
+    // No single requirement of TC4 contains the value: TC4 is kept
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "first line\nsecond line")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", hasItems(4, 7)));
+
+    // A requirement of TC4 contains the value: TC4 is excluded, TC7 without requirements is kept
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "FIRST LINE")
+            .param("filter.eq.testFolderId", "4")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 4)]", empty()))
+        .andExpect(jsonPath("$.content[*].id", hasItem(7)));
+
+    // A requirement with a line break still matches its own text
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.!cnt.requirement", "LINE A\nline b")
+            .param("filter.eq.testFolderId", "5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == 5)]", empty()));
+  }
+
+  @Test
+  void getFoldersByNegatedTestCaseRequirement_CountsMatchList() throws Exception {
+    insertRequirement("REQ-F-5", "first line", 1);
+    insertRequirement("REQ-F-6", "second line", 1);
+    int folder4Count = folderTestCaseCount(4, null);
+
+    assertEquals(folder4Count, folderTestCaseCount(4, "first line\nsecond line"));
+    assertEquals(folder4Count - 1, folderTestCaseCount(4, "first line"));
+  }
+
+  @Test
+  void getFoldersByNegatedTestCaseRequirement_EmptyFolderNotPaginated() throws Exception {
+    insertRequirement("REQ-F-5", "first line", 1);
+    entityManager.createNativeQuery(
+            "INSERT INTO tms_test_folder (id, name, description, project_id)"
+                + " SELECT 9901, 'empty requirement folder', NULL, project_id"
+                + " FROM tms_test_folder WHERE id = 4")
+        .executeUpdate();
+
+    // The empty folder has the highest id: without the guard it fills the first page of size 1
+    // and is then dropped by the count filter, so the page is empty.
+    var rq = new SearchCriteriaRQ()
+        .sort("id").order(Direction.DESC).limit(1)
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_requirement").operation(FilterOperation.NOT_CNT).value("first line"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(org.hamcrest.Matchers.not(9901)));
+  }
+
+  private int folderTestCaseCount(long folderId, String negatedRequirement) throws Exception {
+    var rq = new SearchCriteriaRQ();
+    if (negatedRequirement != null) {
+      rq.addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+          .filterKey("test_case_requirement").operation(FilterOperation.NOT_CNT)
+          .value(negatedRequirement));
+    }
+    var responseBody = mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    List<Integer> counts = com.jayway.jsonpath.JsonPath.read(responseBody,
+        "$.items[?(@.id == " + folderId + ")].count_of_test_cases");
+    assertEquals(1, counts.size());
+    return counts.getFirst();
+  }
+
+  @Test
+  void getFoldersByTestCaseRequirement_CountsMatchingTestCases() throws Exception {
+    insertRequirementFilterData();
+
+    var rq = new SearchCriteriaRQ().addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+        .filterKey("test_case_requirement").operation(FilterOperation.CNT).value("EPMRPP-123492"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rq)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[?(@.id == 4)].count_of_test_cases", contains(2)))
+        .andExpect(jsonPath("$.items[?(@.id == 5)]", empty()));
+
+    var rqBoth = new SearchCriteriaRQ()
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_requirement").operation(FilterOperation.CNT).value("EPMRPP-123492"))
+        .addSearchCriteriaItem(new SearchCriteriaSearchCriteriaInner()
+            .filterKey("test_case_requirement").operation(FilterOperation.CNT).value("EPMRPP-999"));
+    mockMvc.perform(searchTestFolders(SUPERADMIN_PROJECT_KEY, rqBoth)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[?(@.id == 4)].count_of_test_cases", contains(2)))
+        .andExpect(jsonPath("$.items[?(@.id == 5)].count_of_test_cases", contains(1)));
+  }
+
+  private MockHttpServletRequestBuilder searchTestFolders(String projectKey, SearchCriteriaRQ rq) {
+    return post("/projects/" + projectKey + "/test-folders/searches")
+        .contentType(APPLICATION_JSON)
+        .content(mapper.writeValueAsBytes(rq));
+  }
+
+  // --- Filter by a folder and its subfolders (EPMRPP-123493) ---
+
+  /**
+   * Nests the flat fixture folders of project 1: 4 > 5 > 6. Folder 7 stays a root folder.
+   * Folder 4 has 7 test cases, folder 5 has 9, folder 6 has 8.
+   */
+  private void nestTestCaseFolders() {
+    entityManager.createNativeQuery(
+            "UPDATE tms_test_folder SET parent_id = 4 WHERE id = 5;"
+                + " UPDATE tms_test_folder SET parent_id = 5 WHERE id = 6;")
+        .executeUpdate();
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_FolderAndAllSubfoldersAtAnyDepth() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(24))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(in(List.of(4, 5, 6)))))
+        .andExpect(jsonPath("$.content[*].id", hasItems(4, 5, 6, 17, 45)));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "5")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(17))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(in(List.of(5, 6)))));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_LeafFolder_SameAsTestFolderId() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "6")
+            .param("limit", "100")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(8))
+        .andExpect(jsonPath("$.content[*].testFolder.id", everyItem(equalTo(6))));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_CombinedWithPriorityAndPaging() throws Exception {
+    nestTestCaseFolders();
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("filter.in.priority", "HIGH")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(6))
+        .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(4, 10, 17, 26, 27, 34)));
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "4")
+            .param("offset", "20")
+            .param("limit", "10")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(24))
+        .andExpect(jsonPath("$.content.length()").value(4));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_FolderOfAnotherProject_Empty() throws Exception {
+    // Folder 9 belongs to project 2
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "9")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
+  @Test
+  void getTestCasesByFolderWithSubfolders_OnlyEqWithANumber() throws Exception {
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.in.testFolderIdWithSubfolders", "4,5")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.testFolderIdWithSubfolders", "abc")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
   }
 }

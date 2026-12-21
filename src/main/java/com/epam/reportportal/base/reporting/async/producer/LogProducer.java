@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.reporting.async.producer;
 
-import static com.epam.reportportal.base.reporting.async.config.RabbitManagementConfiguration.REPLY_TIMEOUT_MS;
 import static com.epam.reportportal.base.reporting.async.config.ReportingTopologyConfiguration.DEFAULT_CONSISTENT_HASH_ROUTING_KEY;
 import static com.epam.reportportal.base.reporting.async.config.ReportingTopologyConfiguration.REPORTING_EXCHANGE;
 import static java.util.Optional.ofNullable;
@@ -38,6 +37,8 @@ import jakarta.inject.Provider;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -53,6 +54,8 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Service
 public class LogProducer implements CreateLogHandler {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(LogProducer.class);
 
   @Autowired
   private Provider<SaveLogBinaryDataTaskAsync> saveLogBinaryDataTask;
@@ -80,7 +83,18 @@ public class LogProducer implements CreateLogHandler {
               .withRequest(request)
               .withFile(file)
               .withProjectId(membershipDetails.getProjectId()), taskExecutor)
-          .thenAccept(metaInfo -> sendMessage(request, metaInfo, membershipDetails.getProjectId()));
+          .exceptionally(e -> {
+            // the response is already sent, so keep the log text even if the attachment is lost
+            LOGGER.error("Unable to save binary data of log '{}', publishing it without attachment",
+                request.getUuid(), e);
+            return null;
+          })
+          .thenAccept(metaInfo -> sendMessage(request, metaInfo, membershipDetails.getProjectId()))
+          .exceptionally(e -> {
+            LOGGER.error("Unable to publish log '{}' to the reporting exchange", request.getUuid(),
+                e);
+            return null;
+          });
     } else {
       sendMessage(request, null, membershipDetails.getProjectId());
     }
@@ -109,7 +123,7 @@ public class LogProducer implements CreateLogHandler {
             return message;
           }
       );
-      operations.waitForConfirms(REPLY_TIMEOUT_MS);
+      PublisherConfirms.waitForConfirms(operations, RequestType.LOG, request.getUuid());
       return null;
     });
 

@@ -55,3 +55,9 @@ jobs:
           name: test-report
           path: |
             build/reports/tests/test/**  
+
+      - name: Fail the job if tests failed
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "Tests failed; the test report was uploaded above."
+          exit 1

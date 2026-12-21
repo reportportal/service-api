@@ -347,7 +347,7 @@ publish.mustRunAfter build
 drill {
     groupId = "report-portal"
     appId = "service-api"
-    packagePrefixes = ["com/epam/ta/reportportal"]
+    packagePrefixes = ["com/epam/reportportal"]
     agent {
         version = "0.10.2"
     }

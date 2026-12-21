@@ -737,8 +737,7 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void addFolderSubtreeOverLaunchLimitToPlanIntegrationTest() throws Exception {
-    // over the launch limit (5000) but within the test plan limit (50000)
+  void addLargeFolderSubtreeToPlanIntegrationTest() throws Exception {
     seedFolderChain(1L, 90001L, 3, 2000, 900001L);
     var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90001L)).build();
 

@@ -12,7 +12,6 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchManualLaunchOperationE
 import com.epam.reportportal.base.core.tms.dto.batch.BatchManualLaunchOperationResultRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.config.CommonMapperConfig;
-import com.epam.reportportal.base.core.tms.service.TmsDisplayIdService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
@@ -31,16 +30,12 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
 import org.mapstruct.NullValueCheckStrategy;
 import org.mapstruct.NullValuePropertyMappingStrategy;
-import org.springframework.beans.factory.annotation.Autowired;
 
 @Mapper(config = CommonMapperConfig.class)
 public abstract class TmsManualLaunchMapper {
 
   private static final String QUICK_LAUNCH_EXPRESSION = "java(com.epam.reportportal.base."
       + "infrastructure.persistence.entity.tms.TmsQuickLaunch.isQuickLaunch(launch))";
-
-  @Autowired
-  protected TmsDisplayIdService tmsDisplayIdService;
 
   @Mapping(target = "id", source = "launch.id")
   @Mapping(target = "name", source = "launch.name")
@@ -152,7 +147,7 @@ public abstract class TmsManualLaunchMapper {
           + "com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum.findByName(request.getMode().name()).orElseThrow())")
   @Mapping(target = "testPlanId", source = "request.testPlan.id")
   @Mapping(target = "userId", source = "user.userId")
-  @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateManualLaunchDisplayId(projectId))")
+  @Mapping(target = "displayId", ignore = true)
   public abstract Launch convertFromCreateTmsManualLaunchRQ(Long projectId, ReportPortalUser user,
       CreateTmsManualLaunchRQ request);
 

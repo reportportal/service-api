@@ -130,6 +130,8 @@ class TmsManualLaunchServiceImplTest {
   private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
   @Mock
   private TmsTestCaseExecutionSelectionResolver tmsTestCaseExecutionSelectionResolver;
+  @Mock
+  private TmsDisplayIdService tmsDisplayIdService;
   @InjectMocks
   private TmsManualLaunchServiceImpl sut;
   private MembershipDetails membershipDetails;
@@ -179,6 +181,7 @@ class TmsManualLaunchServiceImplTest {
   @Test
   void create_WithValidData_ShouldCreateAndReturnLaunch() {
     createLaunchRQ.setTestCaseIds(List.of(testCaseId));
+    when(tmsDisplayIdService.generateManualLaunchDisplayId(projectId)).thenReturn("ML-1");
 
     when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
         .thenReturn(launch);
@@ -202,35 +205,41 @@ class TmsManualLaunchServiceImplTest {
     verify(launchRepository, times(2)).save(launch);
     verify(launchRepository).refresh(launch);
     verify(retentionPolicyAttributeHandler).handleLaunchStart(launch);
-    verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch,
-        List.of(testCaseId));
+    var order = inOrder(tmsTestCaseExecutionService, tmsDisplayIdService);
+    order.verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, List.of(testCaseId));
+    order.verify(tmsDisplayIdService).generateManualLaunchDisplayId(projectId);
+    assertEquals("ML-1", launch.getDisplayId());
   }
 
   @Test
-  void create_WithTestPlanAndEmptyTestCaseIds_ShouldFetchIdsFromTestPlan() {
-    TmsManualLaunchTestPlanRQ planRQ = new TmsManualLaunchTestPlanRQ();
-    planRQ.setId(testPlanId);
-    createLaunchRQ.setTestPlan(planRQ);
+  void createWithEmptyTestCaseIdsAddsWholePlanAtLaunchLimit() {
+    var planIds = List.of(10L, 20L, 30L, 40L, 50L);
+    createLaunchRQ.setTestPlan(new TmsManualLaunchTestPlanRQ(testPlanId));
     createLaunchRQ.setTestCaseIds(Collections.emptyList());
-
-    when(tmsManualLaunchMapper.convertFromCreateTmsManualLaunchRQ(projectId, user, createLaunchRQ))
-        .thenReturn(launch);
-    when(launchRepository.save(launch)).thenReturn(launch);
-    when(tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId))
-        .thenReturn(List.of(10L, 20L));
-
-    BatchTestCaseOperationResultRS batchResult = new BatchTestCaseOperationResultRS();
-    when(tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, List.of(10L, 20L)))
-        .thenReturn(batchResult);
-    when(tmsManualLaunchMapper.convertToCreateTmsManualLaunchRS(launch, batchResult))
-        .thenReturn(createLaunchRS);
+    stubCreateLaunch();
+    when(tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId)).thenReturn(planIds);
 
     var result = sut.create(projectId, user, createLaunchRQ);
 
     assertNotNull(result);
     verify(launchRepository).refresh(launch);
     verify(tmsTestPlanService).getTestCaseIdsAddedToPlan(projectId, testPlanId);
-    verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, List.of(10L, 20L));
+    verify(tmsTestCaseExecutionService).addTestCasesToLaunch(projectId, launch, planIds);
+  }
+
+  @Test
+  void createWithWholePlanOverLaunchLimitThrowsBadRequestAndSavesNoLaunch() {
+    createLaunchRQ.setTestPlan(new TmsManualLaunchTestPlanRQ(testPlanId));
+    when(tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId))
+        .thenReturn(List.of(1L, 2L, 3L, 4L, 5L, 6L));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.create(projectId, user, createLaunchRQ));
+
+    assertEquals(BAD_REQUEST_ERROR, exception.getErrorType());
+    assertTrue(exception.getMessage().contains("Request contains 6 test cases, the limit per request is 5"));
+    verify(launchRepository, never()).save(any());
+    verifyNoInteractions(tmsTestCaseExecutionService);
   }
 
   @Test

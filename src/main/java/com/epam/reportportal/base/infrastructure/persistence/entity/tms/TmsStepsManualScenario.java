@@ -16,8 +16,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.Fetch;
-import org.hibernate.annotations.FetchMode;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "tms_steps_manual_scenario", schema = "public")
@@ -38,7 +37,7 @@ public class TmsStepsManualScenario {
   private TmsManualScenario manualScenario;
 
   @OneToMany(mappedBy = "stepsManualScenario")
-  @Fetch(FetchMode.SUBSELECT)
+  @BatchSize(size = 1000)
   @OrderBy("number ASC")
   private Set<TmsStep> steps;
 }

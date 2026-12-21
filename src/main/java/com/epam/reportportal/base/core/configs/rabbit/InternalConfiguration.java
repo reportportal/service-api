@@ -59,8 +59,6 @@ public class InternalConfiguration {
   public static final String QUEUE_ATTACHMENT_EXTERNAL_LOAD = "attachment.external.load";
   public static final String QUEUE_EMAIL = "notification.email";
 
-  public static final String QUEUE_QUERY_RQ = "query-rq";
-
   @Bean
   public MessageBus messageBus(
       @Autowired @Qualifier(value = "rabbitTemplate") AmqpTemplate amqpTemplate) {
@@ -104,11 +102,6 @@ public class InternalConfiguration {
   @Bean
   public Queue externalAttachmentLoadQueue() {
     return new Queue(QUEUE_ATTACHMENT_EXTERNAL_LOAD);
-  }
-
-  @Bean
-  public Queue queryQueue() {
-    return new Queue(QUEUE_QUERY_RQ);
   }
 
   @Bean

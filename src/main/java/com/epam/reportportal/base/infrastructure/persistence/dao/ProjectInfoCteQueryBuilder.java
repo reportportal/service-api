@@ -113,14 +113,6 @@ public class ProjectInfoCteQueryBuilder {
     return new PageImpl<>(content, pageable, totalCount);
   }
 
-  /**
-   * Finds list of project info without pagination.
-   */
-  public List<ProjectInfo> findProjectInfo(Queryable filter) {
-    return dsl.fetch(buildQuery(filter, Pageable.unpaged()))
-        .into(ProjectInfo.class);
-  }
-
   private SelectQuery<Record> buildQuery(Queryable filter, Pageable pageable) {
     List<FilterCondition> baseFilters = new ArrayList<>();
     List<FilterCondition> aggregateFilters = new ArrayList<>();

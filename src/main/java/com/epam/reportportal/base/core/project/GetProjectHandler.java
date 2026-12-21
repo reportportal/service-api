@@ -16,16 +16,13 @@
 
 package com.epam.reportportal.base.core.project;
 
-import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.project.ProjectResource;
 import com.epam.reportportal.base.model.user.UserResource;
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 
@@ -80,14 +77,5 @@ public interface GetProjectHandler {
    * @return List of found user logins
    */
   List<String> getUserNames(MembershipDetails membershipDetails, String value);
-
-  /**
-   * Export Projects info according to the {@link ReportFormat} type
-   *
-   * @param reportFormat {@link ReportFormat}
-   * @param filter       {@link Queryable}
-   * @param outputStream {@link HttpServletResponse#getOutputStream()}
-   */
-  void exportProjects(ReportFormat reportFormat, Queryable filter, HttpServletResponse outputStream);
 
 }

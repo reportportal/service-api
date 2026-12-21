@@ -18,7 +18,6 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.OrganizationCriteriaConstant.CRITERIA_ORG_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_NAME;
-import static com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo.USERS_QUANTITY;
 import static java.util.Optional.ofNullable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -118,27 +117,6 @@ class ProjectRepositoryTest extends BaseMvcTest {
   void shouldNotFindProjectByName() {
     final Optional<Project> project = projectRepository.findRawByName("some_random_name");
     assertFalse(project.isPresent());
-  }
-
-  @Test
-  void findProjectInfoByFilter() {
-    final List<ProjectInfo> projectInfos = projectRepository.findProjectInfoByFilter(
-        new Filter(ProjectInfo.class,
-            Condition.GREATER_THAN_OR_EQUALS,
-            false,
-            "1",
-            USERS_QUANTITY
-        ));
-    assertEquals(2, projectInfos.size());
-    var keyNotNull = projectInfos
-        .stream()
-        .allMatch(prInfo -> prInfo.getKey() != null);
-    assertTrue(keyNotNull);
-
-    var slugNotNull = projectInfos
-        .stream()
-        .allMatch(prInfo -> prInfo.getSlug() != null);
-    assertTrue(slugNotNull);
   }
 
   @Test

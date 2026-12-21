@@ -20,11 +20,8 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils.normalizeId;
-import static com.google.common.net.HttpHeaders.CONTENT_DISPOSITION;
 import static org.springframework.http.HttpStatus.OK;
 
-import com.epam.reportportal.base.core.jasper.GetJasperReportHandler;
-import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.core.preference.GetPreferenceHandler;
 import com.epam.reportportal.base.core.preference.UpdatePreferenceHandler;
 import com.epam.reportportal.base.core.project.DeleteProjectHandler;
@@ -39,8 +36,6 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Fi
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
-import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.DeleteBulkRS;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.preference.PreferenceResource;
@@ -56,17 +51,11 @@ import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
 import com.epam.reportportal.base.ws.resolver.FilterFor;
 import com.epam.reportportal.base.ws.resolver.SortFor;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.security.Principal;
 import java.util.List;
 import org.jooq.Operator;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -101,15 +90,13 @@ public class ProjectController {
   private final GetUserHandler getUserHandler;
   private final GetPreferenceHandler getPreference;
   private final UpdatePreferenceHandler updatePreference;
-  private final GetJasperReportHandler<ProjectInfo> jasperReportHandler;
 
   @Autowired
   public ProjectController(ProjectExtractor projectExtractor, GetProjectHandler getProjectHandler,
       GetProjectInfoHandler projectInfoHandler,
       UpdateProjectHandler updateProjectHandler, DeleteProjectHandler deleteProjectHandler,
       GetUserHandler getUserHandler, GetPreferenceHandler getPreference,
-      UpdatePreferenceHandler updatePreference, @Qualifier("projectJasperReportHandler")
-      GetJasperReportHandler<ProjectInfo> jasperReportHandler) {
+      UpdatePreferenceHandler updatePreference) {
     this.projectExtractor = projectExtractor;
     this.getProjectHandler = getProjectHandler;
     this.projectInfoHandler = projectInfoHandler;
@@ -118,7 +105,6 @@ public class ProjectController {
     this.getUserHandler = getUserHandler;
     this.getPreference = getPreference;
     this.updatePreference = updatePreference;
-    this.jasperReportHandler = jasperReportHandler;
   }
 
   @Transactional
@@ -288,39 +274,6 @@ public class ProjectController {
       @AuthenticationPrincipal ReportPortalUser user) {
     return projectInfoHandler.getAllProjectsInfo(
         new CompositeFilter(Operator.AND, filter, predefinedFilter), pageable);
-  }
-
-  @Transactional(readOnly = true)
-  @PreAuthorize(IS_ADMIN)
-  @GetMapping(value = "/export")
-  @ResponseStatus(HttpStatus.OK)
-  @Operation(summary = "Exports information about all projects",
-      description = "Allowable only for users with administrator role")
-  public void exportProjects(@Parameter(schema = @Schema(allowableValues = "csv"))
-      @RequestParam(value = "view", required = false, defaultValue = "csv") String view,
-      @FilterFor(ProjectInfo.class) Filter filter,
-      @FilterFor(ProjectInfo.class) Queryable predefinedFilter,
-      @AuthenticationPrincipal ReportPortalUser user, HttpServletResponse response) {
-
-    ReportFormat format = jasperReportHandler.getReportFormat(view);
-    response.setContentType(format.getContentType());
-
-    response.setHeader(CONTENT_DISPOSITION,
-        String.format("attachment; filename=\"RP_PROJECTS_%s_Report.%s\"", format.name(),
-            format.getValue()
-        )
-    );
-
-    try (OutputStream outputStream = response.getOutputStream()) {
-      getProjectHandler.exportProjects(format,
-          new CompositeFilter(Operator.AND, filter, predefinedFilter), response
-      );
-    } catch (IOException e) {
-      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
-          "Unable to write data to the response."
-      );
-    }
-
   }
 
 }

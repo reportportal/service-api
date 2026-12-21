@@ -23,7 +23,6 @@ package com.epam.reportportal.base.core.jasper;
  */
 public enum ReportType {
   ORGANIZATION,
-  PROJECT,
   LAUNCH,
   USER
 }

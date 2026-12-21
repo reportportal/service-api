@@ -67,7 +67,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.jdbc.Sql;
-import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -474,14 +473,6 @@ class ProjectControllerTest extends BaseMvcTest {
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_FILTER_PARAMETERS.getCode()));
-  }
-
-  @Test
-  void export() throws Exception {
-    final ResultActions resultActions = mockMvc.perform(
-        get("/v1/project/export").with(token(oAuthHelper.getSuperadminToken())));
-    resultActions.andExpect(status().isOk());
-    assertEquals("text/csv", resultActions.andReturn().getResponse().getContentType());
   }
 
   @Test

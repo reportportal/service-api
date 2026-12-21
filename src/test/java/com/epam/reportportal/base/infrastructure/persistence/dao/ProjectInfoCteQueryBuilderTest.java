@@ -58,7 +58,7 @@ class ProjectInfoCteQueryBuilderTest {
     for (String value : new String[] {"garbage", "1;2", "a;b;+03:00", "1,2,3", "1;2;nonsense", "1,2;x",
         "1,2;3;+03:00", "0;1440,1;+03:00"}) {
       ReportPortalException exception = assertThrows(ReportPortalException.class,
-          () -> builder.findProjectInfo(filter(between(value))), value);
+          () -> builder.findPagedProjectInfo(filter(between(value)), PageRequest.of(0, 10)), value);
       assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType(), value);
     }
   }
@@ -72,7 +72,7 @@ class ProjectInfoCteQueryBuilderTest {
           .withValue(c[1])
           .build();
       ReportPortalException exception = assertThrows(ReportPortalException.class,
-          () -> builder.findProjectInfo(filter(condition)), c[1]);
+          () -> builder.findPagedProjectInfo(filter(condition), PageRequest.of(0, 10)), c[1]);
       assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType(), c[1]);
     }
   }
@@ -94,6 +94,6 @@ class ProjectInfoCteQueryBuilderTest {
       builder.findPagedProjectInfo(filter(between("1000,2000")),
           PageRequest.of(0, 10, Sort.by(property)));
     }
-    builder.findProjectInfo(filter(between("0;1440;+03:00")));
+    builder.findPagedProjectInfo(filter(between("0;1440;+03:00")), PageRequest.of(0, 10));
   }
 }

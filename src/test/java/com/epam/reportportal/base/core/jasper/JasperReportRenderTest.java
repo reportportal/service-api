@@ -24,7 +24,6 @@ import com.epam.reportportal.base.core.jasper.constants.LaunchReportConstants;
 import com.epam.reportportal.base.core.jasper.constants.OrganizationReportConstants;
 import com.epam.reportportal.base.core.jasper.impl.LaunchJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.impl.OrganizationJasperReportHandler;
-import com.epam.reportportal.base.core.jasper.impl.ProjectJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.impl.UserJasperReportHandler;
 import java.util.HashMap;
 import java.util.List;
@@ -38,7 +37,6 @@ import org.springframework.core.io.DefaultResourceLoader;
 class JasperReportRenderTest {
 
   private static UserJasperReportHandler userHandler;
-  private static ProjectJasperReportHandler projectHandler;
   private static OrganizationJasperReportHandler organizationHandler;
   private static LaunchJasperReportHandler launchHandler;
 
@@ -46,7 +44,6 @@ class JasperReportRenderTest {
   static void compileTemplates() throws Exception {
     JasperReportRender render = new JasperReportRender(new DefaultResourceLoader());
     userHandler = new UserJasperReportHandler(render);
-    projectHandler = new ProjectJasperReportHandler(render);
     organizationHandler = new OrganizationJasperReportHandler(render);
     launchHandler = new LaunchJasperReportHandler(render);
   }
@@ -63,22 +60,6 @@ class JasperReportRenderTest {
 
     var print = userHandler.getJasperPrint(null, new JRBeanCollectionDataSource(List.of(row)));
     byte[] csv = userHandler.exportReportBytes(ReportFormat.CSV, print);
-    assertNotNull(csv);
-    assertNotEquals(0, csv.length);
-  }
-
-  @Test
-  void shouldExportProjectsCsv() {
-    Map<String, Object> row = new HashMap<>();
-    row.put("Project name", "demo");
-    row.put("Project type", "INTERNAL");
-    row.put("Organization", "epam");
-    row.put("Members", 2);
-    row.put("Launches", 3);
-    row.put("Last launch date", "2026-01-01T00:00:00Z");
-
-    var print = projectHandler.getJasperPrint(null, new JRBeanCollectionDataSource(List.of(row)));
-    byte[] csv = projectHandler.exportReportBytes(ReportFormat.CSV, print);
     assertNotNull(csv);
     assertNotEquals(0, csv.length);
   }

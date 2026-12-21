@@ -79,14 +79,6 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
   }
 
   @Override
-  public List<ProjectInfo> findProjectInfoByFilter(Queryable filter) {
-    if (shouldUseCteQuery(filter)) {
-      return cteQueryBuilder.findProjectInfo(filter);
-    }
-    return dsl.fetch(QueryBuilder.newBuilder(filter).build()).into(ProjectInfo.class);
-  }
-
-  @Override
   public Page<ProjectInfo> findProjectInfoByFilter(Queryable filter, Pageable pageable) {
     if (shouldUseCteQuery(filter)) {
       return cteQueryBuilder.findPagedProjectInfo(filter, pageable);

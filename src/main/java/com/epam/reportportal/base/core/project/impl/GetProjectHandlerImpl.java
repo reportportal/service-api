@@ -19,21 +19,17 @@ package com.epam.reportportal.base.core.project.impl;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_KEY;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
-import com.epam.reportportal.base.core.jasper.GetJasperReportHandler;
-import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.core.project.GetProjectHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
@@ -45,13 +41,8 @@ import com.epam.reportportal.base.model.user.UserResource;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import com.epam.reportportal.base.ws.converter.converters.ProjectConverter;
 import com.epam.reportportal.base.ws.converter.converters.UserConverter;
-import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
 import java.util.List;
-import java.util.stream.Collectors;
-import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -72,18 +63,13 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
 
   private final UserRepository userRepository;
 
-  private final GetJasperReportHandler<ProjectInfo> jasperReportHandler;
-
   private final ProjectConverter projectConverter;
-
 
   @Autowired
   public GetProjectHandlerImpl(ProjectRepository projectRepository, UserRepository userRepository,
-      @Qualifier("projectJasperReportHandler")
-      GetJasperReportHandler<ProjectInfo> jasperReportHandler, ProjectConverter projectConverter) {
+      ProjectConverter projectConverter) {
     this.projectRepository = projectRepository;
     this.userRepository = userRepository;
-    this.jasperReportHandler = jasperReportHandler;
     this.projectConverter = projectConverter;
   }
 
@@ -161,25 +147,6 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
         .verify(ErrorType.INCORRECT_FILTER_PARAMETERS,
             Suppliers.formattedSupplier(LENGTH_LESS_THAN_1_SYMBOL_MSG, value)
         );
-  }
-
-  @Override
-  public void exportProjects(ReportFormat reportFormat, Queryable filter,
-      HttpServletResponse outputStream) {
-    var projects = projectRepository.findProjectInfoByFilter(filter);
-    var data = projects.stream().map(jasperReportHandler::convertParams).collect(Collectors.toList());
-    var jrDataSource = new JRBeanCollectionDataSource(data);
-
-    //don't provide any params to not overwrite params from the Jasper template
-    var jasperPrint = jasperReportHandler.getJasperPrint(null, jrDataSource);
-
-    var bytes = jasperReportHandler.exportReportBytes(reportFormat, jasperPrint);
-    try (var output = outputStream.getOutputStream()) {
-      output.write(bytes);
-    } catch (IOException e) {
-      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Unable to write data to the response."
-      );
-    }
   }
 
 }

@@ -41,14 +41,6 @@ public interface ProjectRepositoryCustom extends FilterableRepository<Project> {
   Optional<Project> findRawByName(String name);
 
   /**
-   * Find projects info by filter
-   *
-   * @param filter Filter
-   * @return List of project info objects
-   */
-  List<ProjectInfo> findProjectInfoByFilter(Queryable filter);
-
-  /**
    * Find projects info by filter with paging
    *
    * @param filter   Filter

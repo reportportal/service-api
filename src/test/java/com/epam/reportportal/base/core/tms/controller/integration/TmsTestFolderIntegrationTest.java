@@ -1443,22 +1443,22 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     DuplicateTmsTestFolderRS response = mapper.readValue(responseContent,
         DuplicateTmsTestFolderRS.class);
 
-    // Assert - verify subfolders have "-copy" suffix
-    List<Long> duplicatedFolderIds = tmsTestFolderRepository.findAllFolderIdsInHierarchy(1L,
-        response.getId());
-    List<TmsTestFolder> duplicatedFolders = tmsTestFolderRepository.findAllById(
-        duplicatedFolderIds);
+    // Assert - verify subfolders keep the names of the source subfolders
+    var duplicatedSubfolderNames = findSubfolderNamesInHierarchy(response.getId());
+    var sourceSubfolderNames = findSubfolderNamesInHierarchy(sourceFolderId);
 
-    // Get subfolders (all except root)
-    var subfolders = duplicatedFolders.stream()
-        .filter(f -> !f.getId().equals(response.getId()))
+    assertFalse(sourceSubfolderNames.isEmpty());
+    assertEquals(sourceSubfolderNames, duplicatedSubfolderNames);
+  }
+
+  private List<String> findSubfolderNamesInHierarchy(Long rootFolderId) {
+    var folderIds = tmsTestFolderRepository.findAllFolderIdsInHierarchy(1L, rootFolderId);
+
+    return tmsTestFolderRepository.findAllById(folderIds).stream()
+        .filter(f -> !f.getId().equals(rootFolderId))
+        .map(TmsTestFolder::getName)
+        .sorted()
         .toList();
-
-    // All subfolders should have names ending with "-copy" or "-copy-N"
-    for (TmsTestFolder subfolder : subfolders) {
-      assertTrue(subfolder.getName().contains("-copy"),
-          "Subfolder name should contain '-copy': " + subfolder.getName());
-    }
   }
 
   @Test

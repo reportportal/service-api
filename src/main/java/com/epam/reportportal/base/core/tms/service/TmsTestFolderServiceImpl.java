@@ -845,11 +845,12 @@ public class TmsTestFolderServiceImpl implements TmsTestFolderService {
         if (visitedFolderIds.contains(subFolder.getId())) {
           continue;
         }
+        // only the top-level copy gets the requested name; nested copies keep the original names
         var duplicatedSubFolder = duplicateFolderHierarchy(
             membershipDetails,
             user,
             subFolder,
-            subFolder.getName() + "-copy",
+            subFolder.getName(),
             duplicatedFolder.getId(),
             duplicatedFolder.getSubFolders().size(),
             folderStatistics,

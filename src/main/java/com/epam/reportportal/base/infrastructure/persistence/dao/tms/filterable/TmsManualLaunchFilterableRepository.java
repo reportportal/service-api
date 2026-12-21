@@ -4,6 +4,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_LAUNCH_TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.LAUNCH_FETCHER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JLaunch.LAUNCH;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JLaunchAttribute.LAUNCH_ATTRIBUTE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItemResults.TEST_ITEM_RESULTS;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
@@ -15,7 +16,10 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Qu
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant;
 import com.epam.reportportal.base.infrastructure.persistence.dao.FilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsQuickLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -43,6 +47,12 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
   private static final String HAS_NOT_EXECUTED = "has_not_executed";
   private static final String DONE = "done";
   private static final String MANUAL = "MANUAL";
+  /**
+   * Execution statuses that mean "not executed yet": an active launch with any of them is not
+   * complete.
+   */
+  private static final List<JStatusEnum> NOT_EXECUTED_STATUSES = List.of(JStatusEnum.TO_RUN,
+      JStatusEnum.IN_PROGRESS);
   private static final Table<Record> TEST_CASE_EXECUTION_TABLE = DSL.table(
       "tms_test_case_execution");
   private static final Field<Long> TEST_CASE_EXECUTION_TEST_ITEM_ID = DSL.field(
@@ -157,6 +167,10 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
             filterCondition.getSearchCriteria())) {
           applyCompletionFilter(filterCondition, customConditions);
           conditionsToRemove.add(condition);
+        } else if (LaunchCriteriaConstant.CRITERIA_QUICK_LAUNCH.equals(
+            filterCondition.getSearchCriteria())) {
+          applyQuickLaunchFilter(filterCondition, customConditions);
+          conditionsToRemove.add(condition);
         }
       }
     }
@@ -177,24 +191,51 @@ public class TmsManualLaunchFilterableRepository implements FilterableRepository
     ));
   }
 
+  /**
+   * Applies the "Launch completion" filter. {@code has_not_executed}: the launch has at least one
+   * execution in {@link #NOT_EXECUTED_STATUSES}. {@code done}: no execution of the launch is in
+   * {@link #NOT_EXECUTED_STATUSES}, so a launch without executions is done too (the same rule as
+   * the "not executed" counter of the manual launches list).
+   */
   private void applyCompletionFilter(FilterCondition filterCondition,
       List<org.jooq.Condition> customConditions) {
     var completionLogic = filterCondition.getValue();
 
     if (HAS_NOT_EXECUTED.equalsIgnoreCase(completionLogic)) {
       customConditions.add(DSL.exists(
-          getBaseExecutionSelect().and(TEST_ITEM_RESULTS.STATUS.eq(JStatusEnum.TO_RUN))
+          getBaseExecutionSelect().and(TEST_ITEM_RESULTS.STATUS.in(NOT_EXECUTED_STATUSES))
       ));
     } else if (DONE.equalsIgnoreCase(completionLogic)) {
-      customConditions.add(DSL.exists(
-          DSL.selectOne().from(TEST_CASE_EXECUTION_TABLE)
-              .where(TEST_CASE_EXECUTION_LAUNCH_ID.eq(LAUNCH.ID))
-      ));
       customConditions.add(DSL.notExists(
-          getBaseExecutionSelect().and(
-              TEST_ITEM_RESULTS.STATUS.notIn(JStatusEnum.PASSED, JStatusEnum.FAILED))
+          getBaseExecutionSelect().and(TEST_ITEM_RESULTS.STATUS.in(NOT_EXECUTED_STATUSES))
       ));
     }
+  }
+
+  /**
+   * Applies the "Quick launch" filter: {@code true} keeps only the Quick launches of test plans,
+   * {@code false} leaves them out (as in "Add to existing launch"). The {@code ne} operator and a
+   * negative condition invert the value; other operators are rejected.
+   */
+  private void applyQuickLaunchFilter(FilterCondition filterCondition,
+      List<org.jooq.Condition> customConditions) {
+    var operator = filterCondition.getCondition();
+    if (operator != Condition.EQUALS && operator != Condition.NOT_EQUALS) {
+      throw new ReportPortalException(ErrorType.INCORRECT_FILTER_PARAMETERS,
+          "Filter '%s' supports only the 'eq' and 'ne' operators".formatted(
+              LaunchCriteriaConstant.CRITERIA_QUICK_LAUNCH));
+    }
+    var quickLaunchAttribute = LAUNCH_ATTRIBUTE.as("quick_launch_attribute");
+    var isQuickLaunch = DSL.exists(DSL.selectOne()
+        .from(quickLaunchAttribute)
+        .where(quickLaunchAttribute.LAUNCH_ID.eq(LAUNCH.ID))
+        .and(quickLaunchAttribute.SYSTEM.isTrue())
+        .and(quickLaunchAttribute.KEY.eq(TmsQuickLaunch.ATTRIBUTE_KEY)));
+
+    var quickLaunchOnly =
+        Boolean.parseBoolean(filterCondition.getValue()) != filterCondition.isNegative()
+            != (operator == Condition.NOT_EQUALS);
+    customConditions.add(quickLaunchOnly ? isQuickLaunch : DSL.not(isQuickLaunch));
   }
 
   private SelectConditionStep<Record1<Integer>> getBaseExecutionSelect() {

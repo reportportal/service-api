@@ -28,10 +28,13 @@ import com.epam.reportportal.base.core.events.domain.IntegrationCreatedEvent;
 import com.epam.reportportal.base.core.events.domain.IntegrationDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.IntegrationUpdatedEvent;
 import com.epam.reportportal.base.core.integration.util.IntegrationService;
+import com.epam.reportportal.base.core.integration.util.IntegrationTargetChangeValidator;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.core.organization.OrganizationIntegrationHandler;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepositoryCustom;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ReservedIntegrationTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
@@ -108,8 +111,13 @@ public class OrganizationIntegrationHandlerImpl implements OrganizationIntegrati
     validateOrganizationExists(orgId);
 
     IntegrationType integrationType = integrationTypeRepository.findByName(pluginName)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, pluginName));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_TYPE_NOT_FOUND, pluginName));
 
+    if (IntegrationGroupEnum.AUTH == integrationType.getIntegrationGroup()) {
+      throw new ReportPortalException(ErrorType.INCORRECT_REQUEST,
+          "Authentication integrations can only be created at instance level");
+    }
+    validateSingleInstanceTypeOrg(integrationType, orgId);
     String integrationName = ofNullable(createRequest.getName())
         .map(name -> {
           validateOrgIntegrationName(name, integrationType, orgId);
@@ -153,6 +161,8 @@ public class OrganizationIntegrationHandlerImpl implements OrganizationIntegrati
       updateRequest.setName(name);
     });
 
+    IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
+
     IntegrationService integrationService =
         integrationServiceMapping.getOrDefault(integration.getType().getName(), basicIntegrationService);
 
@@ -189,7 +199,7 @@ public class OrganizationIntegrationHandlerImpl implements OrganizationIntegrati
     List<Integration> integrations;
     if (StringUtils.isNotBlank(type)) {
       IntegrationType integrationType = integrationTypeRepository.findByName(type)
-          .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, type));
+          .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_TYPE_NOT_FOUND, type));
       integrations = integrationRepository.findAllByOrganizationIdAndTypeId(orgId, integrationType.getId());
     } else {
       integrations = integrationRepository.findAllByOrganizationId(orgId, Pageable.unpaged()).toList();
@@ -206,7 +216,6 @@ public class OrganizationIntegrationHandlerImpl implements OrganizationIntegrati
   public IntegrationConnectionStatus checkConnection(Long orgId, Long integrationId) {
     validateOrganizationExists(orgId);
     Integration integration = integrationRepository.findByIdAndOrganizationId(integrationId, orgId)
-        .or(() -> integrationRepository.findGlobalById(integrationId))
         .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, integrationId));
 
     IntegrationService integrationService =
@@ -236,9 +245,19 @@ public class OrganizationIntegrationHandlerImpl implements OrganizationIntegrati
     BusinessRule.expect(integrationRepository.existsByNameIgnoreCaseAndTypeIdAndOrganizationId(integrationName,
             integrationType.getId(), orgId), BooleanUtils::isFalse)
         .verify(ErrorType.INTEGRATION_ALREADY_EXISTS, Suppliers.formattedSupplier(
-                "Organization integration of type = '{}' with name = '{}' already exists in organization = '{}'",
+                "Organization integration of type = '{}' with name = '{}' in organization = '{}'",
                 integrationType.getName(), integrationName, orgId
             )
         );
+  }
+
+  private void validateSingleInstanceTypeOrg(IntegrationType type, Long orgId) {
+    if (!ReservedIntegrationTypeEnum.EMAIL.getName().equals(type.getName())) {
+      return;
+    }
+    BusinessRule.expect(integrationRepository.existsByTypeIdAndOrganizationId(type.getId(), orgId),
+        BooleanUtils::isFalse).verify(ErrorType.INTEGRATION_ALREADY_EXISTS,
+        Suppliers.formattedSupplier("Organization integration of type = '{}' in organization = '{}'", type.getName(),
+            orgId));
   }
 }

@@ -33,6 +33,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.dao.constant
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.ITEMS;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.LAUNCHES;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetRepositoryConstants.ID;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.util.JooqFieldNameTransformer.castToText;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.JooqFieldNameTransformer.fieldName;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.QueryUtils.collectJoinFields;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.RecordMappers.INDEX_TEST_ITEM_RECORD_MAPPER;
@@ -73,6 +74,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Qu
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.QueryUtils;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.TimestampUtils;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
@@ -105,6 +107,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.logging.log4j.util.Strings;
 import org.jooq.CommonTableExpression;
@@ -136,49 +139,41 @@ import org.springframework.stereotype.Repository;
  * @author Pavel Bortnik
  */
 @Repository
+@RequiredArgsConstructor
 public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
 
+  private static final int REGEX_QUERY_TIMEOUT_SEC = 10;
   private static final String OUTER_ITEM_TABLE = "outer_item_table";
-  private static final String INNER_ITEM_TABLE = "inner_item_table";
-  private static final String TEST_CASE_ID_TABLE = "test_case_id_table";
-  private static final String RESULT_OUTER_TABLE = "resultOuterTable";
-  private static final String LATERAL_TABLE = "lateralTable";
-  private static final String RESULT_INNER_TABLE = "resultInnerTable";
-
   private static final String CHILD_ITEM_TABLE = "child";
-
   private static final String BASELINE_TABLE = "baseline";
-
-  private static final String ITEM_START_TIME = "itemStartTime";
-  private static final String LAUNCH_START_TIME = "launchStartTime";
   private static final String ACCUMULATED_STATISTICS = "accumulated_statistics";
 
-  private DSLContext dsl;
-
-  @Autowired
-  public void setDsl(DSLContext dsl) {
-    this.dsl = dsl;
-  }
+  private final DSLContext dsl;
 
   @Override
   public Set<Statistics> accumulateStatisticsByFilter(Queryable filter) {
-    return dsl.fetch(with(FILTERED_QUERY)
-        .as(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter)).build())
-        .select(DSL.sum(STATISTICS.S_COUNTER).as(ACCUMULATED_STATISTICS), STATISTICS_FIELD.NAME)
-        .from(STATISTICS)
-        .join(DSL.table(name(FILTERED_QUERY)))
-        .on(STATISTICS.ITEM_ID.eq(field(name(FILTERED_QUERY, FILTERED_ID), Long.class)))
-        .join(STATISTICS_FIELD)
-        .on(STATISTICS.STATISTICS_FIELD_ID.eq(STATISTICS_FIELD.SF_ID))
-        .groupBy(STATISTICS_FIELD.NAME)
-        .getQuery()).intoSet(r -> {
-      Statistics statistics = new Statistics();
-      StatisticsField statisticsField = new StatisticsField();
-      statisticsField.setName(r.get(STATISTICS_FIELD.NAME));
-      statistics.setStatisticsField(statisticsField);
-      statistics.setCounter(ofNullable(r.get(ACCUMULATED_STATISTICS, Integer.class)).orElse(0));
-      return statistics;
-    });
+    return accumulateStatistics(
+        QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter)).build());
+  }
+
+  @Override
+  public Set<Statistics> accumulateStatisticsByFilter(boolean isLatest, Queryable launchFilter,
+      Queryable testItemFilter, Pageable launchPageable) {
+    Table<? extends Record> launchesTable = QueryUtils.createQueryBuilderWithLatestLaunchesOption(
+        launchFilter,
+        launchPageable.getSort(),
+        isLatest
+    ).with(launchPageable).build().asTable(LAUNCHES);
+
+    SelectQuery<? extends Record> itemsQuery = QueryBuilder.newBuilder(testItemFilter,
+            QueryUtils.collectJoinFields(testItemFilter))
+        .addJointToStart(launchesTable,
+            JoinType.JOIN,
+            TEST_ITEM.LAUNCH_ID.eq(fieldName(launchesTable.getName(), ID).cast(Long.class))
+        )
+        .build();
+
+    return accumulateStatistics(itemsQuery);
   }
 
   @Override
@@ -194,8 +189,12 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         getQueryWithBaseline(targetBuilder,
             baselineBuilder).build();
 
+    return accumulateStatistics(contentQuery);
+  }
+
+  private Set<Statistics> accumulateStatistics(SelectQuery<? extends Record> itemsQuery) {
     return dsl.fetch(with(FILTERED_QUERY)
-        .as(contentQuery)
+        .as(itemsQuery)
         .select(DSL.sum(STATISTICS.S_COUNTER).as(ACCUMULATED_STATISTICS), STATISTICS_FIELD.NAME)
         .from(STATISTICS)
         .join(DSL.table(name(FILTERED_QUERY)))
@@ -912,15 +911,21 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
             .and(outerItemTable.HAS_STATS)
             .andNot(outerItemTable.HAS_CHILDREN)
             .and(issueCondition)
-            .and(DSL.exists(dsl.selectOne()
-                .from(nestedItemTable)
-                .join(LOG)
-                .on(nestedItemTable.ITEM_ID.eq(LOG.ITEM_ID))
-                .where(nestedItemTable.LAUNCH_ID.eq(launchId))
-                .andNot(nestedItemTable.HAS_STATS)
-                .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
-                .and(DSL.sql(outerItemTable.PATH + " @> " + nestedItemTable.PATH))))
-            .unionAll(dsl.selectDistinct(TEST_ITEM.ITEM_ID.as(ID))
+            .and(DSL.exists(DSL.selectOne()
+                    .from(nestedItemTable)
+                    .join(LOG)
+                    .on(nestedItemTable.ITEM_ID.eq(LOG.ITEM_ID))
+                    .where(nestedItemTable.LAUNCH_ID.eq(launchId))
+                    .andNot(nestedItemTable.HAS_STATS)
+                    .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+                    .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
+                    .and(castToText(fieldName(nestedItemTable.getName(), TEST_ITEM.PATH.getName()))
+                        .eq(castToText(fieldName(outerItemTable.getName(), TEST_ITEM.PATH.getName())))
+                        .or(castToText(fieldName(nestedItemTable.getName(), TEST_ITEM.PATH.getName()))
+                            .like(castToText(fieldName(outerItemTable.getName(), TEST_ITEM.PATH.getName())).concat(".%"))))
+                )
+            )
+            .unionAll(DSL.selectDistinct(TEST_ITEM.ITEM_ID.as(ID))
                 .from(TEST_ITEM)
                 .join(TEST_ITEM_RESULTS)
                 .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
@@ -930,7 +935,8 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
                 .on(TEST_ITEM.ITEM_ID.eq(LOG.ITEM_ID))
                 .where(TEST_ITEM.LAUNCH_ID.eq(launchId))
                 .and(issueCondition)
-                .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel)))
+                .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+                .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT)))
             .asTable(ITEM))
         .fetchInto(Long.class);
   }
@@ -1009,6 +1015,7 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .on(TEST_ITEM.ITEM_ID.eq(LOG.ITEM_ID))
         .where(TEST_ITEM.ITEM_ID.in(itemIds))
         .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .and(LOG.LOG_MESSAGE.like("%" + DSL.escape(pattern, '\\') + "%"))
         .fetchInto(Long.class);
   }
@@ -1022,7 +1029,9 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .on(TEST_ITEM.ITEM_ID.eq(LOG.ITEM_ID))
         .where(TEST_ITEM.ITEM_ID.in(itemIds))
         .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .and(LOG.LOG_MESSAGE.likeRegex(pattern))
+        .queryTimeout(REGEX_QUERY_TIMEOUT_SEC)
         .fetchInto(Long.class);
   }
 
@@ -1034,6 +1043,7 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .on(TEST_ITEM.ITEM_ID.eq(LOG.ITEM_ID))
         .where(TEST_ITEM.ITEM_ID.in(itemIds))
         .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .fetchInto(Long.class);
   }
 
@@ -1045,13 +1055,15 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
     return dsl.selectDistinct(TEST_ITEM.ITEM_ID)
         .from(TEST_ITEM)
         .join(child)
-        .on(TEST_ITEM.PATH + " @> " + child.PATH)
+        .on(castToText(fieldName(child.getName(), TEST_ITEM.PATH.getName()))
+            .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
         .and(TEST_ITEM.ITEM_ID.notEqual(child.ITEM_ID))
         .join(LOG)
         .on(child.ITEM_ID.eq(LOG.ITEM_ID))
         .where(TEST_ITEM.ITEM_ID.in(itemIds))
         .and(child.LAUNCH_ID.eq(launchId))
         .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .and(LOG.LOG_MESSAGE.like("%" + DSL.escape(pattern, '\\') + "%"))
         .groupBy(TEST_ITEM.ITEM_ID)
         .fetchInto(Long.class);
@@ -1065,13 +1077,15 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
     return dsl.selectDistinct(LOG.ID)
         .from(TEST_ITEM)
         .join(child)
-        .on(TEST_ITEM.PATH + " @> " + child.PATH)
+        .on(castToText(fieldName(child.getName(), TEST_ITEM.PATH.getName()))
+            .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
         .and(TEST_ITEM.ITEM_ID.notEqual(child.ITEM_ID))
         .join(LOG)
         .on(child.ITEM_ID.eq(LOG.ITEM_ID))
         .where(TEST_ITEM.ITEM_ID.in(itemIds))
         .and(child.LAUNCH_ID.eq(launchId))
         .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .fetchInto(Long.class);
   }
 
@@ -1083,15 +1097,18 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
     return dsl.selectDistinct(TEST_ITEM.ITEM_ID)
         .from(TEST_ITEM)
         .join(child)
-        .on(TEST_ITEM.PATH + " @> " + child.PATH)
+        .on(castToText(fieldName(child.getName(), TEST_ITEM.PATH.getName()))
+            .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
         .and(TEST_ITEM.ITEM_ID.notEqual(child.ITEM_ID))
         .join(LOG)
         .on(child.ITEM_ID.eq(LOG.ITEM_ID))
         .where(TEST_ITEM.ITEM_ID.in(itemIds))
         .and(child.LAUNCH_ID.eq(launchId))
         .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT))
         .and(LOG.LOG_MESSAGE.likeRegex(pattern))
         .groupBy(TEST_ITEM.ITEM_ID)
+        .queryTimeout(REGEX_QUERY_TIMEOUT_SEC)
         .fetchInto(Long.class);
   }
 
@@ -1143,18 +1160,23 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
             TEST_ITEM_RESULTS.STATUS,
             TEST_ITEM_RESULTS.END_TIME,
             TEST_ITEM_RESULTS.DURATION,
-            field(hasContentQuery(nested, logsCte, excludePassedLogs)).as(HAS_CONTENT),
-            field(dsl.selectCount()
-                .from(LOG)
-                .join(nested)
-                .on(LOG.ITEM_ID.eq(nested.ITEM_ID))
-                .join(logsCte)
-                .on(LOG.ID.eq(logsCte.field(ID).cast(Long.class)))
-                .join(ATTACHMENT)
-                .on(LOG.ATTACHMENT_ID.eq(ATTACHMENT.ID))
-                .where(nested.HAS_STATS.isFalse()
-                    .and(DSL.sql(fieldName(NESTED, TEST_ITEM.PATH.getName()) + " <@ cast(? AS LTREE)",
-                        TEST_ITEM.PATH))))
+            DSL.field(hasContentQuery(nested, logsCte, excludePassedLogs)).as(HAS_CONTENT),
+            DSL.field(dsl.selectCount()
+                    .from(LOG)
+                    .join(nested)
+                    .on(LOG.ITEM_ID.eq(nested.ITEM_ID))
+                    .join(logsCte)
+                    .on(LOG.ID.eq(logsCte.field(ID).cast(Long.class)))
+                    .join(ATTACHMENT)
+                    .on(LOG.ATTACHMENT_ID.eq(ATTACHMENT.ID))
+                    .where(nested.HAS_STATS.isFalse()
+                        .and(castToText(fieldName(NESTED, TEST_ITEM.PATH.getName()))
+                            .eq(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())))
+                            .or(castToText(fieldName(NESTED, TEST_ITEM.PATH.getName()))
+                                .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
+                        )
+                    )
+                )
                 .as(ATTACHMENTS_COUNT)
         )
         .from(TEST_ITEM)

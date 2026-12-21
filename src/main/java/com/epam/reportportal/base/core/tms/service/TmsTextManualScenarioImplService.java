@@ -8,7 +8,9 @@ import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRQ;
 import com.epam.reportportal.base.core.tms.mapper.TmsTextManualScenarioMapper;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTextManualScenarioRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsManualScenario;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTextManualScenario;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -35,15 +37,16 @@ public class TmsTextManualScenarioImplService implements TmsManualScenarioImplSe
   @Override
   @Transactional
   public void createTmsManualScenarioImpl(
+      Long projectId,
       TmsManualScenario tmsManualScenario,
-      TmsManualScenarioRQ testCaseManualScenarioRQ) {
+      TmsManualScenarioRQ testCaseManualScenarioRq) {
 
-    var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRQ;
+    var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRq;
 
     var tmsTextManualScenario = tmsTextManualScenarioMapper.createTmsManualScenario(
         tmsTextManualScenarioRQ);
 
-    tmsTextManualScenarioAttachmentService.createAttachments(tmsTextManualScenario,
+    tmsTextManualScenarioAttachmentService.createAttachments(projectId, tmsTextManualScenario,
         tmsTextManualScenarioRQ);
 
     tmsManualScenario.setTextScenario(tmsTextManualScenario);
@@ -54,16 +57,45 @@ public class TmsTextManualScenarioImplService implements TmsManualScenarioImplSe
 
   @Override
   @Transactional
-  public void updateTmsManualScenarioImpl(TmsManualScenario manualScenario,
-      TmsManualScenarioRQ testCaseManualScenarioRQ) {
+  public void createTmsManualScenarioBatch(Long projectId,
+      List<TmsManualScenario> tmsManualScenarios,
+      List<TmsManualScenarioRQ> testCaseManualScenarioRqs) {
+
+    var textScenarios = new ArrayList<TmsTextManualScenario>(tmsManualScenarios.size());
+
+    for (int i = 0; i < tmsManualScenarios.size(); i++) {
+      var tmsManualScenario = tmsManualScenarios.get(i);
+      var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRqs.get(i);
+
+      var tmsTextManualScenario = tmsTextManualScenarioMapper.createTmsManualScenario(
+          tmsTextManualScenarioRQ);
+
+      tmsManualScenario.setTextScenario(tmsTextManualScenario);
+      tmsTextManualScenario.setManualScenario(tmsManualScenario);
+
+      textScenarios.add(tmsTextManualScenario);
+    }
+
+    var savedTextScenarios = tmsTextManualScenarioRepository.saveAll(textScenarios);
+
+    for (int i = 0; i < savedTextScenarios.size(); i++) {
+      tmsTextManualScenarioAttachmentService.createAttachments(projectId,
+          savedTextScenarios.get(i), (TmsTextManualScenarioRQ) testCaseManualScenarioRqs.get(i));
+    }
+  }
+
+  @Override
+  @Transactional
+  public void updateTmsManualScenarioImpl(Long projectId, TmsManualScenario manualScenario,
+      TmsManualScenarioRQ testCaseManualScenarioRq) {
     var textManualScenario = manualScenario.getTextScenario();
-    var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRQ;
+    var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRq;
 
     if (Objects.nonNull(textManualScenario)) {
       tmsTextManualScenarioMapper.updateTmsManualScenario(
           textManualScenario, tmsTextManualScenarioRQ
       );
-      tmsTextManualScenarioAttachmentService.updateAttachments(textManualScenario,
+      tmsTextManualScenarioAttachmentService.updateAttachments(projectId, textManualScenario,
           tmsTextManualScenarioRQ);
     } else {
       textManualScenario = tmsTextManualScenarioMapper.createTmsManualScenario(
@@ -78,17 +110,17 @@ public class TmsTextManualScenarioImplService implements TmsManualScenarioImplSe
 
   @Override
   @Transactional
-  public void patchTmsManualScenarioImpl(TmsManualScenario manualScenario,
-      TmsManualScenarioRQ testCaseManualScenarioRQ) {
+  public void patchTmsManualScenarioImpl(Long projectId, TmsManualScenario manualScenario,
+      TmsManualScenarioRQ testCaseManualScenarioRq) {
     var existingTextManualScenario = manualScenario.getTextScenario();
     if (Objects.nonNull(existingTextManualScenario)) {
-      var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRQ;
+      var tmsTextManualScenarioRQ = (TmsTextManualScenarioRQ) testCaseManualScenarioRq;
 
       tmsTextManualScenarioMapper.patchTmsManualScenario(existingTextManualScenario,
           tmsTextManualScenarioRQ);
 
-      tmsTextManualScenarioAttachmentService.updateAttachments(existingTextManualScenario,
-          tmsTextManualScenarioRQ);
+      tmsTextManualScenarioAttachmentService.updateAttachments(projectId,
+          existingTextManualScenario, tmsTextManualScenarioRQ);
 
       tmsTextManualScenarioRepository.save(existingTextManualScenario);
     } else {

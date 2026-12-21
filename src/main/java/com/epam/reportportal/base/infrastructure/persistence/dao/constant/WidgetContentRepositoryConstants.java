@@ -25,6 +25,7 @@ public class WidgetContentRepositoryConstants {
 
   public static final String EXECUTIONS_TOTAL = "statistics$executions$total";
   public static final String EXECUTIONS_FAILED = "statistics$executions$failed";
+  public static final String EXECUTIONS_INTERRUPTED = "statistics$executions$interrupted";
   public static final String EXECUTIONS_SKIPPED = "statistics$executions$skipped";
   public static final String EXECUTIONS_PASSED = "statistics$executions$passed";
   public static final String EXECUTIONS_STOPPED = "statistics$executions$stopped";
@@ -137,9 +138,12 @@ public class WidgetContentRepositoryConstants {
 
   /*Health check table widget constants*/
   public static final String CUSTOM_ATTRIBUTE = "custom_attribute";
+  public static final String LAUNCH_CUSTOM_ATTRIBUTE = "launch_custom_attribute";
   public static final String AGGREGATED_VALUES = "aggregated_values";
   public static final String CUSTOM_COLUMN = "custom_column";
   public static final String CUSTOM_COLUMN_SORTING = "customColumn";
   public static final String EXCLUDE_SKIPPED_TABLE = "exclude_skipped_table";
+  public static final String OWNER_LEVEL_KEY = "$launchOwner";
+  public static final String DELETED_USER = "deleted_user";
 
 }

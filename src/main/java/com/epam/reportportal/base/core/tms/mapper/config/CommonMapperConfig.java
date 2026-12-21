@@ -11,7 +11,8 @@ import org.mapstruct.NullValueCheckStrategy;
     nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS,
     injectionStrategy = InjectionStrategy.CONSTRUCTOR,
     componentModel = "spring",
-    builder = @Builder(disableBuilder = true)
+    builder = @Builder(disableBuilder = true),
+    uses = JsonNullableMapper.class
 )
 public interface CommonMapperConfig {
 

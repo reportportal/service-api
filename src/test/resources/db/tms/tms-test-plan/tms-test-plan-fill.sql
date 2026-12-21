@@ -40,8 +40,8 @@ VALUES (10, 'status', 'active',      1),
 
 -- ============================================================================
 -- TEST PLANS
--- All belong to project 1; sorted by id: 1,2,3,4,5,6,100,101,102,200,201,300,301,302,303
--- → TP-1..TP-15
+-- All belong to project 1; sorted by id: 1,2,3,4,5,6,100,101,102,200,201,300,301,302,303,400,401
+-- → TP-1..TP-17
 -- ============================================================================
 
 INSERT INTO tms_test_plan (id, "name", description, project_id, display_id, environment_id, product_version_id)
@@ -73,21 +73,21 @@ VALUES (4,  'Test Folder 4',  'Description for test folder 4',  1),
 
 -- Test cases for batch operations (folders 7,8,9 → project 1)
 INSERT INTO tms_test_case (id, "name", description, test_folder_id, priority, project_id, display_id)
-VALUES (7,  'Test Case 7',  'Description for test case 7',  7, null, 1, 'TC-4'),
-       (8,  'Test Case 8',  'Description for test case 8',  7, null, 1, 'TC-5'),
-       (9,  'Test Case 9',  'Description for test case 9',  7, null, 1, 'TC-6'),
-       (10, 'Test Case 10', 'Description for test case 10', 8, null, 1, 'TC-7'),
-       (11, 'Test Case 11', 'Description for test case 11', 8, null, 1, 'TC-8'),
-       (12, 'Test Case 12', 'Description for test case 12', 8, null, 1, 'TC-9'),
-       (13, 'Test Case 13', 'Description for test case 13', 9, null, 1, 'TC-10'),
-       (14, 'Test Case 14', 'Description for test case 14', 9, null, 1, 'TC-11'),
-       (15, 'Test Case 15', 'Description for test case 15', 9, null, 1, 'TC-12'),
-       (16, 'Test Case 16', 'Description for test case 16', 7, null, 1, 'TC-13'),
-       (17, 'Test Case 17', 'Description for test case 17', 8, null, 1, 'TC-14'),
-       (18, 'Test Case 18', 'Description for test case 18', 9, null, 1, 'TC-15'),
-       (19, 'Test Case 19', 'Description for test case 19', 7, null, 1, 'TC-16'),
-       (20, 'Test Case 20', 'Description for test case 20', 8, null, 1, 'TC-17'),
-       (21, 'Test Case 21', 'Description for test case 21', 9, null, 1, 'TC-18');
+VALUES (7,  'Test Case 7',  'Description for test case 7',  7, 'UNSPECIFIED', 1, 'TC-4'),
+       (8,  'Test Case 8',  'Description for test case 8',  7, 'UNSPECIFIED', 1, 'TC-5'),
+       (9,  'Test Case 9',  'Description for test case 9',  7, 'UNSPECIFIED', 1, 'TC-6'),
+       (10, 'Test Case 10', 'Description for test case 10', 8, 'UNSPECIFIED', 1, 'TC-7'),
+       (11, 'Test Case 11', 'Description for test case 11', 8, 'UNSPECIFIED', 1, 'TC-8'),
+       (12, 'Test Case 12', 'Description for test case 12', 8, 'UNSPECIFIED', 1, 'TC-9'),
+       (13, 'Test Case 13', 'Description for test case 13', 9, 'UNSPECIFIED', 1, 'TC-10'),
+       (14, 'Test Case 14', 'Description for test case 14', 9, 'UNSPECIFIED', 1, 'TC-11'),
+       (15, 'Test Case 15', 'Description for test case 15', 9, 'UNSPECIFIED', 1, 'TC-12'),
+       (16, 'Test Case 16', 'Description for test case 16', 7, 'UNSPECIFIED', 1, 'TC-13'),
+       (17, 'Test Case 17', 'Description for test case 17', 8, 'UNSPECIFIED', 1, 'TC-14'),
+       (18, 'Test Case 18', 'Description for test case 18', 9, 'UNSPECIFIED', 1, 'TC-15'),
+       (19, 'Test Case 19', 'Description for test case 19', 7, 'UNSPECIFIED', 1, 'TC-16'),
+       (20, 'Test Case 20', 'Description for test case 20', 8, 'UNSPECIFIED', 1, 'TC-17'),
+       (21, 'Test Case 21', 'Description for test case 21', 9, 'UNSPECIFIED', 1, 'TC-18');
 
 -- Test cases for duplication (folders 4,5,6 → project 1)
 INSERT INTO tms_test_case (id, "name", description, test_folder_id, priority, project_id, display_id)
@@ -328,6 +328,19 @@ VALUES (300, 'Test Plan 300 - Multiple Folders', 'Plan with test cases from mult
        (302, 'Test Plan 302 - Single Folder',     'Plan with test cases from single folder',              1, 'TP-14'),
        (303, 'Test Plan 303 - Many Folders',      'Plan with test cases from many folders for pagination',1, 'TP-15');
 
+-- A plan in a milestone without a product version (product_version_id is nullable) → TP-16
+INSERT INTO tms_milestone (id, "name", status, start_date, end_date, "type", project_id, display_id)
+VALUES (400, 'Release 24.2 Beta', 'SCHEDULED',
+        '2024-01-01 00:00:00.000', '2024-03-31 23:59:59.000', 'RELEASE', 1, 'M-400');
+
+INSERT INTO tms_test_plan (id, "name", description, project_id, display_id, milestone_id)
+VALUES (400, 'Smoke regression', 'Plan in a milestone', 1, 'TP-16', 400);
+
+-- Milestone name in the test plan response and in the nameOrMilestoneName filter:
+-- the same plan name without a milestone → TP-17
+INSERT INTO tms_test_plan (id, "name", description, project_id, display_id, milestone_id)
+VALUES (401, 'Smoke regression', 'Plan without a milestone', 1, 'TP-17', NULL);
+
 INSERT INTO tms_test_folder (id, "name", description, project_id)
 VALUES (300, 'Folder 300 for Plan 300', 'First folder with test cases in plan 300',   1),
        (301, 'Folder 301 for Plan 300', 'Second folder with test cases in plan 300',  1),
@@ -471,11 +484,12 @@ VALUES (300, 'Execute test case 300', 'System should respond correctly for TC300
 
 INSERT INTO tms_project_sequence (project_id, entity_type, current_value)
 VALUES (1, 'TEST_CASE', 51),
-       (1, 'TEST_PLAN', 15),
+       (1, 'TEST_PLAN', 17),
        (1, 'LAUNCH',    5);
 
 -- Update sequences
 SELECT setval('tms_test_plan_id_seq',                     (SELECT COALESCE(MAX(id), 1) FROM tms_test_plan));
+SELECT setval('tms_milestone_id_seq',                     (SELECT COALESCE(MAX(id), 1) FROM tms_milestone));
 SELECT setval('tms_test_folder_id_seq',                   (SELECT COALESCE(MAX(id), 1) FROM tms_test_folder));
 SELECT setval('tms_test_case_id_seq',                     (SELECT COALESCE(MAX(id), 1) FROM tms_test_case));
 SELECT setval('tms_test_case_execution_id_seq',           (SELECT COALESCE(MAX(id), 1) FROM tms_test_case_execution));

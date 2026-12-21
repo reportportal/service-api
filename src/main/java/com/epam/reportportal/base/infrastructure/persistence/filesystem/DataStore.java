@@ -30,6 +30,24 @@ public interface DataStore {
 
   InputStream load(String filePath);
 
+  /**
+   * Loads a bounded byte range from a file.
+   *
+   * @param filePath file path
+   * @param offset   zero-based byte offset
+   * @param length   number of bytes to load
+   * @return bounded input stream
+   */
+  InputStream loadRange(String filePath, long offset, long length);
+
+  /**
+   * Returns the size of a stored file without reading its content.
+   *
+   * @param filePath file path
+   * @return file size in bytes
+   */
+  long getSize(String filePath);
+
   boolean exists(String filePath);
 
   void delete(String filePath);

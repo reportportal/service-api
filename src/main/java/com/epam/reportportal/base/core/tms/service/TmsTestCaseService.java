@@ -10,6 +10,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -22,6 +23,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +33,14 @@ public interface TmsTestCaseService {
   List<TmsTestCaseRS> getTestCaseByProjectId(long projectId);
 
   TmsTestCaseRS getById(long projectId, Long testCaseId);
+
+  /**
+   * Same as {@link #getById(long, Long)}, but allows skipping the lookup of the test case's last
+   * execution when the caller does not need it (e.g. when adding test cases to a launch).
+   */
+  default TmsTestCaseRS getById(long projectId, Long testCaseId, boolean includeLastExecution) {
+    return getById(projectId, testCaseId);
+  }
 
   TmsTestCaseRS create(
       MembershipDetails membershipDetails,
@@ -55,8 +65,18 @@ public interface TmsTestCaseService {
 
   BatchPatchTestCasesRS patch(long projectId, @Valid BatchPatchTestCasesRQ patchRequest);
 
+  /**
+   * Moves test cases inside the custom order of a folder.
+   *
+   * @param projectId      the project ID
+   * @param testFolderId   the folder the test cases are placed in directly
+   * @param reorderRequest the test cases to move and the anchor test case
+   */
+  void reorder(long projectId, long testFolderId, @Valid BatchReorderTestCasesRQ reorderRequest);
+
   List<TmsTestFolderRS> importFromFile(
-      long projectId,
+      MembershipDetails membershipDetails,
+      ReportPortalUser user,
       Long testFolderId,
       String testFolderName,
       MultipartFile file
@@ -101,16 +121,19 @@ public interface TmsTestCaseService {
   /**
    * Duplicates multiple test cases with all their related data.
    *
-   * @param projectId        The ID of the project.
+   * @param membershipDetails The membership details.
+   * @param user The report portal user.
    * @param duplicateRequest Request containing test case IDs to duplicate.
    * @return A list of data transfer objects containing details of the duplicated test cases.
    */
-  BatchDuplicateTestCasesRS duplicate(long projectId, BatchDuplicateTestCasesRQ duplicateRequest);
+  BatchDuplicateTestCasesRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user,
+      BatchDuplicateTestCasesRQ duplicateRequest);
 
-  BatchTestCaseOperationResultRS duplicateTestCases(long projectId, List<Long> originalTestCaseIds);
-
-  BatchTestCaseOperationResultRS duplicateTestCases(long projectId, TmsTestFolder targetFolder,
+  BatchTestCaseOperationResultRS duplicateTestCases(MembershipDetails membershipDetails, ReportPortalUser user,
       List<Long> originalTestCaseIds);
+
+  BatchTestCaseOperationResultRS duplicateTestCases(MembershipDetails membershipDetails, ReportPortalUser user,
+      TmsTestFolder targetFolder, List<Long> originalTestCaseIds);
 
   /**
    * Retrieves test cases added to a test plan with pagination. Returns test cases with last execution only (without
@@ -145,6 +168,22 @@ public interface TmsTestCaseService {
   TmsTestCase getEntityById(Long testCaseId);
 
   List<TmsTestCaseRS> getByIds(long projectId, List<Long> testCaseIds);
+
+  /**
+   * Batch variant of {@link #getById(long, Long)} that fetches multiple test cases in a single
+   * round-trip, keyed by test case id. Includes last execution details for each test case.
+   */
+  default Map<Long, TmsTestCaseRS> getByIdsMap(long projectId, List<Long> testCaseIds) {
+    return getByIdsMap(projectId, testCaseIds, true);
+  }
+
+  /**
+   * Same as {@link #getByIdsMap(long, List)}, but allows skipping the lookup of each test case's
+   * last execution when the caller does not need it (e.g. when adding test cases to a launch).
+   */
+  default Map<Long, TmsTestCaseRS> getByIdsMap(long projectId, List<Long> testCaseIds, boolean includeLastExecution) {
+    return Map.of();
+  }
 
   List<Long> getTestCaseIdsInTestPlan(long projectId, Long testPlanId);
 }

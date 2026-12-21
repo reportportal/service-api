@@ -30,6 +30,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Configs for beans related to job execution
@@ -165,8 +166,48 @@ public class ExecutorConfiguration {
     threadPoolTaskExecutor.setQueueCapacity(queueCapacity);
     threadPoolTaskExecutor.setAllowCoreThreadTimeOut(true);
     threadPoolTaskExecutor.setThreadNamePrefix("event-listener-exec");
-    threadPoolTaskExecutor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
+    threadPoolTaskExecutor.setRejectedExecutionHandler(
+        new LoggingDiscardPolicy("eventListenerExecutor"));
     return threadPoolTaskExecutor;
+  }
+
+  /**
+   * Low-volume events that must not be lost (launch finished, domain events, plugin broadcasts). Kept apart from the
+   * per-item {@code eventListenerExecutor}; when saturated, the publishing thread runs the task itself, outside its own
+   * transaction (see {@link TransactionSuspendingCallerRunsPolicy}).
+   */
+  @Bean(name = "domainEventExecutor")
+  public TaskExecutor domainEventExecutor(
+      @Value("${rp.environment.variable.executor.pool.domain-event.core:5}") Integer corePoolSize,
+      @Value("${rp.environment.variable.executor.pool.domain-event.max:10}") Integer maxPoolSize,
+      @Value("${rp.environment.variable.executor.pool.domain-event.queue:1000}")
+      Integer queueCapacity, PlatformTransactionManager transactionManager) {
+    final ThreadPoolTaskExecutor threadPoolTaskExecutor = new ThreadPoolTaskExecutor();
+    threadPoolTaskExecutor.setCorePoolSize(corePoolSize);
+    threadPoolTaskExecutor.setMaxPoolSize(maxPoolSize);
+    threadPoolTaskExecutor.setQueueCapacity(queueCapacity);
+    threadPoolTaskExecutor.setAllowCoreThreadTimeOut(true);
+    threadPoolTaskExecutor.setThreadNamePrefix("domain-event-exec");
+    threadPoolTaskExecutor.setRejectedExecutionHandler(
+        new TransactionSuspendingCallerRunsPolicy(transactionManager));
+    return threadPoolTaskExecutor;
+  }
+
+  /**
+   * Single-threaded on purpose: plugin loading already runs one plugin at a time
+   * ({@link com.epam.reportportal.base.plugin.Pf4jPluginManager#startUp()}), and running several
+   * plugin classloaders concurrently would only raise the peak memory this executor is meant to
+   * avoid.
+   */
+  @Bean(name = "pluginStartupExecutor")
+  public TaskExecutor pluginStartupExecutor() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+    executor.setCorePoolSize(1);
+    executor.setMaxPoolSize(1);
+    executor.setQueueCapacity(1);
+    executor.setThreadNamePrefix("plugin-startup-exec");
+    executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+    return executor;
   }
 
 }

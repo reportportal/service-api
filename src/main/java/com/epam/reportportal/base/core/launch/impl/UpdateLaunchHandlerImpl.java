@@ -26,6 +26,7 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.LAUNCH_NOT_FOUND;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
 
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
@@ -35,17 +36,19 @@ import com.epam.reportportal.base.core.item.impl.LaunchAccessValidator;
 import com.epam.reportportal.base.core.launch.GetLaunchHandler;
 import com.epam.reportportal.base.core.launch.UpdateLaunchHandler;
 import com.epam.reportportal.base.core.launch.attribute.LaunchAttributeHandlerService;
+import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
+import com.epam.reportportal.base.core.launch.changes.LaunchFieldsSnapshot;
 import com.epam.reportportal.base.core.launch.cluster.UniqueErrorAnalysisStarter;
 import com.epam.reportportal.base.core.launch.cluster.config.ClusterEntityContext;
 import com.epam.reportportal.base.core.project.GetProjectHandler;
 import com.epam.reportportal.base.infrastructure.model.project.AnalyzerConfig;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ProjectAttributeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
@@ -61,7 +64,7 @@ import com.epam.reportportal.base.reporting.BulkInfoUpdateRQ;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ItemInfoUtils;
 import com.epam.reportportal.base.ws.converter.builders.LaunchBuilder;
-import com.epam.reportportal.base.ws.converter.converters.ItemAttributeConverter;
+import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import com.google.common.collect.Lists;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +97,8 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
 
   private final LaunchAttributeHandlerService launchAttributeHandlerService;
 
+  private final LaunchChangesHandler launchChangesHandler;
+
   @Autowired
   public UpdateLaunchHandlerImpl(GetProjectHandler getProjectHandler,
       GetLaunchHandler getLaunchHandler, LaunchAccessValidator launchAccessValidator,
@@ -101,7 +106,8 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
       Map<AnalyzerType, LaunchAnalysisStrategy> launchAnalysisStrategyMapping,
       @Qualifier("uniqueErrorAnalysisStarterAsync")
       UniqueErrorAnalysisStarter uniqueErrorAnalysisStarter,
-      LaunchAttributeHandlerService launchAttributeHandlerService) {
+      LaunchAttributeHandlerService launchAttributeHandlerService,
+      LaunchChangesHandler launchChangesHandler) {
     this.getProjectHandler = getProjectHandler;
     this.getLaunchHandler = getLaunchHandler;
     this.launchAccessValidator = launchAccessValidator;
@@ -110,6 +116,7 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
     this.logIndexer = logIndexer;
     this.uniqueErrorAnalysisStarter = uniqueErrorAnalysisStarter;
     this.launchAttributeHandlerService = launchAttributeHandlerService;
+    this.launchChangesHandler = launchChangesHandler;
   }
 
   @Override
@@ -121,11 +128,14 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
     validate(launch, user, membershipDetails);
 
     LaunchModeEnum previousMode = launch.getMode();
+    var beforeSnapshot = launchChangesHandler.captureSnapshot(launch);
 
     launch = new LaunchBuilder(launch).addMode(rq.getMode()).addDescription(rq.getDescription())
         .overwriteAttributes(rq.getAttributes()).get();
     launchAttributeHandlerService.handleLaunchUpdate(launch, user);
     launchRepository.save(launch);
+
+    launchChangesHandler.handleIfChanged(launch, beforeSnapshot);
 
     if (!previousMode.equals(launch.getMode())) {
       reindexLogs(launch, AnalyzerUtils.getAnalyzerConfig(project), project.getId());
@@ -184,10 +194,18 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
   @Override
   public OperationCompletionRS bulkInfoUpdate(BulkInfoUpdateRQ bulkUpdateRq,
       MembershipDetails membershipDetails) {
-    expect(getProjectHandler.exists(membershipDetails.getProjectId()), Predicate.isEqual(true)).verify(
+    expect(getProjectHandler.exists(membershipDetails.getProjectId()),
+        Predicate.isEqual(true)).verify(
         NOT_FOUND, "Project " + membershipDetails.getProjectId());
 
     List<Launch> launches = launchRepository.findAllById(bulkUpdateRq.getIds());
+    launches.forEach(launch ->
+        expect(launch.getProjectId(), equalTo(membershipDetails.getProjectId()))
+            .verify(ACCESS_DENIED)
+    );
+    Map<Long, LaunchFieldsSnapshot> snapshots = launches.stream()
+        .collect(toMap(Launch::getId, launchChangesHandler::captureSnapshot));
+
     launches.forEach(
         it -> ItemInfoUtils.updateDescription(bulkUpdateRq.getDescription(), it.getDescription())
             .ifPresent(it::setDescription));
@@ -196,7 +214,7 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
       switch (it.getAction()) {
         case DELETE: {
           launches.forEach(launch -> {
-            ItemAttribute toDelete =
+            LaunchAttribute toDelete =
                 ItemInfoUtils.findAttributeByResource(launch.getAttributes(), it.getFrom());
             launch.getAttributes().remove(toDelete);
           });
@@ -210,15 +228,18 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
           launches.stream()
               .filter(launch -> ItemInfoUtils.containsAttribute(launch.getAttributes(), it.getTo()))
               .forEach(launch -> {
-                ItemAttribute itemAttribute =
-                    ItemAttributeConverter.FROM_RESOURCE.apply(it.getTo());
-                itemAttribute.setLaunch(launch);
-                launch.getAttributes().add(itemAttribute);
+                LaunchAttribute launchAttribute =
+                    AttributeConverter.FROM_LAUNCH_RESOURCE.apply(it.getTo());
+                launchAttribute.setLaunch(launch);
+                launch.getAttributes().add(launchAttribute);
               });
           break;
         }
       }
     });
+
+    launches.forEach(launch ->
+        launchChangesHandler.handleIfChanged(launch, snapshots.get(launch.getId())));
 
     return new OperationCompletionRS("Attributes successfully updated");
   }
@@ -243,15 +264,13 @@ public class UpdateLaunchHandlerImpl implements UpdateLaunchHandler {
    * @param user   {@link ReportPortalUser}
    */
   private void validate(Launch launch, ReportPortalUser user, MembershipDetails membershipDetails) {
-    if (user.getUserRole() != UserRole.ADMINISTRATOR && !OrganizationRole.MANAGER.equals(
-        membershipDetails.getOrgRole())) {
+    if (user.getUserRole() != UserRole.ADMINISTRATOR) {
       expect(launch.getProjectId(), equalTo(membershipDetails.getProjectId()))
           .verify(ACCESS_DENIED);
-      if ((membershipDetails.getOrgRole().lowerThan(OrganizationRole.MANAGER) && membershipDetails.getProjectRole()
-          .equals(ProjectRole.VIEWER))) {
+      if (membershipDetails.getOrgRole().lowerThan(OrganizationRole.MANAGER)
+          && membershipDetails.getProjectRole().equals(ProjectRole.VIEWER)) {
         expect(user.getUserId(), Predicate.isEqual(launch.getUserId())).verify(ACCESS_DENIED);
       }
     }
   }
-
 }

@@ -17,7 +17,10 @@
 package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.query.JoinEntity;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jooq.Field;
 
@@ -57,6 +60,27 @@ public class CriteriaHolderBuilder implements Supplier<CriteriaHolder> {
 
   public CriteriaHolderBuilder withAggregateCriteria(String aggregateCriteria) {
     this.criteriaHolder.setAggregateCriteria(aggregateCriteria);
+    return this;
+  }
+
+  public CriteriaHolderBuilder withValueConverter(Function<String, Object> valueConverter) {
+    this.criteriaHolder.setValueConverter(valueConverter);
+    return this;
+  }
+
+  public CriteriaHolderBuilder withAllowedConditions(Condition... conditions) {
+    this.criteriaHolder.setAllowedConditions(EnumSet.copyOf(Arrays.asList(conditions)));
+    return this;
+  }
+
+  /**
+   * Marks the criteria as filter-only: a sort by it is rejected with
+   * {@link com.epam.reportportal.base.infrastructure.rules.exception.ErrorType#INCORRECT_SORTING_PARAMETERS}.
+   *
+   * @return this builder
+   */
+  public CriteriaHolderBuilder withSortingDisabled() {
+    this.criteriaHolder.setSortingDisabled(true);
     return this;
   }
 

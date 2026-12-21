@@ -18,7 +18,9 @@ package com.epam.reportportal.base.ws.controller;
 
 import static java.util.Collections.singletonList;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,7 +32,6 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,16 +41,15 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectReposito
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogicalOperator;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectAttribute;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
-import com.epam.reportportal.base.model.project.CreateProjectRQ;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
 import com.epam.reportportal.base.model.project.config.ProjectConfigurationUpdate;
 import com.epam.reportportal.base.model.project.email.ProjectNotificationConfigDTO;
 import com.epam.reportportal.base.model.project.email.SenderCaseDTO;
-import com.epam.reportportal.base.reporting.ItemAttributeResource;
+import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.Sets;
 import com.rabbitmq.http.client.Client;
 import com.rabbitmq.http.client.domain.ExchangeInfo;
@@ -73,6 +73,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
@@ -82,7 +83,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class ProjectControllerTest extends BaseMvcTest {
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @Autowired
   private ProjectRepository projectRepository;
@@ -103,34 +104,6 @@ class ProjectControllerTest extends BaseMvcTest {
   @AfterEach
   void after() {
     Mockito.reset(rabbitClient, rabbitTemplate);
-  }
-
-  @Test
-  @Disabled("waiting for requirements")
-  void createProjectPositive() throws Exception {
-    CreateProjectRQ rq = new CreateProjectRQ();
-    rq.setProjectName("TestProject");
-    rq.setOrganizationId(1L);
-
-    mockMvc.perform(post("/v1/project")
-        .content(objectMapper.writeValueAsBytes(rq))
-        .contentType(APPLICATION_JSON)
-        .with(token(oAuthHelper.getSuperadminToken()))).andExpect(status().isCreated());
-    final Optional<Project> createdProjectOptional = projectRepository.findByName(
-        "TestProject".toLowerCase());
-    assertTrue(createdProjectOptional.isPresent());
-    assertEquals(15, createdProjectOptional.get().getProjectAttributes().size());
-    assertEquals(5, createdProjectOptional.get().getProjectIssueTypes().size());
-  }
-
-  @Test
-  @Disabled("waiting for requirements")
-  void createProjectWithReservedName() throws Exception {
-    CreateProjectRQ rq = new CreateProjectRQ();
-    rq.setProjectName("project");
-    mockMvc.perform(post("/v1/project").content(objectMapper.writeValueAsBytes(rq))
-        .contentType(APPLICATION_JSON)
-        .with(token(oAuthHelper.getSuperadminToken()))).andExpect(status().isBadRequest());
   }
 
   @Test
@@ -533,6 +506,23 @@ class ProjectControllerTest extends BaseMvcTest {
   }
 
   @Test
+  void getAllProjectInfoWithUnknownSortIsBadRequest() throws Exception {
+    mockMvc.perform(get("/v1/project/list").param("page.sort", "statisticsFoo,ASC")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_SORTING_PARAMETERS.getCode()))
+        .andExpect(jsonPath("$.message", not(containsStringIgnoringCase("select"))));
+  }
+
+  @Test
+  void getAllProjectInfoWithMixedBetweenSeparatorsIsBadRequest() throws Exception {
+    mockMvc.perform(get("/v1/project/list").param("filter.btw.creationDate", "1,2;3;+03:00")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_FILTER_PARAMETERS.getCode()));
+  }
+
+  @Test
   void export() throws Exception {
     final ResultActions resultActions = mockMvc.perform(
         get("/v1/project/export").with(token(oAuthHelper.getSuperadminToken())));
@@ -625,7 +615,7 @@ class ProjectControllerTest extends BaseMvcTest {
     senderCaseDTO.setLaunchNames(Collections.singletonList("test launch"));
     senderCaseDTO.setEnabled(true);
     senderCaseDTO.setRuleName("rule #1");
-    ItemAttributeResource launchAttribute = new ItemAttributeResource();
+    AttributeResource launchAttribute = new AttributeResource();
     launchAttribute.setKey("key");
     launchAttribute.setValue("val");
     senderCaseDTO.setAttributes(Sets.newHashSet(launchAttribute));
@@ -678,8 +668,7 @@ class ProjectControllerTest extends BaseMvcTest {
     verifyProjectIndexEvent();
 
     verify(rabbitTemplate, times(1))
-        .convertSendAndReceiveAsType(eq(exchangeInfo.getName()),
-            eq("delete"), eq(2L), any());
+        .convertSendAndReceiveAsType(eq(exchangeInfo.getName()), eq("delete"), eq(2L), any());
   }
 
   private void verifyProjectIndexEvent() {

@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.unit;
 
+import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -15,18 +16,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.epam.reportportal.base.core.tms.controller.TmsTestFolderController;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestFolderRS;
+import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderExportFileType;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRQ;
-import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchFolderOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchFolderOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
 import com.epam.reportportal.base.core.tms.service.TmsTestFolderService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -36,10 +38,10 @@ import com.epam.reportportal.base.util.OffsetRequest;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
 import com.epam.reportportal.base.ws.resolver.OffsetArgumentResolver;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -55,10 +57,11 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Unit tests for TmsTestFolderController.
- * Tests CRUD operations, filtering, sorting, duplication, and export functionality for test folders.
+ * Unit tests for TmsTestFolderController. Tests CRUD operations, filtering, sorting, duplication, and export
+ * functionality for test folders.
  */
 public class TmsTestFolderControllerTest {
 
@@ -68,18 +71,21 @@ public class TmsTestFolderControllerTest {
   @Mock
   private TmsTestFolderService tmsTestFolderService;
   @Mock
+  private TmsTestCaseService tmsTestCaseService;
+  @Mock
   private ProjectExtractor projectExtractor;
   @InjectMocks
   private TmsTestFolderController tmsTestFolderController;
 
   private MockMvc mockMvc;
   private ReportPortalUser testUser;
-  private ObjectMapper objectMapper;
+  private MembershipDetails membershipDetails;
+  private JsonMapper objectMapper;
 
   @BeforeEach
   public void setup() {
     MockitoAnnotations.openMocks(this);
-    objectMapper = new ObjectMapper();
+    objectMapper = JsonMapper.builder().build();
 
     // Create a test user
     testUser = ReportPortalUser.userBuilder()
@@ -91,7 +97,7 @@ public class TmsTestFolderControllerTest {
         .build();
 
     // Configure MockMvc with custom argument resolvers
-    mockMvc = standaloneSetup(tmsTestFolderController)
+    mockMvc = standaloneJsonSetup(tmsTestFolderController)
         .setCustomArgumentResolvers(
             new HandlerMethodArgumentResolver() {
               @Override
@@ -125,7 +131,7 @@ public class TmsTestFolderControllerTest {
         .build();
 
     // Setup the project extractor mock to return a MembershipDetails with the projectId
-    MembershipDetails membershipDetails = MembershipDetails.builder()
+    membershipDetails = MembershipDetails.builder()
         .withProjectId(projectId)
         .withProjectKey(projectKey)
         .build();
@@ -461,234 +467,6 @@ public class TmsTestFolderControllerTest {
   }
 
   @Test
-  public void testGetFoldersByCriteria_WithoutFilters() throws Exception {
-    TmsTestFolderRS folder1 = TmsTestFolderRS.builder()
-        .id(1L)
-        .name("name1")
-        .description("doc1")
-        .countOfTestCases(2L)
-        .build();
-    TmsTestFolderRS folder2 = TmsTestFolderRS.builder()
-        .id(2L)
-        .name("name2")
-        .description("doc2")
-        .countOfTestCases(3L)
-        .build();
-
-    Page<TmsTestFolderRS> expectedResponse = new Page<>(
-        Arrays.asList(folder1, folder2),
-        100L, // default size
-        0L,   // number
-        2L,   // totalElements
-        1L    // totalPages
-    );
-
-    given(tmsTestFolderService.getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class))).willReturn(expectedResponse);
-
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/folder", projectKey)
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(2))
-        .andExpect(jsonPath("$.content[0].id").value(1))
-        .andExpect(jsonPath("$.content[0].name").value("name1"))
-        .andExpect(jsonPath("$.content[0].countOfTestCases").value(2))
-        .andExpect(jsonPath("$.content[1].id").value(2))
-        .andExpect(jsonPath("$.content[1].name").value("name2"))
-        .andExpect(jsonPath("$.content[1].countOfTestCases").value(3))
-        .andExpect(jsonPath("$.page.totalElements").value(2));
-
-    verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class));
-  }
-
-  @Test
-  public void testGetFoldersByCriteria_WithFilter() throws Exception {
-    TmsTestFolderRS folder1 = TmsTestFolderRS.builder()
-        .id(1L)
-        .name("name1")
-        .description("doc1")
-        .countOfTestCases(1L)
-        .build();
-
-    Page<TmsTestFolderRS> expectedResponse = new Page<>(
-        Collections.singletonList(folder1),
-        100L, // default size
-        0L,   // number
-        1L,   // totalElements
-        1L    // totalPages
-    );
-
-    given(tmsTestFolderService.getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class))).willReturn(expectedResponse);
-
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/folder", projectKey)
-            .param("filter.cnt.name", "name1")
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].id").value(1))
-        .andExpect(jsonPath("$.content[0].name").value("name1"))
-        .andExpect(jsonPath("$.content[0].countOfTestCases").value(1))
-        .andExpect(jsonPath("$.page.totalElements").value(1));
-
-    verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class));
-  }
-
-  @Test
-  public void testGetFoldersByCriteria_WithPagination() throws Exception {
-    TmsTestFolderRS folder1 = TmsTestFolderRS.builder()
-        .id(1L)
-        .name("name1")
-        .description("doc1")
-        .countOfTestCases(2L)
-        .build();
-
-    Page<TmsTestFolderRS> expectedResponse = new Page<>(
-        Collections.singletonList(folder1),
-        10L, // size
-        1L,  // number (offset 10 / limit 10 = page 1)
-        11L, // totalElements
-        2L   // totalPages
-    );
-
-    given(tmsTestFolderService.getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class))).willReturn(expectedResponse);
-
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/folder", projectKey)
-            .param("offset", "10")
-            .param("limit", "10")
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].id").value(1))
-        .andExpect(jsonPath("$.page.totalElements").value(11));
-
-    verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class));
-  }
-
-  @Test
-  public void testGetFoldersByCriteria_WithFilterAndPagination() throws Exception {
-    TmsTestFolderRS folder1 = TmsTestFolderRS.builder()
-        .id(1L)
-        .name("test folder")
-        .description("test description")
-        .countOfTestCases(5L)
-        .build();
-
-    Page<TmsTestFolderRS> expectedResponse = new Page<>(
-        Collections.singletonList(folder1),
-        20L, // size
-        0L,  // number
-        1L,  // totalElements
-        1L   // totalPages
-    );
-
-    given(tmsTestFolderService.getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class))).willReturn(expectedResponse);
-
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/folder", projectKey)
-            .param("filter.cnt.name", "test")
-            .param("offset", "0")
-            .param("limit", "20")
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].id").value(1))
-        .andExpect(jsonPath("$.content[0].name").value("test folder"))
-        .andExpect(jsonPath("$.page.totalElements").value(1));
-
-    verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class));
-  }
-
-  @Test
-  public void testGetFoldersByCriteria_WithMultipleFilters() throws Exception {
-    TmsTestFolderRS folder1 = TmsTestFolderRS.builder()
-        .id(1L)
-        .name("important folder")
-        .description("critical description")
-        .countOfTestCases(10L)
-        .build();
-
-    Page<TmsTestFolderRS> expectedResponse = new Page<>(
-        Collections.singletonList(folder1),
-        100L, // default size
-        0L,   // number
-        1L,   // totalElements
-        1L    // totalPages
-    );
-
-    given(tmsTestFolderService.getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class))).willReturn(expectedResponse);
-
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/folder", projectKey)
-            .param("filter.cnt.name", "important")
-            .param("filter.cnt.description", "critical")
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].id").value(1))
-        .andExpect(jsonPath("$.content[0].name").value("important folder"))
-        .andExpect(jsonPath("$.page.totalElements").value(1));
-
-    verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class));
-  }
-
-  @Test
-  public void testGetFoldersByCriteria_WithSort() throws Exception {
-    TmsTestFolderRS folder1 = TmsTestFolderRS.builder()
-        .id(1L)
-        .name("A Folder")
-        .description("doc1")
-        .countOfTestCases(2L)
-        .build();
-    TmsTestFolderRS folder2 = TmsTestFolderRS.builder()
-        .id(2L)
-        .name("B Folder")
-        .description("doc2")
-        .countOfTestCases(3L)
-        .build();
-
-    Page<TmsTestFolderRS> expectedResponse = new Page<>(
-        Arrays.asList(folder1, folder2),
-        100L, // default size
-        0L,   // number
-        2L,   // totalElements
-        1L    // totalPages
-    );
-
-    given(tmsTestFolderService.getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class))).willReturn(expectedResponse);
-
-    mockMvc.perform(get("/v1/project/{projectKey}/tms/folder", projectKey)
-            .param("sort", "name,asc")
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content").isArray())
-        .andExpect(jsonPath("$.content.length()").value(2))
-        .andExpect(jsonPath("$.content[0].name").value("A Folder"))
-        .andExpect(jsonPath("$.content[1].name").value("B Folder"));
-
-    verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).getFoldersByCriteria(eq(projectId), any(Filter.class),
-        any(OffsetRequest.class));
-  }
-
-  @Test
   public void testDeleteTestFolder() throws Exception {
     long folderId = 2L;
     var membershipDetails = mock(MembershipDetails.class);
@@ -770,7 +548,7 @@ public class TmsTestFolderControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(request);
 
-    given(tmsTestFolderService.duplicateFolder(projectId, folderId, request))
+    given(tmsTestFolderService.duplicateFolder(membershipDetails, testUser, folderId, request))
         .willReturn(expectedResponse);
 
     mockMvc.perform(
@@ -790,7 +568,7 @@ public class TmsTestFolderControllerTest {
         .andExpect(jsonPath("$.testCaseDuplicationStatistic.failureCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).duplicateFolder(projectId, folderId, request);
+    verify(tmsTestFolderService).duplicateFolder(membershipDetails, testUser, folderId, request);
   }
 
   @Test
@@ -829,7 +607,7 @@ public class TmsTestFolderControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(request);
 
-    given(tmsTestFolderService.duplicateFolder(projectId, folderId, request))
+    given(tmsTestFolderService.duplicateFolder(membershipDetails, testUser, folderId, request))
         .willReturn(expectedResponse);
 
     mockMvc.perform(
@@ -843,7 +621,7 @@ public class TmsTestFolderControllerTest {
         .andExpect(jsonPath("$.countOfTestCases").value(2));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).duplicateFolder(projectId, folderId, request);
+    verify(tmsTestFolderService).duplicateFolder(membershipDetails, testUser, folderId, request);
   }
 
   @Test
@@ -884,7 +662,7 @@ public class TmsTestFolderControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(request);
 
-    given(tmsTestFolderService.duplicateFolder(projectId, folderId, request))
+    given(tmsTestFolderService.duplicateFolder(membershipDetails, testUser, folderId, request))
         .willReturn(expectedResponse);
 
     mockMvc.perform(
@@ -898,7 +676,7 @@ public class TmsTestFolderControllerTest {
         .andExpect(jsonPath("$.countOfTestCases").value(3));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).duplicateFolder(projectId, folderId, request);
+    verify(tmsTestFolderService).duplicateFolder(membershipDetails, testUser, folderId, request);
   }
 
   @Test
@@ -940,7 +718,7 @@ public class TmsTestFolderControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(request);
 
-    given(tmsTestFolderService.duplicateFolder(projectId, folderId, request))
+    given(tmsTestFolderService.duplicateFolder(membershipDetails, testUser, folderId, request))
         .willReturn(expectedResponse);
 
     mockMvc.perform(
@@ -965,7 +743,7 @@ public class TmsTestFolderControllerTest {
             jsonPath("$.testCaseDuplicationStatistic.errors[0].errorMessage").value("Failed to duplicate test case"));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).duplicateFolder(projectId, folderId, request);
+    verify(tmsTestFolderService).duplicateFolder(membershipDetails, testUser, folderId, request);
   }
 
   @Test
@@ -1001,7 +779,7 @@ public class TmsTestFolderControllerTest {
 
     String jsonContent = objectMapper.writeValueAsString(request);
 
-    given(tmsTestFolderService.duplicateFolder(projectId, folderId, request))
+    given(tmsTestFolderService.duplicateFolder(membershipDetails, testUser, folderId, request))
         .willReturn(expectedResponse);
 
     mockMvc.perform(
@@ -1016,6 +794,23 @@ public class TmsTestFolderControllerTest {
         .andExpect(jsonPath("$.testCaseDuplicationStatistic.totalCount").value(0));
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestFolderService).duplicateFolder(projectId, folderId, request);
+    verify(tmsTestFolderService).duplicateFolder(membershipDetails, testUser, folderId, request);
+  }
+
+  @Test
+  public void testReorderTestCases() throws Exception {
+    var folderId = 60L;
+    var request = BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(3L, 4L))
+        .beforeTestCaseId(1L)
+        .build();
+
+    mockMvc.perform(patch("/v1/project/{projectKey}/tms/folder/{folderId}/test-case/order",
+            projectKey, folderId)
+            .contentType("application/json")
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isNoContent());
+
+    verify(tmsTestCaseService).reorder(projectId, folderId, request);
   }
 }

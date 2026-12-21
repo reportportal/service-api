@@ -23,15 +23,14 @@ import com.epam.reportportal.base.core.hierarchy.AbstractFinishHierarchyHandler;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.item.impl.retry.RetryHandler;
 import com.epam.reportportal.base.core.item.impl.status.ChangeStatusHandler;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.ItemAttributeRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import java.util.List;
-import java.util.function.Function;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,16 +43,19 @@ public class FinishTestItemHierarchyHandler extends AbstractFinishHierarchyHandl
 
   public FinishTestItemHierarchyHandler(LaunchRepository launchRepository,
       TestItemRepository testItemRepository,
-      ItemAttributeRepository itemAttributeRepository, IssueEntityRepository issueEntityRepository,
+      IssueEntityRepository issueEntityRepository,
+      LaunchAttributeRepository launchAttributeRepository,
       RetryHandler retryHandler,
-      IssueTypeHandler issueTypeHandler, ChangeStatusHandler changeStatusHandler) {
+      IssueTypeHandler issueTypeHandler, ChangeStatusHandler changeStatusHandler,
+      TestItemStatisticsService statisticsService) {
     super(launchRepository,
         testItemRepository,
-        itemAttributeRepository,
         issueEntityRepository,
+        launchAttributeRepository,
         retryHandler,
         issueTypeHandler,
-        changeStatusHandler
+        changeStatusHandler,
+        statisticsService
     );
   }
 
@@ -65,21 +67,23 @@ public class FinishTestItemHierarchyHandler extends AbstractFinishHierarchyHandl
   }
 
   @Override
-  protected Function<Pageable, List<Long>> getItemIdsFunction(boolean hasChildren,
-      TestItem testItem, StatusEnum status) {
+  protected List<Long> getItemIds(boolean hasChildren, TestItem testItem) {
     return hasChildren ?
-        pageable -> testItemRepository.findIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel(
+        testItemRepository.findIdsByHasChildrenAndLaunchIdAndParentPathAndStatusOrderedByPathLevel(
+            testItem.getLaunchId(),
             testItem.getPath(),
-            StatusEnum.IN_PROGRESS,
-            pageable.getPageSize(),
-            pageable.getOffset()
+            StatusEnum.IN_PROGRESS
         ) :
-        pageable -> testItemRepository.findIdsByNotHasChildrenAndParentPathAndStatus(
+        testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndParentPathAndStatus(
+            testItem.getLaunchId(),
             testItem.getPath(),
-            status,
-            pageable.getPageSize(),
-            pageable.getOffset()
+            StatusEnum.IN_PROGRESS
         );
+  }
+
+  @Override
+  protected Long getLaunchId(TestItem testItem) {
+    return testItem.getLaunchId();
   }
 
 }

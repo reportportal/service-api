@@ -20,11 +20,13 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.JooqFieldNameTransformer.fieldName;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JLaunch.LAUNCH;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JLaunchStatistics.LAUNCH_STATISTICS;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JStatistics.STATISTICS;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JStatisticsField.STATISTICS_FIELD;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem.TEST_ITEM;
 import static java.util.Optional.ofNullable;
 import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.lower;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.query.JoinEntity;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.query.QuerySupplier;
@@ -39,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -63,17 +66,34 @@ public class QueryBuilder {
 
   /**
    * Key word for statistics criteria. Query builder works a little bit in another way with statistics criteria. It
-   * implements kind of pivot using PostgerSQL possibilities
+   * implements kind of pivot using PostgreSQL possibilities
    */
   public final static String STATISTICS_KEY = "statistics";
-  private final static Map<FilterTarget, JoinEntity> STATISTICS_TARGET_MAPPING = ImmutableMap.<FilterTarget, JoinEntity>builder()
+
+  /**
+   * Allowed format of statistics criteria, e.g. {@code statistics$executions$total} or
+   * {@code statistics$defects$to_investigate$ti_1h7inqu51mgys}. Statistics criteria are dynamic (custom defect types),
+   * so they can't be checked against a predefined list and are validated against this strict allowlist instead.
+   */
+  private static final Pattern STATISTICS_CRITERIA_PATTERN = Pattern.compile(
+      "^" + Pattern.quote(STATISTICS_KEY) + "(\\$[A-Za-z0-9_-]+)+$");
+  private final static Map<FilterTarget, List<JoinEntity>> STATISTICS_TARGET_MAPPING = ImmutableMap.<FilterTarget, List<JoinEntity>>builder()
       .put(
           FilterTarget.LAUNCH_TARGET,
-          JoinEntity.of(STATISTICS, JoinType.LEFT_OUTER_JOIN, LAUNCH.ID.eq(STATISTICS.LAUNCH_ID))
+          List.of(
+              JoinEntity.of(LAUNCH_STATISTICS, JoinType.LEFT_OUTER_JOIN,
+                  LAUNCH.ID.eq(LAUNCH_STATISTICS.LAUNCH_ID)),
+              JoinEntity.of(STATISTICS_FIELD, JoinType.LEFT_OUTER_JOIN,
+                  LAUNCH_STATISTICS.STATISTICS_FIELD_ID.eq(STATISTICS_FIELD.SF_ID))
+          )
       )
       .put(FilterTarget.TEST_ITEM_TARGET,
-          JoinEntity.of(STATISTICS, JoinType.LEFT_OUTER_JOIN,
-              TEST_ITEM.ITEM_ID.eq(STATISTICS.ITEM_ID))
+          List.of(
+              JoinEntity.of(STATISTICS, JoinType.LEFT_OUTER_JOIN,
+                  TEST_ITEM.ITEM_ID.eq(STATISTICS.ITEM_ID)),
+              JoinEntity.of(STATISTICS_FIELD, JoinType.LEFT_OUTER_JOIN,
+                  STATISTICS.STATISTICS_FIELD_ID.eq(STATISTICS_FIELD.SF_ID))
+          )
       )
       .build();
   /**
@@ -95,6 +115,16 @@ public class QueryBuilder {
         || filterCondition.getSearchCriteria().startsWith(STATISTICS_KEY)
         || !criteria.getQueryCriteria().equals(criteria.getAggregateCriteria());
   };
+
+  /**
+   * Checks whether provided criteria is a well-formed statistics criteria.
+   *
+   * @param criteria Criteria to check
+   * @return {@code true} if criteria matches the statistics criteria format
+   */
+  public static boolean isValidStatisticsCriteria(String criteria) {
+    return criteria != null && STATISTICS_CRITERIA_PATTERN.matcher(criteria).matches();
+  }
 
   /**
    * JOOQ SQL query representation
@@ -247,6 +277,7 @@ public class QueryBuilder {
 
     ofNullable(sort).ifPresent(s -> s.get().forEach(order -> {
       CriteriaHolder criteria = filterTarget.getCriteriaByFilter(order.getProperty())
+          .filter(it -> !it.isSortingDisabled())
           .orElseThrow(() -> new ReportPortalException(ErrorType.INCORRECT_SORTING_PARAMETERS,
               order.getProperty()));
       Pair<String, Sort.Direction> sorting = Pair.of(criteria.getFilterCriteria(),
@@ -257,8 +288,8 @@ public class QueryBuilder {
       }
       Field<?> sortField = field(criteria.getAggregateCriteria());
 
-      if (String.class.equals(criteria.getDataType())) {
-        sortField = sortField.lower();
+      if (String.class.equals(criteria.getDataType()) && !FilterRules.filterForArrayAggregation().test(criteria)) {
+        sortField = lower(sortField.coerce(String.class));
       }
 
       query.addOrderBy(
@@ -281,8 +312,8 @@ public class QueryBuilder {
    *
    * @return Query
    */
-  public SelectQuery<? extends Record> build() {
-    return query.get();
+  public SelectQuery<Record> build() {
+    return (SelectQuery<Record>) query.get();
   }
 
   /**
@@ -308,6 +339,7 @@ public class QueryBuilder {
   public QueryBuilder withWrapperSort(Sort sort) {
     ofNullable(sort).ifPresent(s -> StreamSupport.stream(s.spliterator(), false).forEach(order -> {
       CriteriaHolder criteria = filterTarget.getCriteriaByFilter(order.getProperty())
+          .filter(it -> !it.isSortingDisabled())
           .orElseThrow(() -> new ReportPortalException(ErrorType.INCORRECT_SORTING_PARAMETERS,
               order.getProperty()));
       if (criteria.getFilterCriteria().startsWith(STATISTICS_KEY)) {
@@ -336,16 +368,13 @@ public class QueryBuilder {
   private void addJoinsToQuery(QuerySupplier query, FilterTarget filterTarget, Set<String> fields) {
     Map<TableLike, JoinEntity> joinTables = new LinkedHashMap<>();
     fields.forEach(it -> {
-      if (!joinTables.containsKey(STATISTICS) && it.startsWith(STATISTICS_KEY)) {
-        ofNullable(STATISTICS_TARGET_MAPPING.get(filterTarget)).ifPresent(joinEntity -> {
-          joinTables.put(STATISTICS, joinEntity);
-          joinTables.put(STATISTICS_FIELD,
-              JoinEntity.of(STATISTICS_FIELD,
-                  JoinType.LEFT_OUTER_JOIN,
-                  STATISTICS.STATISTICS_FIELD_ID.eq(STATISTICS_FIELD.SF_ID)
-              )
-          );
-        });
+      if (it.startsWith(STATISTICS_KEY)) {
+        ofNullable(STATISTICS_TARGET_MAPPING.get(filterTarget)).ifPresent(
+            joinEntities -> joinEntities.forEach(joinEntity -> {
+              if (!joinTables.containsKey(joinEntity.getTable())) {
+                joinTables.put(joinEntity.getTable(), joinEntity);
+              }
+            }));
       } else {
         filterTarget.getCriteriaByFilter(it)
             .ifPresent(criteriaHolder -> criteriaHolder.getJoinChain().forEach(joinEntity -> {

@@ -22,6 +22,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.qu
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.RetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
@@ -29,6 +30,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JIntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JLaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JOrganizationRoleEnum;
+import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JRetentionPolicyEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JTestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.util.DateTimeUtils;
@@ -41,10 +43,13 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.apache.commons.lang3.BooleanUtils;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
@@ -71,12 +76,20 @@ public class CriteriaHolder {
   private String aggregateCriteria;
   private Class<?> dataType;
   private List<JoinEntity> joinChain = Lists.newArrayList();
+  private transient Function<String, Object> valueConverter;
+  private Set<Condition> allowedConditions = EnumSet.allOf(Condition.class);
 
   /**
    * If true - criteria field will be not added in the list of selected fields. Used in case when field is calculated in
    * selection part to avoid field duplication.
    */
   private boolean ignoreSelect;
+
+  /**
+   * If true - criteria can be used only for filtering and is rejected as a sorting parameter. Used for criteria whose
+   * query expression needs joins that the sorting query does not have.
+   */
+  private boolean sortingDisabled;
 
   public CriteriaHolder() {
     // added for deserialization from DB
@@ -146,6 +159,32 @@ public class CriteriaHolder {
     return joinChain;
   }
 
+  public void setValueConverter(Function<String, Object> valueConverter) {
+    this.valueConverter = valueConverter;
+  }
+
+  public void setAllowedConditions(Set<Condition> allowedConditions) {
+    this.allowedConditions = Preconditions.checkNotNull(allowedConditions,
+        "Allowed conditions should not be null");
+  }
+
+  public boolean isSortingDisabled() {
+    return sortingDisabled;
+  }
+
+  public void setSortingDisabled(boolean sortingDisabled) {
+    this.sortingDisabled = sortingDisabled;
+  }
+
+  public void validateCondition(Condition condition, ErrorType errorType) {
+    BusinessRule.expect(allowedConditions, conditions -> conditions.contains(condition))
+        .verify(errorType,
+            formattedSupplier("Condition '{}' is not allowed for filter '{}'",
+                condition.getMarker(),
+                filterCriteria
+            ));
+  }
+
   public Object castValue(String oneValue) {
     return this.castValue(oneValue, ErrorType.INCORRECT_FILTER_PARAMETERS);
   }
@@ -161,7 +200,9 @@ public class CriteriaHolder {
    */
   public Object castValue(String oneValue, ErrorType errorType) {
     Object castedValue;
-    if (Number.class.isAssignableFrom(getDataType())) {
+    if (valueConverter != null) {
+      castedValue = valueConverter.apply(oneValue);
+    } else if (Number.class.isAssignableFrom(getDataType())) {
       /* Verify correct number */
       castedValue = parseLong(oneValue, errorType);
     } else if (Date.class.isAssignableFrom(getDataType())) {
@@ -207,6 +248,14 @@ public class CriteriaHolder {
           .verify(errorType,
               formattedSupplier("Cannot convert '{}' to valid 'Launch mode'", oneValue));
       castedValue = JLaunchModeEnum.valueOf(launchMode.get().name());
+
+    } else if (JRetentionPolicyEnum.class.isAssignableFrom(getDataType())) {
+
+      Optional<RetentionPolicyEnum> retentionPolicy = RetentionPolicyEnum.fromValue(oneValue);
+      BusinessRule.expect(retentionPolicy, Optional::isPresent)
+          .verify(errorType,
+              formattedSupplier("Cannot convert '{}' to valid 'Retention policy'", oneValue));
+      castedValue = JRetentionPolicyEnum.valueOf(retentionPolicy.get().name());
 
     } else if (JIntegrationGroupEnum.class.isAssignableFrom(getDataType())) {
 

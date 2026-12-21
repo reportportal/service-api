@@ -37,7 +37,6 @@ import com.epam.reportportal.base.model.widget.ContentParameters;
 import com.epam.reportportal.base.model.widget.WidgetPreviewRQ;
 import com.epam.reportportal.base.model.widget.WidgetRQ;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
@@ -57,7 +57,7 @@ class WidgetControllerTest extends BaseMvcTest {
   private final static String SUPERADMIN_USERNAME = "admin@reportportal.internal";
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @Autowired
   private WidgetRepository widgetRepository;
@@ -754,6 +754,37 @@ class WidgetControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.content.result[0].values.statistics$executions$failed").value("3"))
         .andExpect(jsonPath("$.content.result[0].values.statistics$executions$passed").value("2"))
         .andExpect(jsonPath("$.content.result[0].values.statistics$executions$total").value("5"));
+  }
+
+  @Sql("/db/widget/overall-statistics-interrupted.sql")
+  @Test
+  void getOverallStatisticsWidgetInterruptedDefaultView() throws Exception {
+    mockMvc.perform(get(SUPERADMIN_PROJECT_BASE_URL + "/widget/2").with(
+            token(oAuthHelper.getSuperadminToken()))).andExpect(status().isOk())
+        .andExpect(content().contentType("application/json"))
+        .andExpect(jsonPath("$.name").value("overall statistics default"))
+        .andExpect(jsonPath("$.widgetType").value("overallStatistics"))
+        .andExpect(jsonPath("$.content.result[0].values.statistics$executions$total").value("6"))
+        .andExpect(jsonPath("$.content.result[0].values.statistics$executions$passed").value("2"))
+        .andExpect(jsonPath("$.content.result[0].values.statistics$executions$failed").value("4"))
+        .andExpect(
+            jsonPath(
+                "$.content.result[0].values.statistics$executions$interrupted").doesNotExist());
+  }
+
+  @Sql("/db/widget/overall-statistics-interrupted.sql")
+  @Test
+  void getOverallStatisticsWidgetInterruptedSeparatedView() throws Exception {
+    mockMvc.perform(get(SUPERADMIN_PROJECT_BASE_URL + "/widget/3").with(
+            token(oAuthHelper.getSuperadminToken()))).andExpect(status().isOk())
+        .andExpect(content().contentType("application/json"))
+        .andExpect(jsonPath("$.name").value("overall statistics separated"))
+        .andExpect(jsonPath("$.widgetType").value("overallStatistics"))
+        .andExpect(jsonPath("$.content.result[0].values.statistics$executions$total").value("6"))
+        .andExpect(jsonPath("$.content.result[0].values.statistics$executions$passed").value("2"))
+        .andExpect(jsonPath("$.content.result[0].values.statistics$executions$failed").value("3"))
+        .andExpect(
+            jsonPath("$.content.result[0].values.statistics$executions$interrupted").value("1"));
   }
 
   @Sql("/db/widget/overall-statistics.sql")

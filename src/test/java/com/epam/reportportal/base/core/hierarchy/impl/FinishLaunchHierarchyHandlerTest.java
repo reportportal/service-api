@@ -4,11 +4,13 @@ import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static com.epam.reportportal.base.core.item.impl.status.ToSkippedStatusChangingStrategy.SKIPPED_ISSUE_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.util.MembershipUtils.rpUserToMembership;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,12 +18,12 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.item.impl.retry.RetryHandler;
 import com.epam.reportportal.base.core.item.impl.status.ChangeStatusHandler;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.ItemAttributeRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
@@ -30,6 +32,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestIte
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
@@ -40,7 +43,10 @@ import java.time.Month;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 /**
  * @author <a href="mailto:ivan_budayeu@epam.com">Ivan Budayeu</a>
@@ -49,21 +55,23 @@ class FinishLaunchHierarchyHandlerTest {
 
   private final LaunchRepository launchRepository = mock(LaunchRepository.class);
   private final TestItemRepository testItemRepository = mock(TestItemRepository.class);
-  private final ItemAttributeRepository itemAttributeRepository = mock(
-      ItemAttributeRepository.class);
+  private final LaunchAttributeRepository launchAttributeRepository = mock(
+      LaunchAttributeRepository.class);
   private final RetryHandler retryHandler = mock(RetryHandler.class);
   private final IssueTypeHandler issueTypeHandler = mock(IssueTypeHandler.class);
   private final IssueEntityRepository issueEntityRepository = mock(IssueEntityRepository.class);
   private final ChangeStatusHandler changeStatusHandler = mock(ChangeStatusHandler.class);
+  private final TestItemStatisticsService statisticsService = mock(TestItemStatisticsService.class);
 
   private final FinishLaunchHierarchyHandler finishLaunchHierarchyHandler = new FinishLaunchHierarchyHandler(
       launchRepository,
       testItemRepository,
-      itemAttributeRepository,
       retryHandler,
       issueTypeHandler,
       issueEntityRepository,
-      changeStatusHandler
+      launchAttributeRepository,
+      changeStatusHandler,
+      statisticsService
   );
 
   @Test
@@ -75,15 +83,11 @@ class FinishLaunchHierarchyHandlerTest {
     List<Long> idsWithoutChildren = Lists.newArrayList(3L, 4L);
 
     when(testItemRepository.findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(
-        eq(launch.getId()),
-        eq(StatusEnum.IN_PROGRESS),
-        anyInt(),
-        anyLong()
+        launch.getId(),
+        StatusEnum.IN_PROGRESS
     )).thenReturn(idsWithChildren);
-    when(testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(eq(launch.getId()),
-        eq(StatusEnum.IN_PROGRESS),
-        anyInt(),
-        anyLong()
+    when(testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(launch.getId(),
+        StatusEnum.IN_PROGRESS
     )).thenReturn(idsWithoutChildren);
 
     Instant endTime = LocalDate.of(2020, Month.OCTOBER, 30)
@@ -115,10 +119,10 @@ class FinishLaunchHierarchyHandlerTest {
 
     Launch launch = getLaunch();
 
-    when(itemAttributeRepository.findByLaunchIdAndKeyAndSystem(launch.getId(),
+    when(launchAttributeRepository.findByLaunchIdAndKeyAndSystem(launch.getId(),
         SKIPPED_ISSUE_KEY,
         true
-    )).thenReturn(java.util.Optional.of(new ItemAttribute(SKIPPED_ISSUE_KEY, "true", true)));
+    )).thenReturn(java.util.Optional.of(new LaunchAttribute(SKIPPED_ISSUE_KEY, "true", true)));
 
     when(issueTypeHandler.defineIssueType(anyLong(), anyString())).thenReturn(
         getToInvestigateIssueType());
@@ -126,15 +130,11 @@ class FinishLaunchHierarchyHandlerTest {
     List<Long> idsWithChildren = Lists.newArrayList(2L, 1L);
     List<Long> idsWithoutChildren = Lists.newArrayList(3L, 4L);
     when(testItemRepository.findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(
-        eq(launch.getId()),
-        eq(StatusEnum.IN_PROGRESS),
-        anyInt(),
-        anyLong()
+        launch.getId(),
+        StatusEnum.IN_PROGRESS
     )).thenReturn(idsWithChildren);
-    when(testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(eq(launch.getId()),
-        eq(StatusEnum.IN_PROGRESS),
-        anyInt(),
-        anyLong()
+    when(testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(launch.getId(),
+        StatusEnum.IN_PROGRESS
     )).thenReturn(idsWithoutChildren);
 
     Instant endTime = LocalDate.of(2020, Month.OCTOBER, 30)
@@ -156,6 +156,79 @@ class FinishLaunchHierarchyHandlerTest {
     verify(changeStatusHandler, times(2)).changeParentStatus(any(TestItem.class), any(), any());
     verify(issueEntityRepository, times(2)).save(any());
 
+  }
+
+  @Test
+  void finishCollectsIdsOnceAndProcessesThemInChunks() {
+    Launch launch = getLaunch();
+    List<Long> leafIds = LongStream.rangeClosed(1, 120).boxed().collect(Collectors.toList());
+    when(testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(launch.getId(),
+        StatusEnum.IN_PROGRESS
+    )).thenReturn(leafIds);
+    when(testItemRepository.findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(
+        launch.getId(),
+        StatusEnum.IN_PROGRESS
+    )).thenReturn(List.of());
+    when(testItemRepository.findAllById(anyList())).thenAnswer(invocation -> {
+      List<Long> ids = invocation.getArgument(0);
+      return ids.stream().map(id -> getInProgressStep(launch, id)).collect(Collectors.toList());
+    });
+    ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L);
+
+    int finished = finishLaunchHierarchyHandler.finishDescendants(launch, StatusEnum.PASSED,
+        Instant.now(), rpUser, rpUserToMembership(rpUser));
+
+    assertEquals(120, finished);
+    verify(testItemRepository, times(1)).findIdsByNotHasChildrenAndLaunchIdAndStatus(launch.getId(),
+        StatusEnum.IN_PROGRESS);
+    verify(testItemRepository).findAllById(leafIds.subList(0, 50));
+    verify(testItemRepository).findAllById(leafIds.subList(50, 100));
+    verify(testItemRepository).findAllById(leafIds.subList(100, 120));
+    verify(statisticsService, times(120)).addStatistics(any(TestItem.class));
+    // every chunk is flushed before its items leave the persistence context
+    verify(testItemRepository, times(3)).flush();
+    verify(testItemRepository, times(120)).detach(any(TestItem.class));
+    InOrder inOrder = inOrder(testItemRepository);
+    inOrder.verify(testItemRepository).findAllById(leafIds.subList(0, 50));
+    inOrder.verify(testItemRepository).flush();
+    inOrder.verify(testItemRepository, times(50)).detach(any(TestItem.class));
+    inOrder.verify(testItemRepository).findAllById(leafIds.subList(50, 100));
+  }
+
+  @Test
+  void finishTakesLaunchLockBeforeReadingIdsAndSkipsAlreadyFinishedItems() {
+    Launch launch = getLaunch();
+    TestItem finishedMeanwhile = getInProgressStep(launch, 3L);
+    finishedMeanwhile.getItemResults().setStatus(StatusEnum.PASSED);
+    when(testItemRepository.findIdsByNotHasChildrenAndLaunchIdAndStatus(launch.getId(),
+        StatusEnum.IN_PROGRESS
+    )).thenReturn(List.of(3L));
+    when(testItemRepository.findAllById(List.of(3L))).thenReturn(List.of(finishedMeanwhile));
+    ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L);
+
+    int finished = finishLaunchHierarchyHandler.finishDescendants(launch, StatusEnum.INTERRUPTED,
+        Instant.now(), rpUser, rpUserToMembership(rpUser));
+
+    assertEquals(0, finished);
+    assertEquals(StatusEnum.PASSED, finishedMeanwhile.getItemResults().getStatus());
+    verify(statisticsService, never()).addStatistics(any(TestItem.class));
+    InOrder inOrder = inOrder(statisticsService, testItemRepository);
+    inOrder.verify(statisticsService).acquireAdvisoryLock(launch.getId());
+    inOrder.verify(testItemRepository).findIdsByNotHasChildrenAndLaunchIdAndStatus(launch.getId(),
+        StatusEnum.IN_PROGRESS);
+  }
+
+  private TestItem getInProgressStep(Launch launch, Long id) {
+    TestItem item = new TestItem();
+    item.setItemId(id);
+    item.setType(TestItemTypeEnum.STEP);
+    item.setLaunchId(launch.getId());
+    item.setPath("1." + id);
+    item.setHasStats(true);
+    TestItemResults results = new TestItemResults();
+    results.setStatus(StatusEnum.IN_PROGRESS);
+    item.setItemResults(results);
+    return item;
   }
 
   private Launch getLaunch() {

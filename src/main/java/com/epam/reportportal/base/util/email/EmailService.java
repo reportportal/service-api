@@ -33,11 +33,11 @@ import static java.util.stream.Collectors.toMap;
 
 import com.epam.reportportal.api.model.NewUserRequest;
 import com.epam.reportportal.base.infrastructure.commons.template.TemplateEngine;
-import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.Attribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectIssueType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.statistics.Statistics;
+import com.epam.reportportal.base.infrastructure.persistence.entity.statistics.StatisticsView;
 import com.epam.reportportal.base.infrastructure.persistence.util.UserUtils;
 import com.epam.reportportal.base.util.email.constant.IssueRegexConstant;
 import com.google.common.annotations.VisibleForTesting;
@@ -163,7 +163,7 @@ public class EmailService extends JavaMailSenderImpl {
             .collect(
                 Collectors.toMap(
                     s -> s.getStatisticsField().getName(),
-                    Statistics::getCounter,
+                    StatisticsView::getCounter,
                     (prev, curr) -> prev));
 
     email.put("total", ofNullable(statistics.get(EXECUTIONS_TOTAL)).orElse(0));
@@ -223,7 +223,7 @@ public class EmailService extends JavaMailSenderImpl {
         .orElse(baseUrl);
   }
 
-  private String buildAttributesLink(String basicUrl, ItemAttribute attribute) {
+  private String buildAttributesLink(String basicUrl, Attribute attribute) {
     if (null != attribute.getKey()) {
       return format(
           COMPOSITE_ATTRIBUTE_FILTER_FORMAT,
@@ -269,7 +269,7 @@ public class EmailService extends JavaMailSenderImpl {
    *
    * @param subject    Letter's subject
    * @param recipients Letter's recipients
-   * @param url        ReportPortal URL
+   * @param url        Password-restore link, used as given (the integration's {@code rpHost} does not rewrite it)
    * @param login      User's login
    */
   public void sendRestorePasswordEmail(
@@ -284,7 +284,8 @@ public class EmailService extends JavaMailSenderImpl {
 
           Map<String, Object> email = new HashMap<>();
           email.put("login", login);
-          email.put("url", getUrl(url));
+          // The link is built from rp.ui.base-url only; the integration's rpHost must not redirect it elsewhere.
+          email.put("url", url);
           String text = templateEngine.merge("restore-password-template.ftl", email);
           message.setText(text, true);
 

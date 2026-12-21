@@ -33,6 +33,8 @@ import static com.epam.reportportal.base.ws.converter.converters.TestItemConvert
 import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 
 import com.epam.reportportal.base.core.analytics.DefectUpdateStatisticsService;
 import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
@@ -40,11 +42,13 @@ import com.epam.reportportal.base.core.analyzer.auto.impl.LogIndexerService;
 import com.epam.reportportal.base.core.events.domain.ItemIssueTypeDefinedEvent;
 import com.epam.reportportal.base.core.events.domain.LinkTicketEvent;
 import com.epam.reportportal.base.core.events.domain.item.TestItemStatusChangedEvent;
+import com.epam.reportportal.base.core.events.listener.PluginEventRelay;
 import com.epam.reportportal.base.core.item.ExternalTicketHandler;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.UpdateTestItemHandler;
 import com.epam.reportportal.base.core.item.impl.status.StatusChangingStrategy;
 import com.epam.reportportal.base.core.project.ProjectService;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
@@ -54,6 +58,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Status
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItemResults;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -78,20 +83,25 @@ import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ItemInfoUtils;
 import com.epam.reportportal.base.ws.converter.builders.IssueEntityBuilder;
 import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
+import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import com.epam.reportportal.base.ws.converter.converters.IssueConverter;
-import com.epam.reportportal.base.ws.converter.converters.ItemAttributeConverter;
+import com.epam.reportportal.extension.event.TestItemTicketsChangedEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.Strings;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -100,11 +110,13 @@ import org.springframework.stereotype.Service;
  *
  * @author Pavel Bortnik
  */
+@RequiredArgsConstructor
 @Service
 public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
 
   public static final String INITIAL_STATUS_ATTRIBUTE_KEY = "initialStatus";
   private static final String MANUALLY_CHANGED_STATUS_ATTRIBUTE_KEY = "manually";
+  private static final boolean IS_AUTO_ANALYZED = false;
 
   private final TestItemService testItemService;
 
@@ -125,28 +137,10 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
   private final Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping;
 
   private final DefectUpdateStatisticsService defectUpdateStatisticsService;
+
   private final ProjectService projectService;
 
-  @Autowired
-  public UpdateTestItemHandlerImpl(TestItemService testItemService,
-      ProjectRepository projectRepository, TestItemRepository testItemRepository,
-      ExternalTicketHandler externalTicketHandler, IssueTypeHandler issueTypeHandler,
-      ApplicationEventPublisher eventPublisher, LogIndexerService logIndexerService,
-      IssueEntityRepository issueEntityRepository,
-      Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping,
-      DefectUpdateStatisticsService defectUpdateStatisticsService, ProjectService projectService) {
-    this.testItemService = testItemService;
-    this.projectRepository = projectRepository;
-    this.testItemRepository = testItemRepository;
-    this.externalTicketHandler = externalTicketHandler;
-    this.issueTypeHandler = issueTypeHandler;
-    this.eventPublisher = eventPublisher;
-    this.logIndexerService = logIndexerService;
-    this.issueEntityRepository = issueEntityRepository;
-    this.statusChangingStrategyMapping = statusChangingStrategyMapping;
-    this.defectUpdateStatisticsService = defectUpdateStatisticsService;
-    this.projectService = projectService;
-  }
+  private final TestItemStatisticsService testItemStatisticsService;
 
   @Override
   public List<Issue> defineTestItemsIssues(MembershipDetails membershipDetails,
@@ -154,18 +148,16 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     Project project = projectRepository.findById(membershipDetails.getProjectId()).orElseThrow(
         () -> new ReportPortalException(NOT_FOUND, "Project " + membershipDetails.getProjectId()));
 
-    List<String> errors = new ArrayList<>();
     List<IssueDefinition> definitions = defineIssue.getIssues();
     expect(CollectionUtils.isEmpty(definitions), equalTo(false)).verify(
         FAILED_TEST_ITEM_ISSUE_TYPE_DEFINITION);
     List<Issue> updated = new ArrayList<>(defineIssue.getIssues().size());
     List<ItemIssueTypeDefinedEvent> events = new ArrayList<>();
+    List<PluginEventRelay.AfterCommit> ticketEvents = new ArrayList<>();
     List<TestItem> itemsForIndexUpdate = new ArrayList<>();
     List<Long> itemsForIndexRemove = new ArrayList<>();
-
-    // save data for analytics
-    defectUpdateStatisticsService.saveUserAnalyzedDefectStatistics(definitions.size(),
-        membershipDetails.getProjectId());
+    Map<Long, TestItem> testItemsById = new HashMap<>();
+    List<String> errors = new ArrayList<>();
 
     definitions.forEach(issueDefinition -> {
       try {
@@ -175,43 +167,9 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
                 issueDefinition.getId()
             ).get()));
 
+        validate(membershipDetails, user, testItem);
         verifyTestItem(testItem, issueDefinition.getId());
-        TestItemActivityResource before =
-            TO_ACTIVITY_RESOURCE.apply(testItem, membershipDetails.getProjectId());
-
-        Issue issue = issueDefinition.getIssue();
-        IssueType issueType =
-            issueTypeHandler.defineIssueType(membershipDetails.getProjectId(),
-                issue.getIssueType());
-
-        IssueEntity issueEntity =
-            new IssueEntityBuilder(testItem.getItemResults().getIssue()).addIssueType(issueType)
-                .addDescription(issue.getComment()).addIgnoreFlag(issue.isIgnoreAnalyzer())
-                .addAutoAnalyzedFlag(issue.isAutoAnalyzed()).get();
-
-        externalTicketHandler.updateLinking(
-            user.getUsername(), issueEntity, issueDefinition.getIssue().getExternalSystemIssues());
-
-        testItem.getItemResults().setIssue(issueEntity);
-        issueEntity.setTestItemResults(testItem.getItemResults());
-        testItem.setAnalysisOwnerId(user.getUserId());
-
-        testItemRepository.save(testItem);
-
-        if (ITEM_CAN_BE_INDEXED.test(testItem)) {
-          itemsForIndexUpdate.add(testItem);
-        } else {
-          itemsForIndexRemove.add(testItem.getItemId());
-        }
-
-        updated.add(IssueConverter.TO_MODEL.apply(issueEntity));
-
-        TestItemActivityResource after =
-            TO_ACTIVITY_RESOURCE.apply(testItem, membershipDetails.getProjectId());
-
-        events.add(
-            new ItemIssueTypeDefinedEvent(before, after, user.getUserId(), user.getUsername(),
-                membershipDetails.getOrgId()));
+        testItemsById.put(testItem.getItemId(), testItem);
       } catch (BusinessRuleViolationException e) {
         errors.add(e.getMessage());
       }
@@ -219,15 +177,64 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     expect(errors.isEmpty(), equalTo(TRUE)).verify(
         FAILED_TEST_ITEM_ISSUE_TYPE_DEFINITION, errors.toString());
 
+    // save data for analytics
+    defectUpdateStatisticsService.saveUserAnalyzedDefectStatistics(definitions.size(),
+        membershipDetails.getProjectId());
+
+    definitions.forEach(issueDefinition -> {
+      TestItem testItem = testItemsById.get(issueDefinition.getId());
+      TestItemActivityResource before =
+          TO_ACTIVITY_RESOURCE.apply(testItem, membershipDetails.getProjectId());
+      IssueType oldIssue = testItem.getItemResults().getIssue().getIssueType();
+      List<Issue.ExternalSystemIssue> ticketsBefore = linkedTickets(testItem);
+
+      Issue issue = issueDefinition.getIssue();
+      IssueType issueType =
+          issueTypeHandler.defineIssueType(membershipDetails.getProjectId(), issue.getIssueType());
+
+      IssueEntity issueEntity =
+          new IssueEntityBuilder(testItem.getItemResults().getIssue()).addIssueType(issueType)
+              .addDescription(issue.getComment()).addIgnoreFlag(issue.isIgnoreAnalyzer())
+              .addAutoAnalyzedFlag(issue.isAutoAnalyzed()).get();
+
+      externalTicketHandler.updateLinking(
+          user.getUsername(), issueEntity, issueDefinition.getIssue().getExternalSystemIssues());
+
+      testItem.getItemResults().setIssue(issueEntity);
+      issueEntity.setTestItemResults(testItem.getItemResults());
+      testItem.setAnalysisOwnerId(user.getUserId());
+
+      testItemRepository.save(testItem);
+      ticketsChangedEvent(testItem, ticketsBefore, membershipDetails, user).ifPresent(ticketEvents::add);
+
+      if (ITEM_CAN_BE_INDEXED.test(testItem)) {
+        itemsForIndexUpdate.add(testItem);
+      } else {
+        itemsForIndexRemove.add(testItem.getItemId());
+      }
+
+      updated.add(IssueConverter.TO_MODEL.apply(issueEntity));
+
+      testItemStatisticsService.changeDefectStatistics(testItem, oldIssue, issueType);
+
+      TestItemActivityResource after =
+          TO_ACTIVITY_RESOURCE.apply(testItem, membershipDetails.getProjectId());
+
+      events.add(
+          new ItemIssueTypeDefinedEvent(before, after, user.getUserId(), user.getUsername(),
+              membershipDetails.getOrgId()));
+    });
+
     if (CollectionUtils.isNotEmpty(itemsForIndexUpdate)) {
-      logIndexerService.indexDefectsUpdate(
-          project.getId(), AnalyzerUtils.getAnalyzerConfig(project), itemsForIndexUpdate);
+      logIndexerService.indexDefectsUpdate(project.getId(), AnalyzerUtils.getAnalyzerConfig(project),
+          itemsForIndexUpdate, IS_AUTO_ANALYZED);
     }
     if (CollectionUtils.isNotEmpty(itemsForIndexRemove)) {
       logIndexerService.indexItemsRemoveAsync(project.getId(), itemsForIndexRemove);
     }
 
     events.forEach(eventPublisher::publishEvent);
+    ticketEvents.forEach(eventPublisher::publishEvent);
     return updated;
   }
 
@@ -312,6 +319,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     List<String> errors = new ArrayList<>();
 
     List<TestItem> testItems = testItemRepository.findAllById(request.getTestItemIds());
+    testItems.forEach(testItem -> validate(membershipDetails, user, testItem));
 
     testItems.forEach(testItem -> {
       try {
@@ -326,7 +334,10 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     List<TestItemActivityResource> before =
         testItems.stream()
             .map(it -> TO_ACTIVITY_RESOURCE.apply(it, membershipDetails.getProjectId()))
-            .collect(Collectors.toList());
+            .toList();
+
+    Map<Long, List<Issue.ExternalSystemIssue>> ticketsBefore = testItems.stream()
+        .collect(toMap(TestItem::getItemId, UpdateTestItemHandlerImpl::linkedTickets));
 
     if (LinkExternalIssueRQ.class.equals(request.getClass())) {
       LinkExternalIssueRQ linkRequest = (LinkExternalIssueRQ) request;
@@ -350,8 +361,45 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
         after.stream().filter(t -> t.getId().equals(it.getId())).findFirst().get(),
         user.getUserId(), user.getUsername(), membershipDetails.getOrgId()
     )));
+    testItems.forEach(it -> ticketsChangedEvent(it, ticketsBefore.get(it.getItemId()), membershipDetails, user)
+        .ifPresent(eventPublisher::publishEvent));
     return testItems.stream().map(TestItem::getItemId).map(COMPOSE_UPDATE_RESPONSE)
         .collect(toList());
+  }
+
+  private static List<Issue.ExternalSystemIssue> linkedTickets(TestItem item) {
+    return Optional.ofNullable(item.getItemResults()).map(TestItemResults::getIssue)
+        .map(IssueEntity::getTickets).stream().flatMap(Collection::stream)
+        .map(IssueConverter.TO_MODEL_EXTERNAL).toList();
+  }
+
+  /**
+   * Builds the plugin event for the tickets a user linked to or unlinked from the item, if there are any.
+   */
+  private static Optional<PluginEventRelay.AfterCommit> ticketsChangedEvent(TestItem item,
+      List<Issue.ExternalSystemIssue> ticketsBefore, MembershipDetails membershipDetails,
+      ReportPortalUser user) {
+    List<Issue.ExternalSystemIssue> ticketsAfter = linkedTickets(item);
+    List<Issue.ExternalSystemIssue> linked = without(ticketsAfter, ticketsBefore);
+    List<Issue.ExternalSystemIssue> unlinked = without(ticketsBefore, ticketsAfter);
+    if (linked.isEmpty() && unlinked.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(new PluginEventRelay.AfterCommit(
+        new TestItemTicketsChangedEvent(user.getUserId(), user.getUsername(),
+            membershipDetails.getOrgId(), membershipDetails.getProjectId(), item.getLaunchId(),
+            item.getItemId(), item.getUuid(), linked, unlinked)));
+  }
+
+  private static List<Issue.ExternalSystemIssue> without(List<Issue.ExternalSystemIssue> tickets,
+      List<Issue.ExternalSystemIssue> excluded) {
+    Set<List<String>> excludedKeys = excluded.stream().map(UpdateTestItemHandlerImpl::ticketKey)
+        .collect(toSet());
+    return tickets.stream().filter(it -> !excludedKeys.contains(ticketKey(it))).toList();
+  }
+
+  private static List<String> ticketKey(Issue.ExternalSystemIssue ticket) {
+    return Arrays.asList(ticket.getTicketId(), ticket.getBtsUrl(), ticket.getBtsProject());
   }
 
   private static final Function<Long, OperationCompletionRS> COMPOSE_UPDATE_RESPONSE = it -> {
@@ -384,6 +432,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     itemIds.forEach(itemId -> {
       TestItem item = testItemRepository.findById(itemId)
           .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, itemId));
+      IssueType beforeIssue = item.getItemResults().getIssue().getIssueType();
       TestItemActivityResource before = TO_ACTIVITY_RESOURCE.apply(item, projectId);
 
       IssueType issueType = issueTypeHandler.defineIssueType(projectId,
@@ -394,6 +443,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
           ))).addIssueType(issueType).addAutoAnalyzedFlag(false).get();
       issueEntityRepository.save(issueEntity);
       item.getItemResults().setIssue(issueEntity);
+      testItemStatisticsService.changeDefectStatistics(item, beforeIssue, issueType);
 
       TestItemActivityResource after = TO_ACTIVITY_RESOURCE.apply(item, projectId);
       if (!Strings.CI.equals(before.getIssueTypeLongName(), after.getIssueTypeLongName())) {
@@ -437,7 +487,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
               .filter(item -> ItemInfoUtils.containsAttribute(item.getAttributes(), it.getTo()))
               .forEach(item -> {
                 ItemAttribute itemAttribute =
-                    ItemAttributeConverter.FROM_RESOURCE.apply(it.getTo());
+                    AttributeConverter.FROM_RESOURCE.apply(it.getTo());
                 itemAttribute.setTestItem(item);
                 item.getAttributes().add(itemAttribute);
               });
@@ -484,6 +534,12 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
             item.getItemId()
         )
     ).verify();
+
+    expect(item.getRetryOf(), equalTo(null),
+        formattedSupplier("Test item = {} is a retry", item.getItemId())).verify();
+
+    expect(item.getLaunchId(), notNull(),
+        formattedSupplier("Test item = {} is a retry", item.getItemId())).verify();
 
     expect(item.getItemResults().getStatus(),
         not(status -> Stream.of(StatusEnum.values()).filter(StatusEnum::isPositive)

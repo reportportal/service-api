@@ -16,12 +16,9 @@
 
 package com.epam.reportportal.base.core.integration.util;
 
-import static com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule.fail;
-import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.EMAIL_CONFIGURATION_IS_INCORRECT;
 import static java.util.Optional.ofNullable;
 
 import com.epam.reportportal.base.core.plugin.PluginBox;
-import com.epam.reportportal.base.core.settings.ServerSettingsServiceImpl;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.EmailSettingsEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
@@ -34,12 +31,12 @@ import com.google.common.collect.Maps;
 import jakarta.mail.MessagingException;
 import java.util.Map;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.commons.validator.routines.UrlValidator;
-import org.jasypt.util.text.BasicTextEncryptor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -48,11 +45,8 @@ import org.springframework.stereotype.Service;
  * @author <a href="mailto:ivan_budayeu@epam.com">Ivan Budayeu</a>
  */
 @Service
+@Slf4j
 public class EmailServerIntegrationService extends BasicIntegrationServiceImpl {
-
-  private static final Logger LOGGER = LoggerFactory.getLogger(ServerSettingsServiceImpl.class);
-
-  private final BasicTextEncryptor basicTextEncryptor;
 
   private final MailServiceFactory emailServiceFactory;
 
@@ -61,16 +55,15 @@ public class EmailServerIntegrationService extends BasicIntegrationServiceImpl {
    *
    * @param integrationRepository the repository for integration entities
    * @param pluginBox             the plugin box for managing plugins
-   * @param basicTextEncryptor    the text encryptor for encrypting sensitive data
+   * @param paramsEncryptor       the params encryptor for encrypting sensitive data
    * @param emailServiceFactory   the factory for creating email services
    */
   public EmailServerIntegrationService(
       IntegrationRepository integrationRepository,
       PluginBox pluginBox,
-      BasicTextEncryptor basicTextEncryptor,
+      IntegrationParamsEncryptor paramsEncryptor,
       MailServiceFactory emailServiceFactory) {
-    super(integrationRepository, pluginBox);
-    this.basicTextEncryptor = basicTextEncryptor;
+    super(integrationRepository, pluginBox, paramsEncryptor);
     this.emailServiceFactory = emailServiceFactory;
   }
 
@@ -90,7 +83,7 @@ public class EmailServerIntegrationService extends BasicIntegrationServiceImpl {
     ofNullable(integrationParams.get(EmailSettingsEnum.PORT.getAttribute()))
         .ifPresent(
             p -> {
-              int port = parseInt(String.valueOf(p), -1);
+              int port = NumberUtils.toInt(String.valueOf(p), -1);
               if ((port <= 0) || (port > 65535)) {
                 BusinessRule.fail()
                     .withError(
@@ -117,11 +110,8 @@ public class EmailServerIntegrationService extends BasicIntegrationServiceImpl {
               if (isAuthEnabled) {
                 EmailSettingsEnum.PASSWORD
                     .getAttribute(integrationParams)
-                    .ifPresent(
-                        password ->
-                            resultParams.put(
-                                EmailSettingsEnum.PASSWORD.getAttribute(),
-                                basicTextEncryptor.encrypt(password)));
+                    .ifPresent(password ->
+                        resultParams.put(EmailSettingsEnum.PASSWORD.getAttribute(), password));
               } else {
                 /* Auto-drop values on switched-off authentication */
                 resultParams.put(EmailSettingsEnum.PASSWORD.getAttribute(), null);
@@ -176,20 +166,17 @@ public class EmailServerIntegrationService extends BasicIntegrationServiceImpl {
 
   @Override
   public boolean checkConnection(Integration integration) {
-    return emailServiceFactory.getEmailService(integration).map(emailService -> {
-      try {
-        emailService.testConnection();
-      } catch (MessagingException ex) {
-        LOGGER.error("Connection to email server failed", ex);
-        fail()
-            .withError(
-                EMAIL_CONFIGURATION_IS_INCORRECT,
-                "Email configuration is incorrect. Please, check your configuration. "
-                    + ex.getMessage());
-        return false;
-      }
-      return true;
-    }).orElse(false);
+    return emailServiceFactory.getEmailService(integration)
+        .map(emailService -> {
+          try {
+            emailService.testConnection();
+          } catch (MessagingException | MailException ex) {
+            log.error("Connection to email server failed", ex);
+            throw MailServiceFactory.toConfigurationError(ex);
+          }
+          return true;
+        })
+        .orElse(false);
   }
 
   private void sendConnectionTestEmail(Integration integration, boolean isNewIntegration) {
@@ -201,13 +188,9 @@ public class EmailServerIntegrationService extends BasicIntegrationServiceImpl {
       if (isAuthEnabled) {
         try {
           emailService.sendConnectionTestEmail(isNewIntegration);
-        } catch (MessagingException ex) {
-          LOGGER.error("Cannot send email to user", ex);
-          fail()
-              .withError(
-                  EMAIL_CONFIGURATION_IS_INCORRECT,
-                  "Email configuration is incorrect. Please, check your configuration. "
-                      + ex.getMessage());
+        } catch (MessagingException | MailException ex) {
+          log.error("Cannot send email to user", ex);
+          throw MailServiceFactory.toConfigurationError(ex);
         }
       }
     });

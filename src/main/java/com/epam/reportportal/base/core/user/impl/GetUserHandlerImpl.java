@@ -31,6 +31,7 @@ import com.epam.reportportal.api.model.InstanceUserPage;
 import com.epam.reportportal.base.core.jasper.GetJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.core.user.GetUserHandler;
+import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
@@ -45,6 +46,8 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectUtils;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.ProjectUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserExportProjection;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.user.UserResource;
@@ -59,7 +62,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import org.jooq.Operator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,7 +85,7 @@ public class GetUserHandlerImpl implements GetUserHandler {
 
   private final GroupMembershipRepository groupMembershipRepository;
 
-  private final GetJasperReportHandler<User> jasperReportHandler;
+  private final GetJasperReportHandler<UserExportProjection> jasperReportHandler;
 
   /**
    * Constructor.
@@ -98,7 +100,7 @@ public class GetUserHandlerImpl implements GetUserHandler {
       UserRepository userRepo,
       ProjectRepository projectRepository,
       GroupMembershipRepository groupMembershipRepository,
-      @Qualifier("userJasperReportHandler") GetJasperReportHandler<User> jasperReportHandler
+      @Qualifier("userJasperReportHandler") GetJasperReportHandler<UserExportProjection> jasperReportHandler
   ) {
     this.userRepository = Preconditions.checkNotNull(userRepo);
     this.groupMembershipRepository = groupMembershipRepository;
@@ -153,8 +155,16 @@ public class GetUserHandlerImpl implements GetUserHandler {
 
 
   @Override
-  public Map<String, UserResource.AssignedProject> getUserProjects(String userName) {
-    return projectRepository.findUserProjects(userName).stream()
+  public Map<String, UserResource.AssignedProject> getUserProjects(String userName,
+      ReportPortalUser currentUser) {
+    if (currentUser.getUserRole() != UserRole.ADMINISTRATOR) {
+      boolean self = EntityUtils.normalizeId(userName)
+          .equals(EntityUtils.normalizeId(currentUser.getUsername()));
+      if (!self) {
+        throw new ReportPortalException(ErrorType.ACCESS_DENIED);
+      }
+    }
+    return projectRepository.findUserProjects(EntityUtils.normalizeId(userName)).stream()
         .collect(toMap(Project::getName, it -> {
           UserResource.AssignedProject assignedProject = new UserResource.AssignedProject();
           ProjectUser projectUser = ProjectUtils.findUserConfigByLogin(it, userName);
@@ -194,13 +204,10 @@ public class GetUserHandlerImpl implements GetUserHandler {
 
   @Override
   public void exportUsers(ReportFormat reportFormat, OutputStream outputStream, Queryable filter, Pageable pageable) {
-    var users = (pageable == null)
-        ? userRepository.findByFilter(filter)
-        : userRepository.findByFilter(filter, pageable);
-
-    List<? extends Map<String, ?>> data = StreamSupport.stream(users.spliterator(), false)
+    List<? extends Map<String, ?>> data = userRepository.findForExportByFilter(filter, pageable)
+        .stream()
         .map(jasperReportHandler::convertParams)
-        .collect(Collectors.toList());
+        .toList();
     var jrDataSource = new JRBeanCollectionDataSource(data);
     //don't provide any params to not overwrite params from the Jasper template
     var jasperPrint = jasperReportHandler.getJasperPrint(null, jrDataSource);

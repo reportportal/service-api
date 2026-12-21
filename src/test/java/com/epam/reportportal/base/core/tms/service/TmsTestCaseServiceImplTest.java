@@ -5,13 +5,20 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -19,6 +26,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.core.events.domain.tms.TestCaseCreatedEvent;
+import com.epam.reportportal.base.core.events.domain.tms.TestCaseImportedEvent;
 import com.epam.reportportal.base.core.tms.dto.NewTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualScenarioType;
 import com.epam.reportportal.base.core.tms.dto.TmsRequirementRQ;
@@ -36,8 +45,11 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
-import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseIdsOrSelection;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseActivityResourceMapper;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseMapper;
 import com.epam.reportportal.base.core.tms.mapper.exporter.TmsTestCaseExporter;
@@ -45,7 +57,9 @@ import com.epam.reportportal.base.core.tms.mapper.factory.TmsTestCaseExporterFac
 import com.epam.reportportal.base.core.tms.mapper.factory.TmsTestCaseImporterFactory;
 import com.epam.reportportal.base.core.tms.mapper.importer.TmsTestCaseImporter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanTestCaseRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestCaseFilterableRepository;
@@ -57,6 +71,8 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestC
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import com.epam.reportportal.base.model.activity.TestCaseActivityResource;
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
@@ -67,20 +83,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class TmsTestCaseServiceImplTest {
+
+  private static final List<Long> SELECTED_TEST_CASE_IDS = List.of(7L, 8L);
 
   private static final String TEST_FOLDER_NOT_FOUND_BY_ID =
       "Test Folder with id: %d for project: %d";
@@ -134,7 +157,13 @@ class TmsTestCaseServiceImplTest {
   private TmsTestCaseActivityResourceMapper tmsTestCaseActivityResourceMapper;
 
   @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
+
+  @Mock
   private HttpServletResponse response;
+
+  @Mock
+  private EntityManager entityManager;
 
   @InjectMocks
   private TmsTestCaseServiceImpl sut;
@@ -180,6 +209,23 @@ class TmsTestCaseServiceImplTest {
 
     membershipDetails = mock(MembershipDetails.class);
     user = mock(ReportPortalUser.class);
+    lenient().when(membershipDetails.getProjectId()).thenReturn(projectId);
+    lenient().when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(anyLong(), anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
+    // Without a selection the resolver returns the IDs of the request
+    lenient().when(tmsTestCaseSelectionResolver.resolveForEdit(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
+    lenient().when(tmsTestCaseSelectionResolver.resolveForDuplicate(anyLong(), any()))
+        .thenAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
+
+    lenient().when(tmsTestCaseActivityResourceMapper.buildActivityResource(any(), any()))
+        .thenReturn(mock(TestCaseActivityResource.class));
+    lenient().when(tmsTestCaseActivityResourceMapper.buildTestCaseCreatedEvent(any(), any(), any()))
+        .thenReturn(mock(TestCaseCreatedEvent.class));
+    lenient().when(tmsTestCaseActivityResourceMapper.buildTestCaseImportedEvent(any(), any(), any()))
+        .thenReturn(mock(com.epam.reportportal.base.core.events.domain.tms.TestCaseImportedEvent.class));
 
     attributes = new ArrayList<>();
     var attribute = new TmsTestCaseAttributeRQ();
@@ -188,7 +234,7 @@ class TmsTestCaseServiceImplTest {
 
     textManualScenarioRQ = TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .requirements(List.of(TmsRequirementRQ.builder()
             .id("REQ-1").value("http://requirements.com").build()))
         .instructions("Test instructions")
@@ -197,7 +243,7 @@ class TmsTestCaseServiceImplTest {
 
     stepsManualScenarioRQ = TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(45)
+        .executionEstimationTime(JsonNullable.of(45))
         .requirements(List.of(TmsRequirementRQ.builder()
             .id("REQ-1").value("http://requirements.com").build()))
         .steps(Collections.emptyList())
@@ -294,10 +340,6 @@ class TmsTestCaseServiceImplTest {
     sut.setTmsAttributeService(tmsAttributeService);
   }
 
-  // -------------------------------------------------------------------------
-  // GET — do not use membershipDetails, getProjectId() is not needed
-  // -------------------------------------------------------------------------
-
   @Test
   void getTestCaseByProjectId_ShouldReturnListOfTestCases() {
     var testCases = List.of(testCase);
@@ -334,6 +376,73 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
+  void getById_WithoutLastExecution_ShouldReturnTestCaseWithoutCallingExecutionService() {
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.of(testCase));
+    when(tmsTestCaseVersionService.getDefaultVersion(testCaseId)).thenReturn(testCaseVersion);
+    when(tmsTestCaseMapper.convert(testCase, testCaseVersion))
+        .thenReturn(testCaseRS);
+
+    var result = sut.getById(projectId, testCaseId, false);
+
+    assertNotNull(result);
+    assertEquals(testCaseRS, result);
+    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, testCaseId);
+    verify(tmsTestCaseVersionService).getDefaultVersion(testCaseId);
+    verifyNoInteractions(tmsTestCaseExecutionService);
+    verify(tmsTestCaseMapper).convert(testCase, testCaseVersion);
+  }
+
+  @Test
+  void getByIdsMap_WithoutLastExecution_ShouldReturnMapWithoutCallingExecutionService() {
+    var ids = List.of(testCaseId1, testCaseId2);
+    when(tmsTestCaseRepository.findByProjectIdAndIds(projectId, ids))
+        .thenReturn(List.of(testCase1, testCase2));
+    when(tmsTestCaseVersionService.getDefaultVersions(ids))
+        .thenReturn(Map.of(testCaseId1, version1, testCaseId2, version2));
+    when(tmsTestCaseMapper.convert(testCase1, version1)).thenReturn(testCaseRS);
+    var testCaseRS2 = new TmsTestCaseRS();
+    testCaseRS2.setId(testCaseId2);
+    when(tmsTestCaseMapper.convert(testCase2, version2)).thenReturn(testCaseRS2);
+
+    var result = sut.getByIdsMap(projectId, ids, false);
+
+    assertNotNull(result);
+    assertEquals(2, result.size());
+    assertEquals(testCaseRS, result.get(testCaseId1));
+    assertEquals(testCaseRS2, result.get(testCaseId2));
+    verify(tmsTestCaseRepository).findByProjectIdAndIds(projectId, ids);
+    verify(tmsTestCaseVersionService).getDefaultVersions(ids);
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
+  void getByIdsMap_WithDuplicateRepositoryResults_ShouldKeepOneResourcePerTestCase() {
+    var ids = List.of(testCaseId1);
+    when(tmsTestCaseRepository.findByProjectIdAndIds(projectId, ids))
+        .thenReturn(List.of(testCase1, testCase1));
+    when(tmsTestCaseVersionService.getDefaultVersions(ids))
+        .thenReturn(Map.of(testCaseId1, version1));
+    when(tmsTestCaseMapper.convert(testCase1, version1)).thenReturn(testCaseRS);
+
+    var result = sut.getByIdsMap(projectId, ids, false);
+
+    assertEquals(Map.of(testCaseId1, testCaseRS), result);
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
+  void getByIdsMap_WithEmptyIds_ShouldReturnEmptyMap() {
+    var result = sut.getByIdsMap(projectId, Collections.emptyList(), false);
+
+    assertNotNull(result);
+    assertTrue(result.isEmpty());
+    verifyNoInteractions(tmsTestCaseRepository);
+    verifyNoInteractions(tmsTestCaseVersionService);
+    verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  @Test
   void getById_WhenTestCaseDoesNotExist_ShouldThrowNotFoundException() {
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
         .thenReturn(Optional.empty());
@@ -341,10 +450,6 @@ class TmsTestCaseServiceImplTest {
     assertThrows(ReportPortalException.class, () -> sut.getById(projectId, testCaseId));
     verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, testCaseId);
   }
-
-  // -------------------------------------------------------------------------
-  // CREATE — membershipDetails.getProjectId() is called inside service
-  // -------------------------------------------------------------------------
 
   @Test
   void create_WithTestFolder_ShouldCreateAndReturnTestCase() {
@@ -515,10 +620,6 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseMapper).convert(testCase, testCaseVersion);
   }
 
-  // -------------------------------------------------------------------------
-  // UPDATE — membershipDetails.getProjectId() is called inside service
-  // -------------------------------------------------------------------------
-
   @Test
   void update_WhenTestCaseExists_ShouldUpdateAndReturnTestCase() {
     when(membershipDetails.getProjectId()).thenReturn(projectId);
@@ -639,10 +740,6 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseMapper, never()).update(any(), any());
   }
 
-  // -------------------------------------------------------------------------
-  // PATCH single — membershipDetails.getProjectId() is called inside service
-  // -------------------------------------------------------------------------
-
   @Test
   void patch_WhenTestCaseExists_ShouldPatchAndReturnTestCase() {
     when(membershipDetails.getProjectId()).thenReturn(projectId);
@@ -652,7 +749,7 @@ class TmsTestCaseServiceImplTest {
         .thenReturn(Optional.of(testCase));
     when(tmsTestFolderService.create(eq(projectId), any(NewTestFolderRQ.class)))
         .thenReturn(testFolderRS);
-    when(tmsTestCaseMapper.convertFromRQ(projectId, testCaseRQ, testFolderId))
+    when(tmsTestCaseMapper.convertFromPatchRQ(projectId, testCaseRQ, testFolderId))
         .thenReturn(convertedTestCase);
     when(tmsTestCaseVersionService.patchDefaultTestCaseVersion(
         projectId, testCase, textManualScenarioRQ)).thenReturn(testCaseVersion);
@@ -667,7 +764,7 @@ class TmsTestCaseServiceImplTest {
     assertEquals(testCaseRS, result);
     verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, testCaseId);
     verify(tmsTestFolderService).create(eq(projectId), any(NewTestFolderRQ.class));
-    verify(tmsTestCaseMapper).convertFromRQ(projectId, testCaseRQ, testFolderId);
+    verify(tmsTestCaseMapper).convertFromPatchRQ(projectId, testCaseRQ, testFolderId);
     verify(tmsTestCaseMapper).patch(testCase, convertedTestCase);
     verify(tmsTestCaseAttributeService).patchTestCaseAttributes(projectId, testCase, attributes);
     verify(tmsTestCaseVersionService).patchDefaultTestCaseVersion(
@@ -691,7 +788,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
         .thenReturn(Optional.of(testCase));
     when(tmsTestFolderService.existsById(projectId, testFolderId)).thenReturn(true);
-    when(tmsTestCaseMapper.convertFromRQ(projectId, testCaseWithFolderIdRQ, testFolderId))
+    when(tmsTestCaseMapper.convertFromPatchRQ(projectId, testCaseWithFolderIdRQ, testFolderId))
         .thenReturn(convertedTestCase);
     when(tmsTestCaseVersionService.patchDefaultTestCaseVersion(
         projectId, testCase, textManualScenarioRQ)).thenReturn(testCaseVersion);
@@ -706,7 +803,7 @@ class TmsTestCaseServiceImplTest {
     assertEquals(testCaseRS, result);
     verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, testCaseId);
     verify(tmsTestFolderService).existsById(projectId, testFolderId);
-    verify(tmsTestCaseMapper).convertFromRQ(projectId, testCaseWithFolderIdRQ, testFolderId);
+    verify(tmsTestCaseMapper).convertFromPatchRQ(projectId, testCaseWithFolderIdRQ, testFolderId);
     verify(tmsTestCaseMapper).patch(testCase, convertedTestCase);
     verify(tmsTestCaseAttributeService).patchTestCaseAttributes(projectId, testCase, attributes);
     verify(tmsTestCaseVersionService).patchDefaultTestCaseVersion(
@@ -747,23 +844,34 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseMapper, never()).patch(any(), any());
   }
 
-  // -------------------------------------------------------------------------
-  // DELETE single — membershipDetails.getProjectId()
-  // -------------------------------------------------------------------------
-
   @Test
   void delete_ShouldDeleteTestCase() {
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.of(testCase));
+
     sut.delete(membershipDetails, user, testCaseId);
 
+    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, testCaseId);
     verify(tmsTestCaseAttributeService).deleteAllByTestCaseId(testCaseId);
     verify(tmsTestCaseVersionService).deleteAllByTestCaseId(testCaseId);
     verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseId(testCaseId);
-    verify(tmsTestCaseRepository).deleteById(testCaseId);
+    verify(tmsTestCaseRepository).delete(any(TmsTestCase.class));
   }
 
-  // -------------------------------------------------------------------------
-  // DELETE batch — membershipDetails.getProjectId()
-  // -------------------------------------------------------------------------
+  @Test
+  void delete_WhenTestCaseIsOutsideProject_ShouldNotDelete() {
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.empty());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.delete(membershipDetails, user, testCaseId));
+    assertEquals(NOT_FOUND, exception.getErrorType());
+
+    verify(tmsTestCaseAttributeService, never()).deleteAllByTestCaseId(any());
+    verify(tmsTestCaseVersionService, never()).deleteAllByTestCaseId(any());
+    verify(tmsTestPlanTestCaseRepository, never()).deleteAllByTestCaseId(any());
+    verify(tmsTestCaseRepository, never()).deleteById(any());
+  }
 
   @Test
   void delete_WithBatchDeleteRequest_ShouldDeleteAllTestCases() {
@@ -776,10 +884,11 @@ class TmsTestCaseServiceImplTest {
 
     sut.delete(membershipDetails, user, deleteRequest);
 
+    verify(tmsTestCaseRepository).findExistingIdsByProjectIdAndIds(projectId, testCaseIds);
     verify(tmsTestCaseAttributeService).deleteAllByTestCaseIds(testCaseIds);
     verify(tmsTestCaseVersionService).deleteAllByTestCaseIds(testCaseIds);
     verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseIds(testCaseIds);
-    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(testCaseIds);
+    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(projectId, testCaseIds);
   }
 
   @Test
@@ -793,10 +902,28 @@ class TmsTestCaseServiceImplTest {
 
     sut.delete(membershipDetails, user, deleteRequest);
 
+    verify(tmsTestCaseRepository).findExistingIdsByProjectIdAndIds(projectId, singleTestCaseId);
     verify(tmsTestCaseAttributeService).deleteAllByTestCaseIds(singleTestCaseId);
     verify(tmsTestCaseVersionService).deleteAllByTestCaseIds(singleTestCaseId);
     verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseIds(singleTestCaseId);
-    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(singleTestCaseId);
+    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(projectId, singleTestCaseId);
+  }
+
+  @Test
+  void delete_WithBatchDeleteRequest_WhenTestCaseIsOutsideProject_ShouldNotDelete() {
+    var testCaseIds = Arrays.asList(1L, 2L, 3L);
+    var deleteRequest = BatchDeleteTestCasesRQ.builder()
+        .testCaseIds(testCaseIds)
+        .build();
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId, testCaseIds))
+        .thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.delete(membershipDetails, user, deleteRequest));
+    assertEquals(NOT_FOUND, exception.getErrorType());
+
+    verify(tmsTestCaseAttributeService, never()).deleteAllByTestCaseIds(any());
+    verify(tmsTestCaseRepository, never()).deleteAllByTestCaseIds(any(), any());
   }
 
   @Test
@@ -834,9 +961,29 @@ class TmsTestCaseServiceImplTest {
 
     sut.patch(projectId, patchRequest);
 
+    verify(tmsTestCaseRepository).findExistingIdsByProjectIdAndIds(projectId, testCaseIds);
     verify(tmsTestFolderService).resolveTargetFolderId(projectId, testFolderId, null);
     verify(tmsTestCaseRepository).patch(projectId, testCaseIds, testFolderId, priority);
     verify(tmsTestCaseMapper).toBatchPatchTestCasesRS(testFolderId, patchRequest);
+  }
+
+  @Test
+  void patch_WithBatchPatchRequest_WhenTestCaseIsOutsideProject_ShouldNotPatch() {
+    var testCaseIds = Arrays.asList(1L, 2L, 3L);
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(testCaseIds)
+        .testFolderId(5L)
+        .priority("HIGH")
+        .build();
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId, testCaseIds))
+        .thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.patch(projectId, patchRequest));
+    assertEquals(NOT_FOUND, exception.getErrorType());
+
+    verify(tmsTestFolderService, never()).resolveTargetFolderId(any(Long.class), any(), any());
+    verify(tmsTestCaseRepository, never()).patch(any(Long.class), any(), any(), any());
   }
 
   @Test
@@ -863,6 +1010,27 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
+  void patch_WithWhitespaceOnlyPriorityAndTestFolderId_ShouldNotPatchPriority() {
+    var testCaseIds = Arrays.asList(1L, 2L, 3L);
+    var testFolderId = 5L;
+
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(testCaseIds)
+        .testFolderId(testFolderId)
+        .priority("   ")
+        .build();
+
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, testFolderId, null))
+        .thenReturn(testFolderId);
+
+    sut.patch(projectId, patchRequest);
+
+    verify(tmsTestFolderService).resolveTargetFolderId(projectId, testFolderId, null);
+    verify(tmsTestCaseRepository).patch(projectId, testCaseIds, testFolderId, null);
+    verify(tmsTestCaseMapper).toBatchPatchTestCasesRS(testFolderId, patchRequest);
+  }
+
+  @Test
   void patch_WithOnlyPriority_ShouldOnlyCallRepositoryPatch() {
     var testCaseIds = Arrays.asList(1L, 2L, 3L);
     var priority = "HIGH";
@@ -879,6 +1047,26 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseAttributeService, never()).patchTestCaseAttributes(eq(projectId), any(), any());
     verify(tmsTestFolderService, never()).resolveTargetFolderId(any(Long.class), any(), any());
     verify(tmsTestCaseRepository).patch(projectId, testCaseIds, null, priority);
+    verify(tmsTestCaseMapper).toBatchPatchTestCasesRS(null, patchRequest);
+  }
+
+  @Test
+  void patch_WithLowercasePriority_ShouldNormalizeToUpperCaseAndCallRepositoryPatch() {
+    var testCaseIds = Arrays.asList(1L, 2L, 3L);
+    var priority = "low";
+
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(testCaseIds)
+        .testFolderId(null)
+        .priority(priority)
+        .build();
+
+    sut.patch(projectId, patchRequest);
+
+    verify(tmsTestCaseRepository, never()).findAllById(any());
+    verify(tmsTestCaseAttributeService, never()).patchTestCaseAttributes(eq(projectId), any(), any());
+    verify(tmsTestFolderService, never()).resolveTargetFolderId(any(Long.class), any(), any());
+    verify(tmsTestCaseRepository).patch(projectId, testCaseIds, null, "LOW");
     verify(tmsTestCaseMapper).toBatchPatchTestCasesRS(null, patchRequest);
   }
 
@@ -1075,14 +1263,17 @@ class TmsTestCaseServiceImplTest {
         .thenReturn(savedTestCase);
     when(tmsTestCaseRepository.saveAll(anyList())).thenReturn(List.of(savedTestCase));
     when(tmsTestFolderService.getFoldersWithCountByIds(eq(projectId), any())).thenReturn(List.of(new TmsTestFolderRS()));
-    
-    var result = sut.importFromFile(projectId, testFolderId, null, file);
-    
+    when(tmsTestCaseVersionService.createDefaultTestCaseVersionsBatch(anyLong(), anyList(), anyList()))
+        .thenReturn(Collections.singletonList(null));
+
+    var result = sut.importFromFile(membershipDetails, user, testFolderId, null, file);
+
     assertNotNull(result);
     assertEquals(1, result.size());
     verify(importerFactory).getImporter("test.csv");
     verify(importer).parse(any(InputStream.class));
     verify(tmsTestCaseRepository).saveAll(anyList());
+    verify(eventPublisher).publishEvent(any(com.epam.reportportal.base.core.events.domain.tms.TestCaseImportedEvent.class));
   }
 
   @Test
@@ -1098,7 +1289,7 @@ class TmsTestCaseServiceImplTest {
     when(importer.parse(any(InputStream.class))).thenReturn(parseResult);
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.importFromFile(projectId, testFolderId, null, file));
+        () -> sut.importFromFile(membershipDetails, user, testFolderId, null, file));
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
     verify(tmsTestCaseRepository, never()).saveAll(any());
   }
@@ -1130,12 +1321,15 @@ class TmsTestCaseServiceImplTest {
         .thenReturn(savedTestCase);
     when(tmsTestCaseRepository.saveAll(anyList())).thenReturn(List.of(savedTestCase));
     when(tmsTestFolderService.getFoldersWithCountByIds(eq(projectId), any())).thenReturn(List.of(new TmsTestFolderRS()));
-    
-    var result = sut.importFromFile(projectId, null, null, file);
+    when(tmsTestCaseVersionService.createDefaultTestCaseVersionsBatch(anyLong(), anyList(), anyList()))
+        .thenReturn(Collections.singletonList(null));
+
+    var result = sut.importFromFile(membershipDetails, user, null, null, file);
     
     assertNotNull(result);
     assertEquals(1, result.size());
     verify(tmsTestFolderService).resolveFolderPathsBatch(eq(projectId), eq(null), anyList());
+    verify(eventPublisher).publishEvent(any(com.epam.reportportal.base.core.events.domain.tms.TestCaseImportedEvent.class));
   }
 
   @Test
@@ -1164,12 +1358,15 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.convertFromImportRQ(eq(projectId), eq(importRQ), eq(testFolderId)))
         .thenReturn(savedTestCase);
     when(tmsTestCaseRepository.saveAll(anyList())).thenReturn(List.of(savedTestCase));
+    when(tmsTestCaseVersionService.createDefaultTestCaseVersionsBatch(anyLong(), anyList(), anyList()))
+        .thenReturn(Collections.singletonList(null));
 
-    var result = sut.importFromFile(projectId, testFolderId, null, file);
+    var result = sut.importFromFile(membershipDetails, user, testFolderId, null, file);
 
     assertNotNull(result);
     verify(tmsTestFolderService).existsById(projectId, testFolderId);
     verify(tmsTestCaseMapper).convertFromImportRQ(projectId, importRQ, testFolderId);
+    verify(eventPublisher).publishEvent(any(TestCaseImportedEvent.class));
   }
 
   @Test
@@ -1201,8 +1398,10 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.convertFromImportRQ(eq(projectId), eq(importRQ), eq(createdFolderId)))
         .thenReturn(savedTestCase);
     when(tmsTestCaseRepository.saveAll(anyList())).thenReturn(List.of(savedTestCase));
+    when(tmsTestCaseVersionService.createDefaultTestCaseVersionsBatch(anyLong(), anyList(), anyList()))
+        .thenReturn(Collections.singletonList(null));
 
-    var result = sut.importFromFile(projectId, null, folderName, file);
+    var result = sut.importFromFile(membershipDetails, user, null, folderName, file);
 
     assertNotNull(result);
     verify(tmsTestFolderService).resolveFolderPath(projectId, null, List.of(folderName));
@@ -1226,7 +1425,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestFolderService.existsById(projectId, nonExistentFolderId)).thenReturn(false);
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.importFromFile(projectId, nonExistentFolderId, null, file));
+        () -> sut.importFromFile(membershipDetails, user, nonExistentFolderId, null, file));
     assertEquals(NOT_FOUND, exception.getErrorType());
     verify(tmsTestCaseRepository, never()).saveAll(any());
   }
@@ -1248,7 +1447,7 @@ class TmsTestCaseServiceImplTest {
     when(importer.parse(any(InputStream.class))).thenReturn(parseResult);
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.importFromFile(projectId, null, null, file));
+        () -> sut.importFromFile(membershipDetails, user, null, null, file));
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
     verify(tmsTestCaseRepository, never()).saveAll(any());
   }
@@ -1289,8 +1488,10 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseRepository.saveAll(anyList()))
         .thenReturn(List.of(savedTestCase1, savedTestCase2));
     when(tmsTestFolderService.getFoldersWithCountByIds(eq(projectId), any())).thenReturn(List.of(new TmsTestFolderRS(), new TmsTestFolderRS()));
-    
-    var result = sut.importFromFile(projectId, testFolderId, null, file);
+    when(tmsTestCaseVersionService.createDefaultTestCaseVersionsBatch(anyLong(), anyList(), anyList()))
+        .thenReturn(Arrays.asList(null, null));
+
+    var result = sut.importFromFile(membershipDetails, user, testFolderId, null, file);
     
     assertNotNull(result);
     assertEquals(2, result.size());
@@ -1304,7 +1505,7 @@ class TmsTestCaseServiceImplTest {
     when(importerFactory.getImporter("test.csv")).thenReturn(importer);
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.importFromFile(projectId, testFolderId, null, file));
+        () -> sut.importFromFile(membershipDetails, user, testFolderId, null, file));
     assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
     assertTrue(exception.getMessage().contains("Failed to read file"));
   }
@@ -1339,72 +1540,109 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.convertFromImportRQ(eq(projectId), eq(importRQ), eq(testFolderId)))
         .thenReturn(savedTestCase);
     when(tmsTestCaseRepository.saveAll(anyList())).thenReturn(List.of(savedTestCase));
+    when(tmsTestCaseVersionService.createDefaultTestCaseVersionsBatch(anyLong(), anyList(), anyList()))
+        .thenReturn(Collections.singletonList(null));
 
-    var result = sut.importFromFile(projectId, testFolderId, null, file);
+    var result = sut.importFromFile(membershipDetails, user, testFolderId, null, file);
 
     assertNotNull(result);
     verify(tmsAttributeService).resolveAttributes(eq(projectId), anySet());
-    verify(tmsTestCaseAttributeService).createTestCaseAttributes(
-        eq(projectId), eq(savedTestCase), anyList());
+    verify(tmsTestCaseAttributeService).createTestCaseAttributesByIds(
+        eq(savedTestCase), eq(List.of(200L)));
   }
 
   @Test
-  void exportToFile_WithSpecificIds_ShouldExportSpecificTestCases() {
-    var testCaseIds = List.of(1L, 2L);
+  void exportToFile_WithSpecificIds_ShouldExportSpecificTestCasesInRequestOrder() {
+    var testCaseIds = List.of(2L, 1L);
     var format = "JSON";
     var includeAttachments = true;
+    var testCase1 = new TmsTestCase();
+    testCase1.setId(1L);
+    var testCase2 = new TmsTestCase();
+    testCase2.setId(2L);
+    var rs1 = new TmsTestCaseRS();
+    rs1.setId(1L);
+    var rs2 = new TmsTestCaseRS();
+    rs2.setId(2L);
+    ReflectionTestUtils.setField(sut, "entityManager", entityManager);
 
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 1L))
-        .thenReturn(Optional.of(testCase));
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 2L))
-        .thenReturn(Optional.of(testCase));
-    when(tmsTestCaseVersionService.getDefaultVersion(1L)).thenReturn(testCaseVersion);
-    when(tmsTestCaseVersionService.getDefaultVersion(2L)).thenReturn(testCaseVersion);
-    when(tmsTestCaseExecutionService.getLastTestCaseExecution(1L)).thenReturn(testCaseExecution);
-    when(tmsTestCaseExecutionService.getLastTestCaseExecution(2L)).thenReturn(testCaseExecution);
-    when(tmsTestCaseMapper.convert(testCase, testCaseVersion, testCaseExecution))
-        .thenReturn(testCaseRS);
     when(exporterFactory.getExporter(format)).thenReturn(exporter);
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId, testCaseIds))
+        .thenReturn(testCaseIds);
+    when(tmsTestCaseRepository.findByProjectIdAndIds(projectId, testCaseIds))
+        .thenReturn(List.of(testCase1, testCase2));
+    when(tmsTestCaseVersionService.getDefaultVersions(testCaseIds)).thenReturn(Map.of());
+    when(tmsTestCaseExecutionService.getLastTestCasesExecutionsByTestCaseIds(testCaseIds))
+        .thenReturn(Map.of());
+    when(tmsTestCaseMapper.convert(testCase1, null, null)).thenReturn(rs1);
+    when(tmsTestCaseMapper.convert(testCase2, null, null)).thenReturn(rs2);
+    var exported = new ArrayList<TmsTestCaseRS>();
+    doAnswer(invocation -> {
+      Stream<TmsTestCaseRS> stream = invocation.getArgument(0);
+      stream.forEach(exported::add);
+      return null;
+    }).when(exporter).export(any(), eq(includeAttachments), eq(response));
 
     sut.exportToFile(projectId, testCaseIds, format, includeAttachments, response);
 
-    verify(exporterFactory).getExporter(format);
-    verify(exporter).export(any(List.class), eq(includeAttachments), eq(response));
+    assertEquals(List.of(rs2, rs1), exported);
+    verify(tmsTestCaseRepository, never()).findByProjectIdAndId(anyLong(), anyLong());
+    verify(entityManager).clear();
   }
 
   @Test
-  void exportToFile_WithoutIds_ShouldExportAllTestCases() {
+  void exportToFile_WithUnknownId_ThrowsNotFound() {
+    var testCaseIds = List.of(1L, 999L);
+    when(exporterFactory.getExporter("JSON")).thenReturn(exporter);
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId, testCaseIds))
+        .thenReturn(List.of(1L));
+
+    assertThrows(ReportPortalException.class,
+        () -> sut.exportToFile(projectId, testCaseIds, "JSON", false, response));
+
+    verify(exporter, never()).export(any(), anyBoolean(), any());
+  }
+
+  @Test
+  void exportToFile_WithoutIds_ShouldExportAllTestCasesInChunks() {
     var format = "CSV";
     var includeAttachments = false;
-    var testCases = List.of(testCase);
+    var allIds = LongStream.rangeClosed(1, 1200).boxed().toList();
+    ReflectionTestUtils.setField(sut, "entityManager", entityManager);
 
-    when(tmsTestCaseRepository.findByProjectId(projectId)).thenReturn(testCases);
-    when(tmsTestCaseMapper.convert(testCase)).thenReturn(testCaseRS);
     when(exporterFactory.getExporter(format)).thenReturn(exporter);
+    when(tmsTestCaseRepository.findIdsByProjectId(projectId)).thenReturn(allIds);
+    when(tmsTestCaseRepository.findByProjectIdAndIds(eq(projectId), anyList()))
+        .thenAnswer(invocation -> {
+          List<Long> ids = invocation.getArgument(1);
+          return ids.stream().map(id -> {
+            var tc = new TmsTestCase();
+            tc.setId(id);
+            return tc;
+          }).toList();
+        });
+    when(tmsTestCaseVersionService.getDefaultVersions(anyList())).thenReturn(Map.of());
+    when(tmsTestCaseMapper.convert(any(TmsTestCase.class), isNull()))
+        .thenAnswer(invocation -> {
+          var rs = new TmsTestCaseRS();
+          rs.setId(((TmsTestCase) invocation.getArgument(0)).getId());
+          return rs;
+        });
+    var exported = new ArrayList<TmsTestCaseRS>();
+    doAnswer(invocation -> {
+      Stream<TmsTestCaseRS> stream = invocation.getArgument(0);
+      stream.forEach(exported::add);
+      return null;
+    }).when(exporter).export(any(), eq(includeAttachments), eq(response));
 
     sut.exportToFile(projectId, null, format, includeAttachments, response);
 
-    verify(tmsTestCaseRepository).findByProjectId(projectId);
-    verify(exporterFactory).getExporter(format);
-    verify(exporter).export(any(List.class), eq(includeAttachments), eq(response));
-  }
-
-  @Test
-  void exportToFile_WithEmptyIds_ShouldExportAllTestCases() {
-    var emptyIds = Collections.<Long>emptyList();
-    var format = "JSON";
-    var includeAttachments = false;
-    var testCases = List.of(testCase);
-
-    when(tmsTestCaseRepository.findByProjectId(projectId)).thenReturn(testCases);
-    when(tmsTestCaseMapper.convert(testCase)).thenReturn(testCaseRS);
-    when(exporterFactory.getExporter(format)).thenReturn(exporter);
-
-    sut.exportToFile(projectId, emptyIds, format, includeAttachments, response);
-
-    verify(tmsTestCaseRepository).findByProjectId(projectId);
-    verify(exporterFactory).getExporter(format);
-    verify(exporter).export(any(List.class), eq(includeAttachments), eq(response));
+    assertEquals(1200, exported.size());
+    // 1200 ids -> chunks of 500, 500 and 200
+    verify(tmsTestCaseRepository, times(3)).findByProjectIdAndIds(eq(projectId), anyList());
+    verify(tmsTestCaseRepository, never()).findByProjectId(anyLong());
+    verify(entityManager, times(3)).clear();
+    verifyNoInteractions(tmsTestCaseExecutionService);
   }
 
   @Test
@@ -1820,6 +2058,59 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
+  void duplicate_WithMembershipDetailsAndUser_ShouldPublishCreatedEvent() {
+    when(membershipDetails.getProjectId()).thenReturn(projectId);
+
+    var testCaseIds = List.of(1L);
+    var targetFolderId = 10L;
+    var duplicateRequest = BatchDuplicateTestCasesRQ.builder()
+        .testCaseIds(testCaseIds)
+        .testFolderId(targetFolderId)
+        .build();
+
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId, testCaseIds))
+        .thenReturn(List.of(1L));
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, targetFolderId, null))
+        .thenReturn(targetFolderId);
+
+    var originalTestCase = new TmsTestCase();
+    originalTestCase.setId(1L);
+    originalTestCase.setName("Original Test Case");
+    originalTestCase.setTestFolder(testFolder);
+    var duplicatedTestCase = new TmsTestCase();
+    duplicatedTestCase.setId(20L);
+    duplicatedTestCase.setName("Original Test Case (Copy)");
+    var originalVersion = new TmsTestCaseVersion();
+    var duplicatedVersion = new TmsTestCaseVersion();
+    var duplicatedTestCaseRS = new TmsTestCaseRS();
+    duplicatedTestCaseRS.setId(20L);
+
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 1L))
+        .thenReturn(Optional.of(originalTestCase));
+    when(tmsTestCaseVersionService.getDefaultVersion(1L)).thenReturn(originalVersion);
+    when(tmsTestFolderService.getEntityById(projectId, targetFolderId)).thenReturn(testFolder);
+    when(tmsTestCaseMapper.duplicateTestCase(originalTestCase, testFolder))
+        .thenReturn(duplicatedTestCase);
+    when(tmsTestCaseRepository.save(duplicatedTestCase)).thenReturn(duplicatedTestCase);
+    when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase, originalVersion))
+        .thenReturn(duplicatedVersion);
+    when(tmsTestCaseMapper.convert(duplicatedTestCase, duplicatedVersion))
+        .thenReturn(duplicatedTestCaseRS);
+
+    var result = sut.duplicate(membershipDetails, user, duplicateRequest);
+
+    assertNotNull(result);
+    assertEquals(targetFolderId, result.getTestFolderId());
+    assertNotNull(result.getTestCases());
+    assertEquals(1, result.getTestCases().size());
+    verify(tmsTestCaseRepository).findExistingIdsByProjectIdAndIds(projectId, testCaseIds);
+    verify(tmsTestFolderService).resolveTargetFolderId(projectId, targetFolderId, null);
+    verify(tmsTestCaseRepository).save(duplicatedTestCase);
+    verify(tmsTestCaseVersionService).duplicateDefaultVersion(duplicatedTestCase, originalVersion);
+    verify(eventPublisher).publishEvent(any(TestCaseCreatedEvent.class));
+  }
+
+  @Test
   void duplicate_WithValidTestCaseIds_ShouldDuplicateTestCases() {
     var testCaseIds = Arrays.asList(1L, 2L);
     var targetFolderId = 10L;
@@ -1880,7 +2171,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.convert(duplicatedTestCase2, duplicatedVersion2))
         .thenReturn(duplicatedTestCaseRS2);
 
-    var result = sut.duplicate(projectId, duplicateRequest);
+    var result = sut.duplicate(membershipDetails, user, duplicateRequest);
 
     assertNotNull(result);
     assertEquals(targetFolderId, result.getTestFolderId());
@@ -1939,7 +2230,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.convert(duplicatedTestCase, duplicatedVersion))
         .thenReturn(duplicatedTestCaseRS);
 
-    var result = sut.duplicate(projectId, duplicateRequest);
+    var result = sut.duplicate(membershipDetails, user, duplicateRequest);
 
     assertNotNull(result);
     assertEquals(targetFolderId, result.getTestFolderId());
@@ -1989,7 +2280,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.convert(duplicatedTestCase, duplicatedVersion))
         .thenReturn(duplicatedTestCaseRS);
 
-    var result = sut.duplicate(projectId, duplicateRequest);
+    var result = sut.duplicate(membershipDetails, user, duplicateRequest);
 
     assertNotNull(result);
     assertEquals(targetFolderId, result.getTestFolderId());
@@ -2013,7 +2304,8 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId, testCaseIds))
         .thenReturn(Collections.emptyList());
 
-    assertThrows(ReportPortalException.class, () -> sut.duplicate(projectId, duplicateRequest));
+    assertThrows(ReportPortalException.class,
+        () -> sut.duplicate(membershipDetails, user, duplicateRequest));
     verify(tmsTestCaseRepository).findExistingIdsByProjectIdAndIds(projectId, testCaseIds);
     verify(tmsTestFolderService, never()).resolveTargetFolderId(any(Long.class), any(), any());
     verify(tmsTestCaseRepository, never()).save(any());
@@ -2032,7 +2324,8 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestFolderService.resolveTargetFolderId(projectId, 10L, null)).thenReturn(10L);
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 1L)).thenReturn(Optional.empty());
 
-    assertThrows(ReportPortalException.class, () -> sut.duplicate(projectId, duplicateRequest));
+    assertThrows(ReportPortalException.class,
+        () -> sut.duplicate(membershipDetails, user, duplicateRequest));
     verify(tmsTestCaseRepository).findExistingIdsByProjectIdAndIds(projectId, testCaseIds);
     verify(tmsTestFolderService).resolveTargetFolderId(projectId, 10L, null);
     verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 1L);
@@ -2053,7 +2346,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestFolderService.resolveTargetFolderId(projectId, targetFolderId, null))
         .thenReturn(targetFolderId);
 
-    var result = sut.duplicate(projectId, duplicateRequest);
+    var result = sut.duplicate(membershipDetails, user, duplicateRequest);
 
     assertNotNull(result);
     assertEquals(targetFolderId, result.getTestFolderId());
@@ -2089,7 +2382,7 @@ class TmsTestCaseServiceImplTest {
         .thenReturn(duplicatedVersion);
     when(tmsTestCaseMapper.convert(duplicatedTestCase, duplicatedVersion)).thenReturn(testCaseRS);
 
-    var result = sut.duplicateTestCase(projectId, 1L, testFolderId);
+    var result = sut.duplicateTestCase(membershipDetails, user, projectId, 1L, testFolderId);
 
     assertNotNull(result);
     verify(tmsTestCaseRepository).save(duplicatedTestCase);
@@ -2119,7 +2412,7 @@ class TmsTestCaseServiceImplTest {
         .thenReturn(duplicatedVersion);
     when(tmsTestCaseMapper.convert(duplicatedTestCase, duplicatedVersion)).thenReturn(testCaseRS);
 
-    var result = sut.duplicateTestCase(projectId, 1L, testFolderId);
+    var result = sut.duplicateTestCase(membershipDetails, user, projectId, 1L, testFolderId);
 
     assertNotNull(result);
     verify(tmsTestCaseRepository).save(duplicatedTestCase);
@@ -2171,7 +2464,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(
         Arrays.asList(11L, 12L), Collections.emptyList())).thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, testCaseIds);
 
     assertNotNull(result);
     assertEquals(2, result.getSuccessTestCaseIds().size());
@@ -2182,7 +2475,7 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
-  void duplicateTestCases_WithSomeFailures_ShouldReturnPartialResult() {
+  void duplicateTestCases_WithSomeFailures_FailsWholeRequest() {
     var testCaseIds = Arrays.asList(1L, 2L);
 
     var originalTestCase1 = new TmsTestCase();
@@ -2195,11 +2488,6 @@ class TmsTestCaseServiceImplTest {
     duplicatedTestCase1.setName("Test Case 1-copy");
 
     var originalVersion = new TmsTestCaseVersion();
-    var duplicatedVersion = new TmsTestCaseVersion();
-
-    var expectedResult = new BatchTestCaseOperationResultRS();
-    expectedResult.setSuccessTestCaseIds(List.of(11L));
-    expectedResult.setErrors(new ArrayList<>());
 
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 1L))
         .thenReturn(Optional.of(originalTestCase1));
@@ -2209,18 +2497,11 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.duplicateTestCase(originalTestCase1, testFolder))
         .thenReturn(duplicatedTestCase1);
     when(tmsTestCaseRepository.save(duplicatedTestCase1)).thenReturn(duplicatedTestCase1);
-    when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase1, originalVersion))
-        .thenReturn(duplicatedVersion);
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(List.of(11L)), anyList()))
-        .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, testCaseIds);
+    assertThrows(ReportPortalException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, testCaseIds));
 
-    assertNotNull(result);
-    assertEquals(1, result.getSuccessTestCaseIds().size());
-    assertEquals(11L, result.getSuccessTestCaseIds().getFirst());
-    verify(tmsTestCaseRepository).save(duplicatedTestCase1);
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(List.of(11L)), anyList());
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
@@ -2256,7 +2537,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, testCaseIds);
 
     assertNotNull(result);
     verify(tmsTestCaseAttributeService)
@@ -2356,8 +2637,6 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseRepository).findExistingTestCaseIds(projectId, testCaseIds);
   }
 
-  // ==================== DUPLICATION WITH TARGET FOLDER TESTS ====================
-
   @Test
   void duplicateTestCases_WithTargetFolder_Success() {
     var testCaseIds = List.of(1L, 2L);
@@ -2415,7 +2694,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(
         Arrays.asList(11L, 12L), Collections.emptyList())).thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(2, result.getSuccessTestCaseIds().size());
@@ -2474,7 +2753,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(1, result.getSuccessTestCaseIds().size());
@@ -2519,7 +2798,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(1, result.getSuccessTestCaseIds().size());
@@ -2528,33 +2807,23 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
-  void duplicateTestCases_WithTargetFolder_NonExistentTestCase_ShouldRecordError() {
+  void duplicateTestCases_WithTargetFolder_NonExistentTestCase_ThrowsNotFound() {
     var testCaseIds = List.of(999L);
     var targetFolder = new TmsTestFolder();
     targetFolder.setId(10L);
 
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 999L))
         .thenReturn(Optional.empty());
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Collections.emptyList()), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Collections.emptyList())
-            .errors(List.of(new BatchTestCaseOperationError(999L,
-                "Failed to duplicate test case: Test Case with id: 999 for project: 1")))
-            .build());
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    assertThrows(ReportPortalException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds));
 
-    assertNotNull(result);
-    assertTrue(result.getSuccessTestCaseIds().isEmpty());
-    assertEquals(1, result.getErrors().size());
-    assertEquals(999L, result.getErrors().get(0).getTestCaseId());
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 999L);
     verify(tmsTestCaseRepository, never()).save(any());
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Collections.emptyList()), anyList());
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
-  void duplicateTestCases_WithTargetFolder_PartialFailure_ShouldContinueAndRecordErrors() {
+  void duplicateTestCases_WithTargetFolder_PartialFailure_StopsAtFirstFailure() {
     var testCaseIds = Arrays.asList(1L, 999L, 2L);
     var targetFolder = new TmsTestFolder();
     targetFolder.setId(10L);
@@ -2565,61 +2834,26 @@ class TmsTestCaseServiceImplTest {
     originalTestCase1.setName("Test Case 1");
     originalTestCase1.setTestFolder(testFolder);
 
-    var originalTestCase2 = new TmsTestCase();
-    originalTestCase2.setId(2L);
-    originalTestCase2.setName("Test Case 2");
-    originalTestCase2.setTestFolder(testFolder);
-
     var duplicatedTestCase1 = new TmsTestCase();
     duplicatedTestCase1.setId(11L);
     duplicatedTestCase1.setName("Test Case 1-copy");
 
-    var duplicatedTestCase2 = new TmsTestCase();
-    duplicatedTestCase2.setId(12L);
-    duplicatedTestCase2.setName("Test Case 2-copy");
-
     var originalVersion1 = new TmsTestCaseVersion();
-    var originalVersion2 = new TmsTestCaseVersion();
-    var duplicatedVersion1 = new TmsTestCaseVersion();
-    var duplicatedVersion2 = new TmsTestCaseVersion();
 
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 1L))
         .thenReturn(Optional.of(originalTestCase1));
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 999L))
         .thenReturn(Optional.empty());
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 2L))
-        .thenReturn(Optional.of(originalTestCase2));
     when(tmsTestCaseVersionService.getDefaultVersion(1L)).thenReturn(originalVersion1);
-    when(tmsTestCaseVersionService.getDefaultVersion(2L)).thenReturn(originalVersion2);
     when(tmsTestCaseMapper.duplicateTestCase(originalTestCase1, targetFolder))
         .thenReturn(duplicatedTestCase1);
-    when(tmsTestCaseMapper.duplicateTestCase(originalTestCase2, targetFolder))
-        .thenReturn(duplicatedTestCase2);
     when(tmsTestCaseRepository.save(duplicatedTestCase1)).thenReturn(duplicatedTestCase1);
-    when(tmsTestCaseRepository.save(duplicatedTestCase2)).thenReturn(duplicatedTestCase2);
-    when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase1, originalVersion1))
-        .thenReturn(duplicatedVersion1);
-    when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase2, originalVersion2))
-        .thenReturn(duplicatedVersion2);
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Arrays.asList(11L, 12L)), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Arrays.asList(11L, 12L))
-            .errors(List.of(new BatchTestCaseOperationError(999L,
-                "Failed to duplicate test case: Test Case with id: 999 for project: 1")))
-            .build());
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    assertThrows(ReportPortalException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds));
 
-    assertNotNull(result);
-    assertEquals(2, result.getSuccessTestCaseIds().size());
-    assertEquals(1, result.getErrors().size());
-    assertEquals(999L, result.getErrors().get(0).getTestCaseId());
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 1L);
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 999L);
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 2L);
-    verify(tmsTestCaseRepository).save(duplicatedTestCase1);
-    verify(tmsTestCaseRepository).save(duplicatedTestCase2);
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Arrays.asList(11L, 12L)), anyList());
+    verify(tmsTestCaseRepository, never()).findByProjectIdAndId(projectId, 2L);
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
@@ -2655,7 +2889,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(1, result.getSuccessTestCaseIds().size());
@@ -2675,7 +2909,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(
         Collections.emptyList(), Collections.emptyList())).thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, emptyTestCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, emptyTestCaseIds);
 
     assertNotNull(result);
     assertTrue(result.getSuccessTestCaseIds().isEmpty());
@@ -2687,38 +2921,25 @@ class TmsTestCaseServiceImplTest {
   }
 
   @Test
-  void duplicateTestCases_WithTargetFolder_AllFail_ShouldReturnAllErrors() {
+  void duplicateTestCases_WithTargetFolder_AllFail_ThrowsOnFirst() {
     var testCaseIds = Arrays.asList(998L, 999L);
     var targetFolder = new TmsTestFolder();
     targetFolder.setId(10L);
 
     when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 998L))
         .thenReturn(Optional.empty());
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 999L))
-        .thenReturn(Optional.empty());
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Collections.emptyList()), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Collections.emptyList())
-            .errors(Arrays.asList(
-                new BatchTestCaseOperationError(998L,
-                    "Failed to duplicate test case: Test Case with id: 998 for project: 1"),
-                new BatchTestCaseOperationError(999L,
-                    "Failed to duplicate test case: Test Case with id: 999 for project: 1")))
-            .build());
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    assertThrows(ReportPortalException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds));
 
-    assertNotNull(result);
-    assertTrue(result.getSuccessTestCaseIds().isEmpty());
-    assertEquals(2, result.getErrors().size());
     verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 998L);
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 999L);
+    verify(tmsTestCaseRepository, never()).findByProjectIdAndId(projectId, 999L);
     verify(tmsTestCaseRepository, never()).save(any());
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Collections.emptyList()), anyList());
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
-  void duplicateTestCases_WithTargetFolder_SaveException_ShouldRecordError() {
+  void duplicateTestCases_WithTargetFolder_SaveException_Propagates() {
     var testCaseIds = List.of(1L);
     var targetFolder = new TmsTestFolder();
     targetFolder.setId(10L);
@@ -2741,26 +2962,17 @@ class TmsTestCaseServiceImplTest {
         .thenReturn(duplicatedTestCase);
     when(tmsTestCaseRepository.save(duplicatedTestCase))
         .thenThrow(new RuntimeException("Database error"));
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Collections.emptyList()), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Collections.emptyList())
-            .errors(List.of(new BatchTestCaseOperationError(1L,
-                "Failed to duplicate test case: Database error")))
-            .build());
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    assertThrows(RuntimeException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds));
 
-    assertNotNull(result);
-    assertTrue(result.getSuccessTestCaseIds().isEmpty());
-    assertEquals(1, result.getErrors().size());
-    assertEquals(1L, result.getErrors().get(0).getTestCaseId());
     verify(tmsTestCaseRepository).save(duplicatedTestCase);
     verify(tmsTestCaseVersionService, never()).duplicateDefaultVersion(any(), any());
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Collections.emptyList()), anyList());
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
-  void duplicateTestCases_WithTargetFolder_VersionDuplicationException_ShouldRecordError() {
+  void duplicateTestCases_WithTargetFolder_VersionDuplicationException_Propagates() {
     var testCaseIds = List.of(1L);
     var targetFolder = new TmsTestFolder();
     targetFolder.setId(10L);
@@ -2784,25 +2996,17 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseRepository.save(duplicatedTestCase)).thenReturn(duplicatedTestCase);
     when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase, originalVersion))
         .thenThrow(new RuntimeException("Version duplication failed"));
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Collections.emptyList()), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Collections.emptyList())
-            .errors(List.of(new BatchTestCaseOperationError(1L,
-                "Failed to duplicate test case: Version duplication failed")))
-            .build());
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    assertThrows(RuntimeException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds));
 
-    assertNotNull(result);
-    assertTrue(result.getSuccessTestCaseIds().isEmpty());
-    assertEquals(1, result.getErrors().size());
     verify(tmsTestCaseRepository).save(duplicatedTestCase);
     verify(tmsTestCaseVersionService).duplicateDefaultVersion(duplicatedTestCase, originalVersion);
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Collections.emptyList()), anyList());
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
-  void duplicateTestCases_WithTargetFolder_AttributeDuplicationException_ShouldRecordError() {
+  void duplicateTestCases_WithTargetFolder_AttributeDuplicationException_Propagates() {
     var testCaseIds = List.of(1L);
     var targetFolder = new TmsTestFolder();
     targetFolder.setId(10L);
@@ -2832,23 +3036,15 @@ class TmsTestCaseServiceImplTest {
     doThrow(new RuntimeException("Attribute duplication failed"))
         .when(tmsTestCaseAttributeService)
         .duplicateTestCaseAttributes(originalTestCase, duplicatedTestCase);
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Collections.emptyList()), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Collections.emptyList())
-            .errors(List.of(new BatchTestCaseOperationError(1L,
-                "Failed to duplicate test case: Attribute duplication failed")))
-            .build());
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    assertThrows(RuntimeException.class,
+        () -> sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds));
 
-    assertNotNull(result);
-    assertTrue(result.getSuccessTestCaseIds().isEmpty());
-    assertEquals(1, result.getErrors().size());
     verify(tmsTestCaseRepository).save(duplicatedTestCase);
     verify(tmsTestCaseVersionService).duplicateDefaultVersion(duplicatedTestCase, originalVersion);
     verify(tmsTestCaseAttributeService)
         .duplicateTestCaseAttributes(originalTestCase, duplicatedTestCase);
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Collections.emptyList()), anyList());
+    verify(tmsTestCaseMapper, never()).toBatchOperationResult(anyList(), anyList());
   }
 
   @Test
@@ -2884,7 +3080,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(1, result.getSuccessTestCaseIds().size());
@@ -2924,82 +3120,12 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(1, result.getSuccessTestCaseIds().size());
     verify(tmsTestCaseAttributeService, never()).duplicateTestCaseAttributes(any(), any());
     verify(tmsTestCaseMapper).toBatchOperationResult(List.of(11L), Collections.emptyList());
-  }
-
-  @Test
-  void duplicateTestCases_WithTargetFolder_MixedSuccessAndFailure_ShouldReturnBothResults() {
-    var testCaseIds = Arrays.asList(1L, 999L, 2L, 998L);
-    var targetFolder = new TmsTestFolder();
-    targetFolder.setId(10L);
-
-    var originalTestCase1 = new TmsTestCase();
-    originalTestCase1.setId(1L);
-    originalTestCase1.setName("Test Case 1");
-    originalTestCase1.setTestFolder(testFolder);
-
-    var originalTestCase2 = new TmsTestCase();
-    originalTestCase2.setId(2L);
-    originalTestCase2.setName("Test Case 2");
-    originalTestCase2.setTestFolder(testFolder);
-
-    var duplicatedTestCase1 = new TmsTestCase();
-    duplicatedTestCase1.setId(11L);
-
-    var duplicatedTestCase2 = new TmsTestCase();
-    duplicatedTestCase2.setId(12L);
-
-    var originalVersion1 = new TmsTestCaseVersion();
-    var originalVersion2 = new TmsTestCaseVersion();
-    var duplicatedVersion1 = new TmsTestCaseVersion();
-    var duplicatedVersion2 = new TmsTestCaseVersion();
-
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 1L))
-        .thenReturn(Optional.of(originalTestCase1));
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 999L))
-        .thenReturn(Optional.empty());
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 2L))
-        .thenReturn(Optional.of(originalTestCase2));
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, 998L))
-        .thenReturn(Optional.empty());
-    when(tmsTestCaseVersionService.getDefaultVersion(1L)).thenReturn(originalVersion1);
-    when(tmsTestCaseVersionService.getDefaultVersion(2L)).thenReturn(originalVersion2);
-    when(tmsTestCaseMapper.duplicateTestCase(originalTestCase1, targetFolder))
-        .thenReturn(duplicatedTestCase1);
-    when(tmsTestCaseMapper.duplicateTestCase(originalTestCase2, targetFolder))
-        .thenReturn(duplicatedTestCase2);
-    when(tmsTestCaseRepository.save(any(TmsTestCase.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
-    when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase1, originalVersion1))
-        .thenReturn(duplicatedVersion1);
-    when(tmsTestCaseVersionService.duplicateDefaultVersion(duplicatedTestCase2, originalVersion2))
-        .thenReturn(duplicatedVersion2);
-    when(tmsTestCaseMapper.toBatchOperationResult(eq(Arrays.asList(11L, 12L)), anyList()))
-        .thenReturn(BatchTestCaseOperationResultRS.builder()
-            .successTestCaseIds(Arrays.asList(11L, 12L))
-            .errors(Arrays.asList(
-                new BatchTestCaseOperationError(999L,
-                    "Failed to duplicate test case: Test Case with id: 999 for project: 1"),
-                new BatchTestCaseOperationError(998L,
-                    "Failed to duplicate test case: Test Case with id: 998 for project: 1")))
-            .build());
-
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
-
-    assertNotNull(result);
-    assertEquals(2, result.getSuccessTestCaseIds().size());
-    assertEquals(2, result.getErrors().size());
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 1L);
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 999L);
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 2L);
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, 998L);
-    verify(tmsTestCaseRepository, times(2)).save(any(TmsTestCase.class));
-    verify(tmsTestCaseMapper).toBatchOperationResult(eq(Arrays.asList(11L, 12L)), anyList());
   }
 
   @Test
@@ -3035,7 +3161,7 @@ class TmsTestCaseServiceImplTest {
     when(tmsTestCaseMapper.toBatchOperationResult(List.of(11L), Collections.emptyList()))
         .thenReturn(expectedResult);
 
-    var result = sut.duplicateTestCases(projectId, targetFolder, testCaseIds);
+    var result = sut.duplicateTestCases(membershipDetails, user, targetFolder, testCaseIds);
 
     assertNotNull(result);
     assertEquals(1, result.getSuccessTestCaseIds().size());
@@ -3077,6 +3203,35 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseExecutionService).findLastExecutionsByTestCaseIdsAndTestPlanId(
         testCaseIds, testPlanId);
     verify(tmsManualLaunchService).getEntitiesByIds(eq(projectId), anyList());
+  }
+
+  @Test
+  void getTestCasesInTestPlan_CallerSuppliedProjectAndPlanIds_AreReplacedByServerValues() {
+    var callerFilter = Filter.builder()
+        .withTarget(TmsTestCase.class)
+        .withCondition(new FilterCondition(Condition.EQUALS, false, "999", "projectId"))
+        .withCondition(new FilterCondition(Condition.EQUALS, false, "777", "testPlanId"))
+        .withCondition(new FilterCondition(Condition.CONTAINS, false, "password", "name"))
+        .build();
+    when(tmsTestCaseFilterableRepository.findIdsByFilter(any(Filter.class), eq(pageable)))
+        .thenReturn(new PageImpl<Long>(Collections.emptyList(), pageable, 0));
+
+    sut.getTestCasesInTestPlan(projectId, testPlanId, callerFilter, pageable);
+
+    var captor = ArgumentCaptor.forClass(Filter.class);
+    verify(tmsTestCaseFilterableRepository).findIdsByFilter(captor.capture(), eq(pageable));
+    var conditions = captor.getValue().getFilterConditions().stream()
+        .map(FilterCondition.class::cast)
+        .toList();
+    assertEquals(List.of(String.valueOf(projectId)), conditions.stream()
+        .filter(c -> "projectId".equals(c.getSearchCriteria()))
+        .map(FilterCondition::getValue)
+        .toList());
+    assertEquals(List.of(String.valueOf(testPlanId)), conditions.stream()
+        .filter(c -> "testPlanId".equals(c.getSearchCriteria()))
+        .map(FilterCondition::getValue)
+        .toList());
+    assertTrue(conditions.stream().anyMatch(c -> "name".equals(c.getSearchCriteria())));
   }
 
   @Test
@@ -3157,5 +3312,257 @@ class TmsTestCaseServiceImplTest {
         () -> sut.getTestCaseInTestPlan(projectId, testPlanId, testCaseId1));
     verify(tmsTestPlanTestCaseRepository).findTestCaseIdsByTestPlanId(testPlanId);
     verifyNoInteractions(tmsTestCaseExecutionService);
+  }
+
+  private static TmsBatchSelectionRQ selectAll() {
+    return TmsBatchSelectionRQ.builder().selectAll(true).excludedIds(List.of(9L)).build();
+  }
+
+  @Test
+  void delete_WithSelection_ShouldDeleteResolvedTestCases() {
+    var request = BatchDeleteTestCasesRQ.builder().selection(selectAll()).build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+
+    sut.delete(membershipDetails, user, request);
+
+    verify(tmsTestCaseAttributeService).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestCaseVersionService).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseIds(SELECTED_TEST_CASE_IDS);
+    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(projectId, SELECTED_TEST_CASE_IDS);
+  }
+
+  @Test
+  void patch_WithSelection_ShouldPatchAndReturnResolvedTestCases() {
+    var request = BatchPatchTestCasesRQ.builder().selection(selectAll()).priority("HIGH").build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsTestCaseMapper.toBatchPatchTestCasesRS(null, request))
+        .thenReturn(BatchPatchTestCasesRS.builder().priority("HIGH").build());
+
+    var response = sut.patch(projectId, request);
+
+    verify(tmsTestCaseRepository).patch(eq(projectId), eq(SELECTED_TEST_CASE_IDS), isNull(),
+        any());
+    assertEquals(SELECTED_TEST_CASE_IDS, response.getTestCaseIds());
+  }
+
+  @Test
+  void patchTestCaseAttributes_WithSelection_ShouldPatchResolvedTestCases() {
+    var request = BatchPatchTestCaseAttributesRQ.builder()
+        .selection(selectAll())
+        .attributeKeysToAdd(Set.of("smoke"))
+        .build();
+    when(tmsTestCaseSelectionResolver.resolveForEdit(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsAttributeService.resolveTagIdsByKeys(projectId, Set.of("smoke")))
+        .thenReturn(List.of(3L));
+
+    sut.patchTestCaseAttributes(projectId, request);
+
+    verify(tmsTestCaseAttributeService).addAttributesToTestCases(SELECTED_TEST_CASE_IDS,
+        List.of(3L));
+  }
+
+  @Test
+  void duplicate_WithSelection_ShouldValidateResolvedTestCases() {
+    var request = BatchDuplicateTestCasesRQ.builder()
+        .selection(selectAll())
+        .testFolderId(testFolderId)
+        .build();
+    when(tmsTestCaseSelectionResolver.resolveForDuplicate(projectId, request))
+        .thenReturn(SELECTED_TEST_CASE_IDS);
+    when(tmsTestCaseRepository.findExistingIdsByProjectIdAndIds(projectId,
+        SELECTED_TEST_CASE_IDS)).thenReturn(List.of());
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.duplicate(membershipDetails, user, request));
+
+    assertEquals(NOT_FOUND, exception.getErrorType());
+    verify(tmsTestFolderService, never()).resolveTargetFolderId(anyLong(), any(), any());
+  }
+
+  @Test
+  void reorder_ShouldMoveBlockBeforeAnchorKeepingCurrentOrder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L, 12L, 13L, 14L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(14L, 12L)).beforeTestCaseId(11L).build());
+
+    verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(10L, 12L, 14L, 11L, 13L));
+  }
+
+  @Test
+  void reorder_ShouldLockFolderBeforeReadingCustomOrder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(11L)).beforeTestCaseId(10L).build());
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository).lockTestFoldersForCustomOrder(1L, List.of(60L));
+    order.verify(tmsTestCaseRepository).findIdsInCustomOrderForUpdate(1L, 60L);
+    order.verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(11L, 10L));
+  }
+
+  @Test
+  void reorder_ShouldMoveBlockAfterAnchor() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L, 12L));
+
+    sut.reorder(1L, 60L, BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(10L)).afterTestCaseId(12L).build());
+
+    verify(tmsTestCaseRepository).updatePositions(1L, 60L, List.of(11L, 12L, 10L));
+  }
+
+  @Test
+  void reorder_ShouldRejectTestCaseFromAnotherFolder() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(1L, 60L))
+        .thenReturn(List.of(10L, 11L));
+    var request = BatchReorderTestCasesRQ.builder()
+        .testCaseIds(List.of(99L)).beforeTestCaseId(10L).build();
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.reorder(1L, 60L, request));
+
+    assertTrue(exception.getMessage().contains("[99]"));
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
+  }
+
+  @Test
+  void reorder_ShouldRejectRequestWithoutAnchor() {
+    when(tmsTestFolderService.existsById(1L, 60L)).thenReturn(true);
+    var request = BatchReorderTestCasesRQ.builder().testCaseIds(List.of(10L)).build();
+
+    assertThrows(ReportPortalException.class, () -> sut.reorder(1L, 60L, request));
+    verify(tmsTestCaseRepository, never()).findIdsInCustomOrderForUpdate(anyLong(), anyLong());
+  }
+
+  @Test
+  void patch_WithBatchMoveToAnotherFolder_ShouldAppendMovedInTestCasesToEndOfCustomOrder() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(3L, 1L, 2L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    // Before the move folder 5 holds 1 and 7; after it, 2 and 3 have no position yet
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(1L, 7L))
+        .thenReturn(List.of(1L, 7L, 2L, 3L));
+
+    sut.patch(projectId, patchRequest);
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository).patch(projectId, List.of(3L, 1L, 2L), 5L, null);
+    // 1 was already in the folder and keeps its place; 3 and 2 go last, in request order
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 5L, List.of(1L, 7L, 3L, 2L));
+  }
+
+  @Test
+  void patch_WithBatchMove_ShouldLockSourceAndTargetFoldersBeforeTouchingTestCases() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(3L, 4L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    when(tmsTestCaseRepository.findTestFolderIdsByProjectIdAndIds(projectId, List.of(3L, 4L)))
+        .thenReturn(List.of(8L, 2L));
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(7L))
+        .thenReturn(List.of(7L, 3L, 4L));
+
+    sut.patch(projectId, patchRequest);
+
+    var order = inOrder(tmsTestCaseRepository);
+    order.verify(tmsTestCaseRepository)
+        .lockTestFoldersForCustomOrder(projectId, Set.of(2L, 5L, 8L));
+    order.verify(tmsTestCaseRepository).findIdsInCustomOrderForUpdate(projectId, 5L);
+    order.verify(tmsTestCaseRepository).patch(projectId, List.of(3L, 4L), 5L, null);
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 5L, List.of(7L, 3L, 4L));
+  }
+
+  @Test
+  void patch_WithBatchMoveToSameFolder_ShouldNotChangeCustomOrder() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(1L))
+        .testFolderId(5L)
+        .build();
+    when(tmsTestFolderService.resolveTargetFolderId(projectId, 5L, null)).thenReturn(5L);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 5L))
+        .thenReturn(List.of(7L, 1L));
+
+    sut.patch(projectId, patchRequest);
+
+    verify(tmsTestCaseRepository).patch(projectId, List.of(1L), 5L, null);
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
+  }
+
+  @Test
+  void patch_WithBatchPriorityOnly_ShouldNotTouchCustomOrder() {
+    var patchRequest = BatchPatchTestCasesRQ.builder()
+        .testCaseIds(List.of(1L))
+        .priority("HIGH")
+        .build();
+
+    sut.patch(projectId, patchRequest);
+
+    verify(tmsTestCaseRepository, never()).findIdsInCustomOrderForUpdate(anyLong(), anyLong());
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
+  }
+
+  @Test
+  void patch_WhenTestCaseMovesToAnotherFolder_ShouldAppendItToEndOfCustomOrder() {
+    when(membershipDetails.getProjectId()).thenReturn(projectId);
+    var targetFolder = new TmsTestFolder();
+    targetFolder.setId(9L);
+    testCase.setPosition(2L);
+    var moveRQ = new TmsTestCaseRQ();
+    moveRQ.setTestFolderId(9L);
+    var convertedTestCase = new TmsTestCase();
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.of(testCase));
+    when(tmsTestFolderService.existsById(projectId, 9L)).thenReturn(true);
+    when(tmsTestCaseMapper.convertFromPatchRQ(projectId, moveRQ, 9L)).thenReturn(convertedTestCase);
+    doAnswer(invocation -> {
+      testCase.setTestFolder(targetFolder);
+      return null;
+    }).when(tmsTestCaseMapper).patch(testCase, convertedTestCase);
+    when(tmsTestCaseMapper.convert(eq(testCase), any(), any())).thenReturn(testCaseRS);
+    when(tmsTestCaseRepository.findIdsInCustomOrderForUpdate(projectId, 9L))
+        .thenReturn(List.of(testCaseId, 20L, 21L));
+
+    var result = sut.patch(membershipDetails, user, testCaseId, moveRQ);
+
+    assertEquals(testCaseRS, result);
+    assertNull(testCase.getPosition());
+    var order = inOrder(tmsTestCaseMapper, tmsTestCaseRepository);
+    order.verify(tmsTestCaseMapper).convert(eq(testCase), any(), any());
+    order.verify(tmsTestCaseRepository).updatePositions(projectId, 9L,
+        List.of(20L, 21L, testCaseId));
+  }
+
+  @Test
+  void patch_WhenTestCaseStaysInFolder_ShouldNotChangeCustomOrder() {
+    when(membershipDetails.getProjectId()).thenReturn(projectId);
+    var renameRQ = new TmsTestCaseRQ();
+    renameRQ.setName("Renamed");
+    var convertedTestCase = new TmsTestCase();
+    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
+        .thenReturn(Optional.of(testCase));
+    when(tmsTestCaseMapper.convertFromPatchRQ(projectId, renameRQ, null))
+        .thenReturn(convertedTestCase);
+    when(tmsTestCaseMapper.convert(eq(testCase), any(), any())).thenReturn(testCaseRS);
+
+    assertEquals(testCaseRS, sut.patch(membershipDetails, user, testCaseId, renameRQ));
+
+    verify(tmsTestCaseRepository, never()).findIdsInCustomOrderForUpdate(anyLong(), anyLong());
+    verify(tmsTestCaseRepository, never()).updatePositions(anyLong(), anyLong(), anyList());
   }
 }

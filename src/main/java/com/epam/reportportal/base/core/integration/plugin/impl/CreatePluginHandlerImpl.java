@@ -19,6 +19,7 @@ package com.epam.reportportal.base.core.integration.plugin.impl;
 import com.epam.reportportal.base.core.events.domain.PluginUploadedEvent;
 import com.epam.reportportal.base.core.integration.plugin.CreatePluginHandler;
 import com.epam.reportportal.base.core.integration.plugin.strategy.PluginUploaderFactory;
+import com.epam.reportportal.base.core.plugin.PluginStateChangedMessage;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
@@ -28,9 +29,11 @@ import com.epam.reportportal.base.model.EntryCreatedRS;
 import com.epam.reportportal.base.model.activity.PluginActivityResource;
 import java.io.IOException;
 import java.io.InputStream;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,12 +43,19 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * @author <a href="mailto:ivan_budayeu@epam.com">Ivan Budayeu</a>
  */
+@Slf4j
 @Service
 public class CreatePluginHandlerImpl implements CreatePluginHandler {
 
   private final PluginUploaderFactory pluginUploaderFactory;
 
   private final ApplicationEventPublisher applicationEventPublisher;
+
+  /**
+   * Value of {@code rp.plugins.upload.allowed}. When false the manual jar upload is refused; the marketplace install
+   * path is a separate handler and is not affected.
+   */
+  private final boolean manualUploadAllowed;
 
   /**
    * Constructor for CreatePluginHandlerImpl.
@@ -56,14 +66,22 @@ public class CreatePluginHandlerImpl implements CreatePluginHandler {
   @Autowired
   public CreatePluginHandlerImpl(
       PluginUploaderFactory pluginUploaderFactory,
-      ApplicationEventPublisher applicationEventPublisher
+      ApplicationEventPublisher applicationEventPublisher,
+      @Value("${rp.plugins.upload.allowed:true}") boolean manualUploadAllowed
   ) {
     this.pluginUploaderFactory = pluginUploaderFactory;
     this.applicationEventPublisher = applicationEventPublisher;
+    this.manualUploadAllowed = manualUploadAllowed;
   }
 
   @Override
   public EntryCreatedRS uploadPlugin(MultipartFile pluginFile, ReportPortalUser user) {
+
+    if (!manualUploadAllowed) {
+      throw new ReportPortalException(ErrorType.FORBIDDEN_OPERATION,
+          "Manual plugin upload is disabled on this instance (rp.plugins.upload.allowed=false). "
+              + "Install plugins from the marketplace instead.");
+    }
 
     String newPluginFileName = pluginFile.getOriginalFilename();
     String extension = FilenameUtils.getExtension(newPluginFileName);
@@ -79,8 +97,11 @@ public class CreatePluginHandlerImpl implements CreatePluginHandler {
       pluginActivityResource.setName(integrationType.getName());
       applicationEventPublisher.publishEvent(
           new PluginUploadedEvent(pluginActivityResource, user.getUserId(), user.getUsername()));
+      applicationEventPublisher.publishEvent(
+          new PluginStateChangedMessage(integrationType.getName()));
       return new EntryCreatedRS(integrationType.getId());
     } catch (IOException e) {
+      log.error("Error during file stream retrieving for plugin file '{}'", newPluginFileName, e);
       throw new ReportPortalException(
           ErrorType.PLUGIN_UPLOAD_ERROR, "Error during file stream retrieving");
     }

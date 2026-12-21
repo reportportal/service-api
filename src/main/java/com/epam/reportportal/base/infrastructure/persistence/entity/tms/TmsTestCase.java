@@ -1,11 +1,7 @@
 package com.epam.reportportal.base.infrastructure.persistence.entity.tms;
 
-import com.epam.reportportal.base.infrastructure.persistence.dao.converters.JpaInstantConverter;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
-import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
@@ -13,7 +9,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -26,6 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.springframework.data.annotation.CreatedDate;
@@ -35,6 +31,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Entity
 @Table(name = "tms_test_case", schema = "public")
 @EntityListeners(AuditingEntityListener.class)
+// Writes only the changed columns: an edit of a test case does not write back a position that a
+// concurrent reorder of its folder has changed.
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor
@@ -52,8 +51,8 @@ public class TmsTestCase implements Serializable {
   @Column(name = "description", columnDefinition = "TEXT")
   private String description;
 
-  @Column(name = "priority")
-  private String priority;
+  @Column(name = "priority", nullable = false)
+  private String priority = "UNSPECIFIED";
 
   @Column(name = "search_vector", insertable = false, updatable = false)
   private String searchVector; //immutable, because trigger updates this field
@@ -70,13 +69,14 @@ public class TmsTestCase implements Serializable {
 
   @CreatedDate
   @Column(name = "created_at", nullable = false)
-  @Convert(converter = JpaInstantConverter.class)
   private Instant createdAt;
 
   @LastModifiedDate
   @Column(name = "updated_at", nullable = false)
-  @Convert(converter = JpaInstantConverter.class)
   private Instant updatedAt;
+
+  @Column(name = "source_updated_at")
+  private Instant sourceUpdatedAt;
 
   @OneToMany(mappedBy = "testCase", fetch = FetchType.LAZY)
   @Fetch(FetchMode.SUBSELECT)
@@ -95,6 +95,13 @@ public class TmsTestCase implements Serializable {
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "dataset_id")
   private TmsDataset dataset;
+
+  /**
+   * Custom order inside the folder. {@code null} means "not ordered yet": such test cases come
+   * after the ordered ones, in creation order.
+   */
+  @Column(name = "position")
+  private Long position;
 
   @ManyToMany(mappedBy = "testCases")
   @Fetch(FetchMode.SUBSELECT)

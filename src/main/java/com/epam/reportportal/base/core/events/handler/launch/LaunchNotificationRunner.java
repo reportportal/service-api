@@ -42,7 +42,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.emai
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
-import com.epam.reportportal.base.reporting.ItemAttributeResource;
+import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.util.email.EmailService;
 import com.epam.reportportal.base.util.email.MailServiceFactory;
 import com.epam.reportportal.base.ws.converter.converters.NotificationConfigConverter;
@@ -142,14 +142,14 @@ public class LaunchNotificationRunner
       return true;
     }
 
-    Set<ItemAttributeResource> itemAttributesResource =
+    Set<AttributeResource> itemAttributesResource =
         launchAttributeRules.stream().map(NotificationConfigConverter.TO_ATTRIBUTE_RULE_RESOURCE)
             .collect(Collectors.toSet());
 
-    Set<ItemAttributeResource> itemAttributes =
+    Set<AttributeResource> itemAttributes =
         launch.getAttributes().stream().filter(attribute -> !attribute.isSystem())
             .map(attribute -> {
-              ItemAttributeResource attributeResource = new ItemAttributeResource();
+              AttributeResource attributeResource = new AttributeResource();
               attributeResource.setKey(attribute.getKey());
               attributeResource.setValue(attribute.getValue());
               return attributeResource;
@@ -164,17 +164,17 @@ public class LaunchNotificationRunner
         .anyMatch(resourceAttr -> areAttributesMatched(attr, resourceAttr)));
   }
 
-  private static boolean areAttributesMatched(ItemAttributeResource itemAttribute,
-      ItemAttributeResource itemAttributeResource) {
+  private static boolean areAttributesMatched(AttributeResource itemAttribute,
+      AttributeResource attributeResource) {
     // Case 1: Key and Value are the same
     boolean isEqual =
-        Objects.equals(itemAttribute.getKey(), itemAttributeResource.getKey()) && Objects.equals(
-            itemAttribute.getValue(), itemAttributeResource.getValue());
+        Objects.equals(itemAttribute.getKey(), attributeResource.getKey()) && Objects.equals(
+            itemAttribute.getValue(), attributeResource.getValue());
 
     // Case 2: Key is null in itemAttributesResource and the Value is the same
     boolean isValueEqualWithKeyNull =
-        itemAttributeResource.getKey() == null && Objects.equals(itemAttribute.getValue(),
-            itemAttributeResource.getValue()
+        attributeResource.getKey() == null && Objects.equals(itemAttribute.getValue(),
+            attributeResource.getValue()
         );
 
     return isEqual || isValueEqualWithKeyNull;
@@ -197,8 +197,7 @@ public class LaunchNotificationRunner
               () -> LOGGER.warn("Unable to find email integration for project {}", launchFinishedEvent.getProjectId()));
     }
 
-    if (BooleanUtils.toBoolean(
-        projectConfig.get(ProjectAttributeEnum.NOTIFICATIONS_ENABLED.getAttribute()))) {
+    if (BooleanUtils.toBoolean(projectConfig.get(ProjectAttributeEnum.NOTIFICATIONS_ENABLED.getAttribute()))) {
       sendNotificationEvent(launchFinishedEvent);
     }
   }
@@ -229,15 +228,9 @@ public class LaunchNotificationRunner
                 recipients
             );
             try {
-              if (launchFinishedEvent.getBaseUrl() != null) {
-                emailService.sendLaunchFinishNotification(recipientsArray,
-                    String.format("%s/ui/#%s", launchFinishedEvent.getBaseUrl(), project.getName()),
-                    project, launch
-                );
-              } else {
-                emailService.sendLaunchFinishNotification(
-                    recipientsArray, String.format("/ui/#%s", project.getName()), project, launch);
-              }
+              emailService.sendLaunchFinishNotification(recipientsArray, linkGenerator
+                  .generateProjectUiPath(launchFinishedEvent.getBaseUrl(), launchFinishedEvent.getOrgSlug(),
+                      project.getSlug()), project, launch);
             } catch (Exception e) {
               LOGGER.error("Unable to send email.", e);
             }
@@ -264,31 +257,26 @@ public class LaunchNotificationRunner
    * @return TRUE of success rate is enough for notification
    */
   private boolean isSuccessRateEnough(Launch launch, SendCase option) {
-    switch (option) {
-      case ALWAYS:
-        return true;
-      case FAILED:
-        return getLaunchHandler.hasItemsWithIssues(launch);
-      case TO_INVESTIGATE:
-        return extractStatisticsCount(DEFECTS_TO_INVESTIGATE_TOTAL, launch.getStatistics()) > 0;
-      case MORE_10:
-        return getSuccessRate(launch) > 0.1;
-      case MORE_20:
-        return getSuccessRate(launch) > 0.2;
-      case MORE_50:
-        return getSuccessRate(launch) > 0.5;
-      default:
-        return false;
-    }
+    return switch (option) {
+      case ALWAYS -> true;
+      case FAILED -> getLaunchHandler.hasItemsWithIssues(launch);
+      case TO_INVESTIGATE -> extractStatisticsCount(DEFECTS_TO_INVESTIGATE_TOTAL, launch.getStatistics()) > 0;
+      case MORE_10 -> getSuccessRate(launch) > 0.1;
+      case MORE_20 -> getSuccessRate(launch) > 0.2;
+      case MORE_50 -> getSuccessRate(launch) > 0.5;
+    };
   }
 
   private void sendNotificationEvent(LaunchFinishedEvent launchFinishedEvent) {
+    final Launch launch = getLaunchHandler.get(launchFinishedEvent.getId());
+    if (launch.getLaunchType().isManual()) {
+      return;
+    }
+
     final Project project = getProjectHandler.get(launchFinishedEvent.getProjectId());
 
     String launchLink = linkGenerator.generateLaunchLink(launchFinishedEvent.getBaseUrl(),
-        project.getName(),
-        String.valueOf(launchFinishedEvent.getId())
-    );
+        launchFinishedEvent.getOrgSlug(), project.getSlug(), String.valueOf(launchFinishedEvent.getId()));
 
     eventPublisher.publishEvent(
         new LaunchFinishedNotificationEvent(launchFinishedEvent.getId(),

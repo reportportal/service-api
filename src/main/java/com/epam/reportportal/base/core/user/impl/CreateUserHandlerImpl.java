@@ -31,6 +31,7 @@ import com.epam.reportportal.api.model.InstanceUser;
 import com.epam.reportportal.api.model.NewUserRequest;
 import com.epam.reportportal.base.core.events.domain.UserCreatedEvent;
 import com.epam.reportportal.base.core.user.CreateUserHandler;
+import com.epam.reportportal.base.core.user.PasswordPolicyService;
 import com.epam.reportportal.base.core.user.UserMutationService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.RestorePasswordBidRepository;
@@ -48,10 +49,15 @@ import com.epam.reportportal.base.ws.converter.builders.UserBuilder;
 import com.epam.reportportal.base.ws.converter.converters.RestorePasswordBidConverter;
 import com.epam.reportportal.base.ws.converter.converters.UserConverter;
 import jakarta.persistence.PersistenceException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -61,6 +67,7 @@ import org.springframework.stereotype.Service;
  *
  * @author Andrei_Ramanchuk
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CreateUserHandlerImpl implements CreateUserHandler {
@@ -76,12 +83,21 @@ public class CreateUserHandlerImpl implements CreateUserHandler {
   private final PasswordEncoder passwordEncoder;
   private final ApplicationEventPublisher eventPublisher;
   private final UserMutationService userMutationService;
+  private final PasswordPolicyService passwordPolicyService;
+
+  // Kept in sync with rp.environment.variable.clean.restorePasswordBid.retentionPeriod (service-jobs).
+  @Value("${rp.restore.password.bid.ttl:PT24H}")
+  private Duration restorePasswordBidTtl;
+
+  @Value("${rp.restore.password.cooldown:PT60S}")
+  private Duration restorePasswordCooldown;
 
   @Override
   public InstanceUser createUser(NewUserRequest request, ReportPortalUser creator,
       String basicUrl) {
     var email = userMutationService.normalizeAndValidateEmail(request.getEmail());
     request.setEmail(email);
+    ofNullable(request.getPassword()).ifPresent(passwordPolicyService::validate);
 
     var savedUser = saveUser(request);
 
@@ -107,25 +123,52 @@ public class CreateUserHandlerImpl implements CreateUserHandler {
       return new OperationCompletionRS(EMAIL_HAS_BEEN_SENT);
     }
 
-    Optional<RestorePasswordBid> bidOptional =
-        restorePasswordBidRepository.findByEmail(rq.getEmail());
-
-    RestorePasswordBid bid;
-    if (bidOptional.isEmpty()) {
-      expect(user.get().getUserType(), equalTo(UserType.INTERNAL)).verify(BAD_REQUEST_ERROR,
-          "Unable to change password for external user");
-      bid = RestorePasswordBidConverter.TO_BID.apply(rq);
-      restorePasswordBidRepository.save(bid);
-    } else {
-      bid = bidOptional.get();
+    if (user.get().getUserType() != UserType.INTERNAL) {
+      log.info("Password recovery requested for non-internal user id={}, type={}; skipped",
+          user.get().getId(), user.get().getUserType());
+      return new OperationCompletionRS(EMAIL_HAS_BEEN_SENT);
     }
 
-    emailServiceFactory.getDefaultEmailService(true)
-        .sendRestorePasswordEmail("Password recovery",
-            new String[]{email},
-            baseUrl + "#login?reset=" + bid.getUuid(),
-            user.get().getLogin()
-        );
+    if (baseUrl == null) {
+      // Same answer as for a sent e-mail, so the response does not reveal the configuration or the account; the
+      // missing rp.ui.base-url is reported at startup.
+      log.debug("Password recovery requested for user id={} but rp.ui.base-url is not set; e-mail not sent",
+          user.get().getId());
+      return new OperationCompletionRS(EMAIL_HAS_BEEN_SENT);
+    }
+
+    boolean recentlyRequested = restorePasswordBidRepository.findByEmail(email)
+        .map(RestorePasswordBid::getLastModified)
+        .map(issuedAt -> issuedAt.plus(restorePasswordCooldown).isAfter(Instant.now()))
+        .orElse(false);
+    if (recentlyRequested) {
+      log.info("Password recovery for user id={} was requested less than {} ago; e-mail not sent",
+          user.get().getId(), restorePasswordCooldown);
+      return new OperationCompletionRS(EMAIL_HAS_BEEN_SENT);
+    }
+
+    restorePasswordBidRepository.deleteByEmail(email);
+    rq.setEmail(email);
+    RestorePasswordBid bid = RestorePasswordBidConverter.TO_BID.apply(rq);
+    restorePasswordBidRepository.save(bid);
+
+    // Sent asynchronously and failures only logged, so neither the response time nor the response itself reveals
+    // whether the address belongs to a registered internal account.
+    var restoreLink = baseUrl + "#login?reset=" + bid.getUuid();
+    var login = user.get().getLogin();
+    var userId = user.get().getId();
+    try {
+      emailExecutorService.execute(() -> {
+        try {
+          emailServiceFactory.getDefaultEmailService(true)
+              .sendRestorePasswordEmail("Password recovery", new String[]{email}, restoreLink, login);
+        } catch (Exception e) {
+          log.warn("Unable to send password recovery e-mail for user id={}", userId, e);
+        }
+      });
+    } catch (TaskRejectedException e) {
+      log.warn("Password recovery e-mail for user id={} was not queued: {}", userId, e.getMessage());
+    }
 
     return new OperationCompletionRS(EMAIL_HAS_BEEN_SENT);
   }
@@ -136,13 +179,17 @@ public class CreateUserHandlerImpl implements CreateUserHandler {
         .orElseThrow(() -> new ReportPortalException(
             ACCESS_DENIED, "The password change link is no longer valid."));
 
+    if (isExpired(bid)) {
+      throw new ReportPortalException(ACCESS_DENIED, "The password change link is no longer valid.");
+    }
+
     User user = userRepository.findByEmail(NORMALIZE_EMAIL.apply(bid.getEmail()))
         .orElseThrow(() -> new ReportPortalException(USER_NOT_FOUND));
 
     expect(user.getUserType(), equalTo(UserType.INTERNAL)).verify(
         BAD_REQUEST_ERROR, "Unable to change password for external user");
 
-    user.setPassword(passwordEncoder.encode(request.getPassword()));
+    userMutationService.updatePassword(user, request.getPassword());
     userRepository.save(user);
     restorePasswordBidRepository.deleteById(request.getUuid());
 
@@ -151,8 +198,15 @@ public class CreateUserHandlerImpl implements CreateUserHandler {
 
   @Override
   public YesNoRS isResetPasswordBidExist(String uuid) {
-    Optional<RestorePasswordBid> bid = restorePasswordBidRepository.findById(uuid);
-    return new YesNoRS(bid.isPresent());
+    boolean exists = restorePasswordBidRepository.findById(uuid)
+        .filter(bid -> !isExpired(bid))
+        .isPresent();
+    return new YesNoRS(exists);
+  }
+
+  private boolean isExpired(RestorePasswordBid bid) {
+    Instant issuedAt = bid.getLastModified();
+    return issuedAt.plus(restorePasswordBidTtl).isBefore(Instant.now());
   }
 
   private User saveUser(NewUserRequest request) {

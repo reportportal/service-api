@@ -34,6 +34,8 @@ rp:
     datastore:
       type: filesystem
       path: ${datastore.path:/data/storage}
+    execution-link:
+      public-base-url: https://rp.example.com/
   binarystore:
     path: ${java.io.tmpdir}/reportportal/datastore
   feature:

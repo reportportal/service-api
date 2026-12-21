@@ -22,10 +22,6 @@ import com.epam.reportportal.api.model.CreateOrgIntegrationRequest;
 import com.epam.reportportal.api.model.OrganizationIntegration;
 import com.epam.reportportal.api.model.OrganizationIntegrationIntegrationType;
 import com.epam.reportportal.api.model.UpdateOrgIntegrationRequest;
-import com.epam.reportportal.base.core.integration.util.property.AuthProperties;
-import com.epam.reportportal.base.core.integration.util.property.BtsProperties;
-import com.epam.reportportal.base.core.integration.util.property.SauceLabsProperties;
-import com.epam.reportportal.base.infrastructure.persistence.entity.EmailSettingsEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationParams;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationTypeDetails;
@@ -34,12 +30,15 @@ import com.epam.reportportal.base.model.integration.AuthFlowEnum;
 import com.epam.reportportal.base.model.integration.IntegrationRQ;
 import com.epam.reportportal.base.model.integration.IntegrationResource;
 import com.epam.reportportal.base.model.integration.IntegrationTypeResource;
+import com.epam.reportportal.extension.SensitiveIntegrationParam;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Maps third-party integration entities to API integration resources.
@@ -67,15 +66,8 @@ public final class IntegrationConverter {
       };
 
 
-  private static final List<String> IGNORE_FIELDS =
-      List.of(EmailSettingsEnum.PASSWORD.getAttribute(), SauceLabsProperties.ACCESS_TOKEN.getName(),
-          BtsProperties.OAUTH_ACCESS_KEY.getName(), BtsProperties.API_TOKEN.getName(),
-          AuthProperties.MANAGER_PASSWORD.getName()
-      );
-
-
-  private static final Predicate<Map.Entry<String, Object>> IGNORE_FIELDS_CONDITION =
-      entry -> IGNORE_FIELDS.stream().noneMatch(field -> field.equalsIgnoreCase(entry.getKey()));
+  private static final Set<String> SENSITIVE_KEYS_LOWER = SensitiveIntegrationParam.ALL.stream()
+      .map(k -> k.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
 
   public static final Function<Integration, IntegrationResource> TO_INTEGRATION_RESOURCE =
@@ -106,11 +98,28 @@ public final class IntegrationConverter {
 
 
   private static Optional<Map<String, Object>> convertToResourceParams(IntegrationParams it) {
-    return ofNullable(it.getParams()).map(p -> p.entrySet().stream().filter(IGNORE_FIELDS_CONDITION)
-        .collect(HashMap::new,
-            (resourceParams, entry) -> resourceParams.put(entry.getKey(), entry.getValue()),
-            Map::putAll
-        ));
+    return ofNullable(it.getParams()).map(IntegrationConverter::maskMap);
+  }
+
+  private static Map<String, Object> maskMap(Map<?, ?> source) {
+    Map<String, Object> result = new HashMap<>();
+    source.forEach((key, value) -> {
+      if (key instanceof String name && SENSITIVE_KEYS_LOWER.contains(name.toLowerCase(Locale.ROOT))) {
+        return;
+      }
+      result.put(key == null ? null : key.toString(), maskValue(value));
+    });
+    return result;
+  }
+
+  private static Object maskValue(Object value) {
+    if (value instanceof Map<?, ?> map) {
+      return maskMap(map);
+    }
+    if (value instanceof List<?> list) {
+      return list.stream().map(IntegrationConverter::maskValue).collect(Collectors.toList());
+    }
+    return value;
   }
 
   public static final Function<Integration, OrganizationIntegration> TO_ORGANIZATION_INTEGRATION =

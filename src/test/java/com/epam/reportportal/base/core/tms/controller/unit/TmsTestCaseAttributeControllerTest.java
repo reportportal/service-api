@@ -1,27 +1,30 @@
 package com.epam.reportportal.base.core.tms.controller.unit;
 
+import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.epam.reportportal.base.core.tms.controller.TmsTestCaseAttributeController;
 import com.epam.reportportal.base.core.tms.dto.GetAttributesByTestCaseIdsRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsAttributeRS;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsBatchSelectionRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.TmsTestCaseIdsOrSelection;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseAttributeService;
+import com.epam.reportportal.base.core.tms.service.TmsTestCaseSelectionResolver;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.resolver.OffsetArgumentResolver;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +42,7 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 class TmsTestCaseAttributeControllerTest {
 
@@ -51,17 +55,20 @@ class TmsTestCaseAttributeControllerTest {
   @Mock
   private ProjectExtractor projectExtractor;
 
+  @Mock
+  private TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
+
   @InjectMocks
   private TmsTestCaseAttributeController tmsTestCaseAttributeController;
 
   private MockMvc mockMvc;
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
   private ReportPortalUser testUser;
 
   @BeforeEach
   void setup() {
     MockitoAnnotations.openMocks(this);
-    objectMapper = new ObjectMapper();
+    objectMapper = JsonMapper.builder().build();
 
     testUser = ReportPortalUser.userBuilder()
         .withUserName("testUser")
@@ -71,7 +78,7 @@ class TmsTestCaseAttributeControllerTest {
         .withAuthorities(Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")))
         .build();
 
-    mockMvc = standaloneSetup(tmsTestCaseAttributeController)
+    mockMvc = standaloneJsonSetup(tmsTestCaseAttributeController)
         .setCustomArgumentResolvers(
             new HandlerMethodArgumentResolver() {
               @Override
@@ -108,6 +115,30 @@ class TmsTestCaseAttributeControllerTest {
         .build();
     given(projectExtractor.extractMembershipDetails(eq(testUser), anyString()))
         .willReturn(membershipDetails);
+    // Without a selection the resolver returns the IDs of the request
+    given(tmsTestCaseSelectionResolver.resolveForEdit(anyLong(), any()))
+        .willAnswer(invocation -> invocation.<TmsTestCaseIdsOrSelection>getArgument(1)
+            .getTestCaseIds());
+  }
+
+  @Test
+  void shouldGetAttributesOfTheSelectedTestCases() throws Exception {
+    var request = GetAttributesByTestCaseIdsRQ.builder()
+        .selection(TmsBatchSelectionRQ.builder().selectAll(true).build())
+        .build();
+    // doReturn-style: the passthrough answer of setup would get a null request here
+    willReturn(List.of(7L, 8L)).given(tmsTestCaseSelectionResolver)
+        .resolveForEdit(eq(PROJECT_ID), any());
+    given(tmsTestCaseAttributeService.getAttributesByTestCaseIds(eq(PROJECT_ID),
+        eq(List.of(7L, 8L)), any(Pageable.class)))
+        .willReturn(new Page<>(List.of(createAttributeRS(1L, "smoke", null)),
+            new Page.PageMetadata(20, 1, 1, 1)));
+
+    mockMvc.perform(post("/v1/project/{projectKey}/tms/test-case/attribute", PROJECT_KEY)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].key").value("smoke"));
   }
 
   @Test

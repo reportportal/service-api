@@ -87,16 +87,28 @@ public class ProjectExtractor {
    */
   public Optional<MembershipDetails> findMembershipDetails(ReportPortalUser user,
       String projectKey) {
-    return projectUserRepository.findDetailsByUserIdAndProjectKey(user.getUserId(), projectKey)
+    return findMembershipDetails(user.getUserId(), projectKey);
+  }
+
+  /**
+   * Find project details for specified user ID by specified project name.
+   *
+   * @param userId     User ID
+   * @param projectKey Project unique key
+   * @return {@link Optional} with Project Details found in ProjectUserRepository or GroupRepository
+   */
+  public Optional<MembershipDetails> findMembershipDetails(Long userId, String projectKey) {
+    return projectUserRepository.findDetailsByUserIdAndProjectKey(userId, projectKey)
         .map(details -> {
-          var projectRoles = groupMembershipRepository.findUserProjectRoles(
-              user.getUserId(),
+          // copy: the list returned by the repository is the instance held in the cache
+          var projectRoles = new ArrayList<>(groupMembershipRepository.findUserProjectRoles(
+              userId,
               details.getProjectId()
-          );
+          ));
 
           Optional.ofNullable(details.getProjectRole()).ifPresent(projectRoles::add);
 
-          var highestRole = new ArrayList<>(projectRoles).stream()
+          var highestRole = projectRoles.stream()
               .max(ProjectRole::compareTo)
               .orElse(null);
 
@@ -114,7 +126,7 @@ public class ProjectExtractor {
    */
   public MembershipDetails extractProjectDetailsAdmin(String projectKey) {
     return projectUserRepository.findAdminDetailsProjectKey(normalizeId(projectKey))
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
   }
 
 }

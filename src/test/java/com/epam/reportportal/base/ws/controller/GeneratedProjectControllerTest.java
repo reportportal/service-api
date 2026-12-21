@@ -28,23 +28,23 @@ import com.epam.reportportal.api.model.LogTypeRequest;
 import com.epam.reportportal.api.model.LogTypeStyle;
 import com.epam.reportportal.api.model.LogTypeStyle.TextStyleEnum;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.jdbc.Sql;
+import tools.jackson.databind.json.JsonMapper;
 
 class GeneratedProjectControllerTest extends BaseMvcTest {
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @Test
   void getLogTypesPositive() throws Exception {
     mockMvc.perform(get("/projects/default_personal/log-types")
             .with(token(oAuthHelper.getDefaultToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items", hasSize(7)));
+        .andExpect(jsonPath("$.items", hasSize(8)));
   }
 
   @Test
@@ -52,14 +52,16 @@ class GeneratedProjectControllerTest extends BaseMvcTest {
     mockMvc.perform(get("/projects/Default_Personal/log-types")
             .with(token(oAuthHelper.getDefaultToken())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items", hasSize(7)));
+        .andExpect(jsonPath("$.items", hasSize(8)));
   }
 
   @Test
   void getLogTypesReturns404ForUnknownProject() throws Exception {
     mockMvc.perform(get("/projects/unknown_project/log-types")
-            .with(token(oAuthHelper.getDefaultToken())))
-        .andExpect(status().isForbidden());
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.message")
+            .value("Project 'unknown_project' not found. Did you use correct project key?"));
   }
 
   @Test
@@ -162,7 +164,7 @@ class GeneratedProjectControllerTest extends BaseMvcTest {
   void deleteLogTypeAdminCannotDeleteFromAnyProject() throws Exception {
     mockMvc.perform(delete("/projects/default_personal/log-types/1001")
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isNotFound());
   }
 
   @Test
@@ -193,7 +195,7 @@ class GeneratedProjectControllerTest extends BaseMvcTest {
         .getContentAsString();
 
     long systemLogTypeId = objectMapper.readTree(result)
-        .get("items").elements().next().get("id").asLong();
+        .get("items").values().iterator().next().get("id").longValue();
 
     mockMvc.perform(delete("/projects/default_personal/log-types/" + systemLogTypeId)
             .with(token(oAuthHelper.getDefaultToken())))

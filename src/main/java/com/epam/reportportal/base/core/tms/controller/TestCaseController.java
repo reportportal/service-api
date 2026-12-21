@@ -1,22 +1,25 @@
 package com.epam.reportportal.base.core.tms.controller;
 
-import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
-import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRS;
-import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
-import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
-import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
+import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
+
 import com.epam.reportportal.base.core.tms.dto.DeleteTagsRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchDuplicateTestCasesRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCaseAttributesRQ;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRQ;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchPatchTestCasesRS;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
 import com.epam.reportportal.base.core.tms.validation.ValidTestFolderIdForPatchTestCase;
 import com.epam.reportportal.base.core.tms.validation.ValidTestFolderIdForUpsertTestCase;
-
+import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsTestCaseListFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.OffsetRequest;
@@ -24,15 +27,18 @@ import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.resolver.FilterFor;
 import com.epam.reportportal.base.ws.resolver.PagingOffset;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,6 +66,12 @@ import org.springframework.web.multipart.MultipartFile;
 @Valid
 public class TestCaseController {
 
+  private static final String SELECTION_NOTE = " The test cases are given by IDs (testCaseIds) "
+      + "or by a \"select all\" selection: the filter parameters of the Test Case Library list "
+      + "and the IDs unchecked after selecting all. A selection without test cases or over "
+      + "rp.tms.select-all.max-test-cases.edit (default 20000; .duplicate, default 5000, for "
+      + "duplicates) returns 400.";
+
   private final TmsTestCaseService tmsTestCaseService;
 
   private final ProjectExtractor projectExtractor;
@@ -71,7 +83,7 @@ public class TestCaseController {
    * @param testCaseId The ID of the test case to retrieve.
    * @return A data transfer object ({@link TmsTestCaseRS}) containing details of the test case.
    */
-
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @GetMapping("/{testCaseId}")
   @Operation(
       summary = "Get a test case by ID",
@@ -99,6 +111,7 @@ public class TestCaseController {
    * @return A paginated list of data transfer objects ({@link TmsTestCaseRS}) representing test
    * cases.
    */
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @GetMapping
   @Operation(
       summary = "Get test cases for a project by criteria",
@@ -110,12 +123,15 @@ public class TestCaseController {
       @PathVariable("projectKey") String projectKey,
       @PagingOffset(sortable = TmsTestCase.class) OffsetRequest offsetRequest,
       @FilterFor(TmsTestCase.class) Filter filter,
+      @Parameter(hidden = true) HttpServletRequest request,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var projectId = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
+        .getProjectId();
     return tmsTestCaseService.getTestCasesByCriteria(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
-        filter,
+        projectId,
+        TmsTestCaseListFilterSupport.withListConditions(filter, projectId,
+            request::getParameterValues),
         offsetRequest);
   }
 
@@ -127,6 +143,7 @@ public class TestCaseController {
    *                   test case to create.
    * @return A data transfer object ({@link TmsTestCaseRS}) with details of the created test case.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PostMapping
   @Operation(
       summary = "Create a new test case",
@@ -154,6 +171,7 @@ public class TestCaseController {
    *                   the test case.
    * @return A data transfer object ({@link TmsTestCaseRS}) with updated details of the test case.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PutMapping("/{testCaseId}")
   @Operation(
       summary = "Update a test case",
@@ -184,10 +202,13 @@ public class TestCaseController {
    * @param inputDto   A request payload ({@link TmsTestCaseRQ}) containing the modifications.
    * @return A data transfer object ({@link TmsTestCaseRS}) with patched details of the test case.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PatchMapping("/{testCaseId}")
   @Operation(
       summary = "Partially update a test case",
-      description = "Applies a set of modifications to an existing test case in a project."
+      description = "Applies a set of modifications to an existing test case in a project. "
+          + "Omit manualScenario.executionEstimationTime to keep the estimate, "
+          + "send null to clear it, or send a positive number of minutes to update it."
   )
   @ApiResponse(responseCode = "200", description = "Test case patched successfully")
   public TmsTestCaseRS patchTestCase(@PathVariable("projectKey") String projectKey,
@@ -210,6 +231,7 @@ public class TestCaseController {
    * @param projectKey The key of the project to which the test case belongs.
    * @param testCaseId The ID of the test case to delete.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @DeleteMapping("/{testCaseId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
@@ -231,12 +253,12 @@ public class TestCaseController {
    * @param projectKey    The key of the project.
    * @param deleteRequest The object contains comma-separated list of test case IDs to delete.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @DeleteMapping("/batch")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Delete multiple test cases",
-      description = "Deletes multiple test cases by their IDs within a project.",
-      tags = {"Batch Operations"}
+      description = "Deletes multiple test cases within a project." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "204", description = "Test cases deleted successfully")
   public void deleteTestCases(@PathVariable("projectKey") String projectKey,
@@ -258,11 +280,13 @@ public class TestCaseController {
    * @param patchRequest Request body containing update information and comma-separated list of test
    *                     case IDs to update.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PatchMapping("/batch")
   @Operation(
       summary = "Partially update multiple test cases",
-      description = "Updates multiple test cases at once, particularly useful for changing test case folder for multiple test cases.",
-      tags = {"Batch Operations"}
+      description = "Updates multiple test cases at once, "
+          + "particularly useful for changing test case folder for multiple test cases."
+          + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Test cases updated successfully")
   public BatchPatchTestCasesRS batchPatchTestCases(@PathVariable("projectKey") String projectKey,
@@ -285,11 +309,11 @@ public class TestCaseController {
    * @param testFolderName   Optional parent folder name to create.
    * @return Import result with imported test cases and errors/warnings.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @Operation(
       summary = "Import test cases from CSV",
-      description = "Imports test cases from a CSV file into a project. Supports new CSV format with template, summary, path, labels, test steps, and expected result fields.",
-      tags = {"Import/Export"}
+      description = "Imports test cases from a CSV file into a project. Supports new CSV format with template, summary, path, labels, test steps, and expected result fields."
   )
   @ApiResponse(responseCode = "200", description = "Test cases imported successfully")
   public List<TmsTestFolderRS> importTestCases(@PathVariable("projectKey") String projectKey,
@@ -297,10 +321,11 @@ public class TestCaseController {
       @RequestParam(value = "testFolderId", required = false) Long testFolderId,
       @RequestParam(value = "testFolderName", required = false) String testFolderName,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var membershipDetails = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey));
     return tmsTestCaseService.importFromFile(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
+        membershipDetails,
+        user,
         testFolderId,
         testFolderName,
         file
@@ -316,11 +341,11 @@ public class TestCaseController {
    * @param format             Format of the export file (JSON or CSV).
    * @param includeAttachments Whether to include attachments in the export (only for JSON format).
    */
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @GetMapping("/export")
   @Operation(
       summary = "Export test cases",
-      description = "Exports test cases from a project to a file. Supports JSON and CSV formats.",
-      tags = {"Import/Export"}
+      description = "Exports test cases from a project to a file. Supports JSON and CSV formats."
   )
   @ApiResponse(
       responseCode = "200",
@@ -351,6 +376,7 @@ public class TestCaseController {
    * @param testCaseId    The ID of the test case.
    * @param deleteRequest Request containing attribute IDs to delete.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @DeleteMapping("/{testCaseId}/tags")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
@@ -377,12 +403,12 @@ public class TestCaseController {
    * @param projectKey   The key of the project.
    * @param patchRequest Request containing test case IDs and attribute IDs to be patched.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PatchMapping("/attributes/batch")
   @ResponseStatus(HttpStatus.OK)
   @Operation(
       summary = "Patch attributes from multiple test cases",
-      description = "Patch specific attributes for multiple test cases by their IDs.",
-      tags = {"Batch Operations"}
+      description = "Patch specific attributes for multiple test cases." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Attributes patched successfully")
   public void patchTestCaseAttributes(@PathVariable("projectKey") String projectKey,
@@ -404,20 +430,22 @@ public class TestCaseController {
    * @return A list of data transfer objects ({@link TmsTestCaseRS}) containing details of the
    * duplicated test cases.
    */
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @PostMapping("/batch/duplicate")
   @Operation(
       summary = "Duplicate multiple test cases",
-      description = "Creates full copies of multiple test cases including their default versions, manual scenarios, and attachments.",
-      tags = {"Batch Operations"}
+      description = "Creates full copies of multiple test cases including their default "
+          + "versions, manual scenarios, and attachments." + SELECTION_NOTE
   )
   @ApiResponse(responseCode = "200", description = "Test cases duplicated successfully")
   public BatchDuplicateTestCasesRS duplicateTestCases(@PathVariable("projectKey") String projectKey,
       @Valid @RequestBody BatchDuplicateTestCasesRQ duplicateRequest,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var membershipDetails = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey));
     return tmsTestCaseService.duplicate(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
+        membershipDetails,
+        user,
         duplicateRequest
     );
   }

@@ -1,19 +1,18 @@
 package com.epam.reportportal.base.core.tms.controller;
 
+import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
+import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
+
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestFolderRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderExportFileType;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestFolderRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchReorderTestCasesRQ;
+import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
 import com.epam.reportportal.base.core.tms.service.TmsTestFolderService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
-import com.epam.reportportal.base.model.Page;
-import com.epam.reportportal.base.util.OffsetRequest;
 import com.epam.reportportal.base.util.ProjectExtractor;
-import com.epam.reportportal.base.ws.resolver.FilterFor;
-import com.epam.reportportal.base.ws.resolver.PagingOffset;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -22,7 +21,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -45,6 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TmsTestFolderController {
 
   private final TmsTestFolderService tmsTestFolderService;
+  private final TmsTestCaseService tmsTestCaseService;
   private final ProjectExtractor projectExtractor;
 
   /**
@@ -57,6 +61,7 @@ public class TmsTestFolderController {
    * details.
    */
   @PostMapping
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Create Test Folder",
       description = "Creates a new test folder within the specified project"
@@ -93,6 +98,7 @@ public class TmsTestFolderController {
    * @return A data transfer object ({@link TmsTestFolderRS}) with updated folder information.
    */
   @PutMapping("/{folderId}")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Update Test Folder",
       description = "Completely updates an existing test folder with new details"
@@ -133,6 +139,7 @@ public class TmsTestFolderController {
    * @return A data transfer object ({@link TmsTestFolderRS}) with updated folder information.
    */
   @PatchMapping("/{folderId}")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Patch Test Folder",
       description = "Partially updates an existing test folder with provided details"
@@ -171,6 +178,7 @@ public class TmsTestFolderController {
    * @return A data transfer object ({@link TmsTestFolderRS}) containing folder information.
    */
   @GetMapping("/{folderId}")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(
       summary = "Get Test Folder by ID",
       description = "Retrieves details of a specific test folder"
@@ -199,47 +207,13 @@ public class TmsTestFolderController {
   }
 
   /**
-   * Retrieves all test folders associated with a project.
-   *
-   * @param projectKey The key of the project.
-   * @return A list of data transfer objects ({@link TmsTestFolderRS}) representing the test
-   * folders.
-   */
-  @GetMapping
-  @Operation(
-      summary = "Get Test Folders by project key",
-      description = "Retrieves all test folders associated with a project"
-  )
-  @ApiResponses(value = {
-      @ApiResponse(
-          responseCode = "200",
-          description = "Test folders retrieved successfully"
-      ),
-      @ApiResponse(responseCode = "500", description = "Internal server error")
-  })
-  public Page<TmsTestFolderRS> getFoldersByCriteria(
-      @Parameter(description = "Project key", required = true)
-      @PathVariable("projectKey") String projectKey,
-      @FilterFor(TmsTestFolder.class) Filter filter,
-      @AuthenticationPrincipal ReportPortalUser user,
-      @Parameter(description = "Pagination parameters")
-      @PagingOffset(sortable = TmsTestFolder.class) OffsetRequest offsetRequest) {
-    return tmsTestFolderService.getFoldersByCriteria(
-        projectExtractor
-            .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
-            .getProjectId(),
-        filter,
-        offsetRequest
-    );
-  }
-
-  /**
    * Deletes a test folder based on its id.
    *
    * @param projectKey The key of the project.
    * @param folderId   The id of the test folder
    */
   @DeleteMapping("/{folderId}")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Delete test folder",
       description = "Removes a test folder and all its subfolders"
@@ -270,6 +244,7 @@ public class TmsTestFolderController {
    * @param fileType   The format to export the folder to.
    */
   @GetMapping("/{folderId}/export/{fileType}")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(
       summary = "Export test folder",
       description = "Exports a test folder and all its subfolders to the specified format"
@@ -310,6 +285,7 @@ public class TmsTestFolderController {
    * @return A data transfer object containing the duplicated folder's details and duplication statistics.
    */
   @PostMapping("/{folderId}/duplicate")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Duplicate test folder",
       description = "Duplicates a test folder with all its subfolders and test cases"
@@ -332,12 +308,52 @@ public class TmsTestFolderController {
       @Parameter(description = "Duplicated folder details", required = true)
       @RequestBody final TmsTestFolderRQ inputDto,
       @AuthenticationPrincipal ReportPortalUser user) {
+    var membershipDetails = projectExtractor
+        .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey));
     return tmsTestFolderService.duplicateFolder(
+        membershipDetails,
+        user,
+        folderId,
+        inputDto
+    );
+  }
+
+  /**
+   * Moves test cases inside the custom order of a folder.
+   *
+   * @param projectKey     The key of the project to which the folder belongs.
+   * @param folderId       The ID of the folder the test cases are placed in directly.
+   * @param reorderRequest The test cases to move and the test case to put them before or after.
+   */
+  @PatchMapping("/{folderId}/test-case/order")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(
+      summary = "Reorder test cases in a folder",
+      description = "Moves test cases of a folder as one block before or after another test case "
+          + "of the same folder. The order is shared by the project and is used by "
+          + "sort=position,ASC. Test cases that are not ordered yet come last."
+  )
+  @ApiResponses(value = {
+      @ApiResponse(responseCode = "204", description = "Test cases reordered"),
+      @ApiResponse(responseCode = "400", description = "Invalid request body or a test case "
+          + "is not in the folder"),
+      @ApiResponse(responseCode = "404", description = "Test folder not found")
+  })
+  public void reorderTestCases(
+      @Parameter(description = "Project key", required = true)
+      @PathVariable("projectKey") String projectKey,
+      @Parameter(description = "Test folder ID", required = true)
+      @PathVariable("folderId") Long folderId,
+      @Parameter(description = "Test cases to move and the anchor test case", required = true)
+      @RequestBody @Valid final BatchReorderTestCasesRQ reorderRequest,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    tmsTestCaseService.reorder(
         projectExtractor
             .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
             .getProjectId(),
         folderId,
-        inputDto
+        reorderRequest
     );
   }
 }

@@ -29,22 +29,27 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.analytics.DefectUpdateStatisticsService;
 import com.epam.reportportal.base.core.analyzer.auto.impl.LogIndexerService;
+import com.epam.reportportal.base.core.events.listener.PluginEventRelay;
 import com.epam.reportportal.base.core.item.ExternalTicketHandler;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.impl.status.StatusChangingStrategy;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.bts.Ticket;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
@@ -62,15 +67,19 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.issue.DefineIssueRQ;
 import com.epam.reportportal.base.model.issue.IssueDefinition;
 import com.epam.reportportal.base.model.item.LinkExternalIssueRQ;
+import com.epam.reportportal.base.model.item.UnlinkExternalIssueRQ;
 import com.epam.reportportal.base.model.item.UpdateTestItemRQ;
 import com.epam.reportportal.base.reporting.Issue;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
+import com.epam.reportportal.extension.event.TestItemTicketsChangedEvent;
 import com.google.common.collect.Sets;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -113,6 +122,9 @@ class UpdateTestItemHandlerImplTest {
 
   @Mock
   private LogIndexerService logIndexerService;
+
+  @Mock
+  private TestItemStatisticsService statisticsService;
 
   @InjectMocks
   private UpdateTestItemHandlerImpl handler;
@@ -218,6 +230,32 @@ class UpdateTestItemHandlerImplTest {
     assertEquals("'Project 1' not found. Did you use correct ID?",
         exception.getMessage()
     );
+  }
+
+  @Test
+  void defineIssuesFromAnotherProject() {
+    ReportPortalUser user =
+        getRpUser("user", UserRole.USER, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L);
+    TestItem item = new TestItem();
+    item.setItemId(2L);
+    Launch launch = new Launch();
+    launch.setProjectId(2L);
+
+    IssueDefinition issueDefinition = new IssueDefinition();
+    issueDefinition.setId(item.getItemId());
+    DefineIssueRQ request = new DefineIssueRQ();
+    request.setIssues(Collections.singletonList(issueDefinition));
+
+    when(projectRepository.findById(1L)).thenReturn(Optional.of(new Project()));
+    when(itemRepository.findById(item.getItemId())).thenReturn(Optional.of(item));
+    when(testItemService.getEffectiveLaunch(item)).thenReturn(launch);
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> handler.defineTestItemsIssues(rpUserToMembership(user), request, user));
+
+    assertEquals("You do not have enough permissions. Launch is not under the specified project.",
+        exception.getMessage());
+    verify(itemRepository, never()).save(item);
   }
 
   @Test
@@ -389,6 +427,7 @@ class UpdateTestItemHandlerImplTest {
     TestItem item = new TestItem();
     item.setItemId(itemId);
     item.setType(TestItemTypeEnum.STEP);
+    item.setLaunchId(1L);
     TestItemResults itemResults = new TestItemResults();
     itemResults.setStatus(StatusEnum.FAILED);
     IssueEntity issueEntity = new IssueEntity();
@@ -426,6 +465,7 @@ class UpdateTestItemHandlerImplTest {
 
     assertEquals(user.getUserId(), item.getAnalysisOwnerId());
     verify(itemRepository, times(1)).save(item);
+    verify(statisticsService, times(1)).changeDefectStatistics(any(), any(), any());
   }
 
   @Test
@@ -436,6 +476,7 @@ class UpdateTestItemHandlerImplTest {
     long itemId = 1L;
     TestItem item = new TestItem();
     item.setItemId(itemId);
+    item.setLaunchId(1L);
     TestItemResults itemResults = new TestItemResults();
     itemResults.setStatus(StatusEnum.FAILED);
     IssueEntity issueEntity = new IssueEntity();
@@ -456,5 +497,127 @@ class UpdateTestItemHandlerImplTest {
 
     assertEquals(user.getUserId(), item.getAnalysisOwnerId());
     verify(itemRepository, times(1)).saveAll(anyList());
+  }
+
+  @Test
+  void linkExternalIssueFromAnotherProject() {
+    ReportPortalUser user =
+        getRpUser("user", UserRole.USER, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L);
+    TestItem item = new TestItem();
+    item.setItemId(2L);
+    Launch launch = new Launch();
+    launch.setProjectId(2L);
+    LinkExternalIssueRQ request = new LinkExternalIssueRQ();
+    request.setTestItemIds(Collections.singletonList(item.getItemId()));
+
+    when(itemRepository.findAllById(anyList())).thenReturn(Collections.singletonList(item));
+    when(testItemService.getEffectiveLaunch(item)).thenReturn(launch);
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> handler.processExternalIssues(request, rpUserToMembership(user), user));
+
+    assertEquals("You do not have enough permissions. Launch is not under the specified project.",
+        exception.getMessage());
+    verify(itemRepository, never()).saveAll(anyList());
+  }
+
+  @Test
+  void linkTicketPublishesPluginEventAfterCommit() {
+    ReportPortalUser user =
+        getRpUser("user", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L);
+    TestItem item = itemWithTickets(1L);
+    Ticket existing = ticket("EXISTING-1");
+    item.getItemResults().getIssue().getTickets().add(existing);
+    LinkExternalIssueRQ request = new LinkExternalIssueRQ();
+    request.setTestItemIds(List.of(item.getItemId()));
+    request.setIssues(List.of());
+
+    when(itemRepository.findAllById(anyList())).thenReturn(List.of(item));
+    doAnswer(invocation -> item.getItemResults().getIssue().getTickets().add(ticket("NEW-1")))
+        .when(externalTicketHandler).linkExternalTickets(anyString(), anyList(), anyList());
+
+    handler.processExternalIssues(request, extractProjectDetails(user, "test_project"), user);
+
+    TestItemTicketsChangedEvent event = publishedTicketsChangedEvent();
+    assertEquals(item.getItemId(), event.getItemId());
+    assertEquals(item.getLaunchId(), event.getLaunchId());
+    assertEquals(item.getUuid(), event.getItemUuid());
+    assertEquals(user.getUsername(), event.getUserLogin());
+    assertEquals(List.of("NEW-1"),
+        event.getLinkedTickets().stream().map(Issue.ExternalSystemIssue::getTicketId).toList());
+    assertTrue(event.getUnlinkedTickets().isEmpty());
+  }
+
+  @Test
+  void unlinkTicketPublishesPluginEventAfterCommit() {
+    ReportPortalUser user =
+        getRpUser("user", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L);
+    TestItem item = itemWithTickets(1L);
+    Ticket removed = ticket("OLD-1");
+    item.getItemResults().getIssue().getTickets().add(removed);
+    item.getItemResults().getIssue().getTickets().add(ticket("KEPT-1"));
+    UnlinkExternalIssueRQ request = new UnlinkExternalIssueRQ();
+    request.setTestItemIds(List.of(item.getItemId()));
+    request.setTicketIds(List.of("OLD-1"));
+
+    when(itemRepository.findAllById(anyList())).thenReturn(List.of(item));
+    doAnswer(invocation -> item.getItemResults().getIssue().getTickets().remove(removed))
+        .when(externalTicketHandler).unlinkExternalTickets(anyList(), any());
+
+    handler.processExternalIssues(request, extractProjectDetails(user, "test_project"), user);
+
+    TestItemTicketsChangedEvent event = publishedTicketsChangedEvent();
+    assertTrue(event.getLinkedTickets().isEmpty());
+    assertEquals(List.of("OLD-1"),
+        event.getUnlinkedTickets().stream().map(Issue.ExternalSystemIssue::getTicketId).toList());
+  }
+
+  @Test
+  void unchangedTicketsPublishNoPluginEvent() {
+    ReportPortalUser user =
+        getRpUser("user", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L);
+    TestItem item = itemWithTickets(1L);
+    item.getItemResults().getIssue().getTickets().add(ticket("EXISTING-1"));
+    LinkExternalIssueRQ request = new LinkExternalIssueRQ();
+    request.setTestItemIds(List.of(item.getItemId()));
+    request.setIssues(List.of());
+
+    when(itemRepository.findAllById(anyList())).thenReturn(List.of(item));
+
+    handler.processExternalIssues(request, extractProjectDetails(user, "test_project"), user);
+
+    verify(applicationEventPublisher, never()).publishEvent(any(PluginEventRelay.AfterCommit.class));
+  }
+
+  private TestItemTicketsChangedEvent publishedTicketsChangedEvent() {
+    ArgumentCaptor<PluginEventRelay.AfterCommit> captor =
+        ArgumentCaptor.forClass(PluginEventRelay.AfterCommit.class);
+    verify(applicationEventPublisher).publishEvent(captor.capture());
+    return (TestItemTicketsChangedEvent) captor.getValue().event();
+  }
+
+  private static TestItem itemWithTickets(Long itemId) {
+    TestItem item = new TestItem();
+    item.setItemId(itemId);
+    item.setUuid("item-uuid");
+    item.setLaunchId(10L);
+    TestItemResults itemResults = new TestItemResults();
+    itemResults.setStatus(StatusEnum.FAILED);
+    IssueEntity issueEntity = new IssueEntity();
+    IssueType issueType = new IssueType();
+    issueType.setId(1L);
+    issueEntity.setIssueType(issueType);
+    itemResults.setIssue(issueEntity);
+    item.setItemResults(itemResults);
+    return item;
+  }
+
+  private static Ticket ticket(String ticketId) {
+    Ticket ticket = new Ticket();
+    ticket.setTicketId(ticketId);
+    ticket.setBtsUrl("https://bts.example.com");
+    ticket.setBtsProject("PRJ");
+    ticket.setUrl("https://bts.example.com/browse/" + ticketId);
+    return ticket;
   }
 }

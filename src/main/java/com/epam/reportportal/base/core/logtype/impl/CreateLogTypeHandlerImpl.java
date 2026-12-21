@@ -58,7 +58,7 @@ public class CreateLogTypeHandlerImpl implements CreateLogTypeHandler {
   public LogTypeResponse createLogType(String projectKey, LogTypeRequest logType,
       ReportPortalUser user) {
     Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
     Long projectId = project.getId();
 
     validateLogType(projectId, logType);
@@ -75,7 +75,7 @@ public class CreateLogTypeHandlerImpl implements CreateLogTypeHandler {
 
     eventPublisher.publishEvent(
         new LogTypeCreatedEvent(LogTypeConverter.TO_ACTIVITY_RESOURCE.apply(savedEntity),
-            user.getUserId(), user.getUsername()
+            user.getUserId(), user.getUsername(), project.getId(), project.getOrganizationId()
         ));
 
     return LogTypeConverter.TO_RESOURCE.apply(savedEntity);

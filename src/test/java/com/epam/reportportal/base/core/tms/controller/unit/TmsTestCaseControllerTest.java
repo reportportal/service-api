@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.unit;
 
+import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,7 +14,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.epam.reportportal.base.core.tms.controller.TestCaseController;
 import com.epam.reportportal.base.core.tms.dto.DeleteTagsRQ;
@@ -42,7 +42,6 @@ import com.epam.reportportal.base.util.OffsetRequest;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver;
 import com.epam.reportportal.base.ws.resolver.OffsetArgumentResolver;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.Collections;
@@ -53,6 +52,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.openapitools.jackson.nullable.JsonNullable;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -63,6 +64,7 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 public class TmsTestCaseControllerTest {
 
@@ -79,14 +81,14 @@ public class TmsTestCaseControllerTest {
   private TestCaseController testCaseController;
 
   private MockMvc mockMvc;
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
   private ReportPortalUser testUser;
   private MembershipDetails membershipDetails;
 
   @BeforeEach
   public void setup() {
     MockitoAnnotations.openMocks(this);
-    objectMapper = new ObjectMapper();
+    objectMapper = JsonMapper.builder().addModule(new JsonNullableJackson3Module()).build();
 
     testUser = ReportPortalUser.userBuilder()
         .withUserName("testUser")
@@ -96,7 +98,7 @@ public class TmsTestCaseControllerTest {
         .withAuthorities(Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")))
         .build();
 
-    mockMvc = standaloneSetup(testCaseController)
+    mockMvc = standaloneJsonSetup(testCaseController)
         .setCustomArgumentResolvers(
             new HandlerMethodArgumentResolver() {
               @Override
@@ -286,7 +288,7 @@ public class TmsTestCaseControllerTest {
         .manualScenarioType(TmsManualScenarioType.TEXT)
         .instructions("Test instructions")
         .expectedResult("Expected result example")
-        .executionEstimationTime(15)
+        .executionEstimationTime(JsonNullable.of(15))
         .attachments(List.of(
             TmsManualScenarioAttachmentRQ.builder().id("attachment-001").build()))
         .attributes(List.of(
@@ -353,7 +355,7 @@ public class TmsTestCaseControllerTest {
 
     var stepsManualScenario = TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .steps(List.of(
             TmsStepRQ.builder()
                 .instructions("Step 1: Navigate to login page")
@@ -457,7 +459,7 @@ public class TmsTestCaseControllerTest {
         .manualScenarioType(TmsManualScenarioType.TEXT)
         .instructions("Updated test instructions")
         .expectedResult("Updated expected result")
-        .executionEstimationTime(25)
+        .executionEstimationTime(JsonNullable.of(25))
         .build();
 
     var testCaseRequest = TmsTestCaseRQ.builder()
@@ -759,57 +761,59 @@ public class TmsTestCaseControllerTest {
     var file = new MockMultipartFile("file", "test.csv", "text/csv", "test,case,data".getBytes());
     var testFolderId = 3L;
     var importResult = List.of(new TmsTestFolderRS());
-    given(tmsTestCaseService.importFromFile(eq(projectId), eq(testFolderId), eq(null), eq(file)))
+    given(tmsTestCaseService.importFromFile(eq(membershipDetails), eq(testUser), eq(testFolderId), eq(null), eq(file)))
         .willReturn(importResult);
-  
+
     mockMvc.perform(
             multipart("/v1/project/{projectKey}/tms/test-case/import", projectKey)
                 .file(file)
                 .param("testFolderId", String.valueOf(testFolderId))
                 .contentType(MediaType.MULTIPART_FORM_DATA))
         .andExpect(status().isOk());
-  
+
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).importFromFile(eq(projectId), eq(testFolderId), eq(null), eq(file));
+    verify(tmsTestCaseService).importFromFile(eq(membershipDetails), eq(testUser), eq(testFolderId), eq(null),
+        eq(file));
   }
-  
+
   @Test
   void importTestCasesWithTestFolderNameTest() throws Exception {
     var file = new MockMultipartFile("file", "test.csv", "text/csv", "test,case,data".getBytes());
     var testFolderName = "Test Folder";
     var importResult = List.of(new TmsTestFolderRS());
-    given(tmsTestCaseService.importFromFile(eq(projectId), eq(null), eq(testFolderName), eq(file)))
+    given(
+        tmsTestCaseService.importFromFile(eq(membershipDetails), eq(testUser), eq(null), eq(testFolderName), eq(file)))
         .willReturn(importResult);
-  
+
     mockMvc.perform(
             multipart("/v1/project/{projectKey}/tms/test-case/import", projectKey)
                 .file(file)
                 .param("testFolderName", testFolderName)
                 .contentType(MediaType.MULTIPART_FORM_DATA))
         .andExpect(status().isOk());
-  
+
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).importFromFile(eq(projectId), eq(null), eq(testFolderName),
+    verify(tmsTestCaseService).importFromFile(eq(membershipDetails), eq(testUser), eq(null), eq(testFolderName),
         eq(file));
   }
-  
+
   @Test
   void importTestCasesWithoutFolderParametersTest() throws Exception {
     var file = new MockMultipartFile("file", "test.csv", "text/csv", "test,case,data".getBytes());
     var importResult = List.of(new TmsTestFolderRS());
-    given(tmsTestCaseService.importFromFile(eq(projectId), eq(null), eq(null), eq(file)))
+    given(tmsTestCaseService.importFromFile(eq(membershipDetails), eq(testUser), eq(null), eq(null), eq(file)))
         .willReturn(importResult);
-  
+
     mockMvc.perform(
             multipart("/v1/project/{projectKey}/tms/test-case/import", projectKey)
                 .file(file)
                 .contentType(MediaType.MULTIPART_FORM_DATA))
         .andExpect(status().isOk());
-  
+
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).importFromFile(eq(projectId), eq(null), eq(null), eq(file));
+    verify(tmsTestCaseService).importFromFile(eq(membershipDetails), eq(testUser), eq(null), eq(null), eq(file));
   }
-  
+
   @Test
   void importTestCasesWithBothFolderParametersTest() throws Exception {
     var file = new MockMultipartFile("file", "test.csv", "text/csv", "test,case,data".getBytes());
@@ -817,7 +821,7 @@ public class TmsTestCaseControllerTest {
     var testFolderName = "Test Folder";
     var importResult = List.of(new TmsTestFolderRS());
     given(tmsTestCaseService.importFromFile(
-        eq(projectId), eq(testFolderId), eq(testFolderName), eq(file)))
+        eq(membershipDetails), eq(testUser), eq(testFolderId), eq(testFolderName), eq(file)))
         .willReturn(importResult);
 
     mockMvc.perform(
@@ -830,7 +834,7 @@ public class TmsTestCaseControllerTest {
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
     verify(tmsTestCaseService).importFromFile(
-        eq(projectId), eq(testFolderId), eq(testFolderName), eq(file));
+        eq(membershipDetails), eq(testUser), eq(testFolderId), eq(testFolderName), eq(file));
   }
 
   @Test
@@ -1008,7 +1012,7 @@ public class TmsTestCaseControllerTest {
         .testFolderId(5L)
         .testCases(List.of(new TmsTestCaseRS(), new TmsTestCaseRS(), new TmsTestCaseRS()))
         .build();
-    given(tmsTestCaseService.duplicate(projectId, duplicateRequest)).willReturn(duplicateResponse);
+    given(tmsTestCaseService.duplicate(membershipDetails, testUser, duplicateRequest)).willReturn(duplicateResponse);
 
     mockMvc.perform(
             post("/v1/project/{projectKey}/tms/test-case/batch/duplicate", projectKey)
@@ -1017,7 +1021,7 @@ public class TmsTestCaseControllerTest {
         .andExpect(status().isOk());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).duplicate(projectId, duplicateRequest);
+    verify(tmsTestCaseService).duplicate(membershipDetails, testUser, duplicateRequest);
   }
 
   @Test
@@ -1030,7 +1034,7 @@ public class TmsTestCaseControllerTest {
         .testFolderId(5L)
         .testCases(List.of(new TmsTestCaseRS()))
         .build();
-    given(tmsTestCaseService.duplicate(projectId, duplicateRequest)).willReturn(duplicateResponse);
+    given(tmsTestCaseService.duplicate(membershipDetails, testUser, duplicateRequest)).willReturn(duplicateResponse);
 
     mockMvc.perform(
             post("/v1/project/{projectKey}/tms/test-case/batch/duplicate", projectKey)
@@ -1039,7 +1043,7 @@ public class TmsTestCaseControllerTest {
         .andExpect(status().isOk());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).duplicate(projectId, duplicateRequest);
+    verify(tmsTestCaseService).duplicate(membershipDetails, testUser, duplicateRequest);
   }
 
   @Test
@@ -1054,7 +1058,7 @@ public class TmsTestCaseControllerTest {
             new TmsTestCaseRS(), new TmsTestCaseRS(), new TmsTestCaseRS(),
             new TmsTestCaseRS(), new TmsTestCaseRS()))
         .build();
-    given(tmsTestCaseService.duplicate(projectId, duplicateRequest)).willReturn(duplicateResponse);
+    given(tmsTestCaseService.duplicate(membershipDetails, testUser, duplicateRequest)).willReturn(duplicateResponse);
 
     mockMvc.perform(
             post("/v1/project/{projectKey}/tms/test-case/batch/duplicate", projectKey)
@@ -1063,7 +1067,7 @@ public class TmsTestCaseControllerTest {
         .andExpect(status().isOk());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).duplicate(projectId, duplicateRequest);
+    verify(tmsTestCaseService).duplicate(membershipDetails, testUser, duplicateRequest);
   }
 
   @Test
@@ -1079,7 +1083,7 @@ public class TmsTestCaseControllerTest {
         .testFolderId(15L)
         .testCases(List.of(new TmsTestCaseRS(), new TmsTestCaseRS()))
         .build();
-    given(tmsTestCaseService.duplicate(projectId, duplicateRequest)).willReturn(duplicateResponse);
+    given(tmsTestCaseService.duplicate(membershipDetails, testUser, duplicateRequest)).willReturn(duplicateResponse);
 
     mockMvc.perform(
             post("/v1/project/{projectKey}/tms/test-case/batch/duplicate", projectKey)
@@ -1088,7 +1092,7 @@ public class TmsTestCaseControllerTest {
         .andExpect(status().isOk());
 
     verify(projectExtractor).extractMembershipDetails(eq(testUser), anyString());
-    verify(tmsTestCaseService).duplicate(projectId, duplicateRequest);
+    verify(tmsTestCaseService).duplicate(membershipDetails, testUser, duplicateRequest);
   }
 
   @Test
@@ -1103,6 +1107,6 @@ public class TmsTestCaseControllerTest {
                 .content(objectMapper.writeValueAsString(duplicateRequest)))
         .andExpect(status().isBadRequest());
 
-    verify(tmsTestCaseService, never()).duplicate(projectId, duplicateRequest);
+    verify(tmsTestCaseService, never()).duplicate(eq(membershipDetails), eq(testUser), any());
   }
 }

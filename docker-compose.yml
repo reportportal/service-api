@@ -52,6 +52,8 @@ services:
       - DATASTORE_ENDPOINT=http://minio:9000
       - DATASTORE_ACCESSKEY=minio
       - DATASTORE_SECRETKEY=minio123
+      # Public URL of the instance (the gateway in front of UI and API); password-restore links are built only from it
+      - RP_UI_BASE_URL=http://localhost:8080
     restart: always
     ports:
       - "8585:8585"

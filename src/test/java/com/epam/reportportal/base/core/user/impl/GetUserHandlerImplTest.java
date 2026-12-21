@@ -19,14 +19,22 @@ package com.epam.reportportal.base.core.user.impl;
 import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
+import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.ProjectUser;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -41,6 +49,9 @@ class GetUserHandlerImplTest {
 
   @Mock
   private UserRepository userRepository;
+
+  @Mock
+  private ProjectRepository projectRepository;
 
   @InjectMocks
   private GetUserHandlerImpl handler;
@@ -68,4 +79,51 @@ class GetUserHandlerImplTest {
     assertEquals("User 'not_exist' not found.", exception.getMessage());
   }
 
+  @Test
+  void getUserProjectsSelfCheckDoesNotQueryUserRepository() {
+    when(projectRepository.findUserProjects("jdoe")).thenReturn(List.of());
+
+    assertEquals(0, handler.getUserProjects("jdoe",
+        getRpUser("jdoe", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L)).size());
+
+    verifyNoInteractions(userRepository);
+  }
+
+  @Test
+  void getUserProjectsOfAnotherUserIsDeniedForNonAdministrator() {
+    final ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> handler.getUserProjects("other",
+            getRpUser("jdoe", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L)));
+
+    assertEquals(ErrorType.ACCESS_DENIED, exception.getErrorType());
+    verifyNoInteractions(userRepository);
+  }
+
+  @Test
+  void getUserProjectsOfAnyUserIsAllowedForAdministrator() {
+    when(projectRepository.findUserProjects("other")).thenReturn(List.of());
+
+    assertEquals(0, handler.getUserProjects("other",
+        getRpUser("admin", UserRole.ADMINISTRATOR, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L)).size());
+  }
+
+  @Test
+  void getUserProjectsLooksUpLoginInLowerCase() {
+    User user = new User();
+    user.setLogin("default");
+    Project project = new Project();
+    project.setName("default_personal");
+    ProjectUser projectUser = new ProjectUser();
+    projectUser.setUser(user);
+    projectUser.setProject(project);
+    projectUser.setProjectRole(ProjectRole.EDITOR);
+    project.setUsers(Set.of(projectUser));
+    when(projectRepository.findUserProjects("default")).thenReturn(List.of(project));
+
+    var projects = handler.getUserProjects("DEFAULT",
+        getRpUser("default", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.EDITOR, 1L));
+
+    assertEquals(Set.of("default_personal"), projects.keySet());
+    assertEquals("EDITOR", projects.get("default_personal").getProjectRole());
+  }
 }

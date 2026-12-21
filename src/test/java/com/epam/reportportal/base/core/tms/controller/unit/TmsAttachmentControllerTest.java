@@ -1,5 +1,6 @@
 package com.epam.reportportal.base.core.tms.controller.unit;
 
+import static com.epam.reportportal.base.util.StandaloneMockMvcSupport.standaloneJsonSetup;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,7 +15,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.epam.reportportal.base.core.tms.controller.TmsAttachmentController;
 import com.epam.reportportal.base.core.tms.dto.UploadAttachmentRS;
@@ -26,7 +26,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttac
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.util.ProjectExtractor;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -49,7 +48,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-public class TmsAttachmentControllerTest {
+class TmsAttachmentControllerTest {
 
   private final long projectId = 1L;
   private final String projectKey = "test_project";
@@ -67,13 +66,11 @@ public class TmsAttachmentControllerTest {
   private TmsAttachmentController tmsAttachmentController;
 
   private MockMvc mockMvc;
-  private ObjectMapper objectMapper;
   private ReportPortalUser testUser;
 
   @BeforeEach
   public void setup() {
     MockitoAnnotations.openMocks(this);
-    objectMapper = new ObjectMapper();
 
     // Create a test user
     testUser = ReportPortalUser.userBuilder()
@@ -85,7 +82,7 @@ public class TmsAttachmentControllerTest {
         .build();
 
     // Configure MockMvc with a custom argument resolver for @AuthenticationPrincipal
-    mockMvc = standaloneSetup(tmsAttachmentController)
+    mockMvc = standaloneJsonSetup(tmsAttachmentController)
         .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
           @Override
           public boolean supportsParameter(MethodParameter parameter) {
@@ -123,7 +120,7 @@ public class TmsAttachmentControllerTest {
         .fileType("text/plain")
         .build();
 
-    given(tmsAttachmentService.uploadAttachment(any())).willReturn(uploadResponse);
+    given(tmsAttachmentService.uploadAttachment(eq(projectId), any())).willReturn(uploadResponse);
 
     // When/Then
     mockMvc.perform(
@@ -136,7 +133,8 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.fileSize").value(22L))
         .andExpect(jsonPath("$.fileType").value("text/plain"));
 
-    verify(tmsAttachmentService).uploadAttachment(any());
+    verify(tmsAttachmentService).uploadAttachment(eq(projectId), any());
+    verify(projectExtractor).extractMembershipDetails(testUser, projectKey);
   }
 
   @Test
@@ -152,7 +150,7 @@ public class TmsAttachmentControllerTest {
         .fileType("image/png")
         .build();
 
-    given(tmsAttachmentService.uploadAttachment(any())).willReturn(uploadResponse);
+    given(tmsAttachmentService.uploadAttachment(eq(projectId), any())).willReturn(uploadResponse);
 
     // When/Then
     mockMvc.perform(
@@ -165,7 +163,7 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.fileSize").value(5L))
         .andExpect(jsonPath("$.fileType").value("image/png"));
 
-    verify(tmsAttachmentService).uploadAttachment(any());
+    verify(tmsAttachmentService).uploadAttachment(eq(projectId), any());
   }
 
   @Test
@@ -181,7 +179,7 @@ public class TmsAttachmentControllerTest {
         .fileType("application/pdf")
         .build();
 
-    given(tmsAttachmentService.uploadAttachment(any())).willReturn(uploadResponse);
+    given(tmsAttachmentService.uploadAttachment(eq(projectId), any())).willReturn(uploadResponse);
 
     // When/Then
     mockMvc.perform(
@@ -194,7 +192,7 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.fileSize").value(pdfContent.length))
         .andExpect(jsonPath("$.fileType").value("application/pdf"));
 
-    verify(tmsAttachmentService).uploadAttachment(any());
+    verify(tmsAttachmentService).uploadAttachment(eq(projectId), any());
   }
 
   @Test
@@ -211,7 +209,7 @@ public class TmsAttachmentControllerTest {
     var fileContent = "test attachment content";
     InputStream inputStream = new ByteArrayInputStream(fileContent.getBytes());
 
-    given(tmsAttachmentService.getTmsAttachment(attachmentId)).willReturn(Optional.of(attachment));
+    given(tmsAttachmentService.getTmsAttachment(projectId, attachmentId)).willReturn(Optional.of(attachment));
     given(tmsAttachmentDataStoreService.load("/path/to/file")).willReturn(Optional.of(inputStream));
 
     // When/Then
@@ -220,11 +218,11 @@ public class TmsAttachmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"test.txt\""))
+            "attachment; filename=\"test.txt\"; filename*=UTF-8''test.txt"))
         .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain"))
         .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "22"));
 
-    verify(tmsAttachmentService).getTmsAttachment(attachmentId);
+    verify(tmsAttachmentService).getTmsAttachment(projectId, attachmentId);
     verify(tmsAttachmentDataStoreService).load("/path/to/file");
   }
 
@@ -242,7 +240,7 @@ public class TmsAttachmentControllerTest {
     var imageContent = new byte[1024];
     InputStream inputStream = new ByteArrayInputStream(imageContent);
 
-    given(tmsAttachmentService.getTmsAttachment(attachmentId)).willReturn(Optional.of(attachment));
+    given(tmsAttachmentService.getTmsAttachment(projectId, attachmentId)).willReturn(Optional.of(attachment));
     given(tmsAttachmentDataStoreService.load("/path/to/image.png")).willReturn(
         Optional.of(inputStream));
 
@@ -252,31 +250,31 @@ public class TmsAttachmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"image.png\""))
+            "attachment; filename=\"image.png\"; filename*=UTF-8''image.png"))
         .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/png"))
         .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "1024"));
 
-    verify(tmsAttachmentService).getTmsAttachment(attachmentId);
+    verify(tmsAttachmentService).getTmsAttachment(projectId, attachmentId);
     verify(tmsAttachmentDataStoreService).load("/path/to/image.png");
   }
 
   @Test
-  void downloadAttachmentNotFoundTest() throws Exception {
+  void downloadAttachmentNotFoundTest() {
     // Given
     var attachmentId = 999L;
 
-    given(tmsAttachmentService.getTmsAttachment(attachmentId)).willReturn(Optional.empty());
+    given(tmsAttachmentService.getTmsAttachment(projectId, attachmentId)).willReturn(Optional.empty());
 
     // When/Then
     assertThrows(ServletException.class, () -> mockMvc.perform(
         get("/v1/project/{projectKey}/tms/attachment/{attachmentId}", projectKey, attachmentId)
             .contentType(MediaType.APPLICATION_JSON)));
 
-    verify(tmsAttachmentService).getTmsAttachment(attachmentId);
+    verify(tmsAttachmentService).getTmsAttachment(projectId, attachmentId);
   }
 
   @Test
-  void downloadAttachmentFileNotFoundTest() throws Exception {
+  void downloadAttachmentFileNotFoundTest() {
     // Given
     var attachmentId = 1L;
     var attachment = new TmsAttachment();
@@ -286,7 +284,7 @@ public class TmsAttachmentControllerTest {
     attachment.setFileSize(22L);
     attachment.setPathToFile("/path/to/missing/file");
 
-    given(tmsAttachmentService.getTmsAttachment(attachmentId)).willReturn(Optional.of(attachment));
+    given(tmsAttachmentService.getTmsAttachment(projectId, attachmentId)).willReturn(Optional.of(attachment));
     given(tmsAttachmentDataStoreService.load("/path/to/missing/file")).willReturn(Optional.empty());
 
     // When/Then
@@ -294,7 +292,7 @@ public class TmsAttachmentControllerTest {
         get("/v1/project/{projectKey}/tms/attachment/{attachmentId}", projectKey, attachmentId)
             .contentType(MediaType.APPLICATION_JSON)));
 
-    verify(tmsAttachmentService).getTmsAttachment(attachmentId);
+    verify(tmsAttachmentService).getTmsAttachment(projectId, attachmentId);
     verify(tmsAttachmentDataStoreService).load("/path/to/missing/file");
   }
 
@@ -303,7 +301,7 @@ public class TmsAttachmentControllerTest {
     // Given
     var attachmentId = 1L;
 
-    doNothing().when(tmsAttachmentService).deleteAttachment(attachmentId);
+    doNothing().when(tmsAttachmentService).deleteAttachment(projectId, attachmentId);
 
     // When/Then
     mockMvc.perform(
@@ -313,7 +311,7 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.message").value(
             "Attachment with ID = '" + attachmentId + "' successfully deleted."));
 
-    verify(tmsAttachmentService).deleteAttachment(attachmentId);
+    verify(tmsAttachmentService).deleteAttachment(projectId, attachmentId);
   }
 
   @Test
@@ -321,7 +319,7 @@ public class TmsAttachmentControllerTest {
     // Given
     var attachmentId = 123L;
 
-    doNothing().when(tmsAttachmentService).deleteAttachment(attachmentId);
+    doNothing().when(tmsAttachmentService).deleteAttachment(projectId, attachmentId);
 
     // When/Then
     mockMvc.perform(
@@ -331,25 +329,25 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.message").value(
             "Attachment with ID = '" + attachmentId + "' successfully deleted."));
 
-    verify(tmsAttachmentService).deleteAttachment(attachmentId);
+    verify(tmsAttachmentService).deleteAttachment(projectId, attachmentId);
   }
 
   @Test
-  void deleteNonExistentAttachmentTest() throws Exception {
+  void deleteNonExistentAttachmentTest() {
     // Given
     var attachmentId = 999L;
 
     doThrow(new ReportPortalException(ErrorType.NOT_FOUND,
         "Attachment not found: " + attachmentId))
         .when(tmsAttachmentService)
-        .deleteAttachment(attachmentId);
+        .deleteAttachment(projectId, attachmentId);
 
     // When/Then
     assertThrows(ServletException.class, () -> mockMvc.perform(
         delete("/v1/project/{projectKey}/tms/attachment/{attachmentId}", projectKey, attachmentId)
             .contentType(MediaType.APPLICATION_JSON)));
 
-    verify(tmsAttachmentService).deleteAttachment(attachmentId);
+    verify(tmsAttachmentService).deleteAttachment(projectId, attachmentId);
   }
 
   @Test
@@ -364,7 +362,7 @@ public class TmsAttachmentControllerTest {
         .fileType("text/plain")
         .build();
 
-    given(tmsAttachmentService.uploadAttachment(any())).willReturn(uploadResponse);
+    given(tmsAttachmentService.uploadAttachment(eq(projectId), any())).willReturn(uploadResponse);
 
     // When/Then
     mockMvc.perform(
@@ -377,7 +375,7 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.fileSize").value(0L))
         .andExpect(jsonPath("$.fileType").value("text/plain"));
 
-    verify(tmsAttachmentService).uploadAttachment(any());
+    verify(tmsAttachmentService).uploadAttachment(eq(projectId), any());
   }
 
   @Test
@@ -394,7 +392,7 @@ public class TmsAttachmentControllerTest {
         .fileType("text/plain")
         .build();
 
-    given(tmsAttachmentService.uploadAttachment(any())).willReturn(uploadResponse);
+    given(tmsAttachmentService.uploadAttachment(eq(projectId), any())).willReturn(uploadResponse);
 
     // When/Then
     mockMvc.perform(
@@ -407,7 +405,7 @@ public class TmsAttachmentControllerTest {
         .andExpect(jsonPath("$.fileSize").value(fileContent.length()))
         .andExpect(jsonPath("$.fileType").value("text/plain"));
 
-    verify(tmsAttachmentService).uploadAttachment(any());
+    verify(tmsAttachmentService).uploadAttachment(eq(projectId), any());
   }
 
   @Test
@@ -425,7 +423,7 @@ public class TmsAttachmentControllerTest {
     var fileContent = "test attachment content";
     InputStream inputStream = new ByteArrayInputStream(fileContent.getBytes());
 
-    given(tmsAttachmentService.getTmsAttachment(attachmentId)).willReturn(Optional.of(attachment));
+    given(tmsAttachmentService.getTmsAttachment(projectId, attachmentId)).willReturn(Optional.of(attachment));
     given(tmsAttachmentDataStoreService.load("/path/to/file")).willReturn(Optional.of(inputStream));
 
     // When/Then
@@ -434,11 +432,11 @@ public class TmsAttachmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"" + fileName + "\""))
+            "attachment; filename=\"" + fileName + "\"; filename*=UTF-8''test%20file%20with%20russian%20characters.txt"))
         .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain"))
         .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, "22"));
 
-    verify(tmsAttachmentService).getTmsAttachment(attachmentId);
+    verify(tmsAttachmentService).getTmsAttachment(projectId, attachmentId);
     verify(tmsAttachmentDataStoreService).load("/path/to/file");
   }
 }

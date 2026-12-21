@@ -34,21 +34,26 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
 
   private static final String FILTERED_PROJECT = "filtered_project";
 
-  @Autowired
-  private DSLContext dsl;
+  private final DSLContext dsl;
+  private final ProjectInfoCteQueryBuilder cteQueryBuilder;
+
+  @Value("${rp.feature.project-info-use-cte-query:false}")
+  private boolean useCteQuery;
 
   @Override
   public List<Project> findByFilter(Queryable filter) {
@@ -75,11 +80,18 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
 
   @Override
   public List<ProjectInfo> findProjectInfoByFilter(Queryable filter) {
+    if (shouldUseCteQuery(filter)) {
+      return cteQueryBuilder.findProjectInfo(filter);
+    }
     return dsl.fetch(QueryBuilder.newBuilder(filter).build()).into(ProjectInfo.class);
   }
 
   @Override
   public Page<ProjectInfo> findProjectInfoByFilter(Queryable filter, Pageable pageable) {
+    if (shouldUseCteQuery(filter)) {
+      return cteQueryBuilder.findPagedProjectInfo(filter, pageable);
+    }
+
     return PageableExecutionUtils.getPage(
         dsl.fetch(QueryBuilder.newBuilder(filter).with(pageable).build()).into(ProjectInfo.class),
         pageable,
@@ -129,6 +141,10 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
         pageable,
         () -> dsl.fetchCount(QueryBuilder.newBuilder(FilterTarget.PROJECT_TARGET).build())
     );
+  }
+
+  private boolean shouldUseCteQuery(Queryable filter) {
+    return useCteQuery && filter.getTarget() == FilterTarget.PROJECT_INFO;
   }
 
 }

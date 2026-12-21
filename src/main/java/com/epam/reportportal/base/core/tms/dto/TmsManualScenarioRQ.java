@@ -8,9 +8,11 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+import org.openapitools.jackson.nullable.JsonNullable;
 
 /**
  * Abstract base request DTO for manual scenario operations. Contains common information for all
@@ -24,6 +26,7 @@ import lombok.experimental.SuperBuilder;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
+    include = JsonTypeInfo.As.EXISTING_PROPERTY,
     property = "manualScenarioType",
     visible = true
 )
@@ -37,14 +40,14 @@ public abstract class TmsManualScenarioRQ {
   /**
    * Estimated time for execution in minutes. Must be a positive number.
    */
+  @Builder.Default
   @Min(value = 1, message = "Execution estimation time must be positive")
-  protected Integer executionEstimationTime;
+  protected JsonNullable<Integer> executionEstimationTime = JsonNullable.undefined();
 
   /**
    * Requirements linked to the manual scenario.
    */
-  @Valid
-  protected List<TmsRequirementRQ> requirements;
+  protected List<@Valid TmsRequirementRQ> requirements;
 
   /**
    * Type of manual scenario (STEPS or TEXT). Required for proper JSON deserialization.
@@ -60,6 +63,5 @@ public abstract class TmsManualScenarioRQ {
   /**
    * Attributes of the manual scenario.
    */
-  @Valid
-  protected List<TmsManualScenarioAttributeRQ> attributes;
+  protected List<@Valid TmsManualScenarioAttributeRQ> attributes;
 }

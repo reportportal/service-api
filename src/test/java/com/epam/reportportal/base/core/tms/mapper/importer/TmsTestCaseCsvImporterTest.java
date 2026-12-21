@@ -12,6 +12,8 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class TmsTestCaseCsvImporterTest {
 
@@ -189,7 +191,7 @@ class TmsTestCaseCsvImporterTest {
     var testCase = result.getTestCases().get(0);
     assertThat(testCase.getName()).isEqualTo("Test Case");
     assertThat(testCase.getDescription()).isNull();
-    assertThat(testCase.getPriority()).isNull();
+    assertThat(testCase.getPriority()).isEqualTo("UNSPECIFIED");
     assertThat(testCase.getAttributes()).isEmpty();
     assertThat(testCase.getFolderPath()).isEmpty();
     assertThat(testCase.getManualScenario()).isNotNull();
@@ -307,6 +309,25 @@ class TmsTestCaseCsvImporterTest {
   }
 
   @Test
+  void shouldNormalizeAndDeduplicateLabelsIgnoringCase() {
+    // Given
+    var csvContent = "summary,labels\n" +
+        "Test Case,Smoke;REGRESSION;smoke";
+    var inputStream = toInputStream(csvContent);
+
+    // When
+    var result = csvImporter.parse(inputStream);
+
+    // Then
+    assertThat(result.getTestCases()).hasSize(1);
+    var testCase = result.getTestCases().get(0);
+    assertThat(testCase.getAttributes()).hasSize(2);
+    assertThat(testCase.getAttributes())
+        .extracting("key")
+        .containsExactly("smoke", "regression");
+  }
+
+  @Test
   void shouldHandlePathWithLeadingAndTrailingSlashes() {
     // Given
     var csvContent = "summary,path\n" +
@@ -401,6 +422,48 @@ class TmsTestCaseCsvImporterTest {
     var testCase = result.getTestCases().get(0);
     assertThat(testCase.getName()).isEqualTo("Test Case");
     assertThat(testCase.getDescription()).isEqualTo("Description");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+      "blocker, BLOCKER",
+      "CRITICAL, CRITICAL",
+      "major, HIGH",
+      "Medium, MEDIUM",
+      "minor, LOW",
+      "TrIvIaL, LOW",
+      "high, HIGH",
+      "low, LOW",
+      "unspecified, UNSPECIFIED",
+      "custom, UNSPECIFIED"
+  })
+  void shouldNormalizePriorityCaseInsensitivelyToCanonicalTmsValue(String priority, String expectedPriority) {
+    // Given
+    var csvContent = "summary,priority\n" +
+        "Test Case," + priority;
+    var inputStream = toInputStream(csvContent);
+
+    // When
+    var result = csvImporter.parse(inputStream);
+
+    // Then
+    assertThat(result.getTestCases()).hasSize(1);
+    assertThat(result.getTestCases().get(0).getPriority()).isEqualTo(expectedPriority);
+  }
+
+  @Test
+  void shouldDefaultPriorityToUnspecifiedWhenPriorityColumnIsAbsent() {
+    // Given
+    var csvContent = "summary\n" +
+        "Test Case";
+    var inputStream = toInputStream(csvContent);
+
+    // When
+    var result = csvImporter.parse(inputStream);
+
+    // Then
+    assertThat(result.getTestCases()).hasSize(1);
+    assertThat(result.getTestCases().get(0).getPriority()).isEqualTo("UNSPECIFIED");
   }
 
   @Test

@@ -19,7 +19,11 @@ public enum JLaunchTypeEnum implements EnumType {
 
     AUTOMATION("AUTOMATION"),
 
-    MANUAL("MANUAL");
+    AGENTIC("AGENTIC"),
+
+    MANUAL("MANUAL"),
+
+    PIPELINE("PIPELINE");
 
     private final String literal;
 

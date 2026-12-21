@@ -23,13 +23,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
+import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
 import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.core.remover.ContentRemover;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
@@ -48,6 +51,7 @@ import java.util.Collection;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -80,6 +84,9 @@ class DeleteTestItemHandlerImplTest {
 
   @Mock
   private LogService logService;
+
+  @Mock
+  private TestItemStatisticsService statisticsService;
 
   @InjectMocks
   private DeleteTestItemHandlerImpl handler;
@@ -215,6 +222,7 @@ class DeleteTestItemHandlerImplTest {
     handler.deleteTestItem(1L, rpUserToMembership(rpUser), rpUser);
 
     verify(itemContentRemover, times(1)).remove(anyLong());
+    verify(statisticsService, times(1)).deleteItemStatistics(any(TestItemPathContext.class));
     assertFalse(parent.isHasChildren());
   }
 
@@ -236,6 +244,10 @@ class DeleteTestItemHandlerImplTest {
         rpUserToMembership(rpUser), rpUser);
 
     verify(itemContentRemover, times(1)).remove(anyLong());
+    verify(statisticsService, times(1)).deleteItemStatistics(any(TestItemPathContext.class));
+    InOrder inOrder = inOrder(attachmentRepository, testItemRepository);
+    inOrder.verify(attachmentRepository).moveForDeletionByItems(any());
+    inOrder.verify(testItemRepository).deleteById(item.getItemId());
     assertEquals("Test Item with ID = '1' has been successfully deleted.",
         response.getResultMessage());
 

@@ -21,14 +21,17 @@ import static com.epam.reportportal.base.ws.converter.converters.ExceptionConver
 import com.epam.reportportal.base.core.events.domain.OrganizationDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.UnassignUserEvent;
+import com.epam.reportportal.base.core.auth.TokenBlacklistService;
 import com.epam.reportportal.base.core.events.domain.UserDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.UsersDeletedEvent;
+import com.epam.reportportal.base.core.project.DeleteProjectHandler;
 import com.epam.reportportal.base.core.project.settings.notification.ProjectRecipientHandler;
 import com.epam.reportportal.base.core.remover.ContentRemover;
 import com.epam.reportportal.base.core.user.DeleteUserHandler;
 import com.epam.reportportal.base.infrastructure.persistence.binary.UserBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.util.AfterCommit;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
@@ -69,7 +72,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DeleteUserHandlerImpl implements DeleteUserHandler {
 
-  private final UserBinaryDataService dataStore;
+  private final UserBinaryDataService userBinaryDataService;
 
   private final UserRepository userRepository;
 
@@ -78,6 +81,8 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
   private final ProjectRecipientHandler projectRecipientHandler;
 
   private final ProjectRepository projectRepository;
+
+  private final DeleteProjectHandler deleteProjectHandler;
 
   private final OrganizationUserRepository organizationUserRepository;
 
@@ -88,6 +93,8 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
   private final Map<EmailTemplate, EmailNotificationStrategy> emailNotificationStrategyMapping;
 
   private final ApplicationEventPublisher applicationEventPublisher;
+
+  private final TokenBlacklistService tokenBlacklistService;
 
   private static final String DELETED_USER = "deleted_user";
 
@@ -120,12 +127,15 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
       publishUserUnassignEvent(user, project.getId(), project.getOrganizationId());
     });
 
-    String actorLogin = loggedInUser.getUserId().equals(user.getId())
-        ? DELETED_USER : loggedInUser.getUsername();
-    publishPersonalOrganizationDeletedEvents(user, loggedInUser.getUserId(), actorLogin);
+    deletePersonalOrganizationProjects(user, loggedInUser);
 
-    dataStore.deleteUserPhoto(user);
     userRepository.delete(user);
+    // userContentRemover (UserPhotoRemover) has already put the photo and thumbnail keys into the
+    // attachment deletion queue in this transaction, so the storage clean-up job removes them even if
+    // this removal fails; this only removes the files sooner, and only once the deletion commits
+    AfterCommit.run("delete the photo of user " + user.getId(),
+        () -> userBinaryDataService.deleteUserPhoto(user));
+    tokenBlacklistService.revokeUserTokens(user);
     sendEmailAboutDeletion(user, loggedInUser);
 
     return user;
@@ -205,12 +215,22 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
     applicationEventPublisher.publishEvent(new UnassignUserEvent(userActivityResource, orgId));
   }
 
-  private void publishPersonalOrganizationDeletedEvents(User user, Long actorId, String actorLogin) {
+  /**
+   * Deletes the projects of the user's personal organization with their content and publishes the
+   * project and organization deleted events. The organization row itself is removed by the database
+   * cascade from the user.
+   */
+  private void deletePersonalOrganizationProjects(User user, ReportPortalUser loggedInUser) {
+    boolean isSelfDeletion = loggedInUser.getUserId().equals(user.getId());
+    Long actorId = isSelfDeletion ? null : loggedInUser.getUserId();
+    String actorLogin = isSelfDeletion ? null : loggedInUser.getUsername();
+
     organizationRepository.findByOwnerIdAndOrganizationType(user.getId(), OrganizationType.PERSONAL)
         .ifPresent(org -> {
           projectRepository.findAllByOrganizationId(org.getId())
               .forEach(project -> {
                 List<Long> projectUserIds = projectUserRepository.findUserIdsByProjectId(project.getId());
+                deleteProjectHandler.deleteProject(project);
                 applicationEventPublisher.publishEvent(
                     new ProjectDeletedEvent(actorId, actorLogin, project.getId(), project.getName(), null,
                         projectUserIds));

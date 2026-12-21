@@ -17,18 +17,15 @@
 package com.epam.reportportal.base.ws.controller;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
-import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
-import static com.epam.reportportal.extension.util.CommandParamUtils.ENTITY_PARAM;
-import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
-import com.epam.reportportal.base.core.events.domain.ImportFinishedEvent;
 import com.epam.reportportal.base.core.integration.ExecuteIntegrationHandler;
 import com.epam.reportportal.base.core.integration.plugin.CreatePluginHandler;
 import com.epam.reportportal.base.core.integration.plugin.DeletePluginHandler;
 import com.epam.reportportal.base.core.integration.plugin.GetPluginHandler;
+import com.epam.reportportal.base.core.integration.plugin.ImportPluginCommandHandler;
 import com.epam.reportportal.base.core.integration.plugin.UpdatePluginHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.model.EntryCreatedRS;
@@ -37,15 +34,16 @@ import com.epam.reportportal.base.model.integration.UpdatePluginStateRQ;
 import com.epam.reportportal.base.model.launch.LaunchImportRQ;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ProjectExtractor;
+import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.Part;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -80,8 +78,9 @@ public class PluginController {
   private final GetPluginHandler getPluginHandler;
   private final DeletePluginHandler deletePluginHandler;
   private final ExecuteIntegrationHandler executeIntegrationHandler;
+  private final ImportPluginCommandHandler importPluginCommandHandler;
   private final ProjectExtractor projectExtractor;
-  private final ApplicationEventPublisher eventPublisher;
+  private final MultipartJsonConverter multipartJsonConverter;
 
   @Transactional
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -127,7 +126,7 @@ public class PluginController {
       value = "{projectKey}/{pluginName}/common/{command}",
       consumes = {APPLICATION_JSON_VALUE})
   @ResponseStatus(HttpStatus.OK)
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Execute command to the plugin instance")
   public Object executePluginCommand(@PathVariable String projectKey,
       @PathVariable("pluginName") String pluginName, @PathVariable("command") String command,
@@ -140,30 +139,17 @@ public class PluginController {
   }
 
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @PostMapping(value = "/{projectKey}/{pluginName}/import", consumes = {
-      MediaType.MULTIPART_FORM_DATA_VALUE})
+  @PostMapping(value = "/{projectKey}/{pluginName}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseStatus(OK)
   @Operation(summary = "Send report to the specified plugin for importing")
-  public Object executeImportPluginCommand(@AuthenticationPrincipal ReportPortalUser user,
-      @PathVariable String projectKey, @PathVariable String pluginName,
+  public Object executeImportPluginCommand(
+      @AuthenticationPrincipal ReportPortalUser user,
+      @PathVariable String projectKey,
+      @PathVariable String pluginName,
       @RequestParam("file") MultipartFile file,
-      @RequestPart(required = false) @Valid LaunchImportRQ launchImportRq) {
-    Map<String, Object> executionParams = new HashMap<>();
-    executionParams.put("file", file);
-    ofNullable(launchImportRq).ifPresentOrElse(
-        rq -> executionParams.put(ENTITY_PARAM, launchImportRq),
-        () -> executionParams.put(ENTITY_PARAM, new LaunchImportRQ())
-    );
-    var membershipDetails = projectExtractor.extractMembershipDetails(user, projectKey);
-    var importResult = executeIntegrationHandler.executeCommand(
-        membershipDetails, pluginName, "import",
-        executionParams);
-    eventPublisher.publishEvent(new ImportFinishedEvent(user.getUserId(),
-        user.getUsername(),
-        membershipDetails.getProjectId(),
-        file.getOriginalFilename(),
-        membershipDetails.getOrgId()
-    ));
-    return importResult;
+      @RequestPart(value = "launchImportRq", required = false)
+      @Schema(implementation = LaunchImportRQ.class) Part launchImportRqPart) {
+    return importPluginCommandHandler.execute(user, projectKey, pluginName, file,
+        multipartJsonConverter.convert(launchImportRqPart, LaunchImportRQ.class));
   }
 }

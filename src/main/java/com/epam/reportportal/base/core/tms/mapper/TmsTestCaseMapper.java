@@ -1,8 +1,9 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
-import com.epam.reportportal.base.core.tms.dto.TmsTestCaseImportRQ;
+import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestCaseImportRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseInTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
@@ -12,6 +13,7 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.core.tms.mapper.config.CommonMapperConfig;
 import com.epam.reportportal.base.core.tms.service.TmsDisplayIdService;
+import com.epam.reportportal.base.core.tms.sync.dto.RemoteTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
@@ -50,7 +52,9 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
       expression = "java(tmsManualScenarioMapper.convert(defaultCaseVersion.getManualScenario()))")
   @Mapping(target = "id", source = "tmsTestCase.id")
   @Mapping(target = "name", source = "tmsTestCase.name")
+  @Mapping(target = "priority", source = "tmsTestCase.priority")
   @Mapping(target = "displayId", source = "tmsTestCase.displayId")
+  @Mapping(target = "defaultVersionId", source = "defaultCaseVersion.id")
   public abstract TmsTestCaseRS convert(
       TmsTestCase tmsTestCase,
       TmsTestCaseVersion defaultCaseVersion
@@ -62,6 +66,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "name", source = "tmsTestCase.name")
   @Mapping(target = "priority", source = "tmsTestCase.priority")
   @Mapping(target = "displayId", source = "tmsTestCase.displayId")
+  @Mapping(target = "defaultVersionId", source = "defaultCaseVersion.id")
   @Mapping(target = "lastExecutionAt", source = "lastTestCaseExecution.testItem.startTime")
   public abstract TmsTestCaseRS convert(
       TmsTestCase tmsTestCase,
@@ -92,8 +97,17 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "testFolder", expression = "java(convertToTmsTestFolder(testFolderId, projectId))")
   @Mapping(target = "attributes", ignore = true)
   @Mapping(target = "versions", ignore = true)
-  @Mapping(target = "priority", expression = "java(tmsTestCaseRQ.getPriority() != null ? tmsTestCaseRQ.getPriority().toUpperCase() : null)")
+  @Mapping(target = "priority", expression = "java(normalizePriority(tmsTestCaseRQ.getPriority()))")
   public abstract TmsTestCase convertFromRQ(Long projectId, TmsTestCaseRQ tmsTestCaseRQ,
+      Long testFolderId);
+
+  @Mapping(target = "project.id", source = "projectId")
+  @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateTestCaseDisplayId(projectId))")
+  @Mapping(target = "testFolder", expression = "java(convertToTmsTestFolder(testFolderId, projectId))")
+  @Mapping(target = "attributes", ignore = true)
+  @Mapping(target = "versions", ignore = true)
+  @Mapping(target = "priority", expression = "java(normalizePriorityForPatch(tmsTestCaseRQ.getPriority()))")
+  public abstract TmsTestCase convertFromPatchRQ(Long projectId, TmsTestCaseRQ tmsTestCaseRQ,
       Long testFolderId);
 
   @BeanMapping(nullValuePropertyMappingStrategy =
@@ -108,6 +122,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "position", ignore = true)
   public abstract void update(@MappingTarget TmsTestCase targetTestCase, TmsTestCase tmsTestCase);
 
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
@@ -120,6 +135,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "versions", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "position", ignore = true)
   public abstract void patch(@MappingTarget TmsTestCase existingTestCase,
       TmsTestCase tmsTestCase);
 
@@ -148,6 +164,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateTestCaseDisplayId(originalTestCase.getProject().getId()))")
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "position", ignore = true) // the newest test case: last in custom order
   @Mapping(target = "name", source = "originalTestCase.name")
   @Mapping(target = "priority", source = "originalTestCase.priority")
   @Mapping(target = "description", source = "originalTestCase.description")
@@ -251,6 +268,8 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "id", source = "id")
   @Mapping(target = "name", source = "name")
   @Mapping(target = "number", source = "number")
+  @Mapping(target = "quickLaunch", expression = "java(com.epam.reportportal.base.infrastructure."
+      + "persistence.entity.tms.TmsQuickLaunch.isQuickLaunch(launch))")
   public abstract TmsTestCaseExecutionLaunchRS testItemToLaunchRS(
       Launch launch);
 
@@ -260,9 +279,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "testCaseIds", source = "patchRequest.testCaseIds",
       nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
       nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
-  @Mapping(target = "priority", source = "patchRequest.priority",
-      nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
-      nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
+  @Mapping(target = "priority", expression = "java(normalizePriorityForPatch(patchRequest.getPriority()))")
   public abstract BatchPatchTestCasesRS toBatchPatchTestCasesRS(
       Long testFolderId, BatchPatchTestCasesRQ patchRequest
   );
@@ -274,7 +291,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
     testCase.setProject(project);
     testCase.setName(importRQ.getName());
     testCase.setDescription(importRQ.getDescription());
-    testCase.setPriority(importRQ.getPriority());
+    testCase.setPriority(normalizePriority(importRQ.getPriority()));
     testCase.setExternalId(importRQ.getExternalId());
     testCase.setDisplayId(tmsDisplayIdService.generateTestCaseDisplayId(projectId));
 
@@ -288,6 +305,45 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
     return testCase;
   }
 
+  public TmsTestCase convertFromRemote(RemoteTestCase remoteTestCase, TmsTestCase existing, Long projectId, Long localFolderId) {
+    TmsTestCase testCase = existing != null ? existing : new TmsTestCase();
+    if (existing == null) {
+      var project = new Project();
+      project.setId(projectId);
+      testCase.setProject(project);
+      testCase.setExternalId(remoteTestCase.getId());
+      testCase.setDisplayId(tmsDisplayIdService.generateTestCaseDisplayId(projectId));
+    }
+
+    testCase.setPriority(normalizePriority(remoteTestCase.getPriority()));
+    testCase.setName(remoteTestCase.getName());
+    testCase.setDescription(remoteTestCase.getDescription());
+    testCase.setSourceUpdatedAt(remoteTestCase.getUpdatedAt());
+
+    if (localFolderId != null) {
+      if (testCase.getTestFolder() != null
+          && !localFolderId.equals(testCase.getTestFolder().getId())) {
+        testCase.setPosition(null); // moved to another folder: not ordered there yet
+      }
+      testCase.setTestFolder(convertToTmsTestFolder(localFolderId, projectId));
+    }
+
+    return testCase;
+  }
+
+  @Named("normalizePriority")
+  protected String normalizePriority(String priority) {
+    return TmsTestCasePriority.normalize(priority);
+  }
+
+  @Named("normalizePriorityForPatch")
+  protected String normalizePriorityForPatch(String priority) {
+    if (priority == null || priority.trim().isEmpty()) {
+      return null;
+    }
+    return normalizePriority(priority);
+  }
+
   /**
    * Converts Instant to milliseconds (epoch millis).
    *
@@ -298,7 +354,6 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   protected Long instantToMillis(java.time.Instant instant) {
     return instant != null ? instant.toEpochMilli() : null;
   }
-
 
   protected Set<TmsTestCaseExecutionInTestPlanRS> executionsToSet(
       List<TmsTestCaseExecution> executions,

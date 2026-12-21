@@ -38,7 +38,9 @@ public class StatusCodeMapping {
 
     {
       put(ErrorType.NOT_FOUND, HttpStatus.NOT_FOUND);
-      put(ErrorType.PROJECT_NOT_FOUND, HttpStatus.NOT_FOUND);
+      put(ErrorType.PROJECT_KEY_NOT_FOUND, HttpStatus.NOT_FOUND);
+      put(ErrorType.PROJECT_NAME_NOT_FOUND, HttpStatus.NOT_FOUND);
+      put(ErrorType.PROJECT_ID_NOT_FOUND, HttpStatus.NOT_FOUND);
       put(ErrorType.LAUNCH_NOT_FOUND, HttpStatus.NOT_FOUND);
       put(ErrorType.TEST_ITEM_NOT_FOUND, HttpStatus.NOT_FOUND);
       put(ErrorType.LOG_NOT_FOUND, HttpStatus.NOT_FOUND);
@@ -105,8 +107,23 @@ public class StatusCodeMapping {
       put(ErrorType.OBJECT_RETRIEVAL_ERROR, HttpStatus.BAD_REQUEST);
       put(ErrorType.UNABLE_TO_SAVE_CHILD_ITEM_FOR_THE_RETRY, HttpStatus.BAD_REQUEST);
 
+      // Marketplace install related. Each status says who has to act: the caller picked a version
+      // that does not exist (404) or cannot run here (400), the operator has something to
+      // configure or undo (409), the registry answered unusably (502) or not at all (503).
+      put(ErrorType.MARKETPLACE_PLUGIN_NOT_FOUND, HttpStatus.NOT_FOUND);
+      put(ErrorType.MARKETPLACE_REGISTRY_ERROR, HttpStatus.BAD_GATEWAY);
+      put(ErrorType.MARKETPLACE_PLUGIN_INCOMPATIBLE, HttpStatus.BAD_REQUEST);
+      put(ErrorType.MARKETPLACE_COMPATIBILITY_UNKNOWN, HttpStatus.CONFLICT);
+      put(ErrorType.MARKETPLACE_LICENCE_NOT_CONFIGURED, HttpStatus.CONFLICT);
+      put(ErrorType.MARKETPLACE_LICENCE_REJECTED, HttpStatus.FORBIDDEN);
+      put(ErrorType.MARKETPLACE_VERSION_BLOCKED, HttpStatus.CONFLICT);
+      put(ErrorType.MARKETPLACE_PLUGIN_REMOVED, HttpStatus.GONE);
+      put(ErrorType.MARKETPLACE_REGISTRY_UNREACHABLE, HttpStatus.SERVICE_UNAVAILABLE);
+      put(ErrorType.MARKETPLACE_CHECKSUM_MISMATCH, HttpStatus.BAD_GATEWAY);
+
       // ExternalSystem related
       put(ErrorType.INTEGRATION_NOT_FOUND, HttpStatus.NOT_FOUND);
+      put(ErrorType.INTEGRATION_TYPE_NOT_FOUND, HttpStatus.NOT_FOUND);
       put(ErrorType.INTEGRATION_ALREADY_EXISTS, HttpStatus.CONFLICT);
       put(ErrorType.PROJECT_NOT_CONFIGURED, HttpStatus.NOT_FOUND);
       put(ErrorType.INCORRECT_AUTHENTICATION_TYPE, HttpStatus.BAD_REQUEST);
@@ -130,6 +147,7 @@ public class StatusCodeMapping {
       put(ErrorType.AMBIGUOUS_TEST_ITEM_STATUS, HttpStatus.BAD_REQUEST);
       put(ErrorType.UNCLASSIFIED_ERROR, HttpStatus.INTERNAL_SERVER_ERROR);
       put(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR);
+      put(ErrorType.TMS_RESULT_LINK_NOT_CONFIGURED, HttpStatus.INTERNAL_SERVER_ERROR);
       put(ErrorType.BINARY_DATA_CANNOT_BE_SAVED, HttpStatus.BAD_REQUEST);
       put(ErrorType.UNABLE_POST_TICKET, HttpStatus.BAD_REQUEST);
       put(ErrorType.FORBIDDEN_OPERATION, HttpStatus.BAD_REQUEST);

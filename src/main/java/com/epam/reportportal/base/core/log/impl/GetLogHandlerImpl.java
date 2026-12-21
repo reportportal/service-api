@@ -76,12 +76,12 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.BooleanUtils;
 import org.jooq.Operator;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -154,6 +154,10 @@ public class GetLogHandlerImpl implements GetLogHandler {
   @Override
   public long getPageNumber(Long logId, MembershipDetails membershipDetails,
       Filter filterable, Pageable pageable) {
+    // Ownership only: the log row carries its item and launch, while LogService would also load the message.
+    Log log = logRepository.findById(logId)
+        .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
+    validateOwnership(log.getId(), log.getTestItem(), log.getLaunch(), membershipDetails);
     return logRepository.getPageNumber(logId,
         logFilterPreparator.prepare(filterable, membershipDetails.getProjectId()),
         pageable);
@@ -301,7 +305,7 @@ public class GetLogHandlerImpl implements GetLogHandler {
         .findLogIdsWithPage(filterWithPath, pageable);
 
     return pagedIds.stream()
-        .filter(entry -> entry.logLevel() >= LogLevel.ERROR_INT)
+        .filter(entry -> LogLevel.isErrorLevel(entry.logLevel()))
         .map(entry -> buildPagedLogResource(entry.id(),
             List.of(Map.entry(entry.id(), entry.pageNumber()))))
         .toList();
@@ -312,7 +316,7 @@ public class GetLogHandlerImpl implements GetLogHandler {
 
     Predicate<NestedItemPage> inclusionFilter = item ->
         LogRepositoryConstants.ITEM.equals(item.getType())
-            || item.getLogLevel() >= LogLevel.ERROR_INT;
+            || LogLevel.isErrorLevel(item.getLogLevel());
 
     NestedProcessContext context = new NestedProcessContext(inclusionFilter,
         params.excludeEmptySteps(), params.excludePassedLogs(), queryable, pageable);
@@ -430,12 +434,17 @@ public class GetLogHandlerImpl implements GetLogHandler {
    * @param membershipDetails Project details
    */
   private void validate(LogFull log, MembershipDetails membershipDetails) {
-    Long launchProjectId = ofNullable(log.getTestItem()).map(
+    validateOwnership(log.getId(), log.getTestItem(), log.getLaunch(), membershipDetails);
+  }
+
+  private void validateOwnership(Long logId, TestItem testItem, Launch launch,
+      MembershipDetails membershipDetails) {
+    Long launchProjectId = ofNullable(testItem).map(
             it -> testItemService.getEffectiveLaunch(it).getProjectId())
-        .orElseGet(() -> log.getLaunch().getProjectId());
+        .orElseGet(() -> launch.getProjectId());
 
     expect(launchProjectId, equalTo(membershipDetails.getProjectId())).verify(FORBIDDEN_OPERATION,
-        formattedSupplier("Log '{}' is not under '{}' project", log.getId(),
+        formattedSupplier("Log '{}' is not under '{}' project", logId,
             membershipDetails.getProjectName()
         )
     );

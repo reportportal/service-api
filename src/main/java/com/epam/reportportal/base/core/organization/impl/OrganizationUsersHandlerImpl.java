@@ -41,6 +41,7 @@ import com.epam.reportportal.api.model.OrganizationUsersPage;
 import com.epam.reportportal.api.model.ProjectRole;
 import com.epam.reportportal.api.model.UserAssignmentResponse;
 import com.epam.reportportal.api.model.UserProjectInfo;
+import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
 import com.epam.reportportal.base.core.organization.OrganizationUserService;
 import com.epam.reportportal.base.core.organization.OrganizationUsersHandler;
 import com.epam.reportportal.base.core.project.ProjectUserService;
@@ -63,7 +64,9 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import com.epam.reportportal.base.util.OrganizationUserValidator;
 import com.epam.reportportal.base.util.SecurityContextUtils;
+import com.epam.reportportal.base.ws.converter.converters.UserConverter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -119,6 +122,8 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
   @Override
   @Transactional
   public UserAssignmentResponse assignUser(Long orgId, OrgUserAssignment request) {
+    var principal = SecurityContextUtils.getPrincipal();
+
     User assignedUser = userRepository.findById(request.getId())
         .orElseThrow(() -> new ReportPortalException(USER_NOT_FOUND, request.getId()));
     var organization = organizationRepositoryCustom.findById(orgId)
@@ -134,15 +139,16 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
 
     saveOrganizationUser(organization, assignedUser, request.getOrgRole().getValue());
 
+    eventPublisher.publishEvent(new AssignUserEvent(
+        UserConverter.TO_ACTIVITY_RESOURCE.apply(assignedUser, null),
+        principal.getUserId(), principal.getUsername(), orgId
+    ));
+
     var projects = getDeduplicatedProjectList(request);
 
     // validate projects
     projects.forEach(project -> {
-      var projectEntity = projectRepository.findById(project.getId())
-          .orElseThrow(() -> new ReportPortalException(NOT_FOUND, "Project " + project.getId()));
-      expect(projectEntity.getOrganizationId(), equalTo(orgId)).verify(BAD_REQUEST_ERROR,
-          formattedSupplier("Project '{}' does not belong to organization {}", project.getId(), orgId)
-      );
+      var projectEntity = requireProjectInOrganization(project.getId(), orgId);
 
       var projectUser = projectUserRepository
           .findProjectUserByUserIdAndProjectId(request.getId(), project.getId());
@@ -154,6 +160,11 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
           .withProjectRole(com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole
               .valueOf(project.getProjectRole().toString()))
           .withUser(assignedUser));
+
+      eventPublisher.publishEvent(new AssignUserEvent(
+          UserConverter.TO_ACTIVITY_RESOURCE.apply(assignedUser, projectEntity.getId()),
+          principal.getUserId(), principal.getUsername(), orgId
+      ));
     });
 
     return new UserAssignmentResponse()
@@ -249,12 +260,18 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
     Optional<OrganizationUser> userOrganization = organizationUserRepository.findByUserIdAndOrganization_Id(
         userId, orgId);
 
+    if (userOrganization.isEmpty()) {
+      // only a user being added is checked; an existing member (e.g. a legacy UPSA user of an EXTERNAL
+      // organization) must stay editable, as with PATCH
+      validateUserType(organization, user);
+    }
+
     assignToOrganization(orgUserUpdateRequest, userOrganization, organization, user);
 
     List<UserProjectInfo> projects = orgUserUpdateRequest.getProjects();
     List<Long> projectsId = projects.stream().map(UserProjectInfo::getId).toList();
 
-    assignToProjects(projects, user, orgUserUpdateRequest.getOrgRole().equals(MANAGER));
+    assignToProjects(orgId, projects, user, orgUserUpdateRequest.getOrgRole().equals(MANAGER));
 
     unassignUserProject(orgId, userId, projectsId);
   }
@@ -270,12 +287,13 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
     projectUserService.deleteByUserIdAndProjectIds(orgId, userId, projectIdsToUnassign);
   }
 
-  private void assignToProjects(List<UserProjectInfo> projects, User user, boolean isManager) {
+  private void assignToProjects(Long orgId, List<UserProjectInfo> projects, User user, boolean isManager) {
+    projects.forEach(project -> requireProjectInOrganization(project.getId(), orgId));
+
     for (UserProjectInfo userProjectInfo : projects) {
       Optional<ProjectUser> projectUserOptional = projectUserRepository.findProjectUserByUserIdAndProjectId(
           user.getId(), userProjectInfo.getId());
-      Project project = projectRepository.findById(userProjectInfo.getId())
-          .orElseThrow(() -> new ReportPortalException(NOT_FOUND, "Project " + user.getId()));
+      Project project = requireProjectInOrganization(userProjectInfo.getId(), orgId);
 
       ProjectUser projectUser = projectUserOptional.orElse(new ProjectUser());
 
@@ -308,19 +326,19 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
     organizationUserRepository.save(organizationUser);
   }
 
+  private Project requireProjectInOrganization(Long projectId, Long orgId) {
+    var projectEntity = projectRepository.findById(projectId)
+        .orElseThrow(() -> new ReportPortalException(NOT_FOUND, "Project " + projectId));
+    expect(projectEntity.getOrganizationId(), equalTo(orgId)).verify(BAD_REQUEST_ERROR,
+        formattedSupplier("Project '{}' does not belong to organization {}", projectId, orgId)
+    );
+    return projectEntity;
+  }
+
   private void validateManagerChangingRole(OrgRole newOrgRole, User assignedUser,
       Optional<OrganizationUser> userOrganization) {
-    var rpUser = SecurityContextUtils.getPrincipal();
-
-    // Only check if the current user is trying to change their own role
-    if (Objects.equals(rpUser.getUserId(), assignedUser.getId())
-        && !rpUser.getUserRole().equals(UserRole.ADMINISTRATOR)
-        && userOrganization.isPresent()
-        && userOrganization.get().getOrganizationRole().equals(OrganizationRole.MANAGER)
-        && !newOrgRole.equals(MANAGER)
-    ) {
-      throw new ReportPortalException(ErrorType.ACCESS_DENIED, "Impossible to change the role of the own account");
-    }
+    OrganizationUserValidator.validateManagerChangingRole(SecurityContextUtils.getPrincipal(), assignedUser.getId(),
+        userOrganization.map(OrganizationUser::getOrganizationRole).orElse(null),
+        OrganizationRole.valueOf(newOrgRole.getValue()));
   }
 }
-

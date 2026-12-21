@@ -21,6 +21,7 @@ plugins {
     alias(libs.plugins.openapi.generator)
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.jooq.codegen)
+    alias(libs.plugins.osdetector)
 }
 
 import org.owasp.dependencycheck.reporting.ReportGenerator
@@ -30,7 +31,15 @@ apply from: "$scriptsUrl/build-commons.gradle"
 apply from: "$scriptsUrl/build-info.gradle"
 apply from: "$scriptsUrl/release-service.gradle"
 apply from: "$scriptsUrl/signing.gradle"
-apply from: "$scriptsUrl/copy-database-scripts.gradle"
+apply from: 'jooq.gradle'
+
+// jOOQ codegen plugin always registers target.directory as a main source dir.
+// Generation writes into src/main/java, which the Java plugin already includes,
+// so the same files would otherwise be packed twice into sourcesJar.
+tasks.named('jooqCodegen').configure {
+    def javaSrc = sourceSets.main.java
+    javaSrc.setSrcDirs(javaSrc.srcDirs.collect { it.canonicalFile }.unique())
+}
 
 project.hasProperty('sealightsSession') && sealightsSession?.trim() ?
         apply(from: 'sealights.gradle') :
@@ -45,7 +54,28 @@ java {
 
 println("Release mode: $releaseMode")
 
+// Libraries that still depend on Jackson 2 (com.fasterxml.jackson) are forced onto one version so no older
+// transitive release wins. Jackson 3 (tools.jackson) is a separate group and is left to the Spring Boot BOM.
+// jackson-annotations is excluded on purpose: Jackson 3 reuses the 2.x annotations artifact (versioned without a
+// patch number, e.g. "2.23"), so it gets a minimum-version constraint in `dependencies` instead of a hard force.
+// TODO(jackson3): remove once Jackson 2 is gone from the dependency graph.
+def jackson2Version = libs.versions.jackson2.get()
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        def group = details.requested.group
+        def isJackson2 = group == 'com.fasterxml.jackson' || group.startsWith('com.fasterxml.jackson.')
+        if (isJackson2 && details.requested.name != 'jackson-annotations') {
+            details.useVersion(jackson2Version)
+            details.because('Force a single Jackson 2 version for libraries not yet migrated to Jackson 3')
+        }
+    }
+}
+
+
 dependencies {
+    // TODO remove once Jackson 2 is gone or the transitive consumers resolve >= 2.23.0
+    implementation(platform(libs.jackson2.bom))
+
     implementation(platform(libs.zonky.postgres.bom))
     api(libs.embedded.postgres)
 
@@ -60,15 +90,11 @@ dependencies {
     testImplementation(libs.spring.modulith.starter.test)
     testImplementation(libs.spring.modulith.junit)
 
-    api(libs.jclouds.s3)
-    api(libs.jclouds.aw.s3)
-    api(libs.jclouds.filesystem)
     api(libs.guava)
     api(libs.jasypt)
     api(libs.pf4j)
-    api(libs.jackson.databind)
-    api(libs.jackson.jsr310)
     api(libs.jooq)
+    api(libs.jooq.jpa.extensions) // jOOQ 3.20+: JPA-annotated POJO mapping needs an explicit member provider
     api(libs.apache.commons.collections4)
     api(libs.tika)
     api(libs.httpclient5) // supports gzip encoding
@@ -77,17 +103,21 @@ dependencies {
     api(libs.spring.web)
     api(libs.spring.data.jpa)
     api(libs.spring.security.core)
+    api(libs.jakarta.inject.api)
     implementation(libs.spring.security.ldap)
-    implementation(libs.spring.security.saml2.service.provider)
-    implementation(libs.spring.security.oauth2.authorization.server)
-
-    runtimeOnly(libs.nimbus.oauth2.oidc.sdk)
+    implementation(libs.spring.security.saml2.service.provider) {
+        // TODO(jackson3): remove these excludes once Jackson 2 is gone from the project (Jasper, swagger-core and
+        //  the RabbitMQ http-client migrated to Jackson 3) or OpenSAML moves to Jackson 3; they become no-ops then.
+        exclude group: 'io.dropwizard.metrics', module: 'metrics-json'
+        exclude group: 'com.fasterxml.jackson.core', module: 'jackson-core'
+        exclude group: 'com.fasterxml.jackson.core', module: 'jackson-databind'
+        exclude group: 'com.fasterxml.jackson.datatype', module: 'jackson-datatype-jsr310'
+    }
 
     api(libs.spring.data.commons)
     api(libs.hibernate.core)
     api(libs.jakarta.validation)
 
-    api(libs.pf4j.update) // TODO get rid of and rewrite with the latest version of pf4j
     implementation(libs.bundles.spring.boot.starters)
     implementation(libs.bundles.spring.security)
 
@@ -103,30 +133,31 @@ dependencies {
     implementation(libs.postgresql)
     jooqCodegen(libs.postgresql)
     implementation(libs.thumbnailator)
-    implementation(libs.aws.core)
-    implementation(libs.aws.sts)
     implementation(libs.jakarta.xml.bind.api)
-    implementation(libs.jaxb.api)
-    implementation(libs.json) // TODO get rid of
-    implementation(libs.flyway.core) // TODO get rid of
-    implementation(libs.flyway.database.postgresql) // TODO get rid of
+    implementation(libs.opendal)
 
-    // Optional for spring-boot-starter-amqp
+    // The Docker build stage runs on BUILDPLATFORM and that one jar is published for
+    // both linux/amd64 and linux/arm64. OpenDAL loads /native/<classifier>/libopendal_java.so
+    // for the OS it actually runs on, so both Linux natives have to be in the jar.
+    // osdetector.classifier adds the host library for local macOS runs.
+    runtimeOnly(variantOf(libs.opendal) { classifier("linux-x86_64") })
+    runtimeOnly(variantOf(libs.opendal) { classifier("linux-aarch_64") })
+    runtimeOnly(variantOf(libs.opendal) { classifier(osdetector.classifier) })
+
     implementation(libs.rabbitmq.http.client)
 
-    // Check authentication error response format for versions higher than 6.21.3 TODO: consider upgrade to 7.0.1+
-    implementation(libs.jasperreports) {
-        exclude group: 'com.fasterxml.jackson.dataformat', module: 'jackson-dataformat-xml'
-    }
+    // JasperReports 7 is modular: core + PDF/XLS/JDT compiler.
+    implementation(libs.jasperreports)
+    implementation(libs.jasperreports.pdf)
+    implementation(libs.jasperreports.excel.poi)
+    implementation(libs.jasperreports.jdt)
 
     // JasperReport's export to XLS uses Apache POI and openpdf for PDF export
     implementation(libs.apache.poi)
     implementation(libs.apache.poi.ooxml)
     implementation(libs.apache.commons.commonscsv)
     implementation(libs.openpdf)
-    implementation(libs.jakarta.inject.api)
     implementation(libs.jakarta.mail)
-    implementation(libs.xerces)
     implementation(libs.bouncycastle)
     implementation(libs.google.api.client)
     implementation(libs.commons.validator) {
@@ -135,7 +166,6 @@ dependencies {
     implementation(libs.caffeine)
     implementation(libs.apache.commons.compress)
     implementation(libs.apache.commons.lang3)
-    implementation(libs.hibernate.validator)
     implementation(libs.json.schema.validator)
 
     // Add lombok support
@@ -145,8 +175,11 @@ dependencies {
     //mapstruct
     implementation(libs.mapstruct)
     annotationProcessor(libs.mapstruct.processor)
+    implementation(libs.jackson.databind.nullable)
 
     //  Tests
+    testImplementation(libs.flyway.core)
+    testImplementation(libs.flyway.database.postgresql)
     testImplementation(libs.bundles.test.libs)
     testCompileOnly(libs.lombok)
     testAnnotationProcessor(libs.lombok)
@@ -157,24 +190,62 @@ sourceSets {
         java {
             srcDirs "$buildDir/generated/src/main/java"
         }
+        resources {
+            srcDir "$buildDir/generated/spring-modulith"
+        }
     }
 }
 
+tasks.register('generateModulithMetadata', JavaExec) {
+    dependsOn tasks.named('compileJava')
+    group = 'build'
+    description = 'Precomputes Spring Modulith application module metadata (ArchUnit classpath scan) at build ' +
+            'time, so the app loads it from the classpath instead of repeating the scan on every startup.'
+    mainClass.set('com.epam.reportportal.base.modulith.ApplicationModulesMetadataGenerator')
+    classpath = files(sourceSets.main.java.classesDirectory) + configurations.runtimeClasspath
+    def outputRoot = layout.buildDirectory.dir('generated/spring-modulith')
+    outputs.dir(outputRoot)
+    args = [outputRoot.get().asFile.absolutePath]
+}
+
+processResources.dependsOn tasks.named('generateModulithMetadata')
+
 openApiGenerate {
     generatorName.set("spring")
-    inputSpec.set("$rootDir/api-registry/api/openapi/reportportal-api.yaml")
-    outputDir.set("${layout.buildDirectory.get()}/generated")
-    configFile.set("$rootDir/src/main/resources/openapi/config.json")
+    inputSpec.set(file("$rootDir/api-registry/api/openapi/reportportal-api.yaml"))
+    outputDir.set(layout.buildDirectory.dir("generated"))
+    configFile.set(file("$rootDir/src/main/resources/openapi/config.json"))
+    // keeps the generator off the hand-written api/package-info.java (Modulith module declaration)
+    ignoreFileOverride.set(layout.projectDirectory.file(".openapi-generator-ignore"))
     skipOverwrite.set(false)
-    cleanupOutput.set(true)
+    cleanupOutput.set(false)
+    workerIsolation.set("process")
     // verbose.set(true)
 }
 
 processResources {
     dependsOn(gitInfo)
-    filesMatching('application.properties') {
+    filesMatching('application.yaml') {
         expand(project.properties)
     }
+}
+
+// Flyway test migrations are taken straight from the `migrations` submodule: `N_name.up.sql` -> `V00N__name.sql`.
+processTestResources {
+    dependsOn 'updateApiSubmodule'
+    from(layout.projectDirectory.dir('migrations/migrations')) {
+        include '*.up.sql'
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        rename { name ->
+            def m = (name =~ /^(\d+)_(.+)\.up\.sql$/)
+            m ? "V${String.format('%03d', m[0][1] as int)}__${m[0][2]}.sql" : name
+        }
+        into 'db/migration'
+    }
+}
+
+javadoc {
+    source = fileTree(dir: "src/main/java")
 }
 
 tasks.register('updateApiSubmodule', Exec) {
@@ -214,11 +285,14 @@ bootJar {
     duplicatesStrategy = duplicatesStrategy.EXCLUDE
     project.hasProperty('gcp') ? getArchiveFileName().set('app.jar') : archiveClassifier.set('' + 'exec')
 }
+
+tasks.named('sourcesJar', Jar) {
+    duplicatesStrategy = duplicatesStrategy.EXCLUDE
+}
 jar.enabled = true
 jar.archiveClassifier.set('')
 
 test {
-    dependsOn(copyTestDatabaseScripts)
     useJUnitPlatform()
     maxParallelForks = 1
     testLogging {
@@ -229,13 +303,43 @@ test {
         junitXml.required = true
     }
     maxHeapSize = '2g'
+    jvmArgs '-Duser.timezone=UTC'
+
+    // The CI log is otherwise silent until a test fails, so a slow run gives no clue where the time
+    // goes. Print every test method and every test class that takes longer than a few seconds.
+    def slowTestMillis = (project.findProperty('slowTestMillis') ?: 10_000) as long
+    def slowClassMillis = (project.findProperty('slowClassMillis') ?: 30_000) as long
+    afterTest { descriptor, result ->
+        def millis = result.endTime - result.startTime
+        if (millis >= slowTestMillis) {
+            logger.lifecycle("SLOW TEST ${descriptor.className} > ${descriptor.name}: ${millis / 1000}s")
+        }
+    }
+    // At the end, the slowest classes, so a fast and a slow run can be compared line by line.
+    def slowestClassesShown = (project.findProperty('slowestClassesShown') ?: 20) as int
+    def classMillis = [:]
+    afterSuite { descriptor, result ->
+        def millis = result.endTime - result.startTime
+        if (descriptor.className != null) {
+            classMillis[descriptor.className] = millis
+            if (millis >= slowClassMillis) {
+                logger.lifecycle("SLOW CLASS ${descriptor.className}: ${millis / 1000}s")
+            }
+        } else if (descriptor.parent == null && !classMillis.isEmpty()) {
+            logger.lifecycle("SLOWEST ${slowestClassesShown} TEST CLASSES of ${classMillis.size()} (whole run: ${millis / 1000}s):")
+            classMillis.sort { -it.value }.take(slowestClassesShown).each { name, ms ->
+                logger.lifecycle("  ${ms / 1000}s ${name}")
+            }
+        }
+    }
 }
 
+//compileJava.dependsOn 'updateApiSubmodule'
+//tasks.named('openApiGenerate') { dependsOn tasks.named('updateApiSubmodule') }
 compileJava.dependsOn tasks.named('openApiGenerate')
 compileJava.dependsOn tasks.named('downloadManifestSchema')
 publish.dependsOn build
 publish.mustRunAfter build
-checkCommitNeeded.dependsOn removeScripts
 
 //replaced with drill4j
 //build.dependsOn jacocoTestReport

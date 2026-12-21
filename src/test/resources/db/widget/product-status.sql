@@ -1,10 +1,10 @@
 -- First launch
 insert into launch(id, uuid, project_id, user_id, name, description, start_time, end_time, number,
                    last_modified, mode, status, has_retries)
-values (1, 'uuid', 1, 1, 'test launch', 'desc', now(), null, 1, now(), 'DEFAULT', 'FAILED', false);
+values (1, 'uuid', 1, 1, 'test launch', 'desc', '2024-01-01 10:00:00', null, 1, '2024-01-01 10:00:00', 'DEFAULT', 'FAILED', false);
 
-insert into item_attribute(id, key, value, item_id, launch_id, system)
-values (1, 'key', 'val', null, 1, false);
+insert into launch_attribute(id, key, value, launch_id, system)
+values (1, 'key', 'val', 1, false);
 
 insert into test_item(test_case_hash, item_id, uuid, name, type, start_time, description, unique_id,
                       last_modified, path, parent_id, launch_id)
@@ -65,7 +65,7 @@ values (5, 1, 'to investigate', false, true);
 -- Second launch
 insert into launch(id, uuid, project_id, user_id, name, description, start_time, end_time, number,
                    last_modified, mode, status, has_retries)
-values (2, 'uuid2', 1, 1, 'test launch', 'desc', now(), null, 2, now(), 'DEFAULT', 'FAILED', false);
+values (2, 'uuid2', 1, 1, 'test launch', 'desc', '2024-01-02 10:00:00', null, 2, '2024-01-02 10:00:00', 'DEFAULT', 'FAILED', false);
 
 insert into test_item(test_case_hash, item_id, uuid, name, type, start_time, description, unique_id,
                       last_modified, path, parent_id, launch_id)
@@ -140,7 +140,7 @@ VALUES (1, 'Admin Filter', 'Launch', null),
        (3, 'Admin Filter Desc', 'Launch', null);
 
 INSERT INTO public.filter_sort (id, filter_id, field, direction)
-VALUES (1, 1, 'name', 'ASC'),
+VALUES (1, 1, 'number', 'ASC'),
        (2, 2, 'name', 'DESC'),
        (3, 2, 'name', 'DESC');
 
@@ -176,3 +176,17 @@ values (4, 1),
        (6, 2),
        (7, 1),
        (8, 3);
+
+-- Statistics (1=total, 2=passed, 3=skipped, 4=failed, 5-6=automation_bug, 7-8=product_bug, 11-12=to_investigate)
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 1), (1, 2, 1);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 2), (1, 4, 2), (1, 5, 2), (1, 6, 2);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 3), (1, 4, 3), (1, 7, 3), (1, 8, 3);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 4), (1, 2, 4);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 5), (1, 4, 5), (1, 11, 5), (1, 12, 5);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 6), (1, 2, 6);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 7), (1, 4, 7), (1, 11, 7), (1, 12, 7);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 8), (1, 4, 8), (1, 7, 8), (1, 8, 8);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 9), (1, 3, 9);
+INSERT INTO statistics(s_counter, statistics_field_id, item_id) VALUES (1, 1, 10), (1, 4, 10), (1, 11, 10), (1, 12, 10);
+INSERT INTO launch_statistics(s_counter, statistics_field_id, launch_id) VALUES (5, 1, 1), (2, 2, 1), (3, 4, 1), (1, 5, 1), (1, 6, 1), (1, 7, 1), (1, 8, 1), (1, 11, 1), (1, 12, 1);
+INSERT INTO launch_statistics(s_counter, statistics_field_id, launch_id) VALUES (5, 1, 2), (1, 2, 2), (3, 4, 2), (1, 3, 2), (2, 11, 2), (2, 12, 2), (1, 7, 2), (1, 8, 2);

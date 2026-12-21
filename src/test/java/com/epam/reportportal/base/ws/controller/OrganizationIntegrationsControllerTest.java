@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -34,13 +35,14 @@ import com.epam.reportportal.api.model.OrganizationIntegration;
 import com.epam.reportportal.api.model.OrganizationIntegrationPage;
 import com.epam.reportportal.api.model.UpdateOrgIntegrationRequest;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.epam.reportportal.extension.bugtracking.BtsExtension;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.epam.reportportal.extension.ReportPortalExtensionPoint;
+import com.epam.reportportal.extension.command.ExtensionCommand;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * @author <a href="mailto:siarhei_hrabko@epam.com">Siarhei Hrabko</a>
@@ -50,7 +52,7 @@ import org.springframework.test.context.jdbc.Sql;
 class OrganizationIntegrationsControllerTest extends BaseMvcTest {
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   // ── GET /organizations/{org_id}/integrations ──────────────────────────────
 
@@ -60,6 +62,13 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
             .with(token(adminToken)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items").isArray());
+  }
+
+  @Test
+  void getIntegrations_blankOrgId_badRequest() throws Exception {
+    mockMvc.perform(get("/organizations/ /integrations")
+            .with(token(adminToken)))
+        .andExpect(status().is4xxClientError());
   }
 
   @Test
@@ -162,13 +171,15 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
 
   @Test
   void createIntegration_manager_created() throws Exception {
-    when(pluginBox.getInstance(eq("jira"), eq(BtsExtension.class))).thenReturn(
-        Optional.of(extension));
-    when(extension.testConnection(any())).thenReturn(true);
+    ExtensionCommand testConnectionCommand = mock(ExtensionCommand.class);
+    when(pluginBox.getInstance(eq("jira"), eq(ReportPortalExtensionPoint.class)))
+        .thenReturn(Optional.of(extension));
+    when(extension.getIntegrationExtensionCommand(eq("testConnection"))).thenReturn(testConnectionCommand);
+    when(testConnectionCommand.executeCommand(any(), any())).thenReturn(true);
 
     var request = new CreateOrgIntegrationRequest()
         .name("new-jira-integration")
-        .pluginId("jira")
+        .integrationType("jira")
         .enabled(true)
         .parameters(Map.of("url", "http://jira.test", "project", "TEST", "authType", "BASIC",
             "username", "testuser", "password", "testpass"));
@@ -190,7 +201,7 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
   void createIntegration_duplicateName_conflict() throws Exception {
     var request = new CreateOrgIntegrationRequest()
         .name("jira-org-integration")
-        .pluginId("jira")
+        .integrationType("jira")
         .enabled(true)
         .parameters(Map.of("url", "http://jira.test", "project", "TEST"));
 
@@ -202,10 +213,10 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
   }
 
   @Test
-  void createIntegration_unknownPlugin_notFound() throws Exception {
+  void createIntegration_unknownIntegrationType_notFound() throws Exception {
     var request = new CreateOrgIntegrationRequest()
         .name("test-integration")
-        .pluginId("unknown-plugin")
+        .integrationType("unknown-integrationType")
         .enabled(true);
 
     mockMvc.perform(post("/organizations/201/integrations")
@@ -219,7 +230,7 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
   void createIntegration_member_forbidden() throws Exception {
     var request = new CreateOrgIntegrationRequest()
         .name("test-integration")
-        .pluginId("jira")
+        .integrationType("jira")
         .enabled(true);
 
     mockMvc.perform(post("/organizations/201/integrations")
@@ -233,7 +244,7 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
   void createIntegration_unknownOrg_notFound() throws Exception {
     var request = new CreateOrgIntegrationRequest()
         .name("test-integration")
-        .pluginId("jira")
+        .integrationType("jira")
         .enabled(true);
 
     mockMvc.perform(post("/organizations/999/integrations")
@@ -247,9 +258,11 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
 
   @Test
   void updateIntegration_manager_ok() throws Exception {
-    when(pluginBox.getInstance(eq("jira"), eq(BtsExtension.class))).thenReturn(
-        Optional.of(extension));
-    when(extension.testConnection(any())).thenReturn(true);
+    ExtensionCommand testConnectionCommand = mock(ExtensionCommand.class);
+    when(pluginBox.getInstance(eq("jira"), eq(ReportPortalExtensionPoint.class)))
+        .thenReturn(Optional.of(extension));
+    when(extension.getIntegrationExtensionCommand(eq("testConnection"))).thenReturn(testConnectionCommand);
+    when(testConnectionCommand.executeCommand(any(), any())).thenReturn(true);
 
     var request = new UpdateOrgIntegrationRequest()
         .name("updated-jira-integration")
@@ -375,6 +388,14 @@ class OrganizationIntegrationsControllerTest extends BaseMvcTest {
   @Test
   void checkOrgIntegrationConnection_unknownIntegration_notFound() throws Exception {
     mockMvc.perform(post("/organizations/201/integrations/999/connection")
+            .with(token(managerToken)))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void checkOrgIntegrationConnection_wrongOrg_notFound() throws Exception {
+    // integration 903 belongs to org 202, not org 201
+    mockMvc.perform(post("/organizations/201/integrations/903/connection")
             .with(token(managerToken)))
         .andExpect(status().isNotFound());
   }

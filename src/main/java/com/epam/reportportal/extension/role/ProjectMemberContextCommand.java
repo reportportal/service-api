@@ -38,11 +38,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 /**
  * Abstract base class for plugin commands that operate within a project context.
  *
- * <p>Provides role validation logic for commands that require only a project context (no orgId
- * needed). Suitable for use with POST /api/plugins/{name}/commands/{commandName}.
- *
  * @param <T> the type of the command result
+ * @deprecated Use {@link com.epam.reportportal.extension.command.AbstractExtensionCommand} instead.
  */
+@Deprecated
 public abstract class ProjectMemberContextCommand<T> extends AbstractContextBasedCommand<T> {
 
   protected final ProjectRepository projectRepository;
@@ -68,7 +67,7 @@ public abstract class ProjectMemberContextCommand<T> extends AbstractContextBase
     Project project = ofNullable(commandContext.getOrgId())
         .map(orgId -> projectRepository.findByIdAndOrganizationId(commandContext.getProjectId(), orgId))
         .orElseGet(() -> projectRepository.findById(commandContext.getProjectId()))
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, commandContext.getProjectId()));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_ID_NOT_FOUND, commandContext.getProjectId()));
 
     validateProjectPermissions(user, project);
   }

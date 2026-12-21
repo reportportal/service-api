@@ -16,7 +16,7 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import static org.hibernate.jpa.QueryHints.HINT_FETCH_SIZE;
+import static org.hibernate.jpa.AvailableHints.HINT_FETCH_SIZE;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -79,6 +80,8 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
 
   Optional<Launch> findByUuid(String uuid);
 
+  Optional<Launch> findByUuidAndProjectId(String uuid, Long projectId);
+
   /**
    * Finds launch by {@link Launch#getUuid()} and sets a lock on the found launch row in the database. Required for
    * fetching launch from the concurrent environment to provide synchronization between dependant entities
@@ -109,11 +112,58 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
   Stream<Long> streamIdsByStartTimeBefore(@Param("projectId") Long projectId,
       @Param("before") Instant before);
 
-  @QueryHints(value = @QueryHint(name = HINT_FETCH_SIZE, value = "1"))
-  @Query(value = "SELECT l.id FROM Launch l WHERE l.status = :status AND l.projectId = :projectId AND l.startTime < :before")
-  Stream<Long> streamIdsWithStatusAndStartTimeBefore(@Param("projectId") Long projectId,
+  /**
+   * Streams launch IDs filtered by status, project, and start-time cutoff, excluding launches of the specified launch
+   * type.
+   *
+   * @param projectId          the project to filter launches by
+   * @param status             the launch status to filter by
+   * @param before             the start-time cutoff; only launches started before this instant are included
+   * @param excludedLaunchType the launch type to exclude from the results
+   * @return a stream of matching launch IDs
+   */
+  @QueryHints(@QueryHint(name = HINT_FETCH_SIZE, value = "1"))
+  @Query("""
+      SELECT l.id
+      FROM Launch l
+      WHERE l.status = :status
+        AND l.projectId = :projectId
+        AND l.startTime < :before
+        AND l.launchType <> :excludedLaunchType
+      """)
+  Stream<Long> streamIdsWithStatusAndStartTimeBefore(
+      @Param("projectId") Long projectId,
       @Param("status") StatusEnum status,
-      @Param("before") Instant before);
+      @Param("before") Instant before,
+      @Param("excludedLaunchType") LaunchTypeEnum excludedLaunchType
+  );
+
+  /**
+   * Finds launch IDs filtered by status, project, and start-time cutoff, excluding launches of the
+   * specified launch type.
+   *
+   * @param projectId          the project to filter launches by
+   * @param status             the launch status to filter by
+   * @param before             the start-time cutoff; only launches started before this instant are
+   *                           included
+   * @param excludedLaunchType the launch type to exclude from the results
+   * @return matching launch IDs ordered by ID
+   */
+  @Query("""
+      SELECT l.id
+      FROM Launch l
+      WHERE l.status = :status
+        AND l.projectId = :projectId
+        AND l.startTime < :before
+        AND l.launchType <> :excludedLaunchType
+      ORDER BY l.id
+      """)
+  List<Long> findIdsWithStatusAndStartTimeBefore(
+      @Param("projectId") Long projectId,
+      @Param("status") StatusEnum status,
+      @Param("before") Instant before,
+      @Param("excludedLaunchType") LaunchTypeEnum excludedLaunchType
+  );
 
   @Query(value = "SELECT * FROM launch l WHERE l.id <= :startingLaunchId AND l.name = :launchName "
       + "AND l.project_id = :projectId AND l.mode <> 'DEBUG' ORDER BY start_time DESC, number DESC LIMIT :historyDepth", nativeQuery = true)
@@ -178,6 +228,31 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
   Optional<Launch> findManualLaunchByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 
   /**
+   * Finds the manual launches of a test plan that have a system attribute with the given key, the
+   * newest first.
+   *
+   * @param projectId  project ID
+   * @param testPlanId test plan ID
+   * @param key        system attribute key
+   * @return manual launches, the newest first
+   */
+  @Query("""
+      SELECT l FROM Launch l
+      WHERE l.projectId = :projectId
+        AND l.testPlanId = :testPlanId
+        AND l.launchType = 'MANUAL'
+        AND EXISTS (
+          SELECT 1 FROM LaunchAttribute a
+          WHERE a.launch = l AND a.system = true AND a.key = :key
+        )
+      ORDER BY l.id DESC
+      """)
+  List<Launch> findManualLaunchesByTestPlanIdAndSystemAttributeKey(
+      @Param("projectId") Long projectId,
+      @Param("testPlanId") Long testPlanId,
+      @Param("key") String key);
+
+  /**
    * Checks if launch exists by ID and project ID.
    *
    * @param launchId  launch ID
@@ -185,6 +260,17 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
    * @return true if launch exists in a project, false otherwise
    */
   boolean existsByIdAndProjectId(Long launchId, Long projectId);
+
+  /**
+   * Selects, in one query, those of the given launch IDs that belong to the project.
+   *
+   * @param ids       launch IDs
+   * @param projectId project ID
+   * @return IDs of the given launches that belong to the project
+   */
+  @Query("SELECT l.id FROM Launch l WHERE l.id IN :ids AND l.projectId = :projectId")
+  Set<Long> findIdsByIdInAndProjectId(@Param("ids") Collection<Long> ids,
+      @Param("projectId") Long projectId);
 
   /**
    * Checks if launch by type exists by ID and project ID.
@@ -203,4 +289,40 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
    */
   @Query("SELECT l.testPlanId FROM Launch l WHERE l.id = :launchId")
   Optional<Long> findTestPlanIdById(@Param("launchId") Long launchId);
+
+  /**
+   * Preserves launches while clearing references to deleted test plans.
+   *
+   * @param projectId the project ID
+   * @param testPlanIds IDs of deleted test plans
+   * @return number of updated launches
+   */
+  @Modifying
+  @Query("UPDATE Launch l SET l.testPlanId = null WHERE l.projectId = :projectId AND l.testPlanId IN :testPlanIds")
+  int clearTestPlanIdsByProjectIdAndTestPlanIds(@Param("projectId") Long projectId,
+      @Param("testPlanIds") List<Long> testPlanIds);
+
+  /**
+   * Finds launch IDs filtered by status, project, and start-time cutoff, excluding launches of the
+   * specified launch type.
+   *
+   * @param projectId the project to filter launches by
+   * @param status    the launch status to filter by
+   * @param before    the start-time cutoff; only launches started before this instant are included
+   * @return matching launch IDs ordered by ID
+   */
+  @Query("""
+      SELECT l.id
+      FROM Launch l
+      WHERE l.status = :status
+        AND l.projectId = :projectId
+        AND l.startTime < :before
+      ORDER BY l.id
+      """)
+  List<Long> findIdsWithStatusAndStartTimeBefore(
+      @Param("projectId") Long projectId,
+      @Param("status") StatusEnum status,
+      @Param("before") Instant before
+  );
+
 }

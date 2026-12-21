@@ -32,6 +32,7 @@ import com.epam.reportportal.api.model.SearchCriteriaRQ;
 import com.epam.reportportal.api.model.SuccessfulUpdate;
 import com.epam.reportportal.api.model.UpdateOrganizationRequest;
 import com.epam.reportportal.base.core.filter.SearchCriteriaService;
+import com.epam.reportportal.base.core.group.GroupAccessCacheEvictor;
 import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.core.jasper.impl.OrganizationJasperReportHandler;
 import com.epam.reportportal.base.core.organization.GetOrganizationHandler;
@@ -43,6 +44,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Co
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationExportFilter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationFilter;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -54,9 +56,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -83,6 +85,7 @@ public class OrganizationController extends BaseController implements Organizati
   private final OrganizationJasperReportHandler organizationReportHandler;
   private final HttpServletResponse httpServletResponse;
   private final PatchOrganizationHandler patchOrganizationHandler;
+  private final GroupAccessCacheEvictor groupAccessCacheEvictor;
 
   @Transactional(readOnly = true)
   @PreAuthorize(ORGANIZATION_MEMBER)
@@ -119,7 +122,9 @@ public class OrganizationController extends BaseController implements Organizati
   @Transactional(readOnly = true)
   @Override
   public ResponseEntity<OrganizationPage> postOrganizationsSearches(String accept, SearchCriteriaRQ criteriaRq) {
-    Queryable filter = searchCriteriaService.createFilterBySearchCriteria(criteriaRq, OrganizationFilter.class);
+    boolean isExport = isExportFormat(accept);
+    Class<?> filterClass = isExport ? OrganizationExportFilter.class : OrganizationFilter.class;
+    Queryable filter = searchCriteriaService.createFilterBySearchCriteria(criteriaRq, filterClass);
 
     var pageable = ControllerUtils.getPageable(
         StringUtils.isNotBlank(criteriaRq.getSort()) ? criteriaRq.getSort() : "name",
@@ -127,17 +132,18 @@ public class OrganizationController extends BaseController implements Organizati
         criteriaRq.getOffset(),
         criteriaRq.getLimit());
 
-    if (isExportFormat(accept)) {
+    if (isExport) {
       if (!SecurityContextUtils.isAdminRole()) {
         throw new AccessDeniedException("Only administrators allowed to export users");
       }
       ReportFormat format = organizationReportHandler.getReportFormat(accept);
+      Pageable exportPageable = Pageable.unpaged(pageable.getSort());
       try (OutputStream outputStream = httpServletResponse.getOutputStream()) {
         httpServletResponse.setContentType("text/csv");
         httpServletResponse.setHeader(CONTENT_DISPOSITION,
             String.format("attachment; filename=\"RP_ORGANIZATIONS_%s_Report.%s\"", ReportFormat.CSV.name(),
                 ReportFormat.CSV.getValue()));
-        outputStream.write(getOrganizationHandler.exportOrganizations(filter, pageable, format, outputStream));
+        outputStream.write(getOrganizationHandler.exportOrganizations(filter, exportPageable, format, outputStream));
         return null;
       } catch (IOException e) {
         log.error(e.getMessage(), e);
@@ -176,6 +182,7 @@ public class OrganizationController extends BaseController implements Organizati
   public ResponseEntity<Void> deleteOrganizationsOrgId(Long orgId) {
     var principal = SecurityContextUtils.getPrincipal();
     getOrgExtension().deleteOrganization(orgId, principal);
+    groupAccessCacheEvictor.evictAll();
     return new ResponseEntity<>(HttpStatus.NO_CONTENT);
   }
 

@@ -17,10 +17,14 @@
 package com.epam.reportportal.base.core.configs;
 
 import com.epam.reportportal.base.core.tms.scheduled.TmsAttachmentCleanupJob;
-import com.epam.reportportal.extension.classloader.ReportPortalResourceLoader;
+import com.epam.reportportal.base.core.tms.scheduled.TmsMilestoneAutoStatusJob;
+import com.epam.reportportal.base.core.tms.scheduled.TmsSyncOutboxPollerJob;
 import com.epam.reportportal.base.job.CleanExpiredCreationBidsJob;
 import com.epam.reportportal.base.job.FlushingDataJob;
+import com.epam.reportportal.base.job.GrafanaSessionPurgeJob;
 import com.epam.reportportal.base.job.InterruptBrokenLaunchesJob;
+import com.epam.reportportal.base.job.RevokedTokensPurgeJob;
+import com.epam.reportportal.extension.classloader.ReportPortalResourceLoader;
 import jakarta.inject.Named;
 import java.time.Duration;
 import java.util.List;
@@ -74,6 +78,9 @@ public class SchedulerConfiguration {
 
   @Autowired
   private TmsAttachmentCleanupJob tmsAttachmentCleanupJob;
+
+  @Autowired
+  private TmsSyncOutboxPollerJob tmsSyncOutboxPollerJob;
 
   @Bean
   @Primary
@@ -132,10 +139,24 @@ public class SchedulerConfiguration {
   }
 
   @Bean
+  public SimpleTriggerFactoryBean revokedTokensPurgeTrigger(
+      @Named("revokedTokensPurgeJobBean") JobDetail jobDetail,
+      @Value("${com.ta.reportportal.job.purge.revoked.tokens.cron}") String purgeCron) {
+    return createTrigger(jobDetail, Duration.parse(purgeCron).toMillis());
+  }
+
+  @Bean
   @Profile("demo")
   public SimpleTriggerFactoryBean flushingDataTrigger(@Named("flushingDataJob") JobDetail jobDetail,
       @Value("${com.ta.reportportal.rp.flushing.time.cron}") String flushingCron) {
     return createTrigger(jobDetail, Duration.parse(flushingCron).toMillis());
+  }
+
+  @Bean
+  public SimpleTriggerFactoryBean grafanaSessionPurgeTrigger(
+      @Named("grafanaSessionPurgeJobBean") JobDetail jobDetail,
+      @Value("${com.ta.reportportal.job.purge.grafana.sessions.cron}") String purgeCron) {
+    return createTrigger(jobDetail, Duration.parse(purgeCron).toMillis());
   }
 
   @Bean("interruptLaunchesJobBean")
@@ -146,6 +167,16 @@ public class SchedulerConfiguration {
   @Bean("cleanExpiredCreationBidsJobBean")
   public JobDetailFactoryBean cleanExpiredCreationBidsJob() {
     return createJobDetail(CleanExpiredCreationBidsJob.class);
+  }
+
+  @Bean("revokedTokensPurgeJobBean")
+  public JobDetailFactoryBean revokedTokensPurgeJob() {
+    return createJobDetail(RevokedTokensPurgeJob.class);
+  }
+
+  @Bean("grafanaSessionPurgeJobBean")
+  public JobDetailFactoryBean grafanaSessionPurgeJob() {
+    return createJobDetail(GrafanaSessionPurgeJob.class);
   }
 
   @Bean
@@ -177,6 +208,30 @@ public class SchedulerConfiguration {
   @Bean("tmsAttachmentCleanupJobBean")
   public JobDetailFactoryBean tmsAttachmentCleanupJob() {
     return createJobDetail(TmsAttachmentCleanupJob.class);
+  }
+
+  @Bean
+  public SimpleTriggerFactoryBean tmsSyncOutboxPollerTrigger(
+      @Named("tmsSyncOutboxPollerJobBean") JobDetail jobDetail,
+      @Value("${rp.tms.sync.poller.cron:PT30S}") String pollerCron) {
+    return createTrigger(jobDetail, Duration.parse(pollerCron).toMillis());
+  }
+
+  @Bean("tmsSyncOutboxPollerJobBean")
+  public JobDetailFactoryBean tmsSyncOutboxPollerJob() {
+    return createJobDetail(TmsSyncOutboxPollerJob.class);
+  }
+
+  @Bean
+  public SimpleTriggerFactoryBean tmsMilestoneAutoStatusTrigger(
+      @Named("tmsMilestoneAutoStatusJobBean") JobDetail jobDetail,
+      @Value("${rp.tms.milestone.auto-status.cron:PT5M}") String autoStatusCron) {
+    return createTrigger(jobDetail, Duration.parse(autoStatusCron).toMillis());
+  }
+
+  @Bean("tmsMilestoneAutoStatusJobBean")
+  public JobDetailFactoryBean tmsMilestoneAutoStatusJob() {
+    return createJobDetail(TmsMilestoneAutoStatusJob.class);
   }
 
   public SimpleTriggerFactoryBean createTriggerDelayed(JobDetail jobDetail, long pollFrequencyMs) {

@@ -1,7 +1,9 @@
 package com.epam.reportportal.base.core.tms.mapper;
 
+import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanExecutionStatisticRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
@@ -19,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.mapstruct.BeanMapping;
+import org.mapstruct.InheritConfiguration;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -40,6 +43,7 @@ public abstract class TmsTestPlanMapper {
 
   @Mapping(target = "attributes", source = "attributes")
   @Mapping(target = "milestoneId", source = "milestone.id")
+  @Mapping(target = "milestone", source = "milestone", qualifiedByName = "milestoneToTestPlanMilestoneRS")
   @Mapping(target = "displayId", source = "displayId")
   public abstract TmsTestPlanRS convertToRS(TmsTestPlan tmsTestPlan);
 
@@ -48,9 +52,22 @@ public abstract class TmsTestPlanMapper {
   @Mapping(target = "description", source = "tmsTestPlan.testPlan.description")
   @Mapping(target = "attributes", source = "tmsTestPlan.testPlan.attributes")
   @Mapping(target = "milestoneId", source = "tmsTestPlan.testPlan.milestone.id")
+  @Mapping(target = "milestone", source = "tmsTestPlan.testPlan.milestone",
+      qualifiedByName = "milestoneToTestPlanMilestoneRS")
   @Mapping(target = "executionStatistic", source = "tmsTestPlan.executionStatistic")
   @Mapping(target = "displayId", source = "tmsTestPlan.testPlan.displayId")
   public abstract TmsTestPlanRS convertTmsTestPlanWithStatisticToRS(
+      TmsTestPlanWithStatistic tmsTestPlan);
+
+  /**
+   * Converts a created test plan; the caller sets the result of adding its test cases.
+   *
+   * @param tmsTestPlan the created test plan with its statistics
+   * @return the create response without {@code addTestCasesStatistic}
+   */
+  @InheritConfiguration(name = "convertTmsTestPlanWithStatisticToRS")
+  @Mapping(target = "addTestCasesStatistic", ignore = true)
+  public abstract CreateTmsTestPlanRS convertToCreateTmsTestPlanRS(
       TmsTestPlanWithStatistic tmsTestPlan);
 
   public List<TmsTestPlanRS> convertTmsTestPlansWithStatisticToRS(
@@ -93,6 +110,23 @@ public abstract class TmsTestPlanMapper {
     var milestone = new TmsMilestone();
     milestone.setId(milestoneId);
     return milestone;
+  }
+
+  /**
+   * Maps the milestone of a test plan to its reference in the test plan response: id and name only.
+   *
+   * @param milestone the milestone of the test plan, may be {@code null}
+   * @return the milestone reference, or {@code null} when the test plan has no milestone
+   */
+  @Named("milestoneToTestPlanMilestoneRS")
+  protected TmsTestPlanMilestoneRS milestoneToTestPlanMilestoneRS(TmsMilestone milestone) {
+    if (milestone == null) {
+      return null;
+    }
+    var milestoneRS = new TmsTestPlanMilestoneRS();
+    milestoneRS.setId(milestone.getId());
+    milestoneRS.setName(milestone.getName());
+    return milestoneRS;
   }
 
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL, nullValueCheckStrategy = NullValueCheckStrategy.ON_IMPLICIT_CONVERSION)
@@ -165,7 +199,8 @@ public abstract class TmsTestPlanMapper {
     response.setExecutionStatistic(TmsTestPlanExecutionStatisticRS
         .builder()
         .covered(0L)
-        .total(Long.valueOf(duplicationStatistic.getTotalCount()))
+        // only the test cases really linked to the copy, as the plan's statistics count them
+        .total(Long.valueOf(duplicationStatistic.getSuccessCount()))
         .build());
     return response;
   }
@@ -210,12 +245,12 @@ public abstract class TmsTestPlanMapper {
   @Mapping(target = "attributes", ignore = true)
   @Mapping(target = "launches", ignore = true)
   @Mapping(target = "testCases", ignore = true)
-  @Mapping(target = "project", source = "project")
-  @Mapping(target = "environment", source = "environment")
-  @Mapping(target = "productVersion", source = "productVersion")
-  @Mapping(target = "name", source = "name")
-  @Mapping(target = "description", source = "description")
-  @Mapping(target = "milestone", source = "milestone")
+  @Mapping(target = "project", source = "originalTestPlan.project")
+  @Mapping(target = "environment", source = "originalTestPlan.environment")
+  @Mapping(target = "productVersion", source = "originalTestPlan.productVersion")
+  @Mapping(target = "name", source = "originalTestPlan.name")
+  @Mapping(target = "description", source = "originalTestPlan.description")
+  @Mapping(target = "milestone", source = "targetMilestoneId", qualifiedByName = "milestoneIdToMilestone")
   @Mapping(target = "displayId", expression = "java(tmsDisplayIdService.generateTestPlanDisplayId(originalTestPlan.getProject().getId()))")
-  public abstract TmsTestPlan duplicateTestPlan(TmsTestPlan originalTestPlan);
+  public abstract TmsTestPlan duplicateTestPlan(TmsTestPlan originalTestPlan, Long targetMilestoneId);
 }

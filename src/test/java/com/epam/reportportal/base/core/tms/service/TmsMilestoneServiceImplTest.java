@@ -9,22 +9,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsMilestoneMapper;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsMilestoneFilterableRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsMilestoneStatus;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.Collections;
@@ -50,12 +57,21 @@ class TmsMilestoneServiceImplTest {
 
   @Mock
   private TmsMilestoneRepository tmsMilestoneRepository;
-  
+
   @Mock
   private TmsMilestoneFilterableRepository tmsMilestoneFilterableRepository;
-  
+
   @Mock
   private TmsTestPlanService tmsTestPlanService;
+
+  @Mock
+  private TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
+
+  @Mock
+  private MembershipDetails membershipDetails;
+
+  @Mock
+  private ReportPortalUser user;
 
   @InjectMocks
   private TmsMilestoneServiceImpl sut;
@@ -71,6 +87,7 @@ class TmsMilestoneServiceImplTest {
     milestoneId = 100L;
     testPlanId = 200L;
     pageable = PageRequest.of(0, 10);
+    lenient().when(membershipDetails.getProjectId()).thenReturn(projectId);
   }
 
   // Tests for create method
@@ -78,7 +95,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void create_WhenValidRequest_ShouldCreateMilestoneSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("Release 1.0");
 
     var milestoneEntity = new TmsMilestone();
@@ -115,7 +132,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void create_WhenMilestoneWithoutProductVersion_ShouldCreateSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestoneCreateRQ();
     milestoneRQ.setName("Sprint 1");
 
     var milestoneEntity = new TmsMilestone();
@@ -251,40 +268,40 @@ class TmsMilestoneServiceImplTest {
   void getAll_WhenMilestonesExist_ShouldReturnPage() {
     // Given
     var filter = mock(Filter.class);
-  
+
     var milestone1 = new TmsMilestone();
     milestone1.setId(100L);
     milestone1.setName("Release 1.0");
-  
+
     var milestone2 = new TmsMilestone();
     milestone2.setId(200L);
     milestone2.setName("Release 2.0");
-  
+
     var testPlan1 = new TmsTestPlanRS();
     testPlan1.setId(1L);
     var testPlan2 = new TmsTestPlanRS();
     testPlan2.setId(2L);
-  
+
     var testPlansByMilestones = new HashMap<Long, List<TmsTestPlanRS>>();
     testPlansByMilestones.put(100L, List.of(testPlan1));
     testPlansByMilestones.put(200L, List.of(testPlan2));
-  
+
     var milestoneRS1 = new TmsMilestoneRS();
     milestoneRS1.setId(100L);
     milestoneRS1.setName("Release 1.0");
     milestoneRS1.setTestPlans(List.of(testPlan1));
-  
+
     var milestoneRS2 = new TmsMilestoneRS();
     milestoneRS2.setId(200L);
     milestoneRS2.setName("Release 2.0");
     milestoneRS2.setTestPlans(List.of(testPlan2));
-  
+
     var milestoneIdsPage = new PageImpl<>(
         List.of(100L, 200L),
         pageable,
         2
     );
-  
+
     when(tmsMilestoneFilterableRepository.findIdsByProjectIdAndFilter(projectId, filter, pageable))
         .thenReturn(milestoneIdsPage);
     when(tmsMilestoneRepository.findAllById(List.of(100L, 200L)))
@@ -295,10 +312,10 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(milestoneRS1);
     when(tmsMilestoneMapper.convert(milestone2, List.of(testPlan2)))
         .thenReturn(milestoneRS2);
-  
+
     // When
     var result = sut.getAll(projectId, filter, pageable);
-  
+
     // Then
     assertNotNull(result);
     assertEquals(2, result.getContent().size());
@@ -306,7 +323,7 @@ class TmsMilestoneServiceImplTest {
     assertEquals(1L, result.getPage().getNumber());
     assertEquals(2L, result.getPage().getTotalElements());
     assertEquals(1L, result.getPage().getTotalPages());
-  
+
     var milestones = result.getContent().stream().toList();
     assertEquals(100L, milestones.getFirst().getId());
     assertEquals("Release 1.0", milestones.get(0).getName());
@@ -314,14 +331,14 @@ class TmsMilestoneServiceImplTest {
     assertEquals(200L, milestones.get(1).getId());
     assertEquals("Release 2.0", milestones.get(1).getName());
     assertEquals(1, milestones.get(1).getTestPlans().size());
-  
+
     verify(tmsMilestoneFilterableRepository).findIdsByProjectIdAndFilter(projectId, filter, pageable);
     verify(tmsMilestoneRepository).findAllById(List.of(100L, 200L));
     verify(tmsTestPlanService).getByMilestoneIds(projectId, List.of(100L, 200L));
     verify(tmsMilestoneMapper).convert(milestone1, List.of(testPlan1));
     verify(tmsMilestoneMapper).convert(milestone2, List.of(testPlan2));
   }
-  
+
   @Test
   void getAll_WhenNoMilestones_ShouldReturnEmptyPage() {
     // Given
@@ -331,13 +348,13 @@ class TmsMilestoneServiceImplTest {
         pageable,
         0
     );
-  
+
     when(tmsMilestoneFilterableRepository.findIdsByProjectIdAndFilter(projectId, filter, pageable))
         .thenReturn(emptyPage);
-  
+
     // When
     var result = sut.getAll(projectId, filter, pageable);
-  
+
     // Then
     assertNotNull(result);
     assertEquals(0, result.getContent().size());
@@ -345,37 +362,37 @@ class TmsMilestoneServiceImplTest {
     assertEquals(1L, result.getPage().getNumber());
     assertEquals(0L, result.getPage().getTotalElements());
     assertEquals(0L, result.getPage().getTotalPages());
-  
+
     verify(tmsMilestoneFilterableRepository).findIdsByProjectIdAndFilter(projectId, filter, pageable);
     verify(tmsMilestoneRepository, never()).findAllById(anyList());
     verify(tmsTestPlanService, never()).getByMilestoneIds(anyLong(), anyList());
     verify(tmsMilestoneMapper, never()).convert(any(TmsMilestone.class), anyList());
   }
-  
+
   @Test
   void getAll_WithCustomPageable_ShouldReturnCorrectPage() {
     // Given
     var customPageable = PageRequest.of(2, 5);
     var filter = mock(Filter.class);
-  
+
     var milestone = new TmsMilestone();
     milestone.setId(milestoneId);
     milestone.setName("Release 3.0");
-  
+
     var testPlans = Collections.<TmsTestPlanRS>emptyList();
     var testPlansByMilestones = Map.of(milestoneId, testPlans);
-  
+
     var milestoneRS = new TmsMilestoneRS();
     milestoneRS.setId(milestoneId);
     milestoneRS.setName("Release 3.0");
     milestoneRS.setTestPlans(testPlans);
-  
+
     var milestoneIdsPage = new PageImpl<>(
         List.of(milestoneId),
         customPageable,
         15
     );
-  
+
     when(tmsMilestoneFilterableRepository.findIdsByProjectIdAndFilter(projectId, filter, customPageable))
         .thenReturn(milestoneIdsPage);
     when(tmsMilestoneRepository.findAllById(List.of(milestoneId)))
@@ -384,10 +401,10 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(testPlansByMilestones);
     when(tmsMilestoneMapper.convert(milestone, testPlans))
         .thenReturn(milestoneRS);
-  
+
     // When
     var result = sut.getAll(projectId, filter, customPageable);
-  
+
     // Then
     assertNotNull(result);
     assertEquals(1, result.getContent().size());
@@ -395,48 +412,48 @@ class TmsMilestoneServiceImplTest {
     assertEquals(3L, result.getPage().getNumber());
     assertEquals(15L, result.getPage().getTotalElements());
     assertEquals(3L, result.getPage().getTotalPages());
-  
+
     verify(tmsMilestoneFilterableRepository).findIdsByProjectIdAndFilter(projectId, filter, customPageable);
     verify(tmsMilestoneRepository).findAllById(List.of(milestoneId));
     verify(tmsTestPlanService).getByMilestoneIds(projectId, List.of(milestoneId));
     verify(tmsMilestoneMapper).convert(milestone, testPlans);
   }
-  
+
   @Test
   void getAll_WhenMilestonesExistWithoutTestPlans_ShouldReturnMilestonesWithEmptyTestPlans() {
     // Given
     var filter = mock(Filter.class);
-  
+
     var milestone1 = new TmsMilestone();
     milestone1.setId(100L);
     milestone1.setName("Release 1.0");
-  
+
     var milestone2 = new TmsMilestone();
     milestone2.setId(200L);
     milestone2.setName("Release 2.0");
-  
+
     var emptyTestPlans = Collections.<TmsTestPlanRS>emptyList();
     var testPlansByMilestones = Map.of(
         100L, emptyTestPlans,
         200L, emptyTestPlans
     );
-  
+
     var milestoneRS1 = new TmsMilestoneRS();
     milestoneRS1.setId(100L);
     milestoneRS1.setName("Release 1.0");
     milestoneRS1.setTestPlans(emptyTestPlans);
-  
+
     var milestoneRS2 = new TmsMilestoneRS();
     milestoneRS2.setId(200L);
     milestoneRS2.setName("Release 2.0");
     milestoneRS2.setTestPlans(emptyTestPlans);
-  
+
     var milestoneIdsPage = new PageImpl<>(
         List.of(100L, 200L),
         pageable,
         2
     );
-  
+
     when(tmsMilestoneFilterableRepository.findIdsByProjectIdAndFilter(projectId, filter, pageable))
         .thenReturn(milestoneIdsPage);
     when(tmsMilestoneRepository.findAllById(List.of(100L, 200L)))
@@ -447,18 +464,18 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(milestoneRS1);
     when(tmsMilestoneMapper.convert(milestone2, emptyTestPlans))
         .thenReturn(milestoneRS2);
-  
+
     // When
     var result = sut.getAll(projectId, filter, pageable);
-  
+
     // Then
     assertNotNull(result);
     assertEquals(2, result.getContent().size());
-  
+
     var milestones = result.getContent().stream().toList();
     assertTrue(milestones.get(0).getTestPlans().isEmpty());
     assertTrue(milestones.get(1).getTestPlans().isEmpty());
-  
+
     verify(tmsMilestoneFilterableRepository).findIdsByProjectIdAndFilter(projectId, filter, pageable);
     verify(tmsMilestoneRepository).findAllById(List.of(100L, 200L));
     verify(tmsTestPlanService).getByMilestoneIds(projectId, List.of(100L, 200L));
@@ -471,7 +488,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void patch_WhenMilestoneExists_ShouldUpdateSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Release 1.0");
 
     var existingMilestone = new TmsMilestone();
@@ -520,7 +537,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void patch_WhenMilestoneNotFound_ShouldThrowException() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Release");
 
     when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
@@ -539,7 +556,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void patch_WhenMilestoneExistsWithNoTestPlans_ShouldUpdateSuccessfully() {
     // Given
-    var milestoneRQ = new TmsMilestoneRQ();
+    var milestoneRQ = new TmsMilestonePatchRQ();
     milestoneRQ.setName("Updated Sprint");
 
     var existingMilestone = new TmsMilestone();
@@ -594,7 +611,7 @@ class TmsMilestoneServiceImplTest {
     assertDoesNotThrow(() -> sut.delete(projectId, milestoneId));
 
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService).removeTestPlansFromMilestone(projectId, milestoneId);
+    verify(tmsTestPlanService).deleteTestPlansByMilestoneId(projectId, milestoneId);
     verify(tmsMilestoneRepository).deleteByIdAndProjectId(milestoneId, projectId);
   }
 
@@ -610,7 +627,7 @@ class TmsMilestoneServiceImplTest {
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService, never()).removeTestPlansFromMilestone(anyLong(), anyLong());
+    verify(tmsTestPlanService, never()).deleteTestPlansByMilestoneId(anyLong(), anyLong());
     verify(tmsMilestoneRepository, never()).deleteByIdAndProjectId(anyLong(), anyLong());
   }
 
@@ -628,7 +645,7 @@ class TmsMilestoneServiceImplTest {
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService).removeTestPlansFromMilestone(projectId, milestoneId);
+    verify(tmsTestPlanService).deleteTestPlansByMilestoneId(projectId, milestoneId);
     verify(tmsMilestoneRepository).deleteByIdAndProjectId(milestoneId, projectId);
   }
 
@@ -644,7 +661,7 @@ class TmsMilestoneServiceImplTest {
     assertDoesNotThrow(() -> sut.delete(projectId, milestoneId));
 
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService).removeTestPlansFromMilestone(projectId, milestoneId);
+    verify(tmsTestPlanService).deleteTestPlansByMilestoneId(projectId, milestoneId);
     verify(tmsMilestoneRepository).deleteByIdAndProjectId(milestoneId, projectId);
   }
 
@@ -771,7 +788,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenMilestoneExists_ShouldDuplicateSuccessfully() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Release 1.0");
 
     var originalMilestone = new TmsMilestone();
@@ -800,7 +817,7 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(Optional.of(originalMilestone));
     when(tmsMilestoneMapper.toEntity(projectId, duplicateMilestoneRQ))
         .thenReturn(newMilestoneEntity);
-    when(tmsTestPlanService.duplicateTestPlansInMilestone(projectId, milestoneId))
+    when(tmsTestPlanService.duplicateTestPlansInMilestone(membershipDetails, user, milestoneId, savedMilestoneEntity.getId()))
         .thenReturn(duplicateTestPlansRS);
     when(tmsMilestoneRepository.save(newMilestoneEntity)).thenReturn(savedMilestoneEntity);
     when(tmsMilestoneMapper.convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
@@ -808,7 +825,7 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(expectedRS);
 
     // When
-    var result = sut.duplicate(projectId, milestoneId, duplicateMilestoneRQ);
+    var result = sut.duplicate(membershipDetails, user, milestoneId, duplicateMilestoneRQ);
 
     // Then
     assertNotNull(result);
@@ -818,7 +835,7 @@ class TmsMilestoneServiceImplTest {
 
     verify(tmsMilestoneRepository).findByIdAndProjectId(milestoneId, projectId);
     verify(tmsMilestoneMapper).toEntity(projectId, duplicateMilestoneRQ);
-    verify(tmsTestPlanService).duplicateTestPlansInMilestone(projectId, milestoneId);
+    verify(tmsTestPlanService).duplicateTestPlansInMilestone(membershipDetails, user, milestoneId, savedMilestoneEntity.getId());
     verify(tmsMilestoneRepository).save(newMilestoneEntity);
     verify(tmsMilestoneMapper).convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
         duplicateTestPlansRS);
@@ -827,7 +844,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenOriginalMilestoneNotFound_ShouldThrowException() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Release");
 
     when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
@@ -835,19 +852,19 @@ class TmsMilestoneServiceImplTest {
 
     // When/Then
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.duplicate(projectId, milestoneId, duplicateMilestoneRQ));
+        () -> sut.duplicate(membershipDetails, user, milestoneId, duplicateMilestoneRQ));
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     verify(tmsMilestoneRepository).findByIdAndProjectId(milestoneId, projectId);
     verify(tmsMilestoneMapper, never()).toEntity(anyLong(), any());
-    verify(tmsTestPlanService, never()).duplicateTestPlansInMilestone(anyLong(), anyLong());
+    verify(tmsTestPlanService, never()).duplicateTestPlansInMilestone(any(), any(), anyLong(), anyLong());
     verify(tmsMilestoneRepository, never()).save(any());
   }
 
   @Test
   void duplicate_WhenNoTestPlansInOriginalMilestone_ShouldDuplicateMilestoneOnly() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Sprint");
 
     var originalMilestone = new TmsMilestone();
@@ -872,7 +889,7 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(Optional.of(originalMilestone));
     when(tmsMilestoneMapper.toEntity(projectId, duplicateMilestoneRQ))
         .thenReturn(newMilestoneEntity);
-    when(tmsTestPlanService.duplicateTestPlansInMilestone(projectId, milestoneId))
+    when(tmsTestPlanService.duplicateTestPlansInMilestone(membershipDetails, user, milestoneId, savedMilestoneEntity.getId()))
         .thenReturn(emptyDuplicateTestPlans);
     when(tmsMilestoneRepository.save(newMilestoneEntity)).thenReturn(savedMilestoneEntity);
     when(tmsMilestoneMapper.convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
@@ -880,7 +897,7 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(expectedRS);
 
     // When
-    var result = sut.duplicate(projectId, milestoneId, duplicateMilestoneRQ);
+    var result = sut.duplicate(membershipDetails, user, milestoneId, duplicateMilestoneRQ);
 
     // Then
     assertNotNull(result);
@@ -890,7 +907,7 @@ class TmsMilestoneServiceImplTest {
 
     verify(tmsMilestoneRepository).findByIdAndProjectId(milestoneId, projectId);
     verify(tmsMilestoneMapper).toEntity(projectId, duplicateMilestoneRQ);
-    verify(tmsTestPlanService).duplicateTestPlansInMilestone(projectId, milestoneId);
+    verify(tmsTestPlanService).duplicateTestPlansInMilestone(membershipDetails, user, milestoneId, savedMilestoneEntity.getId());
     verify(tmsMilestoneRepository).save(newMilestoneEntity);
     verify(tmsMilestoneMapper).convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
         emptyDuplicateTestPlans);
@@ -899,7 +916,7 @@ class TmsMilestoneServiceImplTest {
   @Test
   void duplicate_WhenTestPlanDuplicationPartiallyFails_ShouldStillCreateMilestone() {
     // Given
-    var duplicateMilestoneRQ = new TmsMilestoneRQ();
+    var duplicateMilestoneRQ = new TmsMilestoneCreateRQ();
     duplicateMilestoneRQ.setName("Duplicated Release");
 
     var originalMilestone = new TmsMilestone();
@@ -928,7 +945,7 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(Optional.of(originalMilestone));
     when(tmsMilestoneMapper.toEntity(projectId, duplicateMilestoneRQ))
         .thenReturn(newMilestoneEntity);
-    when(tmsTestPlanService.duplicateTestPlansInMilestone(projectId, milestoneId))
+    when(tmsTestPlanService.duplicateTestPlansInMilestone(membershipDetails, user, milestoneId, savedMilestoneEntity.getId()))
         .thenReturn(duplicateTestPlansRS);
     when(tmsMilestoneRepository.save(newMilestoneEntity)).thenReturn(savedMilestoneEntity);
     when(tmsMilestoneMapper.convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
@@ -936,7 +953,7 @@ class TmsMilestoneServiceImplTest {
         .thenReturn(expectedRS);
 
     // When
-    var result = sut.duplicate(projectId, milestoneId, duplicateMilestoneRQ);
+    var result = sut.duplicate(membershipDetails, user, milestoneId, duplicateMilestoneRQ);
 
     // Then
     assertNotNull(result);
@@ -946,9 +963,66 @@ class TmsMilestoneServiceImplTest {
 
     verify(tmsMilestoneRepository).findByIdAndProjectId(milestoneId, projectId);
     verify(tmsMilestoneMapper).toEntity(projectId, duplicateMilestoneRQ);
-    verify(tmsTestPlanService).duplicateTestPlansInMilestone(projectId, milestoneId);
+    verify(tmsTestPlanService).duplicateTestPlansInMilestone(membershipDetails, user, milestoneId, savedMilestoneEntity.getId());
     verify(tmsMilestoneRepository).save(newMilestoneEntity);
     verify(tmsMilestoneMapper).convertToDuplicateTmsMilestoneRS(savedMilestoneEntity,
         duplicateTestPlansRS);
+  }
+
+  // Tests for the automatic status on save
+
+  @Test
+  void create_ShouldApplyAutomaticStatusBeforeSave() {
+    var milestoneRQ = new TmsMilestoneCreateRQ();
+    var milestoneEntity = new TmsMilestone();
+
+    when(tmsMilestoneMapper.toEntity(projectId, milestoneRQ)).thenReturn(milestoneEntity);
+    when(tmsMilestoneRepository.save(milestoneEntity)).thenReturn(milestoneEntity);
+
+    sut.create(projectId, milestoneRQ);
+
+    var inOrder = inOrder(tmsMilestoneAutoStatusService, tmsMilestoneRepository);
+    inOrder.verify(tmsMilestoneAutoStatusService).applyTo(eq(milestoneEntity), any());
+    inOrder.verify(tmsMilestoneRepository).save(milestoneEntity);
+  }
+
+  @Test
+  void patch_WhenStatusUnchanged_ShouldApplyAutomaticStatus() {
+    var milestoneRQ = new TmsMilestonePatchRQ();
+    milestoneRQ.setStatus(com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus.SCHEDULED);
+    var milestoneEntity = new TmsMilestone();
+    milestoneEntity.setId(milestoneId);
+    milestoneEntity.setStatus(TmsMilestoneStatus.SCHEDULED);
+
+    when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
+        .thenReturn(Optional.of(milestoneEntity));
+    when(tmsMilestoneRepository.save(milestoneEntity)).thenReturn(milestoneEntity);
+
+    sut.patch(projectId, milestoneId, milestoneRQ);
+
+    verify(tmsMilestoneAutoStatusService).applyTo(eq(milestoneEntity), any());
+    verify(tmsMilestoneAutoStatusService, never()).onManualStatusChange(any(), any());
+  }
+
+  @Test
+  void patch_WhenStatusChangedManually_ShouldNotApplyAutomaticStatus() {
+    var milestoneRQ = new TmsMilestonePatchRQ();
+    var milestoneEntity = new TmsMilestone();
+    milestoneEntity.setId(milestoneId);
+    milestoneEntity.setStatus(TmsMilestoneStatus.TESTING);
+
+    when(tmsMilestoneRepository.findByIdAndProjectId(milestoneId, projectId))
+        .thenReturn(Optional.of(milestoneEntity));
+    doAnswer(invocation -> {
+      milestoneEntity.setStatus(
+          TmsMilestoneStatus.SCHEDULED);
+      return null;
+    }).when(tmsMilestoneMapper).patchEntity(projectId, milestoneRQ, milestoneEntity);
+    when(tmsMilestoneRepository.save(milestoneEntity)).thenReturn(milestoneEntity);
+
+    sut.patch(projectId, milestoneId, milestoneRQ);
+
+    verify(tmsMilestoneAutoStatusService, never()).applyTo(any(), any());
+    verify(tmsMilestoneAutoStatusService).onManualStatusChange(eq(milestoneEntity), any());
   }
 }

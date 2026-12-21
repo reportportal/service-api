@@ -33,10 +33,11 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static java.lang.Long.parseLong;
 import static java.util.Date.from;
 import static org.jooq.impl.DSL.any;
+import static org.jooq.impl.DSL.arrayOverlap;
+import static org.jooq.impl.DSL.arrayRemove;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.function;
 import static org.jooq.util.postgres.PostgresDSL.arrayLength;
-import static org.jooq.util.postgres.PostgresDSL.arrayRemove;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
@@ -46,10 +47,10 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jooq.Field;
 import org.jooq.Operator;
 import org.jooq.impl.DSL;
-import org.jooq.util.postgres.PostgresDSL;
 
 /**
  * Types of supported filtering
@@ -119,7 +120,7 @@ public enum Condition {
   },
 
   /**
-   * Contains operation. Case insensitive
+   * Contains operation. Case-insensitive
    */
   CONTAINS("cnt") {
     @Override
@@ -129,7 +130,7 @@ public enum Condition {
       this.validate(criteriaHolder, filter.getValue(), filter.isNegative(),
           INCORRECT_FILTER_PARAMETERS);
       return field(criteriaHolder.getAggregateCriteria()).likeIgnoreCase(
-              DSL.inline("%" + DSL.escape(filter.getValue(), '\\') + "%"))
+              DSL.val("%" + DSL.escape(filter.getValue(), '\\') + "%"))
           .and(field(criteriaHolder.getAggregateCriteria()).isNotNull());
     }
 
@@ -153,8 +154,10 @@ public enum Condition {
     @Override
     public org.jooq.Condition toCondition(FilterCondition filter, CriteriaHolder criteriaHolder) {
       validate(criteriaHolder, filter.getValue(), false, INCORRECT_FILTER_PARAMETERS);
-      return DSL.condition(
-          DSL.inline(filter.getValue()) + " @> " + criteriaHolder.getAggregateCriteria());
+      Field<String> aggregateField = DSL.field("{0}::text", String.class,
+          DSL.field(criteriaHolder.getAggregateCriteria()));
+      return aggregateField.eq(filter.getValue())
+          .or(aggregateField.like(filter.getValue() + ".%"));
     }
 
     @Override
@@ -207,7 +210,11 @@ public enum Condition {
     @Override
     public org.jooq.Condition toCondition(FilterCondition filter, CriteriaHolder criteriaHolder) {
       if (criteriaHolder.getQueryCriteria().equals(criteriaHolder.getAggregateCriteria())) {
-        return field(criteriaHolder.getAggregateCriteria()).isNotNull();
+        // Only an explicit "false" means "does not exist"; any other value (e.g. ids sent with
+        // negation by existing clients) keeps meaning "exists".
+        boolean notExists = "false".equalsIgnoreCase(StringUtils.trim(filter.getValue()));
+        return notExists ? field(criteriaHolder.getAggregateCriteria()).isNull()
+            : field(criteriaHolder.getAggregateCriteria()).isNotNull();
       } else {
         boolean exists = BooleanUtils.toBoolean(filter.getValue());
         Field<Integer> aggregatedCount = DSL.coalesce(
@@ -349,7 +356,7 @@ public enum Condition {
           INCORRECT_FILTER_PARAMETERS);
       if (String.class.equals(criteriaHolder.getDataType())) {
         return DSL.condition(Operator.AND,
-            PostgresDSL.arrayOverlap(
+            arrayOverlap(
                 field(criteriaHolder.getAggregateCriteria(), String[][].class),
                 DSL.array(DSL.val(
                         this.castValue(criteriaHolder, filter.getValue(), INCORRECT_FILTER_PARAMETERS))
@@ -360,7 +367,7 @@ public enum Condition {
       }
       if (String[].class.equals(criteriaHolder.getDataType())) {
         return DSL.condition(Operator.AND,
-            PostgresDSL.arrayOverlap(
+            arrayOverlap(
                 field(criteriaHolder.getAggregateCriteria(), String[].class),
                 DSL.cast(
                     this.castValue(criteriaHolder, filter.getValue(), INCORRECT_FILTER_PARAMETERS),
@@ -369,7 +376,7 @@ public enum Condition {
         );
       }
       return DSL.condition(Operator.AND,
-          PostgresDSL.arrayOverlap(field(criteriaHolder.getAggregateCriteria(), Object[].class),
+          arrayOverlap(field(criteriaHolder.getAggregateCriteria(), Object[].class),
               DSL.array((Object[]) this.castValue(criteriaHolder, filter.getValue(),
                   INCORRECT_FILTER_PARAMETERS))
           ));
@@ -539,6 +546,11 @@ public enum Condition {
             formattedSupplier(
                 "Incorrect between filter format. Expected='value1,value2'. Provided filter is '{}'",
                 value)
+        );
+        expect(value, it -> !it.contains(TIMESTAMP_SEPARATOR)).verify(errorType,
+            formattedSupplier(
+                "Incorrect between filter format. Filter value should be separated by ',' or ';', "
+                    + "not both. Provided filter is '{}'", value)
         );
       } else if (value.contains(TIMESTAMP_SEPARATOR)) {
         final String[] values = value.split(TIMESTAMP_SEPARATOR);

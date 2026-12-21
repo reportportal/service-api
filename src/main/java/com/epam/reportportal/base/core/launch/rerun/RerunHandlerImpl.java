@@ -22,17 +22,20 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TEST_CASE_HASH;
 import static java.util.Optional.ofNullable;
 
-import com.epam.reportportal.base.core.events.domain.item.ItemRetryEvent;
+import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.item.identity.IdentityUtil;
 import com.epam.reportportal.base.core.item.identity.TestCaseHashGenerator;
 import com.epam.reportportal.base.core.item.identity.UniqueIdGenerator;
 import com.epam.reportportal.base.core.item.impl.rerun.RerunSearcher;
 import com.epam.reportportal.base.core.item.impl.retry.RetryHandler;
+import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
 import com.epam.reportportal.base.core.item.validator.parent.ParentItemValidator;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
+import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -72,12 +75,17 @@ public class RerunHandlerImpl implements RerunHandler {
   private final RerunSearcher rerunSearcher;
   private final List<ParentItemValidator> parentItemValidators;
   private final RetryHandler retryHandler;
+  private final TestItemStatisticsService testItemStatisticsService;
+  private final IssueEntityRepository issueEntityRepository;
+  private final LogIndexer logIndexer;
 
   @Autowired
   public RerunHandlerImpl(TestItemRepository testItemRepository, LaunchRepository launchRepository,
       UniqueIdGenerator uniqueIdGenerator, TestCaseHashGenerator testCaseHashGenerator,
       ApplicationEventPublisher eventPublisher, RerunSearcher rerunSearcher,
-      List<ParentItemValidator> parentItemValidators, RetryHandler retryHandler) {
+      List<ParentItemValidator> parentItemValidators, RetryHandler retryHandler,
+      TestItemStatisticsService testItemStatisticsService,
+      IssueEntityRepository issueEntityRepository, LogIndexer logIndexer) {
     this.testItemRepository = testItemRepository;
     this.launchRepository = launchRepository;
     this.uniqueIdGenerator = uniqueIdGenerator;
@@ -86,13 +94,16 @@ public class RerunHandlerImpl implements RerunHandler {
     this.rerunSearcher = rerunSearcher;
     this.parentItemValidators = parentItemValidators;
     this.retryHandler = retryHandler;
+    this.testItemStatisticsService = testItemStatisticsService;
+    this.issueEntityRepository = issueEntityRepository;
+    this.logIndexer = logIndexer;
   }
 
   @Override
   public Launch handleLaunch(StartLaunchRQ request, Long projectId, ReportPortalUser user) {
     Optional<Launch> launchOptional = !StringUtils.hasText(request.getRerunOf()) ?
         launchRepository.findLatestByNameAndProjectId(request.getName(), projectId) :
-        launchRepository.findByUuid(request.getRerunOf());
+        launchRepository.findByUuidAndProjectId(request.getRerunOf(), projectId);
     Launch existingLaunch = launchOptional.orElseThrow(
         () -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND,
             ofNullable(request.getRerunOf()).orElse(request.getName())
@@ -113,7 +124,9 @@ public class RerunHandlerImpl implements RerunHandler {
   @Override
   public String getRerunLaunchUuid(String rerunOf, String launchName, Long projectId) {
     if (StringUtils.hasText(rerunOf)) {
-      return rerunOf;
+      return launchRepository.findByUuidAndProjectId(rerunOf, projectId)
+          .orElseThrow(() -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND, rerunOf))
+          .getUuid();
     }
     Launch rerunLaunch = launchRepository.findLatestByNameAndProjectId(launchName, projectId)
         .orElseThrow(() -> new ReportPortalException(
@@ -128,7 +141,7 @@ public class RerunHandlerImpl implements RerunHandler {
     final Integer testCaseHash = getTestCaseHash(request, launch);
     final Filter parentItemFilter = getRootItemFilter(launch, testCaseHash, request.getName());
     return rerunSearcher.findItem(parentItemFilter).flatMap(testItemRepository::findById)
-        .map(it -> updateRootItem(request, it));
+        .map(it -> updateRootItem(request, launch, it));
   }
 
   private Integer getTestCaseHash(StartTestItemRQ request, Launch launch) {
@@ -169,22 +182,20 @@ public class RerunHandlerImpl implements RerunHandler {
     return rerunSearcher.findItem(childItemFilter).flatMap(testItemRepository::findById)
         .flatMap(foundItem -> {
           if (!foundItem.isHasChildren()) {
-            final TestItem parent =
-                testItemRepository.findIdByUuidForUpdate(parentUuid).map(testItemRepository::getOne)
-                    .orElseThrow(
-                        () -> new ReportPortalException(ErrorType.TEST_ITEM_NOT_FOUND, parentUuid));
+            final TestItem parent = testItemRepository.findByUuid(parentUuid).orElseThrow(
+                () -> new ReportPortalException(ErrorType.TEST_ITEM_NOT_FOUND, parentUuid));
             parentItemValidators.forEach(v -> v.validate(request, parent));
             return Optional.of(handleRetry(launch, newItem, foundItem, parent));
           }
 
           if (foundItem.getName().equals(newItem.getName())) {
-            return Optional.of(updateRootItem(request, foundItem));
+            return Optional.of(updateRootItem(request, launch, foundItem));
           }
 
           childItemFilter.withCondition(
               new FilterCondition(Condition.EQUALS, false, newItem.getName(), CRITERIA_NAME));
           return rerunSearcher.findItem(childItemFilter).flatMap(testItemRepository::findById)
-              .map(it -> updateRootItem(request, it));
+              .map(it -> updateRootItem(request, launch, it));
         });
   }
 
@@ -207,15 +218,13 @@ public class RerunHandlerImpl implements RerunHandler {
         new FilterCondition(Condition.EQUALS, false, String.valueOf(parentId), CRITERIA_PARENT_ID));
   }
 
-  private ItemCreatedRS handleRetry(Launch launch, TestItem newItem, TestItem foundItem,
-      TestItem parentItem) {
-    eventPublisher.publishEvent(
-        ItemRetryEvent.of(launch.getProjectId(), launch.getId(), foundItem.getItemId()));
-    testItemRepository.save(newItem);
-    newItem.setPath(parentItem.getPath() + "." + newItem.getItemId());
-    generateUniqueId(launch, newItem);
-    retryHandler.handleRetries(launch, newItem, foundItem.getItemId());
-    return new ItemCreatedRS(newItem.getUuid(), newItem.getUniqueId());
+  private ItemCreatedRS handleRetry(Launch launch, TestItem lastTry, TestItem previousTry,
+      TestItem treeParent) {
+    testItemRepository.save(lastTry);
+    lastTry.setPath(treeParent.getPath() + "." + lastTry.getItemId());
+    generateUniqueId(launch, lastTry);
+    retryHandler.handleRetry(launch, lastTry, previousTry.getUuid());
+    return new ItemCreatedRS(lastTry.getUuid(), lastTry.getUniqueId());
   }
 
   private void generateUniqueId(Launch launch, TestItem item) {
@@ -224,10 +233,35 @@ public class RerunHandlerImpl implements RerunHandler {
     }
   }
 
-  private ItemCreatedRS updateRootItem(StartTestItemRQ request, TestItem foundItem) {
+  private ItemCreatedRS updateRootItem(StartTestItemRQ request, Launch launch,
+      TestItem foundItem) {
+    if (request.getUuid() != null && request.getUuid().equals(foundItem.getUuid())) {
+      // This START was already applied (e.g. redelivered message): do not reopen the item again
+      return new ItemCreatedRS(foundItem.getUuid(), foundItem.getUniqueId());
+    }
+    if (StatusEnum.IN_PROGRESS != foundItem.getItemResults().getStatus()
+        && !foundItem.isHasChildren()) {
+      resetLeafResults(launch, foundItem);
+    }
     foundItem = new TestItemBuilder(foundItem).addDescription(request.getDescription())
         .overwriteAttributes(request.getAttributes()).addStatus(StatusEnum.IN_PROGRESS).get();
     ofNullable(request.getUuid()).ifPresent(foundItem::setUuid);
     return new ItemCreatedRS(foundItem.getUuid(), foundItem.getUniqueId());
+  }
+
+  /**
+   * Removes statistics and issue of a finished leaf item being reopened, so its next finish recomputes them.
+   */
+  private void resetLeafResults(Launch launch, TestItem foundItem) {
+    testItemStatisticsService.deleteItemStatistics(
+        new TestItemPathContext(foundItem.getItemId(), foundItem.getLaunchId(),
+            foundItem.getPath()));
+    ofNullable(foundItem.getItemResults().getIssue()).ifPresent(issue -> {
+      issue.setTestItemResults(null);
+      issueEntityRepository.delete(issue);
+      foundItem.getItemResults().setIssue(null);
+      logIndexer.indexItemsRemoveAsync(launch.getProjectId(),
+          Collections.singletonList(foundItem.getItemId()));
+    });
   }
 }

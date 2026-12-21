@@ -30,7 +30,6 @@ import com.epam.reportportal.base.core.item.identity.IdentityUtil;
 import com.epam.reportportal.base.core.item.identity.TestCaseHashGenerator;
 import com.epam.reportportal.base.core.item.identity.UniqueIdGenerator;
 import com.epam.reportportal.base.core.item.impl.retry.RetryHandler;
-import com.epam.reportportal.base.core.item.impl.retry.RetrySearcher;
 import com.epam.reportportal.base.core.item.validator.parent.ParentItemValidator;
 import com.epam.reportportal.base.core.launch.rerun.RerunHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions;
@@ -49,6 +48,7 @@ import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -68,6 +68,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Primary
 @Transactional
+@RequiredArgsConstructor
 class StartTestItemHandlerImpl implements StartTestItemHandler {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(StartTestItemHandlerImpl.class);
@@ -84,26 +85,7 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
 
   private final List<ParentItemValidator> parentItemValidators;
 
-  private final RetrySearcher retrySearcher;
   private final RetryHandler retryHandler;
-
-  @Autowired
-  public StartTestItemHandlerImpl(TestItemRepository testItemRepository,
-      LaunchRepository launchRepository,
-      UniqueIdGenerator uniqueIdGenerator, TestCaseHashGenerator testCaseHashGenerator,
-      RerunHandler rerunHandler,
-      List<ParentItemValidator> parentItemValidators,
-      @Qualifier("uniqueIdRetrySearcher") RetrySearcher retrySearcher,
-      RetryHandler retryHandler) {
-    this.testItemRepository = testItemRepository;
-    this.launchRepository = launchRepository;
-    this.uniqueIdGenerator = uniqueIdGenerator;
-    this.testCaseHashGenerator = testCaseHashGenerator;
-    this.rerunHandler = rerunHandler;
-    this.parentItemValidators = parentItemValidators;
-    this.retrySearcher = retrySearcher;
-    this.retryHandler = retryHandler;
-  }
 
   @Override
   public ItemCreatedRS startRootItem(ReportPortalUser user,
@@ -132,11 +114,10 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
   public ItemCreatedRS startChildItem(ReportPortalUser user,
       MembershipDetails membershipDetails, StartTestItemRQ rq,
       String parentId) {
-    boolean isRetry =
-        BooleanUtils.toBoolean(rq.getRetry()) || StringUtils.isNotBlank(rq.getRetryOf());
 
     Launch launch = launchRepository.findByUuid(rq.getLaunchUuid())
         .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, rq.getLaunchUuid()));
+    validateLaunch(user, membershipDetails, rq, launch);
 
     if (launch.isRerun()) {
       Optional<ItemCreatedRS> rerunCreatedRs = rerunHandler.handleChildItem(rq, launch, parentId);
@@ -145,45 +126,33 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
       }
     }
 
-    final TestItem parentItem;
-    if (isRetry) {
-      // Lock for test
-      Long lockedParentId = testItemRepository.findIdByUuidForUpdate(parentId)
-          .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, parentId));
-      parentItem = testItemRepository.getOne(lockedParentId);
-    } else {
-      parentItem = testItemRepository.findByUuid(parentId)
-          .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, parentId));
-    }
+    TestItem treeParent = testItemRepository.findByUuid(parentId)
+        .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, parentId));
+    validateParentLaunch(treeParent, launch);
 
-    parentItemValidators.forEach(v -> v.validate(rq, parentItem));
+    parentItemValidators.forEach(v -> v.validate(rq, treeParent));
 
     TestItem item = new TestItemBuilder().addStartItemRequest(rq).addAttributes(rq.getAttributes())
         .addLaunchId(launch.getId()).get();
 
+    boolean isRetry =
+        BooleanUtils.toBoolean(rq.getRetry()) || StringUtils.isNotBlank(rq.getRetryOf());
     if (isRetry) {
-      processRetry(rq, launch, item, parentItem);
+      processRetry(rq, launch, item, treeParent);
     } else {
-      saveChildItem(launch, item, parentItem);
+      saveChildItem(launch, item, treeParent);
     }
 
-    LOGGER.debug("Created new child TestItem {} with root {}", item.getUuid(), parentId);
-
-    if (rq.isHasStats() && !parentItem.isHasChildren()) {
-      parentItem.setHasChildren(true);
+    if (rq.isHasStats() && !treeParent.isHasChildren()) {
+      treeParent.setHasChildren(true);
     }
-
     return new ItemCreatedRS(item.getUuid(), item.getUniqueId());
   }
 
-  private void processRetry(StartTestItemRQ rq, Launch launch, TestItem item, TestItem parentItem) {
-    Long retryParentId = Optional.ofNullable(rq.getRetryOf())
-        .flatMap(testItemRepository::findIdByUuidForUpdate)
-        .orElseGet(() -> retrySearcher.findPreviousRetry(launch, item, parentItem)
-            .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, item.getUniqueId())));
-
-    saveChildItem(launch, item, parentItem);
-    retryHandler.handleRetries(launch, item, retryParentId);
+  private void processRetry(StartTestItemRQ rq, Launch launch, TestItem retry,
+      TestItem treeParent) {
+    TestItem lastTry = saveChildItem(launch, retry, treeParent);
+    retryHandler.handleRetry(launch, lastTry, rq.getRetryOf());
   }
 
   private TestItem saveChildItem(Launch launch, TestItem childItem, TestItem parentItem) {
@@ -222,6 +191,16 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
    */
   private void validate(ReportPortalUser user, MembershipDetails membershipDetails,
       StartTestItemRQ rq, Launch launch) {
+    validateLaunch(user, membershipDetails, rq, launch);
+    expect(isTrue(BooleanUtils.toBoolean(rq.getRetry())), equalTo(false)).verify(BAD_REQUEST_ERROR,
+        "Root test item can't be a retry.");
+  }
+
+  /**
+   * Validates {@link Launch} affiliation to the {@link Project} and the item start time against the launch start time
+   */
+  private void validateLaunch(ReportPortalUser user, MembershipDetails membershipDetails,
+      StartTestItemRQ rq, Launch launch) {
     if (!UserRole.ADMINISTRATOR.equals(user.getUserRole())) {
       expect(membershipDetails.getProjectId(), equalTo(launch.getProjectId())).verify(ACCESS_DENIED);
     }
@@ -231,8 +210,19 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
         launch.getStartTime(),
         launch.getId()
     );
-    expect(isTrue(BooleanUtils.toBoolean(rq.getRetry())), equalTo(false)).verify(BAD_REQUEST_ERROR,
-        "Root test item can't be a retry.");
+  }
+
+  /**
+   * Validates that the parent item belongs to the launch from the request. A retry parent has no launch of its own
+   * (only nested steps may be started under it), so its main item's launch is used.
+   */
+  private void validateParentLaunch(TestItem treeParent, Launch launch) {
+    Long parentLaunchId = Optional.ofNullable(treeParent.getLaunchId())
+        .orElseGet(() -> Optional.ofNullable(treeParent.getRetryOf())
+            .flatMap(testItemRepository::findById).map(TestItem::getLaunchId).orElse(null));
+    expect(launch.getId(), equalTo(parentLaunchId)).verify(BAD_REQUEST_ERROR,
+        "Parent item '" + treeParent.getUuid() + "' does not belong to launch '" + launch.getUuid()
+            + "'");
   }
 
 }

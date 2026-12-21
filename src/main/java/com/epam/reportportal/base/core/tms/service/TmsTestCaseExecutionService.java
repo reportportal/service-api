@@ -9,6 +9,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecution;
@@ -16,6 +17,7 @@ import com.epam.reportportal.base.model.Page;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Pageable;
 
 public interface TmsTestCaseExecutionService {
@@ -52,27 +54,60 @@ public interface TmsTestCaseExecutionService {
    * @param testCase  test case entity
    * @param launch    launch entity
    */
-
   void createExecution(long projectId, TmsTestCaseRS testCase, Launch launch);
 
+  /**
+   * Same as {@link #createExecution(long, TmsTestCaseRS, Launch)}, but reuses caller-provided
+   * caches of resolved SUITE items ({@code suiteItemsByIds}) and parent item names
+   * ({@code testItemNamesByIds}) shared across a batch of test cases added to the same launch.
+   */
+  default void createExecution(long projectId,
+      TmsTestCaseRS testCase, Launch launch,
+      Map<Long, TestItem> suiteItemsByIds,
+      Map<Long, String> testItemNamesByIds) {
+    createExecution(projectId, testCase, launch);
+  }
+
+  /**
+   * Same as {@link #createExecution(long, TmsTestCaseRS, Launch, Map, Map)}, but additionally
+   * accepts {@code existingExecutionTestCaseIds}, a caller-provided set of test case IDs that
+   * already have an execution in the launch, to skip the per-call existence check against the
+   * database.
+   */
+  default void createExecution(long projectId,
+      TmsTestCaseRS testCase,
+      Launch launch,
+      Map<Long, TestItem> suiteItemsByIds,
+      Map<Long, String> testItemNamesByIds,
+      Set<Long> existingExecutionTestCaseIds) {
+    createExecution(projectId, testCase, launch, suiteItemsByIds, testItemNamesByIds);
+  }
 
   /**
    * Adds test cases to launch (creates executions).
    *
-   * @param projectId
+   * <p>Test cases are processed in partitions of 1000. Before each partition after the first one
+   * that created executions, the persistence context is flushed and cleared, so its size (and the
+   * cost of every auto-flush) stays bounded by one partition. After a call with more than 1000
+   * test cases every entity the caller loaded before, the {@code launch} included, is detached:
+   * its pending changes are already written, but later changes must be made on a re-loaded
+   * instance.
+   *
+   * @param projectId   project ID
    * @param launch      launch entity
    * @param testCaseIds list of test case IDs
    */
   BatchTestCaseOperationResultRS addTestCasesToLaunch(long projectId, Launch launch, List<Long> testCaseIds);
 
   /**
-   * Adds a test case to launch (creates executions).
+   * Adds a test case to launch (creates executions), unless it is already in the launch.
    *
-   * @param projectId
+   * @param projectId   project ID
    * @param launch      launch entity
    * @param testCaseId  test case ID
+   * @return true if the execution was created, false if the test case was already in the launch
    */
-  void addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId);
+  boolean addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId);
 
   /**
    * Removes test case execution from launch.
@@ -205,6 +240,15 @@ public interface TmsTestCaseExecutionService {
   );
 
   boolean existsByTestCaseExecutionIdAndLaunchId(Long executionId, Long launchId);
+
+  /**
+   * Finds which of the given executions belong to the launch.
+   *
+   * @param executionIds test case execution IDs
+   * @param launchId     launch ID
+   * @return IDs of the executions that exist in the launch
+   */
+  List<Long> findExecutionIdsInLaunch(List<Long> executionIds, Long launchId);
 
   TmsTestCaseExecutionCommentRS putTestCaseExecutionComment(Long projectId, Long launchId,
       Long executionId, TmsTestCaseExecutionCommentRQ request);

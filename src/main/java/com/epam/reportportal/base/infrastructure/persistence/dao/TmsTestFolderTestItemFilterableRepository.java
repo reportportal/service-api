@@ -97,9 +97,12 @@ public class TmsTestFolderTestItemFilterableRepository implements
 
     innerQuery.addFrom(TMS_TEST_FOLDER_TEST_ITEM);
 
+    // An executed test set back to To run gets a new retry item in the same folder; the replaced
+    // item keeps has_retries = true and is no longer a test case of the launch.
     innerQuery.addJoin(CHILD_ITEM, JoinType.LEFT_OUTER_JOIN,
         CHILD_ITEM.PARENT_ID.eq(TMS_TEST_FOLDER_TEST_ITEM.TEST_ITEM_ID)
-            .and(CHILD_ITEM.TYPE.eq(JTestItemTypeEnum.STEP)));
+            .and(CHILD_ITEM.TYPE.eq(JTestItemTypeEnum.STEP))
+            .and(CHILD_ITEM.HAS_RETRIES.isFalse()));
 
     var filterTarget = filter.getTarget();
     var joinTables = new LinkedHashMap<TableLike<?>, JoinEntity>();

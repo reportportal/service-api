@@ -28,6 +28,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.dao.constant
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.NESTED;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetRepositoryConstants.ID;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.util.JooqFieldNameTransformer.castToText;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.JooqFieldNameTransformer.fieldName;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.RecordMappers.ATTACHMENT_MAPPER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.RecordMappers.INDEX_LOG_FETCHER;
@@ -54,6 +55,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Qu
 import com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.QueryUtils;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.TimestampUtils;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItemPage;
@@ -75,6 +77,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.jooq.CommonTableExpression;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.OrderField;
@@ -89,7 +94,6 @@ import org.jooq.SortField;
 import org.jooq.SortOrder;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -102,6 +106,7 @@ import org.springframework.stereotype.Repository;
  * @author Pavel Bortnik
  */
 @Repository
+@RequiredArgsConstructor
 public class LogRepositoryCustomImpl implements LogRepositoryCustom {
 
   public static final String ROOT_ITEM_ID = "root_id";
@@ -109,11 +114,11 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   private static final String PARENT_ITEM_TABLE = "parent";
   private static final String CHILD_ITEM_TABLE = "child";
 
-  private DSLContext dsl;
+  private final DSLContext dsl;
 
-  @Autowired
-  public void setDsl(DSLContext dsl) {
-    this.dsl = dsl;
+  private Condition logLevelInStandardRange(int logLevel) {
+    return LOG.LOG_LEVEL.greaterOrEqual(logLevel)
+        .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT));
   }
 
   @Override
@@ -161,7 +166,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   public List<Log> findAllUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(Long launchId,
       List<Long> itemIds, int logLevel) {
     return buildLogsUnderItemsQuery(launchId, itemIds, false).and(
-            LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+            logLevelInStandardRange(logLevel))
         .fetch()
         .map(LOG_UNDER_RECORD_MAPPER);
   }
@@ -169,24 +174,39 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   @Override
   public Map<Long, List<IndexLog>> findAllIndexUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(
       Long launchId, List<Long> itemIds, int logLevel) {
-    JTestItem parentItemTable = TEST_ITEM.as(PARENT_ITEM_TABLE);
-    JTestItem childItemTable = TEST_ITEM.as(CHILD_ITEM_TABLE);
+    Field<Long> dItemId = DSL.field(DSL.name("descendants", "item_id"), Long.class);
+    Field<Long> dRootId = DSL.field(DSL.name("descendants", "root_id"), Long.class);
+    CommonTableExpression<?> descendants = DSL.name("descendants")
+        .fields("item_id", "root_id")
+        .as(
+            dsl.select(TEST_ITEM.ITEM_ID, TEST_ITEM.ITEM_ID)
+                .from(TEST_ITEM)
+                .where(TEST_ITEM.LAUNCH_ID.eq(launchId))
+                .and(TEST_ITEM.ITEM_ID.eq(DSL.any(itemIds.toArray(new Long[0]))))
+                .unionAll(
+                    dsl.select(TEST_ITEM.ITEM_ID, dRootId)
+                        .from(TEST_ITEM)
+                        .join(DSL.table(DSL.name("descendants")))
+                        .on(TEST_ITEM.PARENT_ID.eq(dItemId))
+                )
+        );
+
+    Field<Long> ddItemId = DSL.field(DSL.name("distinct_descendants", "item_id"), Long.class);
+    Field<Long> ddRootId = DSL.field(DSL.name("distinct_descendants", "root_id"), Long.class);
+    Table<?> distinctDescendants = dsl.selectDistinct(dItemId, dRootId)
+        .on(dItemId)
+        .from(descendants)
+        .asTable("distinct_descendants", "item_id", "root_id");
 
     return INDEX_LOG_FETCHER.apply(
-        dsl.selectDistinct(LOG.ID, LOG.LOG_LEVEL, LOG.LOG_MESSAGE, LOG.LOG_TIME,
-                parentItemTable.ITEM_ID.as(ROOT_ITEM_ID), CLUSTERS.INDEX_ID)
-            .on(LOG.ID)
-            .from(LOG)
-            .join(childItemTable)
-            .on(LOG.ITEM_ID.eq(childItemTable.ITEM_ID))
-            .join(parentItemTable)
-            .on(DSL.sql(childItemTable.PATH + " <@ " + parentItemTable.PATH))
+        dsl.withRecursive(descendants)
+            .select(LOG.ID, LOG.LOG_LEVEL, LOG.LOG_MESSAGE, LOG.LOG_TIME, ddRootId.as(ROOT_ITEM_ID), CLUSTERS.INDEX_ID)
+            .from(distinctDescendants)
+            .join(LOG)
+            .on(LOG.ITEM_ID.eq(ddItemId)
+                .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel)))
             .leftJoin(CLUSTERS)
             .on(LOG.CLUSTER_ID.eq(CLUSTERS.ID))
-            .where(childItemTable.LAUNCH_ID.eq(launchId))
-            .and(parentItemTable.LAUNCH_ID.eq(launchId))
-            .and(parentItemTable.ITEM_ID.in(itemIds))
-            .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
             .fetch());
   }
 
@@ -195,8 +215,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
       Long itemId, int logLevel, int limit) {
     return Lists.reverse(
         buildLogsUnderItemsQuery(launchId, Collections.singletonList(itemId), false).and(
-                LOG.LOG_LEVEL.greaterOrEqual(
-                    logLevel)).orderBy(LOG.LOG_TIME.desc()).limit(limit).fetch()
+                logLevelInStandardRange(logLevel)).orderBy(LOG.LOG_TIME.desc()).limit(limit).fetch()
             .map(LOG_UNDER_RECORD_MAPPER));
   }
 
@@ -266,11 +285,15 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .join(childItemTable)
         .on(LOG.ITEM_ID.eq(childItemTable.ITEM_ID))
         .join(parentItemTable)
-        .on(DSL.sql(childItemTable.PATH + " <@ " + parentItemTable.PATH))
+        .on(castToText(fieldName(childItemTable.getName(), TEST_ITEM.PATH.getName()))
+            .eq(castToText(fieldName(parentItemTable.getName(), TEST_ITEM.PATH.getName())))
+            .or(castToText(fieldName(childItemTable.getName(), TEST_ITEM.PATH.getName()))
+                .like(castToText(fieldName(parentItemTable.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
+        )
         .where(childItemTable.LAUNCH_ID.eq(launchId))
         .and(parentItemTable.LAUNCH_ID.eq(launchId))
         .and(parentItemTable.ITEM_ID.in(itemIds))
-        .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(logLevelInStandardRange(logLevel))
         .fetchInto(Long.class);
   }
 
@@ -283,7 +306,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .join(LAUNCH)
         .on(TEST_ITEM.LAUNCH_ID.eq(LAUNCH.ID))
         .where(LAUNCH.ID.eq(launchId))
-        .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(logLevelInStandardRange(logLevel))
         .fetch(LOG.ID, Long.class);
   }
 
@@ -296,7 +319,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .join(LAUNCH)
         .on(TEST_ITEM.LAUNCH_ID.eq(LAUNCH.ID))
         .where(LAUNCH.ID.in(launchIds))
-        .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(logLevelInStandardRange(logLevel))
         .fetch(LOG.ID, Long.class);
   }
 
@@ -305,7 +328,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
     return dsl.select(LOG.ID)
         .from(LOG)
         .where(LOG.ITEM_ID.in(itemIds))
-        .and(LOG.LOG_LEVEL.greaterOrEqual(logLevel))
+        .and(logLevelInStandardRange(logLevel))
         .fetch(LOG.ID, Long.class);
   }
 
@@ -461,11 +484,13 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .from(LOG)
         .join(TEST_ITEM)
         .on(LOG.ITEM_ID.eq(TEST_ITEM.ITEM_ID))
-        .where(LOG.LOG_LEVEL.ge(level)
+        .where(logLevelInStandardRange(level)
             .and(TEST_ITEM.LAUNCH_ID.eq(launchId))
             .and(TEST_ITEM.ITEM_ID.eq(itemId)
                 .or(TEST_ITEM.HAS_STATS.eq(false)
-                    .and(DSL.sql(TEST_ITEM.PATH + " <@ cast(? AS LTREE)", path)))))
+                    .and(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).eq(path)
+                        .or(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).like(path + ".%"))
+                    ))))
         .fetch(LOG.LOG_MESSAGE);
   }
 
@@ -476,11 +501,13 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .from(LOG)
         .join(TEST_ITEM)
         .on(LOG.ITEM_ID.eq(TEST_ITEM.ITEM_ID))
-        .where(LOG.LOG_LEVEL.ge(level)
+        .where(logLevelInStandardRange(level)
             .and(TEST_ITEM.LAUNCH_ID.eq(launchId))
             .and(TEST_ITEM.ITEM_ID.eq(itemId)
                 .or(TEST_ITEM.HAS_STATS.eq(false)
-                    .and(DSL.sql(TEST_ITEM.PATH + " <@ cast(? AS LTREE)", path)))))
+                    .and(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).eq(path)
+                        .or(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).like(path + ".%"))
+                    ))))
         .fetch(LOG.ID);
   }
 
@@ -534,7 +561,11 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .join(childItemTable)
         .on(LOG.ITEM_ID.eq(childItemTable.ITEM_ID))
         .join(parentItemTable)
-        .on(DSL.sql(childItemTable.PATH + " <@ " + parentItemTable.PATH));
+        .on(castToText(fieldName(childItemTable.getName(), TEST_ITEM.PATH.getName()))
+            .eq(castToText(fieldName(parentItemTable.getName(), TEST_ITEM.PATH.getName())))
+            .or(castToText(fieldName(childItemTable.getName(), TEST_ITEM.PATH.getName()))
+                .like(castToText(fieldName(parentItemTable.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
+        );
 
     if (includeAttachments) {
       logsSelect = logsSelect.leftJoin(ATTACHMENT).on(LOG.ATTACHMENT_ID.eq(ATTACHMENT.ID));
@@ -542,7 +573,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
 
     return logsSelect.where(childItemTable.LAUNCH_ID.eq(launchId))
         .and(parentItemTable.LAUNCH_ID.eq(launchId))
-        .and(parentItemTable.ITEM_ID.in(itemIds));
+        .and(parentItemTable.ITEM_ID.eq(DSL.any(itemIds.toArray(new Long[0]))));
   }
 
   private SelectHavingStep<Record4<Long, Instant, String, Integer>> buildNestedStepQuery(

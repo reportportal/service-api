@@ -25,13 +25,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.model.integration.IntegrationRQ;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.jdbc.Sql;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
@@ -40,9 +40,10 @@ import org.springframework.test.context.jdbc.Sql;
 class IntegrationControllerTest extends BaseMvcTest {
 
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper objectMapper;
 
   @Test
+  @Sql(scripts = "/db/integration/integration-clear-email.sql")
   void createGlobalIntegration() throws Exception {
     IntegrationRQ request = new IntegrationRQ();
     request.setName("email");
@@ -79,6 +80,7 @@ class IntegrationControllerTest extends BaseMvcTest {
   }
 
   @Test
+  @Sql(scripts = "/db/integration/integration-clear-email.sql")
   void createProjectIntegration() throws Exception {
     IntegrationRQ request = new IntegrationRQ();
     request.setName("email");

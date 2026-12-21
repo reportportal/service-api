@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,9 +33,11 @@ import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.item.impl.LaunchAccessValidator;
 import com.epam.reportportal.base.core.launch.GetLaunchHandler;
 import com.epam.reportportal.base.core.launch.attribute.LaunchAttributeHandlerService;
+import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
 import com.epam.reportportal.base.core.launch.cluster.UniqueErrorAnalysisStarter;
 import com.epam.reportportal.base.core.launch.cluster.config.ClusterEntityContext;
 import com.epam.reportportal.base.core.project.GetProjectHandler;
+import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
@@ -50,6 +53,8 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRol
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.launch.UpdateLaunchRQ;
 import com.epam.reportportal.base.model.launch.cluster.CreateClustersRQ;
+import com.epam.reportportal.base.reporting.BulkInfoUpdateRQ;
+import java.util.Collections;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -88,6 +93,12 @@ class UpdateLaunchHandlerImplTest {
   @Mock
   private LogIndexer logIndexer;
 
+  @Mock
+  private TestItemStatisticsService statisticsService;
+
+  @Mock
+  private LaunchChangesHandler launchChangesHandler;
+
   @InjectMocks
   private UpdateLaunchHandlerImpl handler;
 
@@ -108,6 +119,21 @@ class UpdateLaunchHandlerImplTest {
     assertEquals("You do not have enough permissions.", exception.getMessage());
   }
 
+
+  @Test
+  void updateLaunchOfAnotherProjectByOrganizationManager() {
+    final ReportPortalUser rpUser =
+        getRpUser("manager", UserRole.USER, OrganizationRole.MANAGER, ProjectRole.EDITOR, 2L);
+    when(getProjectHandler.get(any(MembershipDetails.class))).thenReturn(new Project());
+    when(launchRepository.findById(1L))
+        .thenReturn(getLaunch(StatusEnum.PASSED, LaunchModeEnum.DEFAULT));
+
+    final ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> handler.updateLaunch(1L, rpUserToMembership(rpUser), rpUser, new UpdateLaunchRQ()));
+
+    assertEquals("You do not have enough permissions.", exception.getMessage());
+    verify(launchRepository, never()).save(any(Launch.class));
+  }
 
   @Test
   void createClustersLaunchInProgress() {
@@ -171,5 +197,26 @@ class UpdateLaunchHandlerImplTest {
         ProjectAttributeEnum.UNIQUE_ERROR_ANALYZER_REMOVE_NUMBERS.getAttribute()));
     assertNotEquals(providedRemoveNumbers, defaultRemoveNumbers);
     assertEquals(createClustersRQ.isRemoveNumbers(), providedRemoveNumbers);
+  }
+
+  @Test
+  void bulkInfoUpdateFromAnotherProject() {
+    ReportPortalUser user =
+        getRpUser("user", UserRole.USER, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L);
+    Launch launch = new Launch();
+    launch.setId(2L);
+    launch.setProjectId(2L);
+    BulkInfoUpdateRQ request = new BulkInfoUpdateRQ();
+    request.setIds(Collections.singletonList(launch.getId()));
+
+    when(getProjectHandler.exists(1L)).thenReturn(true);
+    when(launchRepository.findAllById(request.getIds()))
+        .thenReturn(Collections.singletonList(launch));
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> handler.bulkInfoUpdate(request, rpUserToMembership(user)));
+
+    assertEquals("You do not have enough permissions.", exception.getMessage());
+    verify(launchChangesHandler, never()).captureSnapshot(launch);
   }
 }

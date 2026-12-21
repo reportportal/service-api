@@ -49,7 +49,6 @@ import static java.util.Optional.ofNullable;
 import com.epam.reportportal.base.core.launch.GetLaunchHandler;
 import com.epam.reportportal.base.core.launch.cluster.GetClusterHandler;
 import com.epam.reportportal.base.core.launch.export.LaunchExportService;
-import com.epam.reportportal.extension.event.GetLaunchResourceCollectionEvent;
 import com.epam.reportportal.base.infrastructure.model.launch.cluster.ClusterInfoResource;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -58,7 +57,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Co
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ProjectFilter;
-import com.epam.reportportal.base.infrastructure.persistence.dao.ItemAttributeRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
@@ -74,10 +73,12 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.widget.conte
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppliers;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import com.epam.reportportal.base.model.launch.LaunchViewModel;
 import com.epam.reportportal.base.reporting.LaunchResource;
 import com.epam.reportportal.base.reporting.Mode;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
 import com.epam.reportportal.base.ws.converter.converters.LaunchConverter;
+import com.epam.reportportal.extension.event.GetLaunchResourceCollectionEvent;
 import com.google.common.collect.Lists;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
@@ -107,7 +108,7 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
   private final GetClusterHandler getClusterHandler;
   private final LaunchRepository launchRepository;
   private final TestItemRepository testItemRepository;
-  private final ItemAttributeRepository itemAttributeRepository;
+  private final LaunchAttributeRepository launchAttributeRepository;
   private final ProjectRepository projectRepository;
   private final WidgetContentRepository widgetContentRepository;
   private final UserRepository userRepository;
@@ -122,7 +123,7 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
   }
 
   @Override
-  public LaunchResource getLaunch(String launchId, MembershipDetails membershipDetails) {
+  public LaunchViewModel getLaunch(String launchId, MembershipDetails membershipDetails) {
     final Launch launch = findLaunch(launchId, membershipDetails);
     return getLaunchResource(launch);
   }
@@ -140,10 +141,10 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
   }
 
   @Override
-  public LaunchResource getLaunchByProjectKey(String projectKey, Pageable pageable, Filter filter,
+  public LaunchViewModel getLaunchByProjectKey(String projectKey, Pageable pageable, Filter filter,
       String username) {
     Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
 
     Page<Launch> launches =
         launchRepository.findByFilter(ProjectFilter.of(filter, project.getId()), pageable);
@@ -151,15 +152,15 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
     return getLaunchResource(launches.iterator().next());
   }
 
-  private LaunchResource getLaunchResource(Launch launch) {
-    final LaunchResource launchResource = launchConverter.TO_RESOURCE.apply(launch);
+  private LaunchViewModel getLaunchResource(Launch launch) {
+    final LaunchViewModel launchResource = launchConverter.TO_RESOURCE.apply(launch);
     applicationEventPublisher.publishEvent(
         new GetLaunchResourceCollectionEvent(Collections.singletonList(launchResource)));
     return launchResource;
   }
 
   @Override
-  public com.epam.reportportal.base.model.Page<LaunchResource> getProjectLaunches(
+  public com.epam.reportportal.base.model.Page<LaunchViewModel> getProjectLaunches(
       MembershipDetails membershipDetails,
       Filter filter, Pageable pageable, String userName) {
     validateModeConditions(filter);
@@ -177,7 +178,7 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
    * project users, for specified user or only owner
    */
   @Override
-  public com.epam.reportportal.base.model.Page<LaunchResource> getDebugLaunches(
+  public com.epam.reportportal.base.model.Page<LaunchViewModel> getDebugLaunches(
       MembershipDetails membershipDetails,
       Filter filter, Pageable pageable) {
     validateModeConditions(filter);
@@ -192,7 +193,8 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
   @Override
   public List<String> getAttributeKeys(MembershipDetails membershipDetails,
       String value) {
-    return itemAttributeRepository.findLaunchAttributeKeys(membershipDetails.getProjectId(), value,
+    return launchAttributeRepository.findLaunchAttributeKeys(membershipDetails.getProjectId(),
+        value,
         false
     );
   }
@@ -200,13 +202,14 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
   @Override
   public List<String> getAttributeValues(MembershipDetails membershipDetails, String key,
       String value) {
-    return itemAttributeRepository.findLaunchAttributeValues(membershipDetails.getProjectId(), key,
+    return launchAttributeRepository.findLaunchAttributeValues(membershipDetails.getProjectId(),
+        key,
         value, false
     );
   }
 
   @Override
-  public com.epam.reportportal.base.model.Page<LaunchResource> getLatestLaunches(
+  public com.epam.reportportal.base.model.Page<LaunchViewModel> getLatestLaunches(
       MembershipDetails membershipDetails,
       Filter filter, Pageable pageable) {
 
@@ -235,12 +238,13 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
     return testItemRepository.hasItemsWithIssueByLaunch(launch.getId());
   }
 
-  private com.epam.reportportal.base.model.Page<LaunchResource> getLaunchResources(
+  private com.epam.reportportal.base.model.Page<LaunchViewModel> getLaunchResources(
       Page<Launch> launches) {
-    final com.epam.reportportal.base.model.Page<LaunchResource> launchResourcePage =
+    final com.epam.reportportal.base.model.Page<LaunchViewModel> launchResourcePage =
         PagedResourcesAssembler.pageConverter(launchConverter.TO_RESOURCE).apply(launches);
-    applicationEventPublisher.publishEvent(
-        new GetLaunchResourceCollectionEvent(launchResourcePage.getContent()));
+    applicationEventPublisher.publishEvent(new GetLaunchResourceCollectionEvent(
+        launchResourcePage.getContent().stream().map(it -> (LaunchResource) it)
+            .collect(Collectors.toList())));
     return launchResourcePage;
   }
 
@@ -269,7 +273,8 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
             formattedSupplier("Mode - {} doesn't exist.", mode)
         ));
 
-    return launchRepository.getOwnerNames(membershipDetails.getProjectId(), value, launchMode.name());
+    return launchRepository.getOwnerNames(membershipDetails.getProjectId(), value,
+        launchMode.name());
   }
 
   @Override
@@ -307,6 +312,7 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
 
   @Override
   public void exportLaunch(Long launchId, String reportFormat, boolean includeAttachments,
+      boolean flatAttachments,
       HttpServletResponse response,
       ReportPortalUser user, MembershipDetails membershipDetails) {
     var launch = launchRepository.findById(launchId)
@@ -322,7 +328,8 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
         .orElseThrow(() -> new ReportPortalException(ErrorType.USER_NOT_FOUND, user.getUserId()));
 
     if (includeAttachments) {
-      launchExportService.exportLaunchWithAttachments(launch, userFullName, reportFormat, response);
+      launchExportService.exportLaunchWithAttachments(launch, userFullName, reportFormat,
+          flatAttachments, response);
     } else {
       launchExportService.exportLaunch(launch, userFullName, reportFormat, response);
     }

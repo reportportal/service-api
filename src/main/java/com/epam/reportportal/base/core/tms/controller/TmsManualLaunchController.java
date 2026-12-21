@@ -1,10 +1,15 @@
 package com.epam.reportportal.base.core.tms.controller;
 
+import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
+import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
+
 import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.DuplicateTmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchRS;
+import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchTestCaseCountRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
@@ -19,9 +24,9 @@ import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResul
 import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsFolderSubtreeFilterSupport;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecution;
-import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolderTestItem;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.util.OffsetRequest;
@@ -33,6 +38,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,11 +59,26 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "TMS Manual Launch Controller", description = "Operations for managing TMS Manual Launches")
 public class TmsManualLaunchController {
 
+  private static final String SELECTION_NOTE = " Instead of IDs and folders, a \"select all\" "
+      + "selection (the filter parameters of the Test Case Library list and the unchecked IDs) "
+      + "adds the test cases of the list like a folder, with the same limit.";
+
   private final TmsManualLaunchService tmsManualLaunchService;
   private final ProjectExtractor projectExtractor;
 
   @PostMapping
-  @Operation(summary = "Create a new TMS Manual Launch")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Create a new TMS Manual Launch",
+      description = "Adds the test cases given by testCaseIds and/or the whole subtrees of folderIds; "
+          + "when both are empty, adds all test cases of the test plan. An unknown folder returns "
+          + "404; more distinct test cases (testCaseIds and folder test cases together) than "
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan links "
+          + "an existing plan (id) or creates a new plan in the same transaction (name and "
+          + "milestoneId, optional description and attributes); id together with new-plan fields, "
+          + "or a new plan without name or milestoneId, returns 400. Create only links the plan: "
+          + "test cases join it when they are executed, as before." + SELECTION_NOTE
+  )
   public CreateTmsManualLaunchRS createManualLaunch(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,
@@ -73,6 +94,7 @@ public class TmsManualLaunchController {
   }
 
   @GetMapping
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get Manual Launches by criteria")
   public Page<TmsManualLaunchRS> getManualLaunches(
       @Parameter(description = "Project key", required = true)
@@ -90,6 +112,7 @@ public class TmsManualLaunchController {
   }
 
   @GetMapping("/{launchId}")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get Manual Launch by ID")
   public TmsManualLaunchRS getManualLaunchById(
       @Parameter(description = "Project key", required = true)
@@ -106,6 +129,7 @@ public class TmsManualLaunchController {
   }
 
   @DeleteMapping("/{launchId}")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Delete Manual Launch by ID")
   public void deleteManualLaunch(
       @Parameter(description = "Project key", required = true)
@@ -122,7 +146,17 @@ public class TmsManualLaunchController {
   }
 
   @PatchMapping("/{launchId}")
-  @Operation(summary = "Patch Manual Launch")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Patch Manual Launch",
+      description = "testCaseIds are added to the launch; more distinct test cases than "
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan "
+          + "links an existing plan (id), creates and links a new plan (name and milestoneId, "
+          + "optional description and attributes), or unlinks the launch (empty object). When "
+          + "the launch is linked to another plan, its test cases are added to that plan; on "
+          + "unlink the previous plan keeps its test cases, and the launch's executions stop "
+          + "counting toward its coverage."
+  )
   public TmsManualLaunchRS patchManualLaunch(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,
@@ -135,12 +169,14 @@ public class TmsManualLaunchController {
         projectExtractor
             .extractMembershipDetails(user, projectKey)
             .getProjectId(),
+        user,
         launchId,
         request
     );
   }
 
   @DeleteMapping
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Batch delete Manual Launches")
   public BatchManualLaunchOperationResultRS batchDeleteManualLaunches(
       @Parameter(description = "Project key", required = true)
@@ -156,16 +192,88 @@ public class TmsManualLaunchController {
     );
   }
 
+  /**
+   * Duplicates a manual launch with all or a filtered part of its test cases.
+   *
+   * @param projectKey the project key
+   * @param launchId   the source launch ID
+   * @param request    the new launch and the test case filter
+   * @param user       authenticated user
+   * @return the created launch
+   */
+  @PostMapping("/{launchId}/duplicate")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Duplicate a Manual Launch",
+      description = "Creates a manual launch with new executions (To run) of the test cases of the "
+          + "source launch, taken as they are now in the Test Case Library. Results, comments and "
+          + "attachments are not copied, and the source launch is not changed. Without "
+          + "testCaseFilter all test cases are copied. With it, only those whose execution has one "
+          + "of the statuses AND one of the priorities; a group with nothing in it does not "
+          + "filter, and both groups empty give an empty launch. testPlan works as in create, a "
+          + "new plan included, in one transaction. A Quick launch returns 400."
+  )
+  public CreateTmsManualLaunchRS duplicateManualLaunch(
+      @Parameter(description = "Project key", required = true)
+      @PathVariable String projectKey,
+      @Parameter(description = "Source launch ID", required = true)
+      @PathVariable Long launchId,
+      @Valid @RequestBody DuplicateTmsManualLaunchRQ request,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return tmsManualLaunchService.duplicate(
+        projectExtractor
+            .extractMembershipDetails(user, projectKey)
+            .getProjectId(),
+        user,
+        launchId,
+        request
+    );
+  }
+
+  /**
+   * Counts the executions of a manual launch by status and by priority.
+   *
+   * @param projectKey the project key
+   * @param launchId   the launch ID
+   * @param user       authenticated user
+   * @return the counts, 0 included
+   */
+  @GetMapping("/{launchId}/test-case/count")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
+  @Operation(
+      summary = "Count the executions of a Manual Launch by status and priority",
+      description = "Returns the number of executions of every status and every priority, "
+          + "0 included. Used by the filter of Duplicate launch."
+  )
+  public TmsManualLaunchTestCaseCountRS countManualLaunchTestCases(
+      @Parameter(description = "Project key", required = true)
+      @PathVariable String projectKey,
+      @Parameter(description = "Launch ID", required = true)
+      @PathVariable Long launchId,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return tmsManualLaunchService.countTestCases(
+        projectExtractor
+            .extractMembershipDetails(user, projectKey)
+            .getProjectId(),
+        launchId
+    );
+  }
+
   @PostMapping("/{launchId}/test-case")
-  @Operation(summary = "Add single test case to Manual Launch")
-  public void addTestCaseToLaunch(
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Add single test case to Manual Launch",
+      description = "A test case already in the launch is skipped: the request succeeds with "
+          + "skippedCount 1 and successCount 0. An unknown test case returns 400."
+  )
+  public BatchTestCaseOperationResultRS addTestCaseToLaunch(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,
       @Parameter(description = "Launch ID", required = true)
       @PathVariable Long launchId,
       @Valid @RequestBody AddTestCaseToLaunchRQ request,
       @AuthenticationPrincipal ReportPortalUser user) {
-    tmsManualLaunchService.addTestCaseToLaunch(
+    return tmsManualLaunchService.addTestCaseToLaunch(
         projectExtractor
             .extractMembershipDetails(user, projectKey)
             .getProjectId(),
@@ -175,7 +283,18 @@ public class TmsManualLaunchController {
   }
 
   @PostMapping("{launchId}/test-case/batch")
-  @Operation(summary = "Batch add multiple test cases to Manual Launch")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(
+      summary = "Batch add multiple test cases to Manual Launch",
+      description = "Adds test cases by their IDs and/or the whole subtrees of folders (folderIds). "
+          + "Test cases already in the launch, given by ID or through a folder, are skipped "
+          + "(skippedCount, skippedTestCaseIds); unknown or repeated IDs are reported as errors. "
+          + "totalCount = successCount + skippedCount + failureCount. "
+          + "An unknown folder returns 404; "
+          + "more distinct test cases (testCaseIds and folder test cases together) than "
+          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. "
+          + "All-or-nothing: nothing is written when the request fails." + SELECTION_NOTE
+  )
   public BatchTestCaseOperationResultRS addTestCasesToLaunch(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,
@@ -193,6 +312,7 @@ public class TmsManualLaunchController {
   }
 
   @GetMapping("{launchId}/folder")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get folders of launch")
   public Page<TmsTestFolderRS> getLaunchFolders(
       @Parameter(description = "Project key", required = true)
@@ -213,6 +333,7 @@ public class TmsManualLaunchController {
   }
 
   @GetMapping("/{launchId}/test-case/execution")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get all test case executions of launch")
   public Page<TmsTestCaseExecutionRS> getLaunchTestCaseExecutions(
       @Parameter(description = "Project key", required = true)
@@ -227,12 +348,13 @@ public class TmsManualLaunchController {
             .extractMembershipDetails(user, projectKey)
             .getProjectId(),
         launchId,
-        filter,
+        TmsFolderSubtreeFilterSupport.withLaunchFolderSubtree(filter, launchId),
         pageable
     );
   }
 
   @GetMapping("/{launchId}/test-case/execution/{executionId}")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get specific test case execution of launch")
   public TmsTestCaseExecutionRS getTestCaseExecution(
       @Parameter(description = "Project key", required = true)
@@ -252,6 +374,7 @@ public class TmsManualLaunchController {
   }
 
   @DeleteMapping("/{launchId}/test-case/execution/{executionId}")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Delete specific test case execution from launch")
   public void deleteTestCaseExecution(
       @Parameter(description = "Project key", required = true)
@@ -271,7 +394,12 @@ public class TmsManualLaunchController {
   }
 
   @DeleteMapping("/{launchId}/test-case/execution")
-  @Operation(summary = "Batch delete test case executions from launch")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
+  @Operation(summary = "Batch delete test case executions from launch",
+      description = "Deletes executions by their IDs, or by a \"select all\" selection: the "
+          + "filter parameters of the execution list of the launch and the unchecked IDs. A "
+          + "selection without executions or over rp.tms.select-all.max-executions (default "
+          + "5000) returns 400.")
   public BatchDeleteTestCaseExecutionsResultRS batchDeleteTestCaseExecutions(
       @Parameter(description = "Project key", required = true)
       @PathVariable String projectKey,
@@ -289,6 +417,7 @@ public class TmsManualLaunchController {
   }
 
   @GetMapping("/{launchId}/test-case/{testCaseId}/execution")
+  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @Operation(summary = "Get all executions of specific test case in launch")
   public Page<TmsTestCaseExecutionRS> getTestCaseExecutionsInLaunch(
       @Parameter(description = "Project key", required = true)
@@ -310,6 +439,7 @@ public class TmsManualLaunchController {
   }
 
   @PatchMapping("/{launchId}/test-case/execution/{executionId}")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Patch specific test case execution")
   public TmsTestCaseExecutionRS patchTestCaseExecution(
       @Parameter(description = "Project key", required = true)
@@ -331,6 +461,7 @@ public class TmsManualLaunchController {
   }
 
   @PutMapping("/{launchId}/test-case/execution/{executionId}/comment")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Put test case execution comment")
   public TmsTestCaseExecutionCommentRS putTestCaseExecutionComment(
       @Parameter(description = "Project key", required = true)
@@ -350,8 +481,9 @@ public class TmsManualLaunchController {
         request
     );
   }
-  
+
   @PatchMapping("/{launchId}/test-case/execution/{executionId}/comment")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Patch test case execution comment")
   public TmsTestCaseExecutionCommentRS patchTestCaseExecutionComment(
       @Parameter(description = "Project key", required = true)
@@ -373,6 +505,7 @@ public class TmsManualLaunchController {
   }
 
   @DeleteMapping("/{launchId}/test-case/execution/{executionId}/comment")
+  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(summary = "Delete test case execution comment")
   public void deleteTestCaseExecutionComment(
       @Parameter(description = "Project key", required = true)

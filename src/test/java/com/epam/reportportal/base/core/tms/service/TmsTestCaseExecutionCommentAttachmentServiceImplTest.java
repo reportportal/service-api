@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,7 +13,9 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentAttachmentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionCommentAttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttachment;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecution;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecutionComment;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -31,11 +34,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
 
   private final Long commentId = 100L;
-  private final Long executionId = 200L;
+  private final Long projectId = 400L;
+  private final Long executionId = 500L;
   @Mock
   private TmsAttachmentService tmsAttachmentService;
   @Mock
   private TmsTestCaseExecutionCommentAttachmentRepository tmsTestCaseExecutionCommentAttachmentRepository;
+  @Mock
+  private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   @InjectMocks
   private TmsTestCaseExecutionCommentAttachmentServiceImpl sut;
   private TmsTestCaseExecutionComment existingComment;
@@ -45,6 +51,9 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
   void setUp() {
     existingComment = new TmsTestCaseExecutionComment();
     existingComment.setId(commentId);
+    var execution = new TmsTestCaseExecution();
+    execution.setId(executionId);
+    existingComment.setExecution(execution);
 
     commentRQ = new TmsTestCaseExecutionCommentRQ();
   }
@@ -55,18 +64,18 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
 
   @Test
   void createAttachments_WhenRequestIsNull_ShouldDoNothing() {
-    sut.createAttachments(existingComment, null);
+    sut.createAttachments(projectId, existingComment, null);
 
-    verify(tmsAttachmentService, never()).getTmsAttachmentsByIds(anyList());
+    verify(tmsAttachmentService, never()).getTmsAttachmentsByIds(any(), anyList());
   }
 
   @Test
   void createAttachments_WhenAttachmentsEmpty_ShouldDoNothing() {
     commentRQ.setAttachments(Collections.emptyList());
 
-    sut.createAttachments(existingComment, commentRQ);
+    sut.createAttachments(projectId, existingComment, commentRQ);
 
-    verify(tmsAttachmentService, never()).getTmsAttachmentsByIds(anyList());
+    verify(tmsAttachmentService, never()).getTmsAttachmentsByIds(any(), anyList());
   }
 
   @Test
@@ -79,10 +88,10 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
     attachment.setId(1L);
     attachment.setExpiresAt(Instant.now());
 
-    when(tmsAttachmentService.getTmsAttachmentsByIds(List.of(1L)))
+    when(tmsAttachmentService.getTmsAttachmentsByIds(projectId, List.of(1L)))
         .thenReturn(List.of(attachment));
 
-    sut.createAttachments(existingComment, commentRQ);
+    sut.createAttachments(projectId, existingComment, commentRQ);
 
     // Should remove TTL
     assertNull(attachment.getExpiresAt());
@@ -97,17 +106,29 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
     attachmentRQ.setId("1");
     commentRQ.setAttachments(List.of(attachmentRQ));
 
-    when(tmsAttachmentService.getTmsAttachmentsByIds(List.of(1L)))
-        .thenReturn(Collections.emptyList());
+    when(tmsAttachmentService.getTmsAttachmentsByIds(projectId, List.of(1L)))
+        .thenThrow(new ReportPortalException(ErrorType.NOT_FOUND, "Attachments not found: [1]"));
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.createAttachments(existingComment, commentRQ));
+        () -> sut.createAttachments(projectId, existingComment, commentRQ));
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
   }
 
   // -------------------------------------------------------------------------
   // UPDATE
   // -------------------------------------------------------------------------
+
+  @Test
+  void updateAttachments_ShouldLockTheExecutionBeforeReplacingTheList() {
+    existingComment.setAttachments(new HashSet<>(List.of(new TmsAttachment())));
+    commentRQ.setAttachments(List.of());
+
+    sut.updateAttachments(projectId, existingComment, commentRQ);
+
+    var order = inOrder(tmsTestCaseExecutionRepository, tmsTestCaseExecutionCommentAttachmentRepository);
+    order.verify(tmsTestCaseExecutionRepository).lockById(executionId);
+    order.verify(tmsTestCaseExecutionCommentAttachmentRepository).deleteByExecutionCommentId(commentId);
+  }
 
   @Test
   void updateAttachments_WithExistingAttachments_ShouldDeleteOldAndCreateNew() {
@@ -122,10 +143,10 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
     TmsAttachment newAttachment = new TmsAttachment();
     newAttachment.setId(2L);
 
-    when(tmsAttachmentService.getTmsAttachmentsByIds(List.of(2L)))
+    when(tmsAttachmentService.getTmsAttachmentsByIds(projectId, List.of(2L)))
         .thenReturn(List.of(newAttachment));
 
-    sut.updateAttachments(existingComment, commentRQ);
+    sut.updateAttachments(projectId, existingComment, commentRQ);
 
     verify(tmsTestCaseExecutionCommentAttachmentRepository).deleteByExecutionCommentId(commentId);
     assertEquals(1, existingComment.getAttachments().size());
@@ -144,6 +165,7 @@ class TmsTestCaseExecutionCommentAttachmentServiceImplTest {
 
   @Test
   void deleteAllByExecutionId_WithValidId_ShouldDelete() {
+    Long executionId = 200L;
     sut.deleteAllByExecutionId(executionId);
     verify(tmsTestCaseExecutionCommentAttachmentRepository).deleteByExecutionId(executionId);
   }

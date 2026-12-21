@@ -16,32 +16,43 @@
 
 package com.epam.reportportal.base.health;
 
-import com.rabbitmq.client.Channel;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.boot.actuate.health.AbstractHealthIndicator;
-import org.springframework.boot.actuate.health.Health;
+import org.springframework.amqp.rabbit.connection.Connection;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.connection.ConnectionListener;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.health.contributor.AbstractHealthIndicator;
+import org.springframework.boot.health.contributor.Health;
 import org.springframework.stereotype.Component;
-import org.springframework.util.Assert;
 
 /**
- * Health Indicator for rabbitmq.
+ * Health Indicator for rabbitmq. Reports the state of the shared connection tracked through connection events, so a
+ * health request never opens a channel or talks to the broker and cannot stall behind reporting traffic.
  *
  * @author <a href="mailto:pavel_bortnik@epam.com">Pavel Bortnik</a>
  */
 @Component
-public class RabbitHealthIndicator extends AbstractHealthIndicator {
+public class RabbitHealthIndicator extends AbstractHealthIndicator implements ConnectionListener {
 
-  private final RabbitTemplate rabbitTemplate;
+  private volatile Connection connection;
 
-  public RabbitHealthIndicator(RabbitTemplate rabbitTemplate) {
+  public RabbitHealthIndicator(
+      @Qualifier("connectionFactory") ConnectionFactory connectionFactory) {
     super("Rabbit health check failed");
-    Assert.notNull(rabbitTemplate, "RabbitTemplate must not be null");
-    this.rabbitTemplate = rabbitTemplate;
+    connectionFactory.addConnectionListener(this);
+  }
+
+  @Override
+  public void onCreate(Connection connection) {
+    this.connection = connection;
   }
 
   @Override
   protected void doHealthCheck(Health.Builder builder) {
-    rabbitTemplate.execute(Channel::getConnection);
-    builder.up();
+    Connection current = connection;
+    if (current != null && current.isOpen()) {
+      builder.up();
+    } else {
+      builder.down();
+    }
   }
 }

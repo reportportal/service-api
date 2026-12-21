@@ -34,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 
 @ExtendWith(MockitoExtension.class)
 class TmsManualScenarioServiceImplTest {
@@ -95,11 +96,11 @@ class TmsManualScenarioServiceImplTest {
     // Then
     assertThat(result).isEqualTo(manualScenario);
     verify(tmsManualScenarioMapper).createTmsManualScenario(textScenarioRQ);
-    verify(tmsManualScenarioPreconditionsService).createPreconditions(eq(manualScenario), any());
+    verify(tmsManualScenarioPreconditionsService).createPreconditions(eq(PROJECT_ID), eq(manualScenario), any());
     verify(tmsManualScenarioRequirementService).createRequirements(eq(manualScenario), any());
     verify(tmsManualScenarioAttributeService).createAttributes(eq(PROJECT_ID),
         eq(manualScenario), any());
-    verify(tmsManualScenarioImplService).createTmsManualScenarioImpl(manualScenario,
+    verify(tmsManualScenarioImplService).createTmsManualScenarioImpl(PROJECT_ID, manualScenario,
         textScenarioRQ);
     verify(tmsManualScenarioRepository).save(manualScenario);
 
@@ -125,11 +126,11 @@ class TmsManualScenarioServiceImplTest {
     // Then
     assertThat(result).isEqualTo(manualScenario);
     verify(tmsManualScenarioMapper).createTmsManualScenario(stepsScenarioRQ);
-    verify(tmsManualScenarioPreconditionsService).createPreconditions(eq(manualScenario), any());
+    verify(tmsManualScenarioPreconditionsService).createPreconditions(eq(PROJECT_ID), eq(manualScenario), any());
     verify(tmsManualScenarioRequirementService).createRequirements(eq(manualScenario), any());
     verify(tmsManualScenarioAttributeService).createAttributes(eq(PROJECT_ID),
         eq(manualScenario), any());
-    verify(tmsManualScenarioImplService).createTmsManualScenarioImpl(manualScenario,
+    verify(tmsManualScenarioImplService).createTmsManualScenarioImpl(PROJECT_ID, manualScenario,
         stepsScenarioRQ);
     verify(tmsManualScenarioRepository).save(manualScenario);
   }
@@ -153,7 +154,7 @@ class TmsManualScenarioServiceImplTest {
 
     // Then
     assertThat(result).isEqualTo(manualScenario);
-    verify(tmsManualScenarioPreconditionsService).createPreconditions(manualScenario,
+    verify(tmsManualScenarioPreconditionsService).createPreconditions(PROJECT_ID, manualScenario,
         scenarioWithData.getPreconditions());
     verify(tmsManualScenarioRequirementService).createRequirements(eq(manualScenario), any());
     verify(tmsManualScenarioAttributeService).createAttributes(PROJECT_ID, manualScenario,
@@ -182,12 +183,12 @@ class TmsManualScenarioServiceImplTest {
     assertThat(result).isEqualTo(existingManualScenario);
     verify(tmsManualScenarioMapper).update(existingManualScenario, manualScenario);
     verify(tmsManualScenarioPreconditionsService).updatePreconditions(
-        eq(existingManualScenario), any());
+        eq(PROJECT_ID), eq(existingManualScenario), any());
     verify(tmsManualScenarioRequirementService).updateRequirements(eq(existingManualScenario),
         any());
     verify(tmsManualScenarioAttributeService).updateAttributes(eq(PROJECT_ID),
         eq(existingManualScenario), any());
-    verify(tmsManualScenarioImplService).updateTmsManualScenarioImpl(existingManualScenario,
+    verify(tmsManualScenarioImplService).updateTmsManualScenarioImpl(PROJECT_ID, existingManualScenario,
         textScenarioRQ);
     verify(tmsManualScenarioRepository).save(existingManualScenario);
   }
@@ -212,11 +213,11 @@ class TmsManualScenarioServiceImplTest {
     // Then
     assertThat(result).isEqualTo(manualScenario);
     verify(tmsManualScenarioMapper).createTmsManualScenario(textScenarioRQ);
-    verify(tmsManualScenarioPreconditionsService).createPreconditions(eq(manualScenario), any());
+    verify(tmsManualScenarioPreconditionsService).createPreconditions(eq(PROJECT_ID), eq(manualScenario), any());
     verify(tmsManualScenarioRequirementService).createRequirements(eq(manualScenario), any());
     verify(tmsManualScenarioAttributeService).createAttributes(eq(PROJECT_ID),
         eq(manualScenario), any());
-    verify(tmsManualScenarioImplService).createTmsManualScenarioImpl(manualScenario,
+    verify(tmsManualScenarioImplService).createTmsManualScenarioImpl(PROJECT_ID, manualScenario,
         textScenarioRQ);
     verify(tmsManualScenarioRepository).save(manualScenario);
   }
@@ -254,8 +255,6 @@ class TmsManualScenarioServiceImplTest {
     var existingManualScenario = createExistingManualScenario();
     testCaseVersion.setManualScenario(existingManualScenario);
 
-    when(tmsManualScenarioMapper.createTmsManualScenario(textScenarioRQ))
-        .thenReturn(manualScenario);
     when(tmsManualScenarioImplServiceFactory.getTmsManualScenarioService(
         TmsManualScenarioType.TEXT))
         .thenReturn(tmsManualScenarioImplService);
@@ -268,14 +267,14 @@ class TmsManualScenarioServiceImplTest {
 
     // Then
     assertThat(result).isEqualTo(existingManualScenario);
-    verify(tmsManualScenarioMapper).patch(existingManualScenario, manualScenario);
+    verify(tmsManualScenarioMapper).patch(existingManualScenario, textScenarioRQ);
     verify(tmsManualScenarioPreconditionsService).patchPreconditions(
-        eq(existingManualScenario), any());
+        eq(PROJECT_ID), eq(existingManualScenario), any());
     verify(tmsManualScenarioRequirementService).patchRequirements(eq(existingManualScenario),
         any());
     verify(tmsManualScenarioAttributeService).updateAttributes(eq(PROJECT_ID),
         eq(existingManualScenario), any());
-    verify(tmsManualScenarioImplService).patchTmsManualScenarioImpl(existingManualScenario,
+    verify(tmsManualScenarioImplService).patchTmsManualScenarioImpl(PROJECT_ID, existingManualScenario,
         textScenarioRQ);
     verify(tmsManualScenarioRepository).save(existingManualScenario);
   }
@@ -304,8 +303,6 @@ class TmsManualScenarioServiceImplTest {
     var existingManualScenario = createExistingManualScenario();
     testCaseVersion.setManualScenario(existingManualScenario);
 
-    when(tmsManualScenarioMapper.createTmsManualScenario(textScenarioRQ))
-        .thenReturn(manualScenario);
     when(tmsManualScenarioImplServiceFactory.getTmsManualScenarioService(
         TmsManualScenarioType.TEXT))
         .thenReturn(tmsManualScenarioImplService);
@@ -632,7 +629,7 @@ class TmsManualScenarioServiceImplTest {
   private TmsTextManualScenarioRQ createTextScenarioRQ() {
     return TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .instructions("Test instructions")
         .expectedResult("Expected result")
@@ -644,7 +641,7 @@ class TmsManualScenarioServiceImplTest {
   private TmsTextManualScenarioRQ createTextScenarioRQWithPreconditionsAndAttributes() {
     return TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .instructions("Test instructions")
         .expectedResult("Expected result")
@@ -656,7 +653,7 @@ class TmsManualScenarioServiceImplTest {
   private TmsStepsManualScenarioRQ createStepsScenarioRQ() {
     return TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(45)
+        .executionEstimationTime(JsonNullable.of(45))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .steps(Collections.emptyList())
         .preconditions(createPreconditionsRQ())
@@ -675,7 +672,8 @@ class TmsManualScenarioServiceImplTest {
     var scenario = new TmsManualScenario();
     scenario.setId(1L);
     scenario.setExecutionEstimationTime(30);
-    scenario.setRequirements(List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
+    scenario.setRequirements(
+        List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
     scenario.setType(
         com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsManualScenarioType.TEXT);
     return scenario;
@@ -685,7 +683,8 @@ class TmsManualScenarioServiceImplTest {
     var scenario = new TmsManualScenario();
     scenario.setId(99L);
     scenario.setExecutionEstimationTime(60);
-    scenario.setRequirements(List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
+    scenario.setRequirements(
+        List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
     scenario.setType(
         com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsManualScenarioType.TEXT);
     return scenario;
@@ -695,7 +694,8 @@ class TmsManualScenarioServiceImplTest {
     var scenario = new TmsManualScenario();
     scenario.setId(10L);
     scenario.setExecutionEstimationTime(45);
-    scenario.setRequirements(List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
+    scenario.setRequirements(
+        List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
     scenario.setType(
         com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsManualScenarioType.TEXT);
 
@@ -714,7 +714,8 @@ class TmsManualScenarioServiceImplTest {
     var scenario = new TmsManualScenario();
     scenario.setId(10L);
     scenario.setExecutionEstimationTime(45);
-    scenario.setRequirements(List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
+    scenario.setRequirements(
+        List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
     scenario.setType(
         com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsManualScenarioType.TEXT);
     scenario.setPreconditions(null);
@@ -729,7 +730,8 @@ class TmsManualScenarioServiceImplTest {
     var scenario = new TmsManualScenario();
     scenario.setId(11L);
     scenario.setExecutionEstimationTime(50);
-    scenario.setRequirements(List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
+    scenario.setRequirements(
+        List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
     scenario.setType(
         com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsManualScenarioType.STEPS);
 
@@ -770,7 +772,8 @@ class TmsManualScenarioServiceImplTest {
     var scenario = new TmsManualScenario();
     scenario.setId(20L);
     scenario.setExecutionEstimationTime(45);
-    scenario.setRequirements(List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
+    scenario.setRequirements(
+        List.of(TmsManualScenarioRequirement.builder().id("REQ-001").value("http://requirements.com").build()));
     scenario.setType(
         com.epam.reportportal.base.infrastructure.persistence.entity.tms.enums.TmsManualScenarioType.TEXT);
     return scenario;

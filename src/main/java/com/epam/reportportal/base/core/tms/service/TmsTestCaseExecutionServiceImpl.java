@@ -2,6 +2,7 @@ package com.epam.reportportal.base.core.tms.service;
 
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
+import com.epam.reportportal.base.core.item.FinishTestItemHandler;
 import com.epam.reportportal.base.core.item.UpdateTestItemHandler;
 import com.epam.reportportal.base.core.tms.dto.NestedStepResult;
 import com.epam.reportportal.base.core.tms.dto.TmsManualLaunchExecutionStatisticRS;
@@ -14,6 +15,8 @@ import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseRS;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationError;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchTestCaseOperationResultRS;
+import com.epam.reportportal.base.core.tms.mapper.NestedStepItemBuilder;
+import com.epam.reportportal.base.core.tms.mapper.TestCaseItemBuilder;
 import com.epam.reportportal.base.core.tms.mapper.TmsManualScenarioMapper;
 import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseExecutionMapper;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -26,23 +29,31 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestIt
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsStepExecution;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseExecution;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.item.UpdateTestItemRQ;
+import com.epam.reportportal.base.reporting.FinishTestItemRQ;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
@@ -50,21 +61,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service implementation for managing TMS Test Case Executions. Handles both execution queries and
- * creation for manual launches.
+ * Service implementation for managing TMS Test Case Executions. Handles both execution queries and creation for manual
+ * launches.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionService {
 
+  /**
+   * The statuses that make a test count as executed for the automatic milestone status.
+   */
+  private static final Set<StatusEnum> EXECUTED_STATUSES =
+      EnumSet.of(StatusEnum.PASSED, StatusEnum.FAILED, StatusEnum.SKIPPED);
+
   private static final String TEST_CASE_EXECUTION_IN_LAUNCH =
       "Test Case execution: %d for Launch: %d";
+  private static final int ADD_TO_LAUNCH_PARTITION_SIZE = 1000;
 
   private final TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   private final TmsTestCaseExecutionFilterableRepository tmsTestCaseExecutionFilterableRepository;
   private final TmsTestCaseVersionService tmsTestCaseVersionService;
   private final UpdateTestItemHandler updateTestItemHandler;
+  private final FinishTestItemHandler finishTestItemHandler;
   private final TmsTestCaseExecutionCommentService tmsTestCaseExecutionCommentService;
   private final TmsTestCaseExecutionMapper tmsTestCaseExecutionMapper;
   private final TmsTestPlanService tmsTestPlanService;
@@ -73,10 +92,16 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   private final TestCaseItemService testCaseItemService;
   private final NestedStepsService nestedStepsService;
   private final TmsStepExecutionService tmsStepExecutionService;
+  private final NestedStepItemBuilder nestedStepItemBuilder;
+  private final TestCaseItemBuilder testCaseItemBuilder;
   private final TmsManualScenarioMapper tmsManualScenarioMapper;
+  private final TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
 
   private TmsTestCaseService tmsTestCaseService;
   private TmsManualLaunchService tmsManualLaunchService;
+
+  @PersistenceContext
+  private EntityManager entityManager;
 
   @Autowired
   public void setTmsTestCaseService(
@@ -143,10 +168,9 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   }
 
   /**
-   * Creates a complete test case execution with hierarchical structure. Orchestrates: 1. Find or
-   * create SUITE item (test folder container) 2. Create TEST item (test case) under SUITE 3. Create
-   * nested steps from a manual scenario (if exists) 4. Create TmsTestCaseExecution record 5. Create
-   * TmsStepExecution records for nested steps
+   * Creates a complete test case execution with hierarchical structure. Orchestrates: 1. Find or create SUITE item
+   * (test folder container) 2. Create TEST item (test case) under SUITE 3. Create nested steps from a manual scenario
+   * (if exists) 4. Create TmsTestCaseExecution record 5. Create TmsStepExecution records for nested steps
    *
    * @param projectId project ID
    * @param testCase  test case entity
@@ -155,12 +179,40 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   @Transactional
   @Override
   public void createExecution(long projectId, TmsTestCaseRS testCase,
-      Launch launch) { //TODO refactor this method
+      Launch launch) {
+    createExecution(projectId, testCase, launch, null, null, null);
+  }
+
+  @Transactional
+  @Override
+  public void createExecution(long projectId,
+      TmsTestCaseRS testCase,
+      Launch launch,
+      Map<Long, TestItem> suiteItemsByIds,
+      Map<Long, String> testItemNamesByIds) {
+    createExecution(projectId, testCase, launch, suiteItemsByIds, testItemNamesByIds, null);
+  }
+
+  @Transactional
+  @Override
+  public void createExecution(
+      long projectId,
+      TmsTestCaseRS testCase,
+      Launch launch,
+      Map<Long, TestItem> suiteItemsByIds,
+      Map<Long, String> testItemNamesByIds,
+      Set<Long> existingExecutionTestCaseIds) {
     log.debug("Creating execution for test case: {} in launch: {}",
         testCase.getId(), launch.getId());
 
     // Check if execution already exists - prevent duplicates
-    if (tmsTestCaseExecutionRepository.existsByTestCaseIdAndLaunchId(
+    if (existingExecutionTestCaseIds != null) {
+      if (existingExecutionTestCaseIds.contains(testCase.getId())) {
+        log.warn("Execution for test case: {} already exists in launch: {}, skipping",
+            testCase.getId(), launch.getId());
+        return;
+      }
+    } else if (tmsTestCaseExecutionRepository.existsByTestCaseIdAndLaunchId(
         testCase.getId(), launch.getId())) {
       log.warn("Execution for test case: {} already exists in launch: {}, skipping",
           testCase.getId(), launch.getId());
@@ -170,7 +222,9 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
     // Step 1: Find or create SUITE item for the test folder
     var testFolderId = testCase.getTestFolder().getId();
 
-    var testFolderItem = testFolderItemService.findTestFolderItem(projectId, testFolderId, launch);
+    var testFolderItem = testFolderItemService.findTestFolderItem(
+        projectId, testFolderId, launch, suiteItemsByIds
+    );
     testFolderItemService.markAsHavingChildren(testFolderItem);
     log.debug("SUITE item resolved: {}", testFolderItem.getItemId());
 
@@ -178,7 +232,8 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
     var testItem = testCaseItemService.createTestCaseItem(
         testCase,
         testFolderItem,
-        launch
+        launch,
+        testItemNamesByIds
     );
     log.debug("TEST item created: {}", testItem.getItemId());
 
@@ -201,15 +256,21 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
     }
 
     // Step 4: Create TmsTestCaseExecution record
-    var defaultVersionId = tmsTestCaseVersionService
-        .findDefaultVersionIdByTestCaseId(testCase.getId())
-        .orElse(null);
+    var defaultVersionId = testCase.getDefaultVersionId() != null
+        ? testCase.getDefaultVersionId()
+        : tmsTestCaseVersionService
+            .findDefaultVersionIdByTestCaseId(testCase.getId())
+            .orElse(null);
 
     var execution = tmsTestCaseExecutionMapper.createTestCaseExecution(
         testCase, launch, testItem, defaultVersionId
     );
     execution = tmsTestCaseExecutionRepository.save(execution);
     log.trace("TmsTestCaseExecution created: {}", execution.getId());
+
+    if (existingExecutionTestCaseIds != null) {
+      existingExecutionTestCaseIds.add(testCase.getId());
+    }
 
     // Step 5: Create TmsStepExecution records for nested steps
     if (!nestedSteps.isEmpty()) {
@@ -224,8 +285,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   }
 
   /**
-   * Creates nested steps from a manual scenario. Handles both steps-based and text-based
-   * scenarios.
+   * Creates nested steps from a manual scenario. Handles both steps-based and text-based scenarios.
    *
    * @param scenario       manual scenario
    * @param parentTestItem parent TEST item
@@ -277,84 +337,124 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
 
     if (CollectionUtils.isEmpty(testCaseIds)) {
       log.debug("No test cases to add to launch: {}", launch.getId());
-      return BatchTestCaseOperationResultRS
-          .builder()
-          .totalCount(0)
-          .successCount(0)
-          .failureCount(0)
-          .successTestCaseIds(List.of())
-          .errors(List.of())
-          .build();
+      return BatchTestCaseOperationResultRS.ofAdd(List.of(), List.of(), List.of());
     }
 
     var errors = new ArrayList<BatchTestCaseOperationError>();
     var successfulIds = new ArrayList<Long>();
+    var skippedIds = new ArrayList<Long>();
+    var seenTestCaseIds = new HashSet<Long>();
 
     var existingTestCaseIds = new HashSet<>(
         tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)
     );
 
-    for (var testCaseId : testCaseIds) {
-      try {
-        if (!existingTestCaseIds.contains(testCaseId)) {
-          log.warn("Test case {} for project {} does not exist", testCaseId, projectId);
+    Set<Long> existingExecutionTestCaseIds = new HashSet<>(
+        tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launch.getId())
+    );
+
+    Map<Long, TestItem> suiteItemsByIds = new HashMap<>();
+    Map<Long, String> testItemNamesByIds = new HashMap<>();
+
+    // Partition testCaseIds into chunks of 1000 to batch load test case data and avoid N+1 queries
+    var testCaseIdsPartition = ListUtils.partition(testCaseIds, ADD_TO_LAUNCH_PARTITION_SIZE);
+    var executionsInPersistenceContext = 0;
+
+    for (var partition : testCaseIdsPartition) {
+      if (executionsInPersistenceContext > 0) {
+        releasePersistenceContext(suiteItemsByIds);
+        executionsInPersistenceContext = 0;
+      }
+
+      // Find IDs that are valid and not already added to the launch
+      var testCaseIdsInPartition = partition
+          .stream()
+          .filter(id -> {
+            if (!seenTestCaseIds.add(id)) {
+              log.warn("Duplicate test case {} in request for launch: {}, skipping", id,
+                  launch.getId());
+              errors.add(new BatchTestCaseOperationError(id, "Duplicate test case ID in request"));
+              return false;
+            }
+            if (!existingTestCaseIds.contains(id)) {
+              log.warn("Test case {} for project {} does not exist", id, projectId);
+              errors.add(new BatchTestCaseOperationError(id, "Test case does not exist in the project"));
+              return false;
+            }
+            if (existingExecutionTestCaseIds.contains(id)) {
+              log.debug("Execution for test case: {} already exists in launch: {}, skipping", id,
+                  launch.getId());
+              skippedIds.add(id);
+              return false;
+            }
+            return true;
+          })
+          .toList();
+
+      if (testCaseIdsInPartition.isEmpty()) {
+        continue;
+      }
+
+      // Batch fetch test cases for the chunk in a single round-trip without last execution queries
+      var testCasesMap = tmsTestCaseService.getByIdsMap(projectId, testCaseIdsInPartition, false);
+
+      for (var testCaseId : testCaseIdsInPartition) {
+        var testCase = testCasesMap.get(testCaseId);
+        if (testCase == null) {
+          log.warn("Test case {} for project {} not found in batch fetch", testCaseId, projectId);
           errors.add(new BatchTestCaseOperationError(testCaseId, "Test case does not exist in the project"));
           continue;
         }
 
-        // Check if execution already exists - prevent duplicates
-        if (tmsTestCaseExecutionRepository.existsByTestCaseIdAndLaunchId(testCaseId,
-            launch.getId())) {
-          log.warn("Execution for test case: {} already exists in launch: {}, skipping", testCaseId,
-              launch.getId());
-          errors.add(new BatchTestCaseOperationError(testCaseId,
-              "Test case execution already exists in launch"));
-          continue;
-        }
-
-        // Get a test case
-        var testCase = tmsTestCaseService.getById(projectId, testCaseId);
-
-        // Create execution
-        createExecution(projectId, testCase, launch);
+        // Create execution; any failure fails the whole request (one transaction)
+        createExecution(projectId, testCase, launch, suiteItemsByIds, testItemNamesByIds, existingExecutionTestCaseIds);
         successfulIds.add(testCaseId);
+        executionsInPersistenceContext++;
 
         log.debug("Successfully added test case {} to launch {}", testCaseId, launch.getId());
-
-      } catch (ReportPortalException e) {
-        log.warn("Failed to add test case {} to launch {}: {}", testCaseId, launch.getId(),
-            e.getMessage());
-        errors.add(new BatchTestCaseOperationError(testCaseId, e.getMessage()));
-      } catch (Exception e) {
-        log.error("Unexpected error adding test case {} to launch {}: {}", testCaseId,
-            launch.getId(), e.getMessage(), e);
-        errors.add(new BatchTestCaseOperationError(testCaseId,
-            "Unexpected error: " + e.getMessage()));
       }
     }
 
-    var result = BatchTestCaseOperationResultRS.builder()
-        .totalCount(testCaseIds.size())
-        .successCount(successfulIds.size())
-        .failureCount(errors.size())
-        .successTestCaseIds(successfulIds)
-        .errors(errors)
-        .build();
+    var result = BatchTestCaseOperationResultRS.ofAdd(successfulIds, skippedIds, errors);
 
-    log.debug("Batch add test cases to launch {} completed. Total: {}, Success: {}, Failed: {}",
-        launch.getId(), result.getTotalCount(), result.getSuccessCount(), result.getFailureCount());
+    log.debug("Batch add test cases to launch {} completed. Total: {}, Success: {}, "
+            + "Skipped: {}, Failed: {}", launch.getId(), result.getTotalCount(),
+        result.getSuccessCount(), result.getSkippedCount(), result.getFailureCount());
 
     return result;
   }
 
+  /**
+   * Writes the pending changes of the previous partition (items, executions, the
+   * {@code has_children} flags of the SUITE items) and clears the persistence context. Without it
+   * the context keeps every item of the request, and the auto-flush before each query in
+   * {@link #createExecution} walks all of them, which makes a large add quadratic in time and
+   * linear in heap. The SUITE items cached for the request are detached by the clear, so the cache
+   * is emptied as well and the next partition looks them up again as managed entities.
+   */
+  private void releasePersistenceContext(Map<Long, TestItem> suiteItemsByIds) {
+    entityManager.flush();
+    entityManager.clear();
+    suiteItemsByIds.clear();
+  }
+
   @Override
   @Transactional
-  public void addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId) {
+  public boolean addTestCaseToLaunch(long projectId, Launch launch, Long testCaseId) {
     log.debug("Adding {} test case to launch: {}", testCaseId, launch.getId());
 
-    createExecution(projectId, tmsTestCaseService.getById(projectId, testCaseId), launch);
+    if (tmsTestCaseExecutionRepository.existsByTestCaseIdAndLaunchId(testCaseId, launch.getId())) {
+      log.debug("Test case: {} is already in launch: {}, skipped", testCaseId, launch.getId());
+      return false;
+    }
+
+    // Checked once, here: passing the (empty, mutable) set stops createExecution from checking
+    // again, so the returned outcome is the one this call wrote
+    createExecution(projectId, tmsTestCaseService.getById(projectId, testCaseId, false), launch,
+        null, null, new HashSet<>());
 
     log.debug("Added {} test case to launch: {}", testCaseId, launch.getId());
+    return true;
   }
 
   @Transactional
@@ -376,37 +476,42 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
     }
 
     var testItem = execution.getTestItem();
-    var suiteItemId = testItem.getParentId();
-    var testItemId = testItem.getItemId();
 
     // Delete associated step executions
     tmsStepExecutionService.deleteStepExecutionsByTestCaseExecution(executionId);
     log.debug("Deleted step execution records for test case execution: {}", executionId);
 
-    log.debug("Deleted TEST item: {} and its nested steps", testItemId);
-
     // Delete the execution record
     tmsTestCaseExecutionRepository.deleteById(executionId);
     log.debug("Deleted test case execution: {}", executionId);
+
+    // The test item may already be gone (test_item_id is ON DELETE SET NULL)
+    if (testItem == null) {
+      log.debug("Test case execution: {} has no test item, nothing else to remove", executionId);
+      return;
+    }
+    var suiteItemId = testItem.getParentId();
+    var testItemId = testItem.getItemId();
+
+    // Delete the TEST item and all its nested steps (cascade)
+    testItemRepository.deleteById(testItemId);
+    log.debug("Deleted TEST item: {} and its nested steps", testItemId);
 
     // Check if SUITE item has any remaining STEP children (test cases)
     if (suiteItemId != null) {
       var testChildrenCount = testItemRepository.countByParentIdAndType(
           suiteItemId, TestItemTypeEnum.STEP);
-    
+
       if (testChildrenCount == 0) {
         log.debug("SUITE item: {} has no more STEP children, deleting it", suiteItemId);
         // Clean up folder-item link
         testFolderItemService.deleteTestFolderTestItemByTestItemId(suiteItemId);
-    
+
         testItemRepository.deleteById(suiteItemId);
       } else {
         log.debug("SUITE item: {} still has {} STEP children", suiteItemId, testChildrenCount);
       }
     }
-
-    // Delete the TEST item and all its nested steps (cascade)
-    testItemRepository.deleteById(testItemId);
 
     log.debug("Successfully removed test case execution: {} from launch: {}", executionId,
         launchId);
@@ -526,6 +631,23 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
             tmsTestCaseExecutionMapper.convertToPageTmsTestCaseExecutionRS(executions, pageable));
   }
 
+  private void resetStepExecutionsForRetry(Long executionId, TestItem parentRetryItem) {
+    List<TmsStepExecution> stepExecutions = tmsStepExecutionService.getStepExecutionsByTestCaseExecution(executionId);
+    for (TmsStepExecution stepExecution : stepExecutions) {
+      var originalStep = stepExecution.getTestItem();
+      if (originalStep != null) {
+        var newStep = nestedStepItemBuilder.buildRetryNestedStepItem(originalStep, parentRetryItem);
+
+        newStep = testItemRepository.save(newStep);
+        newStep.setPath(parentRetryItem.getPath() + "." + newStep.getItemId());
+        newStep = testItemRepository.save(newStep);
+
+        stepExecution.setTestItem(newStep);
+        tmsStepExecutionService.updateTmsStepExecution(stepExecution);
+      }
+    }
+  }
+
   @Override
   @Transactional
   public TmsTestCaseExecutionRS patch(
@@ -545,22 +667,72 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
             // Update test item status
             var testItem = execution.getTestItem();
             if (testItem != null && testItem.getItemResults() != null) {
-              execution.setTestItem(
-                  updateTestItemHandler.updateTestItem(
-                      membershipDetails,
-                      testItem,
-                      UpdateTestItemRQ.builder().status(request.getStatus()).build(),
-                      user
-                  )
-              );
+              var targetStatus = StatusEnum.valueOf(request.getStatus().toUpperCase());
+              var currentStatus = testItem.getItemResults().getStatus();
+
+              if (currentStatus == targetStatus) {
+                // Do nothing
+              } else if (targetStatus == StatusEnum.IN_PROGRESS || targetStatus == StatusEnum.TO_RUN) {
+                if (currentStatus == StatusEnum.IN_PROGRESS || currentStatus == StatusEnum.TO_RUN) {
+                  // Active <-> Active (e.g. TO_RUN -> IN_PROGRESS)
+                  testItem.getItemResults().setStatus(targetStatus);
+                  testItem = testItemRepository.save(testItem);
+                  execution.setTestItem(testItem);
+                } else {
+                  // Terminal -> Active (RETRY logic)
+                  testItem.setHasRetries(true);
+                  testItem = testItemRepository.save(testItem);
+                  var oldPath = testItem.getPath();
+                  var lastDot = oldPath != null ? oldPath.lastIndexOf('.') : -1;
+
+                  testItem = testCaseItemBuilder.buildRetryTestCaseItem(testItem, targetStatus);
+                  execution.setTestItem(testItem);
+                  testItem = testItemRepository.save(testItem);
+
+                  // Build path
+                  var newPath = lastDot >= 0 ? oldPath.substring(0, lastDot) + "." + testItem.getItemId()
+                      : String.valueOf(testItem.getItemId());
+                  testItem.setPath(newPath);
+                  testItem = testItemRepository.save(testItem);
+
+                  resetStepExecutionsForRetry(execution.getId(), testItem);
+                }
+              } else if (currentStatus == StatusEnum.IN_PROGRESS || currentStatus == StatusEnum.TO_RUN) {
+                // Active -> Terminal
+                var finishRq = new FinishTestItemRQ();
+                finishRq.setStatus(targetStatus.name());
+                finishRq.setEndTime(Instant.now());
+
+                finishTestItemHandler.finishTestItem(user, membershipDetails, testItem.getUuid(), finishRq);
+
+                // Refresh test item after finish
+                testItem = testItemRepository.findById(testItem.getItemId()).orElseThrow();
+                execution.setTestItem(testItem);
+              } else {
+                // Terminal -> Terminal (Update logic)
+                execution.setTestItem(
+                    updateTestItemHandler.updateTestItem(
+                        membershipDetails,
+                        testItem,
+                        UpdateTestItemRQ.builder().status(request.getStatus()).build(),
+                        user
+                    )
+                );
+              }
               // Add the test case to test plan for PASSED or FAILED status
-              addTestCaseToTestPlan(execution, request.getStatus());
+              addTestCaseToTestPlan(membershipDetails.getProjectId(), execution,
+                  request.getStatus());
+              // An execution counts as executed with the status Passed, Failed or Skipped.
+              if (EXECUTED_STATUSES.contains(targetStatus)) {
+                tmsMilestoneAutoStatusService.onTestExecuted(execution.getLaunchId());
+              }
               updated = true;
             }
           }
-          
+
           if (request.getExecutionComment() != null) {
-            tmsTestCaseExecutionCommentService.patchTestCaseExecutionComment(execution, request.getExecutionComment());
+            tmsTestCaseExecutionCommentService.patchTestCaseExecutionComment(membershipDetails.getProjectId(),
+                execution, request.getExecutionComment());
             updated = true;
           }
 
@@ -580,10 +752,12 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   /**
    * Adds a test case to test plan if test item status is PASSED or FAILED.
    *
+   * @param projectId the project ID of the launch
    * @param execution the test case execution
    * @param status    the new status
    */
-  private void addTestCaseToTestPlan(TmsTestCaseExecution execution, String status) {
+  private void addTestCaseToTestPlan(Long projectId, TmsTestCaseExecution execution,
+      String status) {
     if (status == null) {
       return;
     }
@@ -597,7 +771,8 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               testPlanId -> {
                 var testCaseId = execution.getTestCaseId();
 
-                var added = tmsTestPlanService.addTestCaseToTestPlan(testPlanId, testCaseId);
+                var added = tmsTestPlanService.addTestCaseToTestPlan(projectId, testPlanId,
+                    testCaseId);
 
                 if (added) {
                   log.debug("Added test case: {} to test plan: {} due to {} status",
@@ -621,6 +796,15 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public List<Long> findExecutionIdsInLaunch(List<Long> executionIds, Long launchId) {
+    if (executionIds.isEmpty()) {
+      return List.of();
+    }
+    return tmsTestCaseExecutionRepository.findIdsByIdInAndLaunchId(executionIds, launchId);
+  }
+
+  @Override
   @Transactional
   public TmsTestCaseExecutionCommentRS putTestCaseExecutionComment(Long projectId, Long launchId,
       Long executionId, TmsTestCaseExecutionCommentRQ request) {
@@ -629,10 +813,11 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
             ErrorType.NOT_FOUND,
             TEST_CASE_EXECUTION_IN_LAUNCH.formatted(executionId, launchId)
         ));
-  
-    return tmsTestCaseExecutionCommentService.putTestCaseExecutionComment(execution, request);
+
+    return tmsTestCaseExecutionCommentService.putTestCaseExecutionComment(projectId, execution,
+        request);
   }
-  
+
   @Override
   @Transactional
   public TmsTestCaseExecutionCommentRS patchTestCaseExecutionComment(Long projectId, Long launchId,
@@ -642,8 +827,9 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
             ErrorType.NOT_FOUND,
             TEST_CASE_EXECUTION_IN_LAUNCH.formatted(executionId, launchId)
         ));
-  
-    return tmsTestCaseExecutionCommentService.patchTestCaseExecutionComment(execution, request);
+
+    return tmsTestCaseExecutionCommentService.patchTestCaseExecutionComment(projectId, execution,
+        request);
   }
 
   @Override
@@ -662,8 +848,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   }
 
   /**
-   * Builds execution statistics for a manual launch. Total is counted independently to include any
-   * possible statuses.
+   * Builds execution statistics for a manual launch. Total is counted independently to include any possible statuses.
    */
   @Transactional(readOnly = true)
   @Override

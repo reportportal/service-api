@@ -22,9 +22,11 @@ import static java.util.stream.Collectors.toSet;
 
 import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerStatusCache;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
 import com.epam.reportportal.base.model.activity.LaunchActivityResource;
+import com.epam.reportportal.base.model.launch.LaunchViewModel;
 import com.epam.reportportal.base.reporting.LaunchResource;
 import com.epam.reportportal.base.reporting.LaunchResourceOld;
 import com.epam.reportportal.base.reporting.Mode;
@@ -87,17 +89,21 @@ public class LaunchConverter {
   @Autowired
   private Map<ItemAttributeType, ResourceAttributeHandler<LaunchResource>>
       resourceAttributeUpdaterMapping;
-  public Function<Launch, LaunchResource> TO_RESOURCE = db -> {
+  public Function<Launch, LaunchViewModel> TO_RESOURCE = db -> {
 
     Preconditions.checkNotNull(db);
 
-    LaunchResource resource = new LaunchResource();
+    LaunchViewModel resource = new LaunchViewModel();
     resource.setLaunchId(db.getId());
     resource.setUuid(db.getUuid());
     resource.setName(db.getName());
     resource.setNumber(db.getNumber());
     resource.setDescription(db.getDescription());
-    resource.setStatus(db.getStatus() == null ? null : db.getStatus().toString());
+    if (db.getLaunchType() == LaunchTypeEnum.MANUAL || db.getStatus() == null) {
+      resource.setStatus(null);
+    } else {
+      resource.setStatus(db.getStatus().toString());
+    }
     resource.setStartTime(db.getStartTime() == null ? null : db.getStartTime());
     resource.setEndTime(db.getEndTime() == null ? null : db.getEndTime());
     ofNullable(db.getLastModified()).ifPresent(resource::setLastModified);
@@ -115,11 +121,12 @@ public class LaunchConverter {
     ofNullable(db.getUserId()).flatMap(id -> userRepository.findLoginById(id))
         .ifPresentOrElse(resource::setOwner, () -> resource.setOwner(DELETED_USER));
     resource.setRerun(db.isRerun());
+    resource.setLaunchType(db.getLaunchType());
     return resource;
   };
 
-  private void updateAttributes(LaunchResource resource, Set<ItemAttribute> attributes) {
-    final Map<ItemAttributeType, Set<ItemAttribute>> attributeMapping =
+  private void updateAttributes(LaunchViewModel resource, Set<LaunchAttribute> attributes) {
+    final Map<ItemAttributeType, Set<LaunchAttribute>> attributeMapping =
         attributes.stream().collect(groupingBy(
             attr -> itemAttributeTypeResolver.resolve(attr).orElse(ItemAttributeType.UNRESOLVED),
             toSet()

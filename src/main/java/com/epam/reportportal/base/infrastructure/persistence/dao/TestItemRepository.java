@@ -20,6 +20,7 @@ import com.epam.reportportal.base.core.tms.dto.CountOfChildTestItemsByParentId;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItemAttachment;
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.Parameter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItemResults;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -86,10 +87,10 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
         AND ti.retry_of IS NULL
         AND ti.type = 'STEP'
         AND l.project_id = :projectId
-        AND ti.name ILIKE %:name%
+        AND lower(ti.name) LIKE :name%
       """, nativeQuery = true)
   @QueryHints(@QueryHint(name = "javax.persistence.query.timeout", value = "10000"))
-  Slice<TestItem> findTestItemsContainsName(@Param("name") String nameTerm,
+  Slice<TestItem> findTestItemsWithNamePrefix(@Param("name") String nameTerm,
       @Param("projectId") Long projectId,
       Pageable pageable);
 
@@ -102,11 +103,11 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
         AND ti.retry_of IS NULL
         AND ti.type = 'STEP'
         AND l.project_id = :projectId
-        AND ti.name ILIKE %:name%
+        AND lower(ti.name) LIKE :name%
         AND CAST(tir.status AS VARCHAR) in (:statuses)
       """, nativeQuery = true)
   @QueryHints(@QueryHint(name = "javax.persistence.query.timeout", value = "10000"))
-  Slice<TestItem> findTestItemsContainsNameAndStatuses(@Param("name") String nameTerm,
+  Slice<TestItem> findTestItemsWithNamePrefixAndStatuses(@Param("name") String nameTerm,
       @Param("projectId") Long projectId, @Param("statuses") List<String> statuses,
       Pageable pageable);
 
@@ -194,7 +195,8 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
 
   /**
    * Retrieve the {@link List} of the {@link TestItem#getItemId()} by launch ID, {@link StatusEnum#name()} and
-   * {@link TestItem#isHasChildren()} == false
+   * {@link TestItem#isHasChildren()} == false ordered by id. Not paged: callers that change the status of the returned
+   * items must collect the ids once and then process them in chunks.
    *
    * @param launchId {@link Launch#getId()}
    * @param status   {@link StatusEnum#name()}
@@ -203,14 +205,15 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   @Query(value =
       "SELECT test_item.item_id FROM test_item JOIN test_item_results result ON test_item.item_id = result.result_id "
           + " WHERE test_item.launch_id = :launchId AND NOT test_item.has_children "
-          + " AND result.status = CAST(:#{#status.name()} AS STATUS_ENUM) ORDER BY test_item.item_id LIMIT :pageSize OFFSET :pageOffset", nativeQuery = true)
+          + " AND result.status = CAST(:#{#status.name()} AS STATUS_ENUM) ORDER BY test_item.item_id", nativeQuery = true)
   List<Long> findIdsByNotHasChildrenAndLaunchIdAndStatus(@Param("launchId") Long launchId,
-      @Param("status") StatusEnum status,
-      @Param("pageSize") Integer limit, @Param("pageOffset") Long offset);
+      @Param("status") StatusEnum status);
 
   /**
    * Retrieve the {@link List} of the {@link TestItem#getItemId()} by launch ID, {@link StatusEnum#name()} and
-   * {@link TestItem#isHasChildren()} == true ordered (DESCENDING) by 'nlevel' of the {@link TestItem#getPath()}
+   * {@link TestItem#isHasChildren()} == true ordered (DESCENDING) by 'nlevel' of the {@link TestItem#getPath()}. Not
+   * paged: callers that change the status of the returned items must collect the ids once and then process them in
+   * chunks.
    *
    * @param launchId {@link Launch#getId()}
    * @param status   {@link StatusEnum#name()}
@@ -221,33 +224,36 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   @Query(value =
       "SELECT test_item.item_id FROM test_item JOIN test_item_results result ON test_item.item_id = result.result_id "
           + " WHERE test_item.launch_id = :launchId AND test_item.has_children AND result.status = CAST(:#{#status.name()} AS STATUS_ENUM)"
-          + " ORDER BY nlevel(test_item.path) DESC, test_item.item_id LIMIT :pageSize OFFSET :pageOffset", nativeQuery = true)
+          + " ORDER BY nlevel(test_item.path) DESC, test_item.item_id", nativeQuery = true)
   List<Long> findIdsByHasChildrenAndLaunchIdAndStatusOrderedByPathLevel(
       @Param("launchId") Long launchId,
-      @Param("status") StatusEnum status, @Param("pageSize") Integer limit,
-      @Param("pageOffset") Long offset);
+      @Param("status") StatusEnum status);
 
   /**
-   * Retrieve the {@link Stream} of the {@link TestItem#getItemId()} under parent {@link TestItem#getPath()},
-   * {@link StatusEnum#name()} and {@link TestItem#isHasChildren()} == false
+   * Retrieve the {@link List} of the {@link TestItem#getItemId()} of the launch under parent
+   * {@link TestItem#getPath()}, {@link StatusEnum#name()} and {@link TestItem#isHasChildren()} == false ordered by id.
+   * Not paged: callers that change the status of the returned items must collect the ids once and then process them in
+   * chunks.
    *
+   * @param launchId   {@link TestItem#getLaunchId()} of the parent item
    * @param parentPath {@link TestItem#getPath()} of the parent item
    * @param status     {@link StatusEnum#name()}
    * @return the {@link List} of the {@link TestItem#getItemId()}
    */
   @Query(value =
       "SELECT test_item.item_id FROM test_item JOIN test_item_results result ON test_item.item_id = result.result_id "
-          + " WHERE CAST(:parentPath AS LTREE) @> test_item.path AND CAST(:parentPath AS LTREE) != test_item.path "
-          + " AND NOT test_item.has_children AND result.status = CAST(:#{#status.name()} AS STATUS_ENUM) ORDER BY test_item.item_id LIMIT :pageSize OFFSET :pageOffset", nativeQuery = true)
-  List<Long> findIdsByNotHasChildrenAndParentPathAndStatus(@Param("parentPath") String parentPath,
-      @Param("status") StatusEnum status,
-      @Param("pageSize") Integer limit, @Param("pageOffset") Long offset);
+          + " WHERE test_item.launch_id = :launchId AND test_item.path::text LIKE :parentPath || '.%' "
+          + " AND NOT test_item.has_children AND result.status = CAST(:#{#status.name()} AS STATUS_ENUM) ORDER BY test_item.item_id", nativeQuery = true)
+  List<Long> findIdsByNotHasChildrenAndLaunchIdAndParentPathAndStatus(@Param("launchId") Long launchId,
+      @Param("parentPath") String parentPath, @Param("status") StatusEnum status);
 
   /**
-   * Retrieve the {@link Stream} of the {@link TestItem#getItemId()} under parent {@link TestItem#getPath()},
-   * {@link StatusEnum#name()} and {@link TestItem#isHasChildren()} == true ordered (DESCENDING) by 'nlevel' of the
-   * {@link TestItem#getPath()}
+   * Retrieve the {@link List} of the {@link TestItem#getItemId()} of the launch under parent
+   * {@link TestItem#getPath()}, {@link StatusEnum#name()} and {@link TestItem#isHasChildren()} == true ordered
+   * (DESCENDING) by 'nlevel' of the {@link TestItem#getPath()}. Not paged: callers that change the status of the
+   * returned items must collect the ids once and then process them in chunks.
    *
+   * @param launchId   {@link TestItem#getLaunchId()} of the parent item
    * @param parentPath {@link TestItem#getPath()} of the parent item
    * @param status     {@link StatusEnum#name()}
    * @return the {@link List} of the {@link TestItem#getItemId()}
@@ -256,19 +262,82 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    */
   @Query(value =
       "SELECT test_item.item_id FROM test_item JOIN test_item_results result ON test_item.item_id = result.result_id "
-          + " WHERE CAST(:parentPath AS LTREE) @> test_item.path AND CAST(:parentPath AS LTREE) != test_item.path "
+          + " WHERE test_item.launch_id = :launchId AND test_item.path::text LIKE :parentPath || '.%' "
           + " AND test_item.has_children AND result.status = CAST(:#{#status.name()} AS STATUS_ENUM)"
-          + " ORDER BY nlevel(test_item.path) DESC, test_item.item_id LIMIT :pageSize OFFSET :pageOffset", nativeQuery = true)
-  List<Long> findIdsByHasChildrenAndParentPathAndStatusOrderedByPathLevel(
-      @Param("parentPath") String parentPath,
-      @Param("status") StatusEnum status, @Param("pageSize") Integer limit,
-      @Param("pageOffset") Long offset);
+          + " ORDER BY nlevel(test_item.path) DESC, test_item.item_id", nativeQuery = true)
+  List<Long> findIdsByHasChildrenAndLaunchIdAndParentPathAndStatusOrderedByPathLevel(
+      @Param("launchId") Long launchId, @Param("parentPath") String parentPath,
+      @Param("status") StatusEnum status);
 
   List<TestItem> findTestItemsByUniqueId(String uniqueId);
 
   List<TestItem> findTestItemsByLaunchId(Long launchId);
 
+  /**
+   * Finds lightweight identity data of all test items of the launch without loading entities
+   *
+   * @param launchId {@link TestItem#getLaunchId()}
+   * @return {@link List} of {@link TestItemIdentity}
+   */
+  @Query(value = "SELECT ti.item_id AS \"itemId\", ti.name AS name, CAST(ti.path AS VARCHAR) AS path, "
+      + "ti.unique_id AS \"uniqueId\" FROM test_item ti WHERE ti.launch_id = :launchId", nativeQuery = true)
+  List<TestItemIdentity> findItemIdentitiesByLaunchId(@Param("launchId") Long launchId);
+
+  /**
+   * Finds parameters of all test items of the launch without loading entities
+   *
+   * @param launchId {@link TestItem#getLaunchId()}
+   * @return {@link List} of {@link TestItemParameter}
+   */
+  @Query(value = "SELECT p.item_id AS \"itemId\", p.key AS key, p.value AS value FROM parameter p "
+      + "JOIN test_item ti ON p.item_id = ti.item_id WHERE ti.launch_id = :launchId", nativeQuery = true)
+  List<TestItemParameter> findItemParametersByLaunchId(@Param("launchId") Long launchId);
+
+  /**
+   * Updates unique ids of test items with a single statement. Arrays are matched by index.
+   *
+   * @param itemIds   array of {@link TestItem#getItemId()}
+   * @param uniqueIds array of new {@link TestItem#getUniqueId()}
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(value = "UPDATE test_item ti SET unique_id = v.unique_id "
+      + "FROM unnest(CAST(:itemIds AS BIGINT[]), CAST(:uniqueIds AS VARCHAR[])) AS v(item_id, unique_id) "
+      + "WHERE ti.item_id = v.item_id", nativeQuery = true)
+  void updateUniqueIds(@Param("itemIds") Long[] itemIds, @Param("uniqueIds") String[] uniqueIds);
+
+  /**
+   * Appends text to the description of the launch test items of the provided types
+   *
+   * @param launchId {@link TestItem#getLaunchId()}
+   * @param types    names of {@link TestItemTypeEnum}
+   * @param suffix   text to append
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(value = "UPDATE test_item SET description = CONCAT(description, :suffix) "
+      + "WHERE launch_id = :launchId AND CAST(type AS VARCHAR) IN (:types)", nativeQuery = true)
+  void appendDescriptionByLaunchIdAndTypeIn(@Param("launchId") Long launchId,
+      @Param("types") Collection<String> types, @Param("suffix") String suffix);
+
+  /**
+   * Moves all test items of the launch to another launch with a single statement
+   *
+   * @param currentLaunchId {@link TestItem#getLaunchId()} of items to move
+   * @param newLaunchId     id of the launch the items are moved to
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(value = "UPDATE test_item SET launch_id = :newLaunchId WHERE launch_id = :currentLaunchId", nativeQuery = true)
+  void updateLaunchIdByLaunchId(@Param("currentLaunchId") Long currentLaunchId,
+      @Param("newLaunchId") Long newLaunchId);
+
   Optional<TestItem> findByUuid(String uuid);
+
+  /**
+   * Checks whether a test item with the provided uuid exists (unique index lookup).
+   *
+   * @param uuid {@link TestItem#getUuid()}
+   * @return true if the item exists
+   */
+  boolean existsByUuid(String uuid);
 
   /**
    * Finds {@link TestItem#getItemId()} by {@link TestItem#getUuid()} and sets a lock on the found 'item' row in the
@@ -313,6 +382,7 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    * @param itemId      Previous retries' parent {@link TestItem#getItemId()}
    * @param retryParent The new-inserted {@link TestItem#getItemId()}
    */
+  @Deprecated
   @Query(value = "SELECT handle_retry(:itemId, :retryParent)", nativeQuery = true)
   void handleRetry(@Param("itemId") Long itemId, @Param("retryParent") Long retryParent);
 
@@ -325,7 +395,7 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    * @param itemPath Current item path in a tree
    * @return True if has
    */
-  @Query(value = "SELECT EXISTS(SELECT 1 FROM test_item t WHERE t.path <@ CAST(:itemPath AS LTREE) AND t.item_id != :itemId LIMIT 1)", nativeQuery = true)
+  @Query(value = "SELECT EXISTS(SELECT 1 FROM test_item t WHERE t.path::text LIKE :itemPath || '.%' LIMIT 1)", nativeQuery = true)
   boolean hasChildren(@Param("itemId") Long itemId, @Param("itemPath") String itemPath);
 
   /**
@@ -347,14 +417,14 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    */
   @Query(value =
       "SELECT EXISTS(SELECT 1 FROM test_item ti JOIN test_item_results tir ON ti.item_id = tir.result_id"
-          + " WHERE ti.path @> CAST(:itemPath AS LTREE) AND ti.has_stats = TRUE AND ti.item_id != :itemId AND tir.status = CAST(:#{#status.name()} AS STATUS_ENUM) LIMIT 1)", nativeQuery = true)
+          + " WHERE :itemPath LIKE ti.path::text || '.%' AND ti.has_stats = TRUE AND ti.item_id != :itemId AND tir.status = CAST(:#{#status.name()} AS STATUS_ENUM) LIMIT 1)", nativeQuery = true)
   boolean hasParentWithStatus(@Param("itemId") Long itemId, @Param("itemPath") String itemPath,
       @Param("status") StatusEnum status);
 
   /**
    * Check for existence of descendants with statuses NOT EQUAL to provided status
    *
-   * @param parentId {@code TestItem#getParent()} ID
+   * @param parentId {@link TestItem#getParentId()} ()} ID
    * @param statuses {@link StatusEnum#name()} Array
    * @return 'true' if items with statuses NOT EQUAL to provided status exist, otherwise 'false'
    */
@@ -381,7 +451,7 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
                   join   test_item_results tir
                   ON     ti.item_id = tir.result_id
                   WHERE  ti.launch_id = :launchId
-                  AND    ti.path <@ Cast(:parentPath AS LTREE)
+                  AND    ti.path::text LIKE :parentPath || '.%'
                   AND    ti.item_id != :parentId
                   AND    Cast(tir.status AS VARCHAR) IN (:statuses))
           """, nativeQuery = true)
@@ -435,7 +505,7 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    * @param path Path of {@link TestItem}
    * @return {@link Optional} of {@link TestItem} if it exists, {@link Optional#empty()} if not
    */
-  @Query(value = "SELECT * FROM test_item t WHERE t.path = CAST(:path AS LTREE)", nativeQuery = true)
+  @Query(value = "SELECT * FROM test_item t WHERE t.path::text = :path", nativeQuery = true)
   Optional<TestItem> findByPath(@Param("path") String path);
 
   /**
@@ -479,7 +549,7 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    * @param path Path of {@link TestItem}
    * @return {@link List<Long>} of test item ids
    */
-  @Query(value = "SELECT item_id FROM test_item WHERE path <@ CAST(:path AS LTREE)", nativeQuery = true)
+  @Query(value = "SELECT item_id FROM test_item WHERE path::text = :path OR path::text LIKE :path || '.%'", nativeQuery = true)
   List<Long> selectAllDescendantsIds(@Param("path") String path);
 
   void deleteAllByItemIdIn(Collection<Long> ids);
@@ -545,6 +615,7 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
         ti.item_id as itemId,
         ti.name as name,
         cast (ti.path as varchar) as path,
+        a.id as attachmentId,
         a.file_id as fileId,
         a.file_name as fileName,
         a.content_type as contentType
@@ -552,13 +623,13 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
       right join test_item ti on ti.item_id = a.item_id
       where ti.launch_id = :launchId
         and ti.has_stats = false
-        and ti.path <@ CAST(:path AS LTREE)
-        and ti.item_id != :itemId
+        and ti.path::text LIKE :path || '.%'
       order by ti.item_id, a.id
       """,
       nativeQuery = true
   )
-  List<NestedItemAttachment> findNestedStepsAttachments(Long launchId, String path, Long itemId);
+  List<NestedItemAttachment> findNestedStepsAttachments(Long launchId, String path,
+      Long itemId);
 
   /**
    * Finds all test items by item IDs filtered by project ID.
@@ -645,4 +716,30 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
       nativeQuery = true)
   List<Long> findAllParentItemIds(@Param("launchId") Long launchId,
       @Param("itemIds") Collection<Long> itemIds);
+
+  /**
+   * Lightweight projection of {@link TestItem} fields used for unique id generation
+   */
+  interface TestItemIdentity {
+
+    Long getItemId();
+
+    String getName();
+
+    String getPath();
+
+    String getUniqueId();
+  }
+
+  /**
+   * Lightweight projection of {@link Parameter} with item id
+   */
+  interface TestItemParameter {
+
+    Long getItemId();
+
+    String getKey();
+
+    String getValue();
+  }
 }

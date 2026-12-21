@@ -23,6 +23,7 @@ import static java.util.Optional.ofNullable;
 import com.epam.reportportal.base.core.events.domain.PluginDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.PluginUploadedEvent;
 import com.epam.reportportal.base.core.integration.plugin.PluginLoader;
+import com.epam.reportportal.base.core.marketplace.PluginArtifacts;
 import com.epam.reportportal.base.core.plugin.Pf4jPluginBox;
 import com.epam.reportportal.base.core.plugin.Plugin;
 import com.epam.reportportal.base.core.plugin.PluginInfo;
@@ -49,10 +50,14 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -79,11 +84,25 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
   private static final long MAXIMUM_UPLOADED_PLUGINS = 50;
   private static final long PLUGIN_LIVE_TIME = 2;
 
+  /**
+   * The plugin id and version from an uploaded jar's manifest become part of file system paths and file names, so they
+   * must not carry separators or dot segments. The same allow-list as the marketplace install path (PluginArtifacts),
+   * including '+' in versions (semver build metadata).
+   */
+
   private final String pluginsDir;
   private final String pluginsTempDir;
   private final String resourcesDir;
 
   private final Cache<String, Path> uploadingPlugins;
+
+  /**
+   * Per-plugin-id locks serializing load/unload so the async startup loader
+   * ({@link com.epam.reportportal.base.plugin.PluginStartUpService}) and the scheduled
+   * {@link com.epam.reportportal.base.job.LoadPluginsJob} can't race to load/register the same plugin extension bean
+   * concurrently.
+   */
+  private final Map<String, Lock> pluginLocks = new ConcurrentHashMap<>();
 
   private final PluginLoader pluginLoader;
   private final IntegrationTypeRepository integrationTypeRepository;
@@ -110,7 +129,7 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
     this.integrationTypeRepository = integrationTypeRepository;
     this.uploadingPlugins = CacheBuilder.newBuilder()
         .maximumSize(MAXIMUM_UPLOADED_PLUGINS)
-        .expireAfterWrite(PLUGIN_LIVE_TIME, TimeUnit.MINUTES)
+        .expireAfterWrite(Duration.ofMinutes(PLUGIN_LIVE_TIME))
         .build();
     this.pluginManager = pluginManager;
   }
@@ -145,19 +164,26 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
   @Override
   public void startUp() {
     // load and start all enabled plugins of application
-    integrationTypeRepository.findAll()
+    List<IntegrationType> pluginsToLoad = integrationTypeRepository.findAll()
         .stream()
         .filter(IntegrationType::isEnabled)
         .filter(it -> it.getPluginType() == EXTENSION)
-        .forEach(integrationType -> ofNullable(integrationType.getDetails()).ifPresent(
-            integrationTypeDetails -> {
-              try {
-                loadPlugin(integrationType.getName(), integrationTypeDetails);
-              } catch (Exception ex) {
-                LOGGER.error("Unable to load plugin '{}'", integrationType.getName());
-              }
-            }));
+        .toList();
 
+    LOGGER.info("Plugin startup: loading {} enabled extension plugin(s)", pluginsToLoad.size());
+    long startUpBegin = System.currentTimeMillis();
+
+    pluginsToLoad.forEach(integrationType -> ofNullable(integrationType.getDetails()).ifPresent(
+        integrationTypeDetails -> {
+          try {
+            loadPlugin(integrationType.getName(), integrationTypeDetails);
+          } catch (Exception ex) {
+            LOGGER.error("Unable to load plugin '{}'", integrationType.getName());
+          }
+        }));
+
+    LOGGER.info("Plugin startup: finished loading {} plugin(s) in {} ms", pluginsToLoad.size(),
+        System.currentTimeMillis() - startUpBegin);
   }
 
   @Override
@@ -180,6 +206,11 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
 
   @Override
   public boolean loadPlugin(String pluginId, IntegrationTypeDetails integrationTypeDetails) {
+    return withPluginLock(pluginId, () -> doLoadPlugin(pluginId, integrationTypeDetails));
+  }
+
+  private boolean doLoadPlugin(String pluginId, IntegrationTypeDetails integrationTypeDetails) {
+    long loadBegin = System.currentTimeMillis();
     return ofNullable(integrationTypeDetails.getDetails()).map(details -> {
       String fileName = IntegrationTypeProperties.FILE_NAME.getValue(details)
           .map(String::valueOf)
@@ -189,7 +220,8 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
           ));
 
       Path pluginPath = Paths.get(pluginsDir, fileName);
-      if (Files.notExists(pluginPath)) {
+      boolean cached = Files.exists(pluginPath);
+      if (!cached) {
         String fileId = IntegrationTypeProperties.FILE_ID.getValue(details)
             .map(String::valueOf)
             .orElseThrow(() -> new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
@@ -208,7 +240,7 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
         copyPluginResources(pluginPath, pluginId);
       }
 
-      return ofNullable(pluginManager.loadPlugin(pluginPath)).map(id -> {
+      boolean result = ofNullable(pluginManager.loadPlugin(pluginPath)).map(id -> {
         if (PluginState.STARTED == pluginManager.startPlugin(pluginId)) {
           initPlugin(pluginId);
           applicationEventPublisher.publishEvent(
@@ -219,8 +251,23 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
           return false;
         }
       }).orElse(Boolean.FALSE);
+
+      LOGGER.info(
+          "Plugin '{}' load finished: success={} cached={} sizeBytes={} tookMs={}",
+          pluginId, result, cached, fileSizeOrUnknown(pluginPath),
+          System.currentTimeMillis() - loadBegin
+      );
+      return result;
     }).orElse(Boolean.FALSE);
 
+  }
+
+  private long fileSizeOrUnknown(Path path) {
+    try {
+      return Files.size(path);
+    } catch (IOException e) {
+      return -1;
+    }
   }
 
   private void initPlugin(String pluginId) {
@@ -249,11 +296,30 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
 
   @Override
   public boolean unloadPlugin(IntegrationType integrationType) {
-    applicationEventPublisher.publishEvent(
-        new PluginDeletedEvent(createPluginActivityResource(integrationType))
-    );
-    destroyDependency(integrationType.getName());
-    return pluginManager.unloadPlugin(integrationType.getName());
+    return withPluginLock(integrationType.getName(), () -> {
+      applicationEventPublisher.publishEvent(
+          new PluginDeletedEvent(createPluginActivityResource(integrationType))
+      );
+      boolean unloaded = pluginManager.unloadPlugin(integrationType.getName());
+      if (unloaded) {
+        destroyDependency(integrationType.getName());
+      }
+      return unloaded;
+    });
+  }
+
+  /**
+   * Runs {@code action} while holding the lock for {@code pluginId}, serializing it against any other load/unload call
+   * for the same plugin id (see {@link #pluginLocks}).
+   */
+  private <T> T withPluginLock(String pluginId, Supplier<T> action) {
+    Lock lock = pluginLocks.computeIfAbsent(pluginId, id -> new ReentrantLock());
+    lock.lock();
+    try {
+      return action.get();
+    } finally {
+      lock.unlock();
+    }
   }
 
   @Override
@@ -345,6 +411,12 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
   public IntegrationType uploadPlugin(final String uploadedPluginName,
       final InputStream fileStream) {
     PluginInfo newPluginInfo = resolvePluginInfo(uploadedPluginName, fileStream);
+    return withPluginLock(newPluginInfo.getId(),
+        () -> doUploadPlugin(newPluginInfo, uploadedPluginName));
+  }
+
+  private IntegrationType doUploadPlugin(PluginInfo newPluginInfo,
+      final String uploadedPluginName) {
     IntegrationTypeDetails pluginDetails = pluginLoader.resolvePluginDetails(newPluginInfo);
 
     Optional<PluginWrapper> previousPlugin = getPluginById(newPluginInfo.getId());
@@ -395,10 +467,25 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
       PluginInfo newPluginInfo = pluginLoader.extractPluginInfo(tempPluginPath);
       BusinessRule.expect(validatePluginMetaInfo(newPluginInfo), equalTo(Boolean.TRUE))
           .verify(ErrorType.PLUGIN_UPLOAD_ERROR, "Plugin version should be specified.");
+      validatePluginIdAndVersion(newPluginInfo);
       return newPluginInfo;
     } catch (PluginRuntimeException e) {
       removeUploadingPlugin(fileName);
       throw new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR, e.getMessage());
+    } catch (ReportPortalException e) {
+      deleteTempPlugin(fileName);
+      throw e;
+    }
+  }
+
+  private void validatePluginIdAndVersion(PluginInfo info) {
+    if (!PluginArtifacts.isSafeIdentifier(info.getId())) {
+      throw new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
+          "Plugin id in the manifest is not valid: only letters, digits, '.', '_' and '-' are allowed");
+    }
+    if (!PluginArtifacts.isSafeVersion(info.getVersion())) {
+      throw new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
+          "Plugin version in the manifest is not valid: only letters, digits, '.', '_', '+' and '-' are allowed");
     }
   }
 
@@ -413,6 +500,7 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
     Path pluginsTempDirPath = Paths.get(pluginsTempDir);
     createTempPluginsFolderIfNotExists(pluginsTempDirPath);
 
+    validateFileName(fileName);
     validateFileExtension(fileName);
 
     try {
@@ -465,6 +553,17 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
   }
 
   /**
+   * Rejects file names that could escape the temporary plugins directory.
+   *
+   * @param fileName uploaded plugin file name
+   */
+  private void validateFileName(String fileName) {
+    BusinessRule.expect(fileName, name -> name != null && !name.isBlank() && !name.contains("..")
+            && name.indexOf('/') < 0 && name.indexOf('\\') < 0 && name.indexOf('\0') < 0)
+        .verify(ErrorType.PLUGIN_UPLOAD_ERROR, "Plugin file name is not valid");
+  }
+
+  /**
    * Add plugin file name to the uploading plugins holder
    *
    * @param fileName Name of the plugin file to put to the
@@ -482,13 +581,13 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
   }
 
   private void unloadPreviousPlugin(PluginWrapper pluginWrapper) {
-    destroyDependency(pluginWrapper.getPluginId());
     if (!pluginManager.unloadPlugin(pluginWrapper.getPluginId())) {
       throw new ReportPortalException(ErrorType.PLUGIN_REMOVE_ERROR,
           Suppliers.formattedSupplier("Failed to stop old plugin with id = '{}'",
               pluginWrapper.getPluginId()).get()
       );
     }
+    destroyDependency(pluginWrapper.getPluginId());
   }
 
   private void destroyDependency(String name) {
@@ -512,7 +611,13 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
     String newPluginId = newPluginInfo.getId();
     startUpPlugin(newPluginId);
     validateNewPluginExtensionClasses(newPluginId, uploadedPluginName);
-    pluginManager.unloadPlugin(newPluginId);
+    if (!pluginManager.unloadPlugin(newPluginId)) {
+      throw new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
+          Suppliers.formattedSupplier(
+              "Failed to unload plugin with id = '{}' before replacing it", newPluginId).get()
+      );
+    }
+    destroyDependency(newPluginId);
 
     if (newPluginInfo.getDetails() != null) {
       pluginDetails.setDetails(newPluginInfo.getDetails());
@@ -545,7 +650,13 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
                 .get()
         ));
     if (!pluginLoader.validatePluginExtensionClasses(newPlugin)) {
-      pluginManager.unloadPlugin(newPluginId);
+      if (!pluginManager.unloadPlugin(newPluginId)) {
+        throw new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
+            Suppliers.formattedSupplier("Failed to unload the invalid plugin with id = '{}'",
+                newPluginId).get()
+        );
+      }
+      destroyDependency(newPluginId);
       deleteTempPlugin(newPluginFileName);
 
       throw new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
@@ -666,7 +777,11 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
 
           boolean enabledState = oldIntegrationType.map(IntegrationType::isEnabled).orElse(true);
           integrationTypeBuilder.setEnabled(enabledState);
-          return integrationTypeRepository.save(integrationTypeBuilder.get());
+          IntegrationType saved = integrationTypeRepository.save(integrationTypeBuilder.get());
+          if (!enabledState) {
+            stopDisabledReplacement(newLoadedPluginId);
+          }
+          return saved;
 
         })
         .orElseThrow(() -> new ReportPortalException(ErrorType.PLUGIN_UPLOAD_ERROR,
@@ -674,6 +789,20 @@ public class Pf4jPluginManager implements Pf4jPluginBox {
                 newPluginFileName).get()
         ));
 
+  }
+
+  /**
+   * A new version uploaded over a disabled plugin keeps the disabled flag, and must not keep running
+   * either. It is started only so its extension parameters can be read; once the record is saved it
+   * is unloaded, as a disabled plugin is at startup. If the unload fails, the plugin cleaning job
+   * unloads it on its next pass.
+   */
+  private void stopDisabledReplacement(String pluginId) {
+    if (pluginManager.unloadPlugin(pluginId)) {
+      destroyDependency(pluginId);
+    } else {
+      LOGGER.warn("Plugin '{}' is disabled but could not be unloaded after the upload", pluginId);
+    }
   }
 
   private void deletePreviousPluginFile(IntegrationType oldIntegrationType, String newFileId) {

@@ -1,17 +1,21 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.mapper.TmsMilestoneMapper;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsMilestoneFilterableRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.ws.converter.PagedResourcesAssembler;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.function.Function;
@@ -33,13 +37,16 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
   private final TmsMilestoneRepository tmsMilestoneRepository;
   private final TmsMilestoneFilterableRepository tmsMilestoneFilterableRepository;
   private final TmsTestPlanService tmsTestPlanService;
+  private final TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
 
   @Override
   @Transactional
-  public TmsMilestoneRS create(Long projectId, TmsMilestoneRQ milestoneRQ) {
+  public TmsMilestoneRS create(Long projectId, TmsMilestoneCreateRQ milestoneRQ) {
     var milestone = tmsMilestoneMapper.toEntity(projectId, milestoneRQ);
 
     // ProductVersion is nullable and not required for now
+
+    tmsMilestoneAutoStatusService.applyTo(milestone, Instant.now());
 
     var savedMilestone = tmsMilestoneRepository.save(milestone);
 
@@ -105,10 +112,19 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
 
   @Override
   @Transactional
-  public TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestoneRQ milestoneRQ) {
+  public TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestonePatchRQ milestoneRQ) {
     var milestone = findMilestoneByIdAndProjectId(projectId, milestoneId);
+    var statusBeforePatch = milestone.getStatus();
 
     tmsMilestoneMapper.patchEntity(projectId, milestoneRQ, milestone);
+
+    // A manual status change always wins: the rules are not applied to this request, and the
+    // options whose event has already happened are turned off so the job does not set it back.
+    if (milestone.getStatus() == statusBeforePatch) {
+      tmsMilestoneAutoStatusService.applyTo(milestone, Instant.now());
+    } else {
+      tmsMilestoneAutoStatusService.onManualStatusChange(milestone, Instant.now());
+    }
 
     var updatedMilestone = tmsMilestoneRepository.save(milestone);
 
@@ -126,7 +142,7 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
       );
     }
 
-    tmsTestPlanService.removeTestPlansFromMilestone(projectId, milestoneId);
+    tmsTestPlanService.deleteTestPlansByMilestoneId(projectId, milestoneId);
 
     var deletedCount = tmsMilestoneRepository.deleteByIdAndProjectId(milestoneId, projectId);
 
@@ -163,19 +179,22 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
 
   @Override
   @Transactional
-  public DuplicateTmsMilestoneRS duplicate(Long projectId, Long milestoneId,
-      TmsMilestoneRQ duplicateMilestoneRQ) {
+  public DuplicateTmsMilestoneRS duplicate(MembershipDetails membershipDetails,
+      ReportPortalUser user, Long milestoneId,
+      TmsMilestoneCreateRQ duplicateMilestoneRQ) {
+    var projectId = membershipDetails.getProjectId();
     // Verify an original milestone exists
     var originalMilestone = findMilestoneByIdAndProjectId(projectId, milestoneId);
 
     // Create a new milestone with data from request
     var newMilestone = tmsMilestoneMapper.toEntity(projectId, duplicateMilestoneRQ);
-
-    var duplicateTestPlansRS = tmsTestPlanService.duplicateTestPlansInMilestone(
-        projectId, milestoneId
-    );
+    tmsMilestoneAutoStatusService.applyTo(newMilestone, Instant.now());
 
     var savedMilestone = tmsMilestoneRepository.save(newMilestone);
+
+    var duplicateTestPlansRS = tmsTestPlanService.duplicateTestPlansInMilestone(
+        membershipDetails, user, milestoneId, savedMilestone.getId()
+    );
 
     return tmsMilestoneMapper.convertToDuplicateTmsMilestoneRS(
         savedMilestone, duplicateTestPlansRS

@@ -18,6 +18,8 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.group.GroupProject;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
@@ -124,6 +126,22 @@ class GroupMembershipRepositoryTest extends BaseMvcTest {
 
     Cache.ValueWrapper valueWrapper = cache.get(userId + "_" + projectId);
     assertNotNull(valueWrapper);
+  }
+
+  @Test
+  void cachedUserProjectRolesAreSharedAndUnmodifiable() {
+    final List<ProjectRole> first = groupMembershipRepository.findUserProjectRoles(
+        chubaka.getId(),
+        falcon.getId()
+    );
+    final List<ProjectRole> second = groupMembershipRepository.findUserProjectRoles(
+        chubaka.getId(),
+        falcon.getId()
+    );
+
+    assertSame(first, second);
+    assertThrows(UnsupportedOperationException.class, () -> first.add(ProjectRole.VIEWER));
+    assertEquals(2, second.size());
   }
 
   @Test

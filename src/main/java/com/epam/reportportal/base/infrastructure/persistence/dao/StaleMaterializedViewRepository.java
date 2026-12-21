@@ -12,5 +12,11 @@ public interface StaleMaterializedViewRepository {
 
   Optional<StaleMaterializedView> findById(Long id);
 
+  /**
+   * Registers the view as stale. A view that is already registered keeps its registration.
+   *
+   * @param view the view to register
+   * @return the view with the id of its registration
+   */
   StaleMaterializedView insert(StaleMaterializedView view);
 }

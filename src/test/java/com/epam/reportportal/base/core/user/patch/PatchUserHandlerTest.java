@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -86,7 +87,7 @@ class PatchUserHandlerTest {
   void profileOwnerInternalUpdatesOwnEmailShouldSucceed() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -102,7 +103,7 @@ class PatchUserHandlerTest {
   void profileOwnerInternalUpdatesOwnFullNameShouldSucceed() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -118,7 +119,7 @@ class PatchUserHandlerTest {
   void profileOwnerInternalUpdatesOwnRoleShouldFail() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -137,7 +138,7 @@ class PatchUserHandlerTest {
   @DisplayName("Profile owner (INTERNAL) updates another user's email - Should fail with ACCESS_DENIED")
   void profileOwnerInternalUpdatesAnotherUserEmailShouldFail() {
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -157,7 +158,7 @@ class PatchUserHandlerTest {
   @DisplayName("Admin updates another user's (INTERNAL) email - Should delegate to UserMutationService")
   void adminUpdatesAnotherUserInternalEmailShouldSucceed() {
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -172,7 +173,7 @@ class PatchUserHandlerTest {
   @DisplayName("Admin updates another user's (INTERNAL) role - Should delegate to UserMutationService")
   void adminUpdatesAnotherUserInternalRoleShouldSucceed() {
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -188,7 +189,7 @@ class PatchUserHandlerTest {
   void adminUpdatesOwnEmailShouldSucceed() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -199,6 +200,80 @@ class PatchUserHandlerTest {
     verify(userMutationService).updateEmail(targetUser, "admin_new@example.com", principalUser);
   }
 
+  // --- Test Cases for Admin Self-Update Restrictions ---
+
+  @Test
+  @DisplayName("Admin updates own account_type - Should fail with ACCESS_DENIED")
+  void adminUpdatesOwnAccountTypeShouldFail() {
+    targetUser.setId(principalUser.getUserId());
+    mockPrincipal(principalUser, true);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
+
+    PatchOperation op = new PatchOperation();
+    op.setOp(REPLACE);
+    op.setPath("/account_type");
+    op.setValue("SCIM");
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op)));
+
+    assertEquals(ErrorType.ACCESS_DENIED, exception.getErrorType());
+    verify(userMutationService, never()).updateAccountType(any(), any(), anyBoolean());
+  }
+
+  @Test
+  @DisplayName("Admin updates own external_id - Should fail with ACCESS_DENIED")
+  void adminUpdatesOwnExternalIdShouldFail() {
+    targetUser.setId(principalUser.getUserId());
+    mockPrincipal(principalUser, true);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
+
+    PatchOperation op = new PatchOperation();
+    op.setOp(REPLACE);
+    op.setPath("/external_id");
+    op.setValue("new_external_id");
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op)));
+
+    assertEquals(ErrorType.ACCESS_DENIED, exception.getErrorType());
+    verify(userMutationService, never()).updateExternalId(any(), any());
+  }
+
+  @Test
+  @DisplayName("Admin updates own active status - Should fail with ACCESS_DENIED")
+  void adminUpdatesOwnActiveShouldFail() {
+    targetUser.setId(principalUser.getUserId());
+    mockPrincipal(principalUser, true);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
+
+    PatchOperation op = new PatchOperation();
+    op.setOp(REPLACE);
+    op.setPath("/active");
+    op.setValue(Boolean.FALSE);
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op)));
+
+    assertEquals(ErrorType.ACCESS_DENIED, exception.getErrorType());
+    verify(userMutationService, never()).updateActive(any(), any());
+  }
+
+  @Test
+  @DisplayName("Admin updates own instance_role - Should fail with ACCESS_DENIED")
+  void adminUpdatesOwnInstanceRoleShouldFail() {
+    targetUser.setId(principalUser.getUserId());
+    mockPrincipal(principalUser, true);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
+
+    PatchOperation op = new PatchOperation();
+    op.setOp(REPLACE);
+    op.setPath("/instance_role");
+    op.setValue(UserRole.USER.name());
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op)));
+
+    assertEquals(ErrorType.ACCESS_DENIED, exception.getErrorType());
+    verify(userMutationService, never()).updateInstanceRole(any(), any(), any());
+  }
+
   // --- Test Cases for UPSA Users ---
 
   @Test
@@ -207,7 +282,7 @@ class PatchUserHandlerTest {
     targetUser.setId(principalUser.getUserId());
     targetUser.setUserType(UserType.UPSA);
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -223,7 +298,7 @@ class PatchUserHandlerTest {
   void adminUpdatesUpsaUserEmailShouldSucceed() {
     targetUser.setUserType(UserType.UPSA);
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -239,7 +314,7 @@ class PatchUserHandlerTest {
   void adminUpdatesUpsaUserRoleShouldSucceed() {
     targetUser.setUserType(UserType.UPSA);
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -255,7 +330,7 @@ class PatchUserHandlerTest {
   void adminUpdatesUpsaUserExternalIdReplaceShouldSucceed() {
     targetUser.setUserType(UserType.UPSA);
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -272,7 +347,7 @@ class PatchUserHandlerTest {
     targetUser.setUserType(UserType.UPSA);
     targetUser.setExternalId(null);
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(ADD);
@@ -289,7 +364,7 @@ class PatchUserHandlerTest {
     targetUser.setUserType(UserType.UPSA);
     targetUser.setExternalId("existing_external_id");
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REMOVE);
@@ -308,7 +383,7 @@ class PatchUserHandlerTest {
     targetUser.setId(principalUser.getUserId());
     targetUser.setUserType(UserType.UPSA);
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -330,7 +405,7 @@ class PatchUserHandlerTest {
   void unsupportedOperationTypeShouldThrowException() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(null);
@@ -347,7 +422,7 @@ class PatchUserHandlerTest {
   void unsupportedPathForAddOperationShouldThrowException() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(ADD);
@@ -364,7 +439,7 @@ class PatchUserHandlerTest {
   void unsupportedPathForRemoveOperationShouldThrowException() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REMOVE);
@@ -380,7 +455,7 @@ class PatchUserHandlerTest {
   void unsupportedPathForReplaceOperationShouldThrowException() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -397,7 +472,7 @@ class PatchUserHandlerTest {
   void unsupportedPathForReplaceByNonAdminOwnProfileShouldFail() {
     targetUser.setId(principalUser.getUserId());
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -420,7 +495,7 @@ class PatchUserHandlerTest {
     targetUser.setUserType(UserType.LDAP);
     targetUser.setRole(UserRole.USER);
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -438,7 +513,7 @@ class PatchUserHandlerTest {
     targetUser.setUserType(UserType.SCIM);
     targetUser.setRole(UserRole.USER);
     mockPrincipal(principalUser, false);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -453,7 +528,7 @@ class PatchUserHandlerTest {
   @DisplayName("Admin updates valid account_type to INTERNAL - Should delegate to UserMutationService")
   void adminUpdatesValidAccountTypeToInternalShouldSucceed() {
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -461,14 +536,14 @@ class PatchUserHandlerTest {
     op.setValue("INTERNAL");
     patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op));
 
-    verify(userMutationService).updateAccountType(targetUser, "INTERNAL");
+    verify(userMutationService).updateAccountType(targetUser, "INTERNAL", false);
   }
 
   @Test
   @DisplayName("Admin updates valid account_type to SCIM - Should delegate to UserMutationService")
   void adminUpdatesValidAccountTypeToScimShouldSucceed() {
     mockPrincipal(principalUser, true);
-    when(userService.findById(targetUser.getId())).thenReturn(targetUser);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
 
     PatchOperation op = new PatchOperation();
     op.setOp(REPLACE);
@@ -476,6 +551,23 @@ class PatchUserHandlerTest {
     op.setValue("SCIM");
     patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op));
 
-    verify(userMutationService).updateAccountType(targetUser, "SCIM");
+    verify(userMutationService).updateAccountType(targetUser, "SCIM", false);
+  }
+
+  @Test
+  @DisplayName("Patch loads the user through the row lock, never by a plain read")
+  void patchUserLoadsTheUserUnderTheRowLock() {
+    targetUser.setId(principalUser.getUserId());
+    mockPrincipal(principalUser, false);
+    when(userService.findByIdForUpdate(targetUser.getId())).thenReturn(targetUser);
+
+    PatchOperation op = new PatchOperation();
+    op.setOp(REPLACE);
+    op.setPath("/email");
+    op.setValue("new_email@example.com");
+    patchUserHandler.patchUser(targetUser.getId(), Collections.singletonList(op));
+
+    verify(userService).findByIdForUpdate(targetUser.getId());
+    verify(userService, never()).findById(any());
   }
 }

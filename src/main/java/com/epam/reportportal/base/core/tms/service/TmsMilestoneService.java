@@ -1,9 +1,12 @@
 package com.epam.reportportal.base.core.tms.service;
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
-import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.model.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -19,7 +22,7 @@ public interface TmsMilestoneService {
    * @param milestoneRQ the milestone request data
    * @return created milestone details
    */
-  TmsMilestoneRS create(Long projectId, TmsMilestoneRQ milestoneRQ);
+  TmsMilestoneRS create(Long projectId, TmsMilestoneCreateRQ milestoneRQ);
 
   /**
    * Retrieves a milestone by its ID.
@@ -48,7 +51,7 @@ public interface TmsMilestoneService {
    * @param milestoneRQ the milestone patch data
    * @return updated milestone details
    */
-  TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestoneRQ milestoneRQ);
+  TmsMilestoneRS patch(Long projectId, Long milestoneId, TmsMilestonePatchRQ milestoneRQ);
 
   /**
    * Deletes a milestone by its ID.
@@ -79,10 +82,12 @@ public interface TmsMilestoneService {
   /**
    * Duplicates an existing milestone.
    *
-   * @param projectId            the project ID
+   * @param membershipDetails    the membership details of user
+   * @param user                 the authenticated user
    * @param milestoneId          the milestone ID to duplicate
    * @param duplicateMilestoneRQ the duplicate milestone request data
    * @return duplicated milestone details
    */
-  DuplicateTmsMilestoneRS duplicate(Long projectId, Long milestoneId, TmsMilestoneRQ duplicateMilestoneRQ);
+  DuplicateTmsMilestoneRS duplicate(MembershipDetails membershipDetails, ReportPortalUser user,
+      Long milestoneId, TmsMilestoneCreateRQ duplicateMilestoneRQ);
 }

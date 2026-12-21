@@ -17,7 +17,7 @@
 package com.epam.reportportal.base.core.widget.impl;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_ID;
-import static com.epam.reportportal.base.util.OwnedEntityUtils.validateOwnedEntityLocked;
+import static com.epam.reportportal.base.util.OwnedEntityUtils.validateWidgetLocked;
 import static com.epam.reportportal.base.ws.converter.converters.WidgetConverter.TO_ACTIVITY_RESOURCE;
 
 import com.epam.reportportal.base.core.events.domain.WidgetUpdatedEvent;
@@ -42,8 +42,6 @@ import com.epam.reportportal.base.model.widget.ContentParameters;
 import com.epam.reportportal.base.model.widget.WidgetRQ;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.ws.converter.builders.WidgetBuilder;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +55,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Default implementation of {@link com.epam.reportportal.base.core.widget.UpdateWidgetHandler} that updates widget
@@ -71,7 +71,7 @@ public class UpdateWidgetHandlerImpl implements UpdateWidgetHandler {
   private final WidgetRepository widgetRepository;
   private final UserFilterRepository filterRepository;
   private final ApplicationEventPublisher eventPublisher;
-  private final ObjectMapper objectMapper;
+  private final JsonMapper objectMapper;
   private final WidgetValidator widgetContentFieldsValidator;
 
   @Override
@@ -85,9 +85,8 @@ public class UpdateWidgetHandlerImpl implements UpdateWidgetHandler {
             ));
 
     if (!isEligibleForLockBypass(widget, updateRQ)) {
-      validateOwnedEntityLocked(widget, membershipDetails, user);
+      validateWidgetLocked(widget, membershipDetails, user);
     }
-    widgetContentFieldsValidator.validate(widget);
 
     if (!widget.getName().equals(updateRQ.getName())) {
       BusinessRule.expect(
@@ -105,6 +104,7 @@ public class UpdateWidgetHandlerImpl implements UpdateWidgetHandler {
         .addWidgetRq(updateRQ)
         .addFilters(userFilter)
         .get();
+    widgetContentFieldsValidator.validate(widget);
     widgetRepository.save(widget);
 
     eventPublisher.publishEvent(
@@ -130,7 +130,7 @@ public class UpdateWidgetHandlerImpl implements UpdateWidgetHandler {
   private String parseWidgetOptions(Widget widget) {
     try {
       return objectMapper.writeValueAsString(widget.getWidgetOptions());
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new ReportPortalException(ErrorType.INCORRECT_REQUEST, Suppliers.formattedSupplier(
           "Error during parsing new widget options of widget with id = ", widget.getId()));
     }
@@ -138,7 +138,16 @@ public class UpdateWidgetHandlerImpl implements UpdateWidgetHandler {
 
   private boolean isEligibleForLockBypass(Widget widget, WidgetRQ request) {
     return isMetadataUnchanged(widget, request)
-        && isContentUnchanged(widget, request.getContentParameters());
+        && isContentUnchanged(widget, request.getContentParameters())
+        && areFiltersUnchanged(widget, request.getFilterIds());
+  }
+
+  private boolean areFiltersUnchanged(Widget widget, List<Long> incomingIds) {
+    Set<Long> existing = Optional.ofNullable(widget.getFilters()).orElse(Set.of()).stream()
+        .map(UserFilter::getId)
+        .collect(Collectors.toSet());
+    Set<Long> incoming = incomingIds == null ? Set.of() : Set.copyOf(incomingIds);
+    return existing.equals(incoming);
   }
 
   private boolean isMetadataUnchanged(Widget widget, WidgetRQ request) {

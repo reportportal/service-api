@@ -24,11 +24,13 @@ import com.epam.reportportal.base.core.events.domain.IntegrationCreatedEvent;
 import com.epam.reportportal.base.core.events.domain.IntegrationUpdatedEvent;
 import com.epam.reportportal.base.core.integration.CreateIntegrationHandler;
 import com.epam.reportportal.base.core.integration.util.IntegrationService;
+import com.epam.reportportal.base.core.integration.util.IntegrationTargetChangeValidator;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ReservedIntegrationTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
@@ -93,6 +95,7 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
 
     if (IntegrationGroupEnum.AUTH == integrationType.getIntegrationGroup()) {
       var newIntegration = createAuthIntegrationHandler.createAuthIntegration(pluginName, createRequest);
+      publishCreationActivity(newIntegration, user);
       return new EntryCreatedRS(newIntegration.getId());
     }
 
@@ -100,6 +103,9 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
         integrationServiceMapping.getOrDefault(integrationType.getName(),
             this.basicIntegrationService
         );
+
+    validateSingleInstanceTypeGlobal(integrationType);
+
     String integrationName = ofNullable(createRequest.getName())
         .map(name -> {
           validateGlobalIntegrationName(name, integrationType);
@@ -130,15 +136,19 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
       String pluginName, ReportPortalUser user) {
 
     Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
 
     IntegrationType integrationType = integrationTypeRepository.findByName(pluginName)
         .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, pluginName));
+
+    rejectAuthGroup(integrationType);
 
     IntegrationService integrationService =
         integrationServiceMapping.getOrDefault(integrationType.getName(),
             this.basicIntegrationService
         );
+
+    validateSingleInstanceTypeProject(integrationType, project);
 
     String integrationName = ofNullable(createRequest.getName())
         .map(name -> {
@@ -179,8 +189,12 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
 
     Integration updatedIntegration;
     if (IntegrationGroupEnum.AUTH == integration.getType().getIntegrationGroup()) {
+      // Authentication integrations (LDAP, Active Directory, OAuth) hold secrets too: a changed server address must
+      // not keep a stored manager password or client secret, whatever the plugin's strategy does with the params.
+      IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
       updatedIntegration = createAuthIntegrationHandler.updateAuthIntegration(integration, updateRequest);
     } else {
+      IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
       IntegrationService integrationService =
           integrationServiceMapping.getOrDefault(integration.getType().getName(),
               this.basicIntegrationService
@@ -202,7 +216,7 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
       IntegrationRQ updateRequest, ReportPortalUser user) {
 
     Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_NOT_FOUND, projectKey));
+        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
 
     final Integration integration = integrationRepository.findByIdAndProjectId(id, project.getId())
         .orElseThrow(() -> new ReportPortalException(ErrorType.INTEGRATION_NOT_FOUND, id));
@@ -215,6 +229,8 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
       }
       updateRequest.setName(name);
     });
+
+    IntegrationTargetChangeValidator.validate(integration, updateRequest.getIntegrationParams());
 
     IntegrationService integrationService =
         integrationServiceMapping.getOrDefault(integration.getType().getName(),
@@ -233,6 +249,13 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
         "Integration with id = " + updatedIntegration.getId() + " has been successfully updated.");
   }
 
+  private void rejectAuthGroup(IntegrationType integrationType) {
+    if (IntegrationGroupEnum.AUTH == integrationType.getIntegrationGroup()) {
+      throw new ReportPortalException(ErrorType.INCORRECT_REQUEST,
+          "Authentication integrations can only be created at instance level");
+    }
+  }
+
   private void validateGlobalIntegrationName(String integrationName,
       IntegrationType type) {
     BusinessRule.expect(integrationName, StringUtils::isNotBlank)
@@ -242,8 +265,8 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
             type.getId());
     BusinessRule.expect(integrationExists, BooleanUtils::isFalse).
         verify(ErrorType.INTEGRATION_ALREADY_EXISTS,
-            Suppliers.formattedSupplier("Global integration of type = '{}' with name = '{}' already exists",
-                type.getName(), integrationName)
+            Suppliers.formattedSupplier("Global integration of type = '{}' with name = '{}'", type.getName(),
+                integrationName)
         );
   }
 
@@ -256,10 +279,29 @@ public class CreateIntegrationHandlerImpl implements CreateIntegrationHandler {
             integrationType.getId(), project.getId()
         ), BooleanUtils::isFalse).verify(ErrorType.INTEGRATION_ALREADY_EXISTS,
         Suppliers.formattedSupplier(
-            "Project integration of type = '{}' with name = '{}' already exists on project = '{}'",
+            "Project integration of type = '{}' with name = '{}' on project = '{}'",
             integrationType.getName(), integrationName, project.getName()
         )
     );
+  }
+
+  private void validateSingleInstanceTypeGlobal(IntegrationType type) {
+    if (!ReservedIntegrationTypeEnum.EMAIL.getName().equals(type.getName())) {
+      return;
+    }
+    BusinessRule.expect(integrationRepository.existsByTypeIdAndProjectIdIsNullAndOrganizationIdIsNull(type.getId()),
+        BooleanUtils::isFalse).verify(ErrorType.INTEGRATION_ALREADY_EXISTS,
+        Suppliers.formattedSupplier("Global integration of type = '{}'", type.getName()));
+  }
+
+  private void validateSingleInstanceTypeProject(IntegrationType type, Project project) {
+    if (!ReservedIntegrationTypeEnum.EMAIL.getName().equals(type.getName())) {
+      return;
+    }
+    BusinessRule.expect(integrationRepository.existsByTypeIdAndProjectId(type.getId(), project.getId()),
+        BooleanUtils::isFalse).verify(ErrorType.INTEGRATION_ALREADY_EXISTS,
+        Suppliers.formattedSupplier("Project integration of type = '{}' on project = '{}'", type.getName(),
+            project.getName()));
   }
 
   private void publishUpdateActivity(ReportPortalUser user,

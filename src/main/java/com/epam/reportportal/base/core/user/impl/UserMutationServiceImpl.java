@@ -20,10 +20,14 @@ import static com.epam.reportportal.base.infrastructure.model.ValidationConstrai
 import static com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MIN_USER_NAME_LENGTH;
 import static com.epam.reportportal.base.infrastructure.model.ValidationConstraints.USER_FULL_NAME_REGEXP;
 import static com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule.expect;
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.ACCESS_DENIED;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.USER_ALREADY_EXISTS;
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.USER_NOT_FOUND;
 import static com.epam.reportportal.base.util.email.EmailRulesValidator.NORMALIZE_EMAIL;
 
+import com.epam.reportportal.base.auth.userdetails.UserAuthDataCacheEvictor;
+import com.epam.reportportal.base.core.auth.TokenBlacklistService;
 import com.epam.reportportal.base.core.events.domain.ChangeUserTypeEvent;
 import com.epam.reportportal.base.core.user.UserMutationService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -41,6 +45,7 @@ import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
@@ -56,6 +61,9 @@ public class UserMutationServiceImpl implements UserMutationService {
   private final UserRepository userRepository;
   private final ProjectRepository projectRepository;
   private final ApplicationEventPublisher eventPublisher;
+  private final TokenBlacklistService tokenBlacklistService;
+  private final PasswordEncoder passwordEncoder;
+  private final UserAuthDataCacheEvictor userAuthDataCacheEvictor;
 
   @Override
   public void updateEmail(User user, String rawEmail, ReportPortalUser editor) {
@@ -64,14 +72,38 @@ public class UserMutationServiceImpl implements UserMutationService {
       return;
     }
 
+    // Email equals login, so a change of it is an account takeover vector; self-service change needs a confirmation
+    // flow that is not in place, so only an administrator may change an email (their own included).
+    expect(editor != null && editor.getUserRole() == UserRole.ADMINISTRATOR, Boolean.TRUE::equals)
+        .verify(ACCESS_DENIED, "Only an administrator can change the email.");
+
+    // Lock the user row by the login read for this request. Ownership below moves from that login, so a concurrent
+    // change that committed first (the row no longer matches it) must fail this one instead of leaving owned objects
+    // under a stale login.
+    userRepository.findIdByLoginForUpdate(user.getLogin())
+        .filter(user.getId()::equals)
+        .orElseThrow(() -> new ReportPortalException(USER_NOT_FOUND, user.getLogin(),
+            "It was changed by another request, reload it and retry."));
+
     checkEmailUniqueness(email);
+
+    // Revoke while the user still carries the old login: issued JWTs use it as their subject.
+    tokenBlacklistService.revokeUserTokens(user);
 
     List<Project> userProjects = projectRepository.findUserProjects(user.getLogin());
     userProjects.forEach(
         project -> ProjectUtils.updateProjectRecipients(user.getEmail(), email, project));
 
+    // Dashboards, widgets and filters are owned by login string and lock checks compare it with the caller's login,
+    // so ownership moves together with the login, in this transaction.
+    userRepository.replaceOwnerLogin(user.getLogin(), email);
+
+    var oldLogin = user.getLogin();
     user.setEmail(email);
     user.setLogin(email);
+
+    // The login-keyed user-details cache must not keep serving the old login (nor a cached "not found" for the new one).
+    userAuthDataCacheEvictor.evictUser(user.getExternalId(), oldLogin, email);
 
     try {
       projectRepository.saveAll(userProjects);
@@ -82,7 +114,7 @@ public class UserMutationServiceImpl implements UserMutationService {
 
   @Override
   public void updateFullName(User user, String fullName, ReportPortalUser editor) {
-    expect(StringUtils.isNotBlank(fullName), Boolean.TRUE::equals)
+    expect(fullName, StringUtils::isNotBlank)
         .verify(BAD_REQUEST_ERROR, "Full name must not be empty.");
 
     expect(fullName.length() >= MIN_USER_NAME_LENGTH && fullName.length() <= MAX_USER_NAME_LENGTH,
@@ -106,11 +138,25 @@ public class UserMutationServiceImpl implements UserMutationService {
     UserRole newRole = UserRole.findByName(role)
         .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR, "Incorrect specified Account Role parameter."));
 
+    UserRole oldRole = user.getRole();
+    if (oldRole == newRole) {
+      return;
+    }
+
     eventPublisher.publishEvent(
-        new ChangeUserTypeEvent(user.getId(), user.getLogin(), user.getRole(), newRole,
+        new ChangeUserTypeEvent(user.getId(), user.getLogin(), oldRole, newRole,
             editor.getUserId(), editor.getUsername()));
 
     user.setRole(newRole);
+    tokenBlacklistService.revokeUserTokens(user);
+    userAuthDataCacheEvictor.evictUser(user.getExternalId(), user.getLogin());
+  }
+
+  @Override
+  public void updatePassword(User user, String rawPassword) {
+    user.setPassword(passwordEncoder.encode(rawPassword));
+    tokenBlacklistService.revokeUserTokens(user);
+    userAuthDataCacheEvictor.evictUser(user.getExternalId(), user.getLogin());
   }
 
   @Override
@@ -121,11 +167,17 @@ public class UserMutationServiceImpl implements UserMutationService {
     expect(value instanceof Boolean, Boolean.TRUE::equals)
         .verify(BAD_REQUEST_ERROR, "Active status must be a boolean value.");
 
-    user.setActive((Boolean) value);
+    boolean active = Boolean.TRUE.equals(value);
+    user.setActive(active);
+    userAuthDataCacheEvictor.evictUser(user.getExternalId(), user.getLogin());
+
+    if (!active) {
+      tokenBlacklistService.revokeUserTokens(user);
+    }
   }
 
   @Override
-  public void updateAccountType(User user, String accountType) {
+  public void updateAccountType(User user, String accountType, boolean restrictAllowedTypes) {
     expect(StringUtils.isNotBlank(accountType), Boolean.TRUE::equals)
         .verify(BAD_REQUEST_ERROR, "Account type must not be empty.");
 
@@ -133,8 +185,10 @@ public class UserMutationServiceImpl implements UserMutationService {
         .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
             "Incorrect specified Account Type parameter."));
 
-    expect(ALLOWED_ACCOUNT_TYPES.contains(type), Boolean.TRUE::equals)
-        .verify(BAD_REQUEST_ERROR, "Account type can only be set to INTERNAL or SCIM.");
+    if (restrictAllowedTypes) {
+      expect(ALLOWED_ACCOUNT_TYPES.contains(type), Boolean.TRUE::equals)
+          .verify(BAD_REQUEST_ERROR, "Account type can only be set to INTERNAL or SCIM.");
+    }
 
     user.setUserType(type);
   }
@@ -151,7 +205,9 @@ public class UserMutationServiceImpl implements UserMutationService {
           throw new ReportPortalException(USER_ALREADY_EXISTS, externalId);
         });
 
+    var oldExternalId = user.getExternalId();
     user.setExternalId(externalId);
+    userAuthDataCacheEvictor.evict(new String[] {user.getLogin()}, oldExternalId, externalId);
   }
 
   @Override

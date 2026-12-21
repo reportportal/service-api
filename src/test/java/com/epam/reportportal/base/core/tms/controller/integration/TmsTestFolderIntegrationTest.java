@@ -38,6 +38,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestFold
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanTestCaseRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestFolder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanTestCaseId;
+import com.epam.reportportal.base.util.TestJsonMapper;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -92,7 +93,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .description("description_create")
         .name("name_create")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -123,7 +124,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .name("Child folder")
         .parentTestFolderId(3L) // Use existing folder by ID
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -154,7 +155,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .name("New Root Parent Folder")
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -191,7 +192,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .parentTestFolderId(3L) // New parent will have existing folder 3 as parent
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -223,7 +224,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .name("Child folder invalid parent")
         .parentTestFolderId(999L) // Non-existent folder ID
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -244,7 +245,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .parentTestFolderId(999L) // Non-existent grandparent folder ID
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -265,7 +266,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .name("New Parent Folder")
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -283,7 +284,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .description("description_updated")
         .name("name_updated")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/3")
@@ -308,7 +309,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .name("Updated name with new parent")
         .parentTestFolderId(4L)
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/3")
@@ -337,7 +338,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .name("Brand New Parent for Update")
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/3")
@@ -358,7 +359,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("patched_name")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/4")
@@ -382,7 +383,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .parentTestFolderId(5L)
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/4")
@@ -405,7 +406,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("patched_name")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/999")
@@ -747,7 +748,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Duplicated Folder")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -831,7 +832,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .name("Duplicated Into Existing Parent")
         .parentTestFolderId(targetParentId)
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -872,7 +873,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .name("Brand New Parent Folder")
             .build())
         .build();
-    var mapper = JsonMapper.builder().build();
+    var mapper = TestJsonMapper.INSTANCE;
     var jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -913,7 +914,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .parentTestFolderId(grandparentId)
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -960,7 +961,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Duplicated Hierarchy")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -1012,7 +1013,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Duplicated With Test Cases")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -1053,7 +1054,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request1 = TmsTestFolderRQ.builder()
         .name("Duplicate Name Test")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent1 = mapper.writeValueAsString(request1);
 
     var result1 = mockMvc.perform(
@@ -1105,7 +1106,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Should Not Be Created")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act & Assert
@@ -1129,7 +1130,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .name("Duplicated Folder")
         .parentTestFolderId(nonExistentParentId)
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act & Assert
@@ -1155,7 +1156,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .name("New Parent")
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act & Assert
@@ -1178,7 +1179,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Multi Duplicate Test")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act - First duplication
@@ -1253,7 +1254,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Complex Hierarchy Duplicate")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -1302,7 +1303,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ createRequest = TmsTestFolderRQ.builder()
         .name("Empty Folder For Duplication")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String createJsonContent = mapper.writeValueAsString(createRequest);
 
     var createResult = mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder")
@@ -1362,7 +1363,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .name("Moved Subfolder Duplicate")
         .parentTestFolderId(newParentId)
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -1402,7 +1403,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
             .parentTestFolderId(999L) // Non-existent grandparent
             .build())
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act & Assert
@@ -1424,7 +1425,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     TmsTestFolderRQ request = TmsTestFolderRQ.builder()
         .name("Root Duplicate For Name Test")
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     // Act
@@ -1473,7 +1474,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     var request = TmsTestFolderRQ.builder()
         .parentTestFolder(NewTestFolderRQ.builder().build()) // Empty object {} means move to root
         .build();
-    var mapper = JsonMapper.builder().build();
+    var mapper = TestJsonMapper.INSTANCE;
     var jsonContent = mapper.writeValueAsString(request);
 
     // When - patch folder to move it to root level
@@ -1496,7 +1497,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .index(0)
         .parentTestFolderId(3L) // Keep same parent
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/10")
@@ -1517,7 +1518,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .parentTestFolderId(3L)
         .index(1)
         .build();
-    JsonMapper mapper = JsonMapper.builder().build();
+    JsonMapper mapper = TestJsonMapper.INSTANCE;
     String jsonContent = mapper.writeValueAsString(request);
 
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/folder/8")
@@ -1753,7 +1754,7 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .content(objectMapper.writeValueAsBytes(rq));
   }
 
-  private final JsonMapper requirementsMapper = JsonMapper.builder().build();
+  private final JsonMapper requirementsMapper = TestJsonMapper.INSTANCE;
 
   private Long createTextTestCaseWithTwoRequirements(Long folderId) throws Exception {
     var manualScenarioRQ = TmsTextManualScenarioRQ.builder()

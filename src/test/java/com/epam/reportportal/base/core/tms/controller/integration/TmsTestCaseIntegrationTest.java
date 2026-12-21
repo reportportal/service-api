@@ -64,6 +64,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestFold
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTextManualScenarioRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
+import com.epam.reportportal.base.util.TestJsonMapper;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -136,7 +137,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   @PersistenceContext
   private EntityManager entityManager;
 
-  private final JsonMapper mapper = JsonMapper.builder().build();
+  private final JsonMapper mapper = TestJsonMapper.INSTANCE;
 
   @Test
   void createTestCaseWithoutManualScenarioIntegrationTest() throws Exception {

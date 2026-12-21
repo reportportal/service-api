@@ -22,6 +22,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsMilestoneRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanRepository;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.util.TestJsonMapper;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -50,7 +51,7 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   private static final Long NON_EXISTENT_MILESTONE_ID = 99999L;
   private static final Long TEST_PLAN_IN_MILESTONE_ID = 400L;
 
-  private final JsonMapper objectMapper = JsonMapper.builder().build();
+  private final JsonMapper objectMapper = TestJsonMapper.INSTANCE;
 
   @PersistenceContext
   private EntityManager entityManager;

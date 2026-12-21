@@ -55,7 +55,6 @@ public class InternalConfiguration {
    * Queues
    */
   public static final String KEY_EVENTS = "broadcast.events";
-  public static final String QUEUE_ATTACHMENT_DELETE = "attachment.delete";
   public static final String QUEUE_ATTACHMENT_EXTERNAL_LOAD = "attachment.external.load";
   public static final String QUEUE_EMAIL = "notification.email";
 
@@ -95,11 +94,6 @@ public class InternalConfiguration {
   }
 
   @Bean
-  public Queue deleteAttachmentQueue() {
-    return new Queue(QUEUE_ATTACHMENT_DELETE);
-  }
-
-  @Bean
   public Queue externalAttachmentLoadQueue() {
     return new Queue(QUEUE_ATTACHMENT_EXTERNAL_LOAD);
   }
@@ -114,12 +108,6 @@ public class InternalConfiguration {
   @Bean
   public Binding eventsQueueBinding() {
     return BindingBuilder.bind(eventsQueue()).to(eventsExchange());
-  }
-
-  @Bean
-  public Binding attachmentDeleteBinding() {
-    return BindingBuilder.bind(deleteAttachmentQueue()).to(attachmentExchange())
-        .with(QUEUE_ATTACHMENT_DELETE);
   }
 
   @Bean

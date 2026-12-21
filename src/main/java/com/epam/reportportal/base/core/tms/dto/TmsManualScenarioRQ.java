@@ -8,9 +8,11 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+import org.openapitools.jackson.nullable.JsonNullable;
 
 /**
  * Abstract base request DTO for manual scenario operations. Contains common information for all
@@ -38,8 +40,9 @@ public abstract class TmsManualScenarioRQ {
   /**
    * Estimated time for execution in minutes. Must be a positive number.
    */
+  @Builder.Default
   @Min(value = 1, message = "Execution estimation time must be positive")
-  protected Integer executionEstimationTime;
+  protected JsonNullable<Integer> executionEstimationTime = JsonNullable.undefined();
 
   /**
    * Requirements linked to the manual scenario.

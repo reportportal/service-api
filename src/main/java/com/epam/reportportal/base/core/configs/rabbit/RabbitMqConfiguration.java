@@ -80,7 +80,7 @@ public class RabbitMqConfiguration {
       @Value("${rp.amqp.base-vhost}") String virtualHost) {
     try {
       Client client = new Client(apiAddress);
-      client.createVhost(virtualHost);
+      RabbitVirtualHosts.createIfMissing(client, virtualHost);
     } catch (Exception e) {
       throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
           "Unable to create RabbitMq virtual host: " + e.getMessage()

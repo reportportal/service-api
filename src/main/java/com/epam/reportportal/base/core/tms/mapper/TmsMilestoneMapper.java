@@ -15,7 +15,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import org.mapstruct.AfterMapping;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -93,23 +92,6 @@ public abstract class TmsMilestoneMapper {
   @Mapping(target = "displayId", ignore = true)
   public abstract void patchEntity(Long projectId, TmsMilestonePatchRQ milestoneRQ,
       @MappingTarget TmsMilestone milestone);
-
-  /**
-   * Clears the dates that the request explicitly set to {@code null}; an absent date is kept.
-   *
-   * @param milestoneRQ the milestone patch request
-   * @param milestone   the patched milestone entity
-   */
-  @AfterMapping
-  protected void clearExplicitlyNulledDates(TmsMilestonePatchRQ milestoneRQ,
-      @MappingTarget TmsMilestone milestone) {
-    if (milestoneRQ.isStartDateSpecified() && milestoneRQ.getStartDate() == null) {
-      milestone.setStartDate(null);
-    }
-    if (milestoneRQ.isEndDateSpecified() && milestoneRQ.getEndDate() == null) {
-      milestone.setEndDate(null);
-    }
-  }
 
   public DuplicateTmsMilestoneRS convertToDuplicateTmsMilestoneRS(TmsMilestone milestone,
       List<DuplicateTmsTestPlanRS> duplicateTestPlansRS) {

@@ -23,63 +23,69 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.openapitools.jackson.nullable.JsonNullable;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import tools.jackson.databind.json.JsonMapper;
 
 class TmsMilestonePatchRQJsonTest {
 
-  private final JsonMapper mapper = JsonMapper.builder().build();
+  private final JsonMapper mapper = JsonMapper.builder()
+      .addModule(new JsonNullableJackson3Module())
+      .build();
 
   @Test
-  void absentDates_areNotSpecified() {
+  void absentDates_areUndefined() {
     var rq = mapper.readValue("{\"name\":\"m\"}", TmsMilestonePatchRQ.class);
 
-    assertFalse(rq.isStartDateSpecified());
-    assertFalse(rq.isEndDateSpecified());
-    assertNull(rq.getStartDate());
-    assertNull(rq.getEndDate());
+    assertFalse(rq.getStartDate().isPresent());
+    assertFalse(rq.getEndDate().isPresent());
   }
 
   @Test
-  void explicitNullDates_areSpecifiedAndNull() {
+  void explicitNullDates_arePresentAndNull() {
     var rq = mapper.readValue("{\"startDate\":null,\"endDate\":null}", TmsMilestonePatchRQ.class);
 
-    assertTrue(rq.isStartDateSpecified());
-    assertTrue(rq.isEndDateSpecified());
-    assertNull(rq.getStartDate());
-    assertNull(rq.getEndDate());
+    assertTrue(rq.getStartDate().isPresent());
+    assertTrue(rq.getEndDate().isPresent());
+    assertNull(rq.getStartDate().get());
+    assertNull(rq.getEndDate().get());
   }
 
   @Test
-  void onlyOneDateNull_flagsAreIndependent() {
+  void onlyOneDateNull_fieldsAreIndependent() {
     var rq = mapper.readValue("{\"startDate\":null}", TmsMilestonePatchRQ.class);
 
-    assertTrue(rq.isStartDateSpecified());
-    assertFalse(rq.isEndDateSpecified());
+    assertTrue(rq.getStartDate().isPresent());
+    assertNull(rq.getStartDate().get());
+    assertFalse(rq.getEndDate().isPresent());
   }
 
   @Test
-  void dateValues_areParsedAndSpecified() {
+  void dateValues_areParsedAndPresent() {
     var rq = mapper.readValue(
         "{\"startDate\":\"2025-04-01T00:00:00Z\",\"endDate\":1751241599000}", TmsMilestonePatchRQ.class);
 
-    assertTrue(rq.isStartDateSpecified());
-    assertTrue(rq.isEndDateSpecified());
-    assertEquals(Instant.parse("2025-04-01T00:00:00Z"), rq.getStartDate());
-    assertEquals(Instant.ofEpochMilli(1751241599000L), rq.getEndDate());
+    assertTrue(rq.getStartDate().isPresent());
+    assertTrue(rq.getEndDate().isPresent());
+    assertEquals(Instant.parse("2025-04-01T00:00:00Z"), rq.getStartDate().get());
+    assertEquals(Instant.ofEpochMilli(1751241599000L), rq.getEndDate().get());
   }
 
   @Test
-  void builder_doesNotMarkDatesAsSpecified() {
-    var rq = TmsMilestonePatchRQ.builder().name("m").startDate(Instant.now()).build();
+  void builder_defaultsOmittedDatesToUndefined() {
+    var now = Instant.now();
+    var rq = TmsMilestonePatchRQ.builder().name("m").startDate(JsonNullable.of(now)).build();
 
-    assertFalse(rq.isStartDateSpecified());
-    assertFalse(rq.isEndDateSpecified());
+    assertTrue(rq.getStartDate().isPresent());
+    assertEquals(now, rq.getStartDate().get());
+    assertFalse(rq.getEndDate().isPresent());
   }
 
   @Test
-  void flags_areNotSerialized() {
+  void undefinedDates_areNotSerialized() {
     var json = mapper.writeValueAsString(new TmsMilestonePatchRQ());
 
-    assertFalse(json.contains("Specified"));
+    assertFalse(json.contains("startDate"));
+    assertFalse(json.contains("endDate"));
   }
 }

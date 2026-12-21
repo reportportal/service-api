@@ -33,6 +33,8 @@ import static com.epam.reportportal.base.ws.converter.converters.TestItemConvert
 import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 
 import com.epam.reportportal.base.core.analytics.DefectUpdateStatisticsService;
 import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
@@ -40,6 +42,7 @@ import com.epam.reportportal.base.core.analyzer.auto.impl.LogIndexerService;
 import com.epam.reportportal.base.core.events.domain.ItemIssueTypeDefinedEvent;
 import com.epam.reportportal.base.core.events.domain.LinkTicketEvent;
 import com.epam.reportportal.base.core.events.domain.item.TestItemStatusChangedEvent;
+import com.epam.reportportal.base.core.events.listener.PluginEventRelay;
 import com.epam.reportportal.base.core.item.ExternalTicketHandler;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.UpdateTestItemHandler;
@@ -55,6 +58,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Status
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItemResults;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -81,11 +85,15 @@ import com.epam.reportportal.base.ws.converter.builders.IssueEntityBuilder;
 import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
 import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import com.epam.reportportal.base.ws.converter.converters.IssueConverter;
+import com.epam.reportportal.extension.event.TestItemTicketsChangedEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -145,6 +153,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
         FAILED_TEST_ITEM_ISSUE_TYPE_DEFINITION);
     List<Issue> updated = new ArrayList<>(defineIssue.getIssues().size());
     List<ItemIssueTypeDefinedEvent> events = new ArrayList<>();
+    List<PluginEventRelay.AfterCommit> ticketEvents = new ArrayList<>();
     List<TestItem> itemsForIndexUpdate = new ArrayList<>();
     List<Long> itemsForIndexRemove = new ArrayList<>();
     Map<Long, TestItem> testItemsById = new HashMap<>();
@@ -177,6 +186,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
       TestItemActivityResource before =
           TO_ACTIVITY_RESOURCE.apply(testItem, membershipDetails.getProjectId());
       IssueType oldIssue = testItem.getItemResults().getIssue().getIssueType();
+      List<Issue.ExternalSystemIssue> ticketsBefore = linkedTickets(testItem);
 
       Issue issue = issueDefinition.getIssue();
       IssueType issueType =
@@ -195,6 +205,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
       testItem.setAnalysisOwnerId(user.getUserId());
 
       testItemRepository.save(testItem);
+      ticketsChangedEvent(testItem, ticketsBefore, membershipDetails, user).ifPresent(ticketEvents::add);
 
       if (ITEM_CAN_BE_INDEXED.test(testItem)) {
         itemsForIndexUpdate.add(testItem);
@@ -223,6 +234,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     }
 
     events.forEach(eventPublisher::publishEvent);
+    ticketEvents.forEach(eventPublisher::publishEvent);
     return updated;
   }
 
@@ -324,6 +336,9 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
             .map(it -> TO_ACTIVITY_RESOURCE.apply(it, membershipDetails.getProjectId()))
             .toList();
 
+    Map<Long, List<Issue.ExternalSystemIssue>> ticketsBefore = testItems.stream()
+        .collect(toMap(TestItem::getItemId, UpdateTestItemHandlerImpl::linkedTickets));
+
     if (LinkExternalIssueRQ.class.equals(request.getClass())) {
       LinkExternalIssueRQ linkRequest = (LinkExternalIssueRQ) request;
       externalTicketHandler.linkExternalTickets(user.getUsername(),
@@ -346,8 +361,45 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
         after.stream().filter(t -> t.getId().equals(it.getId())).findFirst().get(),
         user.getUserId(), user.getUsername(), membershipDetails.getOrgId()
     )));
+    testItems.forEach(it -> ticketsChangedEvent(it, ticketsBefore.get(it.getItemId()), membershipDetails, user)
+        .ifPresent(eventPublisher::publishEvent));
     return testItems.stream().map(TestItem::getItemId).map(COMPOSE_UPDATE_RESPONSE)
         .collect(toList());
+  }
+
+  private static List<Issue.ExternalSystemIssue> linkedTickets(TestItem item) {
+    return Optional.ofNullable(item.getItemResults()).map(TestItemResults::getIssue)
+        .map(IssueEntity::getTickets).stream().flatMap(Collection::stream)
+        .map(IssueConverter.TO_MODEL_EXTERNAL).toList();
+  }
+
+  /**
+   * Builds the plugin event for the tickets a user linked to or unlinked from the item, if there are any.
+   */
+  private static Optional<PluginEventRelay.AfterCommit> ticketsChangedEvent(TestItem item,
+      List<Issue.ExternalSystemIssue> ticketsBefore, MembershipDetails membershipDetails,
+      ReportPortalUser user) {
+    List<Issue.ExternalSystemIssue> ticketsAfter = linkedTickets(item);
+    List<Issue.ExternalSystemIssue> linked = without(ticketsAfter, ticketsBefore);
+    List<Issue.ExternalSystemIssue> unlinked = without(ticketsBefore, ticketsAfter);
+    if (linked.isEmpty() && unlinked.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(new PluginEventRelay.AfterCommit(
+        new TestItemTicketsChangedEvent(user.getUserId(), user.getUsername(),
+            membershipDetails.getOrgId(), membershipDetails.getProjectId(), item.getLaunchId(),
+            item.getItemId(), item.getUuid(), linked, unlinked)));
+  }
+
+  private static List<Issue.ExternalSystemIssue> without(List<Issue.ExternalSystemIssue> tickets,
+      List<Issue.ExternalSystemIssue> excluded) {
+    Set<List<String>> excludedKeys = excluded.stream().map(UpdateTestItemHandlerImpl::ticketKey)
+        .collect(toSet());
+    return tickets.stream().filter(it -> !excludedKeys.contains(ticketKey(it))).toList();
+  }
+
+  private static List<String> ticketKey(Issue.ExternalSystemIssue ticket) {
+    return Arrays.asList(ticket.getTicketId(), ticket.getBtsUrl(), ticket.getBtsProject());
   }
 
   private static final Function<Long, OperationCompletionRS> COMPOSE_UPDATE_RESPONSE = it -> {

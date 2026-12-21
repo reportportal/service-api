@@ -34,6 +34,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import org.jasypt.exceptions.EncryptionOperationNotPossibleException;
 import org.jasypt.util.text.BasicTextEncryptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -140,6 +141,36 @@ class ServerSettingsMarketplaceLicenceStoreTest {
 
     var thrown = assertThrows(ReportPortalException.class, afterPasswordChange::credentials);
     assertEquals(ErrorType.MARKETPLACE_LICENCE_NOT_CONFIGURED, thrown.getErrorType());
+  }
+
+  /**
+   * The case that made the test above flaky: a wrong secret whose decryption happens to end in
+   * valid padding, so it returns random bytes instead of failing. Found by trying secrets, which
+   * takes a few hundred attempts on average.
+   */
+  @Test
+  void credentialsThatDecryptToGarbageAreReportedRatherThanReturned() {
+    store.save(CUSTOMER, PRIVATE_KEY);
+    var stored = rows.get(ServerSettingsMarketplaceLicenceStore.PRIVATE_KEY_KEY).getValue();
+    var wrongSecret = secretThatDecryptsWithoutError(stored);
+    var afterPasswordChange =
+        new ServerSettingsMarketplaceLicenceStore(repository, encryptorWith(wrongSecret));
+
+    var thrown = assertThrows(ReportPortalException.class, afterPasswordChange::credentials);
+    assertEquals(ErrorType.MARKETPLACE_LICENCE_NOT_CONFIGURED, thrown.getErrorType());
+  }
+
+  private static String secretThatDecryptsWithoutError(String ciphertext) {
+    for (var attempt = 0; attempt < 100_000; attempt++) {
+      var secret = "a-different-secret-" + attempt;
+      try {
+        encryptorWith(secret).decrypt(ciphertext);
+        return secret;
+      } catch (EncryptionOperationNotPossibleException e) {
+        // the usual outcome of a wrong secret; try the next one
+      }
+    }
+    throw new IllegalStateException("no secret decrypted the ciphertext without an error");
   }
 
   /**

@@ -23,6 +23,7 @@ import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import tools.jackson.databind.json.JsonMapper;
 
 class TmsMilestoneMapperTest {
@@ -30,7 +31,9 @@ class TmsMilestoneMapperTest {
   private static final LocalDateTime START = LocalDateTime.of(2025, 4, 1, 0, 0);
   private static final LocalDateTime END = LocalDateTime.of(2025, 6, 30, 0, 0);
 
-  private final JsonMapper jsonMapper = JsonMapper.builder().build();
+  private final JsonMapper jsonMapper = JsonMapper.builder()
+      .addModule(new JsonNullableJackson3Module())
+      .build();
   private final TmsMilestoneMapperImpl mapper = new TmsMilestoneMapperImpl();
 
   private TmsMilestone milestone() {

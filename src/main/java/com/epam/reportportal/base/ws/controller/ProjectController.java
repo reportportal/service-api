@@ -64,7 +64,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.security.Principal;
 import java.util.List;
-import java.util.Map;
 import org.jooq.Operator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -81,7 +80,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -323,33 +321,6 @@ public class ProjectController {
       );
     }
 
-  }
-
-  @Transactional(readOnly = true)
-  @PreAuthorize(IS_ADMIN)
-  @GetMapping(value = "/names")
-  @ResponseStatus(HttpStatus.OK)
-  public Iterable<String> getAllProjectNames(@AuthenticationPrincipal ReportPortalUser user) {
-    return getProjectHandler.getAllProjectNames();
-  }
-
-  @Transactional(readOnly = true)
-  @PreAuthorize(IS_ADMIN)
-  @GetMapping(value = "/names/search")
-  @ResponseStatus(HttpStatus.OK)
-  public Iterable<String> searchProjectNames(@RequestParam("term") String term,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return getProjectHandler.getAllProjectNamesByTerm(term);
-  }
-
-  @Transactional(readOnly = true)
-  @PreAuthorize(IS_ADMIN)
-  @GetMapping("analyzer/status")
-  @ResponseBody
-  @ResponseStatus(HttpStatus.OK)
-  public Map<String, Boolean> getAnalyzerIndexingStatus(
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return getProjectHandler.getAnalyzerIndexingStatus();
   }
 
 }

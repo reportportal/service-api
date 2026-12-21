@@ -18,12 +18,10 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_LOG_TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_STATUS;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.DISTINCT_LOGS_TABLE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.LOGS;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.LOG_LEVEL;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.PAGE_NUMBER;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.ROW_NUMBER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.NESTED;
@@ -43,7 +41,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JAttachment.ATTACHMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem.TEST_ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItemResults.TEST_ITEM_RESULTS;
-import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toList;
 import static org.jooq.impl.DSL.field;
 
@@ -61,11 +58,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedI
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
-import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.google.common.collect.Lists;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -277,34 +270,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
             .withWrapperSort(pageable.getSort())
             .build())), pageable,
         () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, joinFields).build()));
-  }
-
-  @Override
-  public Integer getPageNumber(Long id, Filter filter, Pageable pageable) {
-
-    Sort.Order order = ofNullable(pageable.getSort().getOrderFor(CRITERIA_LOG_TIME)).orElseThrow(
-        () -> new ReportPortalException(
-            ErrorType.INCORRECT_SORTING_PARAMETERS));
-
-    OrderField<?> sortField =
-        order.getDirection().isAscending() ? LOG.LOG_TIME.asc() : LOG.LOG_TIME.desc();
-
-    return ofNullable(dsl.select(fieldName(ROW_NUMBER))
-        .from(dsl.select(LOG.ID, DSL.rowNumber().over(DSL.orderBy(sortField)).as(ROW_NUMBER))
-            .from(LOG)
-            .join(QueryBuilder.newBuilder(filter,
-                    QueryUtils.collectJoinFields(filter, pageable.getSort()))
-                .with(pageable.getSort())
-                .build()
-                .asTable(DISTINCT_LOGS_TABLE))
-            .on(LOG.ID.eq(fieldName(DISTINCT_LOGS_TABLE, ID).cast(Long.class))))
-        .where(fieldName(ID).cast(Long.class).eq(id))
-        .fetchAny()).map(r -> {
-      Long rowNumber = r.into(Long.class);
-      return BigDecimal.valueOf(rowNumber)
-          .divide(BigDecimal.valueOf(pageable.getPageSize()), RoundingMode.CEILING).intValue();
-    }).orElseThrow(() -> new ReportPortalException(ErrorType.LOG_NOT_FOUND, id));
-
   }
 
   @Override

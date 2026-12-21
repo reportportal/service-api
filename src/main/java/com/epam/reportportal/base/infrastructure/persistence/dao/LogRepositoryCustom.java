@@ -17,7 +17,6 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import com.epam.reportportal.base.infrastructure.model.analyzer.IndexLog;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItem;
@@ -100,16 +99,6 @@ public interface LogRepositoryCustom extends FilterableRepository<Log> {
       int limit);
 
   List<Long> findIdsByFilter(Queryable filter);
-
-  /**
-   * Get the specified log's page number
-   *
-   * @param id       ID of log page should be found of
-   * @param filter   Filter
-   * @param pageable Page details
-   * @return Page number log found using specified filter
-   */
-  Integer getPageNumber(Long id, Filter filter, Pageable pageable);
 
   /**
    * True if the {@link TestItem} with matching 'status' and 'launchId' has {@link Log}'s with {@link Log#lastModified}

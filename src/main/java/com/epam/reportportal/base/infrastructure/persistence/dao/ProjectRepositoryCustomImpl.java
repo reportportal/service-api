@@ -100,19 +100,6 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
   }
 
   @Override
-  public List<String> findAllProjectNames() {
-    return dsl.select(PROJECT.NAME).from(PROJECT).fetchInto(String.class);
-  }
-
-  @Override
-  public List<String> findAllProjectNamesByTerm(String term) {
-    return dsl.select(PROJECT.NAME)
-        .from(PROJECT)
-        .where(PROJECT.NAME.likeIgnoreCase("%" + DSL.escape(term, '\\') + "%"))
-        .fetchInto(String.class);
-  }
-
-  @Override
   public List<Project> findAllByUserLogin(String login) {
     return PROJECT_FETCHER.apply(dsl.select(PROJECT.fields())
         .from(PROJECT)

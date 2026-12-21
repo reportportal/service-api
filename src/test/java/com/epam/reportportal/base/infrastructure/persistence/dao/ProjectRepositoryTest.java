@@ -20,7 +20,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo.USERS_QUANTITY;
 import static java.util.Optional.ofNullable;
-import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -35,7 +34,6 @@ import com.epam.reportportal.base.ws.BaseMvcTest;
 import java.util.List;
 import java.util.Optional;
 import org.apache.commons.collections4.CollectionUtils;
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -93,22 +91,6 @@ class ProjectRepositoryTest extends BaseMvcTest {
     assertTrue(projectRepository.existsByName("default_personal"));
     assertTrue(projectRepository.existsByName("superadmin_personal"));
     assertFalse(projectRepository.existsByName("not_existed"));
-  }
-
-  @Test
-  void findAllProjectNames() {
-    List<String> names = projectRepository.findAllProjectNames();
-    assertThat("Incorrect projects size", names, Matchers.hasSize(2));
-    assertThat("Results don't contain all project", names,
-        Matchers.hasItems("default_personal", "superadmin_personal"));
-  }
-
-  @Test
-  void findAllProjectNamesByTerm() {
-    List<String> names = projectRepository.findAllProjectNamesByTerm("UpEr");
-    assertThat("Incorrect projects size", names, Matchers.hasSize(1));
-    assertThat("Results don't contain all project", names,
-        Matchers.hasItems("superadmin_personal"));
   }
 
   @Test

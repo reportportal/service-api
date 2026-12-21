@@ -27,7 +27,6 @@ import com.epam.reportportal.base.model.project.ProjectResource;
 import com.epam.reportportal.base.model.user.UserResource;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
-import java.util.Map;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -83,21 +82,6 @@ public interface GetProjectHandler {
   List<String> getUserNames(MembershipDetails membershipDetails, String value);
 
   /**
-   * Get all project names
-   *
-   * @return All project names
-   */
-  List<String> getAllProjectNames();
-
-  /**
-   * Get all project names, which contain provided term
-   *
-   * @param term project term
-   * @return {@link List} of the {@link Project#name}
-   */
-  List<String> getAllProjectNamesByTerm(String term);
-
-  /**
    * Export Projects info according to the {@link ReportFormat} type
    *
    * @param reportFormat {@link ReportFormat}
@@ -106,5 +90,4 @@ public interface GetProjectHandler {
    */
   void exportProjects(ReportFormat reportFormat, Queryable filter, HttpServletResponse outputStream);
 
-  Map<String, Boolean> getAnalyzerIndexingStatus();
 }

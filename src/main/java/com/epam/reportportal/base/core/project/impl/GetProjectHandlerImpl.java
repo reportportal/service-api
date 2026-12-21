@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.core.project.impl;
 
-import static com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils.getAnalyzerConfig;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_KEY;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
@@ -49,7 +48,6 @@ import com.epam.reportportal.base.ws.converter.converters.UserConverter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -166,16 +164,6 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
   }
 
   @Override
-  public List<String> getAllProjectNames() {
-    return projectRepository.findAllProjectNames();
-  }
-
-  @Override
-  public List<String> getAllProjectNamesByTerm(String term) {
-    return projectRepository.findAllProjectNamesByTerm(term);
-  }
-
-  @Override
   public void exportProjects(ReportFormat reportFormat, Queryable filter,
       HttpServletResponse outputStream) {
     var projects = projectRepository.findProjectInfoByFilter(filter);
@@ -192,12 +180,6 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
       throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Unable to write data to the response."
       );
     }
-  }
-
-  @Override
-  public Map<String, Boolean> getAnalyzerIndexingStatus() {
-    return projectRepository.findAll().stream().collect(
-        Collectors.toMap(Project::getName, it -> getAnalyzerConfig(it).isIndexingRunning()));
   }
 
 }

@@ -57,20 +57,6 @@ public interface ProjectRepositoryCustom extends FilterableRepository<Project> {
    */
   Page<ProjectInfo> findProjectInfoByFilter(Queryable filter, Pageable pageable);
 
-  /**
-   * Find all project names
-   *
-   * @return List of project names
-   */
-  List<String> findAllProjectNames();
-
-  /**
-   * Find all project names, which contain provided term
-   *
-   * @return List of project names
-   */
-  List<String> findAllProjectNamesByTerm(String term);
-
   List<Project> findAllByUserLogin(String login);
 
   /**

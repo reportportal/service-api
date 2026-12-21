@@ -451,21 +451,6 @@ class ProjectControllerTest extends BaseMvcTest {
         .andExpect(status().isOk());
   }
 
-  @Test
-  void getAllProjectNames() throws Exception {
-    mockMvc.perform(get("/v1/project/names")
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-  }
-
-  @Test
-  void searchProjectNames() throws Exception {
-    mockMvc.perform(
-            get("/v1/project/names/search?term=UpEr")
-                .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-  }
-
   @Sql("/db/test-item/test-item-fill.sql")
   @Test
   void getAllProjectInfo() throws Exception {
@@ -497,18 +482,6 @@ class ProjectControllerTest extends BaseMvcTest {
         get("/v1/project/export").with(token(oAuthHelper.getSuperadminToken())));
     resultActions.andExpect(status().isOk());
     assertEquals("text/csv", resultActions.andReturn().getResponse().getContentType());
-  }
-
-  @Test
-  void getAnalyzerIndexingStatus() throws Exception {
-    mockMvc.perform(
-            get("/v1/project/analyzer/status")
-                .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.superadmin_personal").value(false))
-        .andExpect(jsonPath("$.default_personal").value(false))
-        .andExpect(jsonPath("$.test_project").value(false));
-
   }
 
   @Test

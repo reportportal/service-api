@@ -278,22 +278,21 @@ class TmsTestPlanServiceImplTest {
   void shouldDelete() {
     var projectId = 1L;
     var testPlanId = 2L;
-    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
-        .thenReturn(Optional.of(new TmsTestPlan()));
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
 
     assertDoesNotThrow(() -> sut.delete(projectId, testPlanId));
 
     verify(launchRepository).clearTestPlanIdsByProjectIdAndTestPlanIds(projectId, List.of(testPlanId));
     verify(tmsTestPlanAttributeService).deleteAllByTestPlanId(testPlanId);
-    verify(testPlanRepository).delete(any(TmsTestPlan.class));
+    verify(testPlanRepository).deleteByIdAndProjectId(testPlanId, projectId);
+    verify(testPlanRepository, never()).delete(any(TmsTestPlan.class));
   }
 
   @Test
   void shouldNotDeleteTestPlanFromAnotherProject() {
     var projectId = 1L;
     var testPlanId = 2L;
-    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
-        .thenReturn(Optional.empty());
+    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(false);
 
     var exception = assertThrows(ReportPortalException.class,
         () -> sut.delete(projectId, testPlanId));

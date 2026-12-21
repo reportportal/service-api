@@ -3763,8 +3763,14 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     var testCaseId = createTextTestCaseWithTwoRequirements(7L);
     var before = findRequirementsOfTestCase(testCaseId);
 
+    // PATCH sends the full set of requirements: the saved ones with their ids and a new one without
     var patchRQ = TmsTestCaseRQ.builder()
-        .manualScenario(textScenario(List.of(TmsRequirementRQ.builder().value("appended").build())))
+        .manualScenario(textScenario(List.of(
+            TmsRequirementRQ.builder().id((String) before.get(0)[0]).value((String) before.get(0)[1])
+                .build(),
+            TmsRequirementRQ.builder().id((String) before.get(1)[0]).value((String) before.get(1)[1])
+                .build(),
+            TmsRequirementRQ.builder().value("appended").build())))
         .build();
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/" + testCaseId)
             .contentType("application/json")

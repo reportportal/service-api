@@ -118,7 +118,6 @@ import org.jooq.Log;
 import org.jooq.Record;
 import org.jooq.Record4;
 import org.jooq.Result;
-import org.jooq.SelectOnConditionStep;
 import org.jooq.SelectQuery;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
@@ -929,16 +928,6 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .groupBy(TEST_ITEM.ITEM_ID)
         .queryTimeout(REGEX_QUERY_TIMEOUT_SEC)
         .fetchInto(Long.class);
-  }
-
-  /**
-   * Commons select of an item with it's results and structure
-   *
-   * @return Select condition step
-   */
-  private SelectOnConditionStep<Record> commonTestItemDslSelect() {
-    return dsl.select().from(TEST_ITEM).join(TEST_ITEM_RESULTS)
-        .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID));
   }
 
   @Override

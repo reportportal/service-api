@@ -167,16 +167,36 @@ public class TmsManualScenarioRequirementServiceImpl implements
       List<TmsRequirementRQ> requirements) {
     log.debug("Patching requirements for manual scenario: {}", existingManualScenario.getId());
 
-    if (CollectionUtils.isEmpty(requirements)) {
+    // An absent field keeps the saved requirements
+    if (requirements == null) {
       log.debug("No requirements data provided for patching manual scenario: {}",
           existingManualScenario.getId());
       return;
     }
 
-    // Build a map of existing requirements by id for efficient lookup
     var existingRequirementsList = tmsManualScenarioRequirementRepository
         .findByManualScenarioIdOrderByNumberAsc(existingManualScenario.getId());
 
+    // The list is the full set of requirements: saved ones missing from it are removed, an empty
+    // list removes them all
+    var requestedIds = requirements.stream()
+        .map(TmsRequirementRQ::getId)
+        .filter(StringUtils::isNotBlank)
+        .collect(Collectors.toSet());
+    var removed = existingRequirementsList.stream()
+        .filter(existing -> !requestedIds.contains(existing.getId()))
+        .toList();
+    if (!removed.isEmpty()) {
+      tmsManualScenarioRequirementRepository.deleteAll(removed);
+      var removedIds = removed.stream()
+          .map(TmsManualScenarioRequirement::getId)
+          .collect(Collectors.toSet());
+      if (existingManualScenario.getRequirements() != null) {
+        existingManualScenario.getRequirements().removeIf(r -> removedIds.contains(r.getId()));
+      }
+    }
+
+    // Build a map of existing requirements by id for efficient lookup
     var existingRequirements = existingRequirementsList.stream()
         .collect(Collectors.toMap(TmsManualScenarioRequirement::getId, Function.identity()));
 
@@ -207,7 +227,9 @@ public class TmsManualScenarioRequirementServiceImpl implements
       }
     }
 
-    var saved = tmsManualScenarioRequirementRepository.saveAll(entitiesToSave);
+    var saved = entitiesToSave.isEmpty()
+        ? List.<TmsManualScenarioRequirement>of()
+        : tmsManualScenarioRequirementRepository.saveAll(entitiesToSave);
     if (existingManualScenario.getRequirements() == null) {
       existingManualScenario.setRequirements(new ArrayList<>());
     }

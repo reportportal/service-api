@@ -25,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 
 @ExtendWith(MockitoExtension.class)
 class TmsStepsManualScenarioImplServiceTest {
@@ -277,7 +278,7 @@ class TmsStepsManualScenarioImplServiceTest {
   private TmsStepsManualScenarioRQ createStepsScenarioRQ() {
     return TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .attributes(Collections.emptyList())
         .steps(Collections.emptyList())
         .build();

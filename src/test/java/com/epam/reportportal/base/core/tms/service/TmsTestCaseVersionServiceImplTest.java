@@ -9,16 +9,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.core.tms.dto.TmsManualScenarioType;
+import com.epam.reportportal.base.core.tms.dto.TmsRequirementRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsStepsManualScenarioRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRQ;
+import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseVersionMapper;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseVersionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsManualScenario;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseDefaultVersionTestCaseId;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
-import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseVersionRepository;
-import com.epam.reportportal.base.core.tms.dto.TmsManualScenarioType;
-import com.epam.reportportal.base.core.tms.dto.TmsRequirementRQ;
-import com.epam.reportportal.base.core.tms.dto.TmsTextManualScenarioRQ;
-import com.epam.reportportal.base.core.tms.dto.TmsStepsManualScenarioRQ;
-import com.epam.reportportal.base.core.tms.mapper.TmsTestCaseVersionMapper;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.Collections;
 import java.util.HashSet;
@@ -30,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 
 @ExtendWith(MockitoExtension.class)
 class TmsTestCaseVersionServiceImplTest {
@@ -556,7 +557,7 @@ class TmsTestCaseVersionServiceImplTest {
   private TmsTextManualScenarioRQ createTextManualScenarioRQ() {
     return TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .instructions("Test instructions")
         .expectedResult("Expected result")
@@ -566,7 +567,7 @@ class TmsTestCaseVersionServiceImplTest {
   private TmsStepsManualScenarioRQ createStepsManualScenarioRQ() {
     return TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(45)
+        .executionEstimationTime(JsonNullable.of(45))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .steps(Collections.emptyList())
         .build();

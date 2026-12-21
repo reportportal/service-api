@@ -75,6 +75,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.mock.web.MockMultipartFile;
@@ -737,7 +738,7 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     // Given
     var manualScenarioRQ = TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(123)
+        .executionEstimationTime(JsonNullable.of(123))
         .requirements(List.of(TmsRequirementRQ.builder()
             .id("REQ-001")
             .value("http://requirements.com")

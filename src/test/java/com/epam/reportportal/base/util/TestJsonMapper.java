@@ -18,6 +18,7 @@ package com.epam.reportportal.base.util;
 
 import com.epam.reportportal.base.ws.resolver.JacksonViewAwareModule;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,6 +42,7 @@ public final class TestJsonMapper {
 
     return base.rebuild()
         .addModule(new JacksonViewAwareModule(base))
+        .addModule(new JsonNullableJackson3Module())
         .build();
   }
 }

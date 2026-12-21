@@ -52,6 +52,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.openapitools.jackson.nullable.JsonNullable;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -86,7 +88,7 @@ public class TmsTestCaseControllerTest {
   @BeforeEach
   public void setup() {
     MockitoAnnotations.openMocks(this);
-    objectMapper = JsonMapper.builder().build();
+    objectMapper = JsonMapper.builder().addModule(new JsonNullableJackson3Module()).build();
 
     testUser = ReportPortalUser.userBuilder()
         .withUserName("testUser")
@@ -286,7 +288,7 @@ public class TmsTestCaseControllerTest {
         .manualScenarioType(TmsManualScenarioType.TEXT)
         .instructions("Test instructions")
         .expectedResult("Expected result example")
-        .executionEstimationTime(15)
+        .executionEstimationTime(JsonNullable.of(15))
         .attachments(List.of(
             TmsManualScenarioAttachmentRQ.builder().id("attachment-001").build()))
         .attributes(List.of(
@@ -353,7 +355,7 @@ public class TmsTestCaseControllerTest {
 
     var stepsManualScenario = TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .steps(List.of(
             TmsStepRQ.builder()
                 .instructions("Step 1: Navigate to login page")
@@ -457,7 +459,7 @@ public class TmsTestCaseControllerTest {
         .manualScenarioType(TmsManualScenarioType.TEXT)
         .instructions("Updated test instructions")
         .expectedResult("Updated expected result")
-        .executionEstimationTime(25)
+        .executionEstimationTime(JsonNullable.of(25))
         .build();
 
     var testCaseRequest = TmsTestCaseRQ.builder()

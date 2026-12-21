@@ -175,6 +175,7 @@ dependencies {
     //mapstruct
     implementation(libs.mapstruct)
     annotationProcessor(libs.mapstruct.processor)
+    implementation(libs.jackson.databind.nullable)
 
     //  Tests
     testImplementation(libs.flyway.core)

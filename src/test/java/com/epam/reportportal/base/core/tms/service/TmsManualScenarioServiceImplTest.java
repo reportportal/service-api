@@ -34,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullable;
 
 @ExtendWith(MockitoExtension.class)
 class TmsManualScenarioServiceImplTest {
@@ -628,7 +629,7 @@ class TmsManualScenarioServiceImplTest {
   private TmsTextManualScenarioRQ createTextScenarioRQ() {
     return TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .instructions("Test instructions")
         .expectedResult("Expected result")
@@ -640,7 +641,7 @@ class TmsManualScenarioServiceImplTest {
   private TmsTextManualScenarioRQ createTextScenarioRQWithPreconditionsAndAttributes() {
     return TmsTextManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.TEXT)
-        .executionEstimationTime(30)
+        .executionEstimationTime(JsonNullable.of(30))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .instructions("Test instructions")
         .expectedResult("Expected result")
@@ -652,7 +653,7 @@ class TmsManualScenarioServiceImplTest {
   private TmsStepsManualScenarioRQ createStepsScenarioRQ() {
     return TmsStepsManualScenarioRQ.builder()
         .manualScenarioType(TmsManualScenarioType.STEPS)
-        .executionEstimationTime(45)
+        .executionEstimationTime(JsonNullable.of(45))
         .requirements(List.of(TmsRequirementRQ.builder().id("req-1").value("http://requirements.com").build()))
         .steps(Collections.emptyList())
         .preconditions(createPreconditionsRQ())

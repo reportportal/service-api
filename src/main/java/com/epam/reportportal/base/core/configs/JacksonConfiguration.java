@@ -18,6 +18,7 @@ package com.epam.reportportal.base.core.configs;
 
 import com.epam.reportportal.base.ws.resolver.JacksonViewAwareModule;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.MapperFeature;
@@ -48,6 +49,7 @@ public class JacksonConfiguration {
 
     return jsonMapper.rebuild()
         .addModule(new JacksonViewAwareModule(jsonMapper))
+        .addModule(new JsonNullableJackson3Module())
         .build();
   }
 }

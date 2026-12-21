@@ -18,12 +18,10 @@ import java.util.List;
 import java.util.UUID;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.mapstruct.AfterMapping;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
-import org.mapstruct.Named;
 import org.mapstruct.NullValueCheckStrategy;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,18 +79,8 @@ public abstract class TmsManualScenarioMapper implements DtoMapper<TmsManualScen
   @Mapping(target = "requirements", ignore = true)
   @Mapping(target = "type", source = "manualScenarioType")
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
-      nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS, qualifiedByName = "patchScenario")
+      nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
   public abstract void patch(@MappingTarget TmsManualScenario target, TmsManualScenarioRQ source);
-
-  @Named("patchScenario")
-  @AfterMapping
-  protected void clearExplicitlyNulledExecutionTime(TmsManualScenarioRQ source,
-      @MappingTarget TmsManualScenario target) {
-    if (source.isExecutionEstimationTimeSpecified()
-        && source.getExecutionEstimationTime() == null) {
-      target.setExecutionEstimationTime(null);
-    }
-  }
 
   @Mapping(target = "id", ignore = true)
   @Mapping(target = "attributes", ignore = true)

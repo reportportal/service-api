@@ -52,6 +52,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.test.context.jdbc.Sql;
@@ -1753,7 +1754,9 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
         .content(objectMapper.writeValueAsBytes(rq));
   }
 
-  private final JsonMapper requirementsMapper = JsonMapper.builder().build();
+  private final JsonMapper requirementsMapper = JsonMapper.builder()
+      .addModule(new JsonNullableJackson3Module())
+      .build();
 
   private Long createTextTestCaseWithTwoRequirements(Long folderId) throws Exception {
     var manualScenarioRQ = TmsTextManualScenarioRQ.builder()

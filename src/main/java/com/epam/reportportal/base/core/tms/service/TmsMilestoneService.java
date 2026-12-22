@@ -62,13 +62,16 @@ public interface TmsMilestoneService {
   void delete(Long projectId, Long milestoneId);
 
   /**
-   * Removes a test plan from a milestone.
+   * Unlinks a test plan from its milestone by moving it to the target milestone, so the test plan
+   * is never left without a milestone.
    *
-   * @param projectId   the project ID
-   * @param milestoneId the milestone ID
-   * @param testPlanId  the test plan ID to remove
+   * @param projectId         the project ID
+   * @param milestoneId       the ID of the milestone the test plan is in
+   * @param testPlanId        the test plan ID to move
+   * @param targetMilestoneId the ID of the milestone to move the test plan to
    */
-  void removeTestPlanFromMilestone(Long projectId, Long milestoneId, Long testPlanId);
+  void moveTestPlanToMilestone(Long projectId, Long milestoneId, Long testPlanId,
+      Long targetMilestoneId);
 
   /**
    * Added a test plan to a milestone.

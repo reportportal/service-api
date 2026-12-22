@@ -84,20 +84,21 @@ public interface TmsTestPlanRepository extends ReportPortalRepository<TmsTestPla
       @Param("testPlanIds") List<Long> testPlanIds);
 
   /**
-   * Removes test plan from milestone by setting milestone to null.
+   * Checks whether the milestone holds a test plan with the given name, other than the given one.
    *
+   * @param projectId   the project ID
    * @param milestoneId the milestone ID
-   * @param testPlanId the test plan ID
-   * @param projectId the project ID
-   * @return number of updated records
+   * @param name        the test plan name
+   * @param testPlanId  the ID of the test plan to leave out of the check
+   * @return true if another test plan with the name is in the milestone
    */
-  @Modifying
-  @Query("UPDATE TmsTestPlan tp SET tp.milestone = null "
-      + "WHERE tp.id = :testPlanId AND tp.milestone.id = :milestoneId "
-      + "AND tp.project.id = :projectId")
-  int removeTestPlanFromMilestone(@Param("milestoneId") Long milestoneId,
-      @Param("testPlanId") Long testPlanId,
-      @Param("projectId") Long projectId);
+  @Query("SELECT COUNT(tp) > 0 FROM TmsTestPlan tp "
+      + "WHERE tp.project.id = :projectId AND tp.milestone.id = :milestoneId "
+      + "AND tp.name = :name AND tp.id <> :testPlanId")
+  boolean existsOtherByNameInMilestone(@Param("projectId") Long projectId,
+      @Param("milestoneId") Long milestoneId,
+      @Param("name") String name,
+      @Param("testPlanId") Long testPlanId);
 
   /**
    * Adds test plan to milestone by setting milestone_id.

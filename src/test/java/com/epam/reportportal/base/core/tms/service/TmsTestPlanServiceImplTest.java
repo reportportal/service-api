@@ -42,6 +42,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlan
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestPlanTestCaseRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.filterable.TmsTestPlanFilterableRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlan;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestPlanWithStatistic;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.projection.TmsTestCasePriorityCount;
@@ -1340,44 +1341,122 @@ class TmsTestPlanServiceImplTest {
     verify(testPlanRepository, never()).deleteByProjectIdAndMilestoneId(projectId, milestoneId);
   }
 
-  @Test
-  void removeTestPlanFromMilestone_WhenTestPlanExists_ShouldRemoveSuccessfully() {
-    when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
-    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(testPlanRepository.removeTestPlanFromMilestone(milestoneId, testPlanId, projectId)).thenReturn(1);
-
-    assertDoesNotThrow(() -> sut.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId));
-
-    verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(testPlanRepository).existsByIdAndProject_Id(testPlanId, projectId);
-    verify(testPlanRepository).removeTestPlanFromMilestone(milestoneId, testPlanId, projectId);
+  private TmsTestPlan testPlanInMilestone(Long id, String name) {
+    var milestone = new TmsMilestone();
+    milestone.setId(id);
+    var testPlan = new TmsTestPlan();
+    testPlan.setId(testPlanId);
+    testPlan.setName(name);
+    testPlan.setMilestone(milestone);
+    return testPlan;
   }
 
   @Test
-  void removeTestPlanFromMilestone_WhenTestPlanNotFound_ShouldThrowException() {
+  void moveTestPlanToMilestone_WhenValid_ShouldMoveToTargetMilestone() {
+    var targetMilestoneId = 60L;
+    var testPlan = testPlanInMilestone(milestoneId, "Plan");
+    var targetMilestone = new TmsMilestone();
+    targetMilestone.setId(targetMilestoneId);
+    when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
+    when(tmsMilestoneRepository.existsByIdAndProjectId(targetMilestoneId, projectId))
+        .thenReturn(true);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(testPlan));
+    when(testPlanRepository.existsOtherByNameInMilestone(projectId, targetMilestoneId, "Plan",
+        testPlanId)).thenReturn(false);
+    when(tmsMilestoneRepository.getReferenceById(targetMilestoneId)).thenReturn(targetMilestone);
+
+    assertDoesNotThrow(
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, targetMilestoneId));
+
+    assertEquals(targetMilestoneId, testPlan.getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_WhenSourceMilestoneNotFound_ShouldThrowNotFound() {
     when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(false);
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId));
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, 60L));
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
-    verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(testPlanRepository, never()).removeTestPlanFromMilestone(anyLong(), anyLong(), anyLong());
+    verify(testPlanRepository, never()).findByIdAndProjectId(anyLong(), anyLong());
   }
 
   @Test
-  void removeTestPlanFromMilestone_WhenTestPlanNotInMilestone_ShouldThrowException() {
+  void moveTestPlanToMilestone_WhenTestPlanNotFound_ShouldThrowNotFound() {
     when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
-    when(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId)).thenReturn(true);
-    when(testPlanRepository.removeTestPlanFromMilestone(milestoneId, testPlanId, projectId)).thenReturn(0);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.empty());
 
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId));
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, 60L));
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
-    verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(testPlanRepository).existsByIdAndProject_Id(testPlanId, projectId);
-    verify(testPlanRepository).removeTestPlanFromMilestone(milestoneId, testPlanId, projectId);
+  }
+
+  @Test
+  void moveTestPlanToMilestone_WhenTestPlanNotInSourceMilestone_ShouldThrowNotFound() {
+    var testPlan = testPlanInMilestone(70L, "Plan");
+    when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(testPlan));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, 60L));
+
+    assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
+    assertEquals(70L, testPlan.getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_WhenTargetIsSourceMilestone_ShouldThrowBadRequest() {
+    var testPlan = testPlanInMilestone(milestoneId, "Plan");
+    when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(testPlan));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, milestoneId));
+
+    assertEquals(ErrorType.BAD_REQUEST_ERROR, exception.getErrorType());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_WhenTargetMilestoneNotFound_ShouldThrowNotFound() {
+    var targetMilestoneId = 60L;
+    var testPlan = testPlanInMilestone(milestoneId, "Plan");
+    when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
+    when(tmsMilestoneRepository.existsByIdAndProjectId(targetMilestoneId, projectId))
+        .thenReturn(false);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(testPlan));
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, targetMilestoneId));
+
+    assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
+    assertEquals(milestoneId, testPlan.getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_WhenNameTakenInTargetMilestone_ShouldThrowConflict() {
+    var targetMilestoneId = 60L;
+    var testPlan = testPlanInMilestone(milestoneId, "Plan");
+    when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)).thenReturn(true);
+    when(tmsMilestoneRepository.existsByIdAndProjectId(targetMilestoneId, projectId))
+        .thenReturn(true);
+    when(testPlanRepository.findByIdAndProjectId(testPlanId, projectId))
+        .thenReturn(Optional.of(testPlan));
+    when(testPlanRepository.existsOtherByNameInMilestone(projectId, targetMilestoneId, "Plan",
+        testPlanId)).thenReturn(true);
+
+    var exception = assertThrows(ReportPortalException.class,
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, targetMilestoneId));
+
+    assertEquals(ErrorType.RESOURCE_ALREADY_EXISTS, exception.getErrorType());
+    assertEquals(milestoneId, testPlan.getMilestone().getId());
+    verify(tmsMilestoneRepository, never()).getReferenceById(anyLong());
   }
 
   @Test

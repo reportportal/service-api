@@ -155,14 +155,16 @@ public class TmsMilestoneServiceImpl implements TmsMilestoneService {
 
   @Override
   @Transactional
-  public void removeTestPlanFromMilestone(Long projectId, Long milestoneId, Long testPlanId) {
+  public void moveTestPlanToMilestone(Long projectId, Long milestoneId, Long testPlanId,
+      Long targetMilestoneId) {
     // Verify milestone exists
     if (!tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId)) {
       throw new ReportPortalException(ErrorType.NOT_FOUND,
           MILESTONE_BY_ID.formatted(milestoneId));
     }
 
-    tmsTestPlanService.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId);
+    tmsTestPlanService.moveTestPlanToMilestone(projectId, milestoneId, testPlanId,
+        targetMilestoneId);
   }
 
   @Override

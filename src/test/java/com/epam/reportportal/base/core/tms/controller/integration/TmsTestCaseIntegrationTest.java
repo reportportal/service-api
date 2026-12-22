@@ -64,7 +64,6 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestFold
 import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTextManualScenarioRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestCaseVersion;
-import com.epam.reportportal.base.util.TestJsonMapper;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -77,6 +76,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openapitools.jackson.nullable.JsonNullable;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.mock.web.MockMultipartFile;
@@ -137,7 +137,9 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   @PersistenceContext
   private EntityManager entityManager;
 
-  private final JsonMapper mapper = TestJsonMapper.INSTANCE;
+  private final JsonMapper mapper = JsonMapper.builder()
+      .addModule(new JsonNullableJackson3Module())
+      .build();
 
   @Test
   void createTestCaseWithoutManualScenarioIntegrationTest() throws Exception {
@@ -3761,12 +3763,13 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     var testCaseId = createTextTestCaseWithTwoRequirements(7L);
     var before = findRequirementsOfTestCase(testCaseId);
 
+    // PATCH sends the full set of requirements: the saved ones with their ids and a new one without
     var patchRQ = TmsTestCaseRQ.builder()
         .manualScenario(textScenario(List.of(
-            TmsRequirementRQ.builder().id((String) before.get(0)[0])
-                .value((String) before.get(0)[1]).build(),
-            TmsRequirementRQ.builder().id((String) before.get(1)[0])
-                .value((String) before.get(1)[1]).build(),
+            TmsRequirementRQ.builder().id((String) before.get(0)[0]).value((String) before.get(0)[1])
+                .build(),
+            TmsRequirementRQ.builder().id((String) before.get(1)[0]).value((String) before.get(1)[1])
+                .build(),
             TmsRequirementRQ.builder().value("appended").build())))
         .build();
     mockMvc.perform(patch("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/" + testCaseId)

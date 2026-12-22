@@ -446,7 +446,7 @@ public class TmsTestFolderServiceImpl implements TmsTestFolderService {
         membershipDetails,
         user,
         sourceFolder,
-        inputDto.getName(),
+        generateUniqueFolderName(projectId, inputDto.getName(), targetParentFolderId),
         targetParentFolderId,
         targetIndex,
         folderStatistics,
@@ -778,7 +778,7 @@ public class TmsTestFolderServiceImpl implements TmsTestFolderService {
    *
    * @param projectId            The ID of the project
    * @param sourceFolder         The source folder to duplicate
-   * @param targetName           The name for the duplicated folder
+   * @param targetName           The name for the duplicated folder, used as is
    * @param targetParentFolderId The ID of the parent folder for the duplicate
    * @param folderStatistics     Statistics collector for folder duplication
    * @param testCaseStatistics   Statistics collector for test case duplication
@@ -805,15 +805,11 @@ public class TmsTestFolderServiceImpl implements TmsTestFolderService {
       targetParentFolder = getEntityById(projectId, targetParentFolderId);
     }
 
-    var uniqueName = generateUniqueFolderName(
-        projectId, targetName, targetParentFolderId
-    );
-
     var duplicatedFolder = tmsTestFolderMapper.duplicateTestFolder(
         sourceFolder,
         targetParentFolder
     );
-    duplicatedFolder.setName(uniqueName);
+    duplicatedFolder.setName(targetName);
     duplicatedFolder.setSubFolders(new ArrayList<>());
 
     if (targetIndex != null) {
@@ -845,7 +841,8 @@ public class TmsTestFolderServiceImpl implements TmsTestFolderService {
         if (visitedFolderIds.contains(subFolder.getId())) {
           continue;
         }
-        // only the top-level copy gets the requested name; nested copies keep the original names
+        // only the top-level copy gets a unique name; nested copies keep the exact original names,
+        // also when source siblings share a name
         var duplicatedSubFolder = duplicateFolderHierarchy(
             membershipDetails,
             user,

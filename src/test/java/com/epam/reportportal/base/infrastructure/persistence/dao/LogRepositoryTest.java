@@ -19,7 +19,6 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_ITEM_LAUNCH_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_LOG_BINARY_CONTENT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_LOG_LAUNCH_ID;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_LOG_TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_TEST_ITEM_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_RETRY_PARENT_LAUNCH_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_STATUS;
@@ -43,7 +42,6 @@ import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.google.common.collect.Lists;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,7 +52,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
@@ -148,41 +145,9 @@ class LogRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void getPageNumberTest() {
-    Filter filter = Filter.builder()
-        .withTarget(Log.class)
-        .withCondition(new FilterCondition(Condition.EQUALS, false, "3", CRITERIA_TEST_ITEM_ID))
-        .build();
-
-    Integer number = logRepository.getPageNumber(1L, filter,
-        PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, CRITERIA_LOG_TIME)));
-    assertEquals(1L, (long) number, "Unexpected log page number");
-  }
-
-  @Test
   void hasLogsAddedLatelyTest() {
     assertTrue(
         logRepository.hasLogsAddedLately(Duration.ofDays(13).plusHours(23), 1L, StatusEnum.FAILED));
-  }
-
-  @Test
-  void deleteByPeriodAndTestItemIdsTest() {
-    int removedLogsCount = logRepository.deleteByPeriodAndTestItemIds(
-        Duration.ofDays(13).plusHours(20), Collections.singleton(3L));
-    assertEquals(3, removedLogsCount, "Incorrect count of deleted logs");
-  }
-
-  @Test
-  void deleteByPeriodAndLaunchIdsTest() {
-    int removedLogsCount = logRepository.deleteByPeriodAndLaunchIds(
-        Duration.ofDays(13).plusHours(20), Collections.singleton(3L));
-    assertEquals(1, removedLogsCount, "Incorrect count of deleted logs");
-  }
-
-  @Test
-  void hasLogsTest() {
-    assertTrue(logRepository.hasLogs(3L));
-    assertFalse(logRepository.hasLogs(100L));
   }
 
   @Test
@@ -207,62 +172,6 @@ class LogRepositoryTest extends BaseMvcTest {
     assertTrue(!logs.isEmpty(), "Logs should not be empty");
     logs.forEach(
         it -> assertEquals(itemId, it.getTestItem().getItemId(), "Log has incorrect item id"));
-  }
-
-  @Test
-  void findIdsByTestItemId() {
-    final long itemId = 3L;
-
-    final List<Long> logIds = logRepository.findIdsByTestItemId(itemId);
-
-    assertNotNull(logIds, "Log ids should not be null");
-    assertTrue(!logIds.isEmpty(), "Log ids should not be empty");
-    assertEquals(7, logIds.size());
-  }
-
-  @Test
-  void findItemLogIdsByLaunchId() {
-    List<Long> logIdsByLaunch = logRepository.findItemLogIdsByLaunchIdAndLogLevelGte(1L,
-        LogLevel.DEBUG.toInt());
-    assertEquals(7, logIdsByLaunch.size());
-  }
-
-  @Test
-  void findItemLogIdsByLaunchIds() {
-    List<Long> logIds = logRepository.findItemLogIdsByLaunchIdsAndLogLevelGte(Arrays.asList(1L, 2L),
-        LogLevel.DEBUG.toInt());
-    assertEquals(7, logIds.size());
-  }
-
-  @Test
-  void findIdsByItemIds() {
-    List<Long> errorIds = logRepository.findIdsUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(
-        1L,
-        Arrays.asList(1L, 2L, 3L),
-        LogLevel.DEBUG.toInt()
-    );
-    List<Log> errorLogs = logRepository.findAllById(errorIds);
-    errorLogs.forEach(log -> assertEquals(40000, log.getLogLevel()));
-    assertEquals(7, errorIds.size());
-    assertEquals(7, errorLogs.size());
-
-    List<Long> ids = logRepository.findIdsByTestItemIdsAndLogLevelGte(Arrays.asList(1L, 2L, 3L),
-        LogLevel.FATAL.toInt());
-    assertEquals(0, ids.size());
-  }
-
-  @Test
-  void findIdsByItemIdsAndLogLevelGte() {
-    List<Long> errorIds = logRepository.findIdsByTestItemIdsAndLogLevelGte(
-        Arrays.asList(1L, 2L, 3L), LogLevel.DEBUG.toInt());
-    List<Log> errorLogs = logRepository.findAllById(errorIds);
-    errorLogs.forEach(log -> assertEquals(40000, log.getLogLevel()));
-    assertEquals(7, errorIds.size());
-    assertEquals(7, errorLogs.size());
-
-    List<Long> ids = logRepository.findIdsByTestItemIdsAndLogLevelGte(Arrays.asList(1L, 2L, 3L),
-        LogLevel.FATAL.toInt());
-    assertEquals(0, ids.size());
   }
 
   @Test

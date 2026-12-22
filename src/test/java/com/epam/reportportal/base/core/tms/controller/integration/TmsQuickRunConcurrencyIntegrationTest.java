@@ -3,9 +3,13 @@ package com.epam.reportportal.base.core.tms.controller.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.epam.reportportal.base.ReportPortalUserUtil;
+import com.epam.reportportal.base.core.tms.dto.AddTestCaseToLaunchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsQuickRunRS;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchAddTestCasesToLaunchRQ;
+import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsQuickLaunchService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.tms.TmsTestCaseExecutionRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
@@ -46,6 +50,38 @@ class TmsQuickRunConcurrencyIntegrationTest extends BaseMvcTest {
 
   @Autowired
   private LaunchRepository launchRepository;
+
+  @Autowired
+  private TmsManualLaunchService manualLaunchService;
+
+  @Autowired
+  private TmsTestCaseExecutionRepository executions;
+
+  @Test
+  void concurrentBulkAndSingleAddToSameLaunchCreateOneExecution() throws Exception {
+    var user = ReportPortalUserUtil.getRpUser("superadmin", UserRole.ADMINISTRATOR,
+        OrganizationRole.MANAGER, ProjectRole.EDITOR, PROJECT_ID);
+    var membership = MembershipDetails.builder().withProjectId(PROJECT_ID).build();
+    var launchId = tmsQuickLaunchService.quickRun(membership, user, TEST_PLAN_ID, 9900L).getLaunchId();
+    var start = new CountDownLatch(1);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      var single = executor.submit(() -> {
+        start.await();
+        return manualLaunchService.addTestCaseToLaunch(PROJECT_ID, launchId, new AddTestCaseToLaunchRQ(9901L));
+      });
+      var bulk = executor.submit(() -> {
+        start.await();
+        return manualLaunchService.addTestCasesToLaunch(PROJECT_ID, launchId,
+            BatchAddTestCasesToLaunchRQ.builder().testCaseIds(List.of(9900L, 9901L)).build());
+      });
+      start.countDown();
+      var first = single.get(30, TimeUnit.SECONDS);
+      var second = bulk.get(30, TimeUnit.SECONDS);
+      assertThat(first.getSuccessCount() + second.getSuccessCount()).isOne();
+      assertThat(first.getSkippedCount() + second.getSkippedCount()).isEqualTo(2);
+      assertThat(executions.findAllByLaunchIdAndTestCaseId(launchId, 9901L)).hasSize(1);
+    }
+  }
 
   @Test
   void concurrentQuickRuns_ShouldCreateOneQuickLaunchWithOneExecutionPerTestCase()

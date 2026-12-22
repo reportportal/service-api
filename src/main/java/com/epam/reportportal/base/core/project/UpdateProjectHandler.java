@@ -22,7 +22,6 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
-import com.epam.reportportal.base.model.project.email.ProjectNotificationConfigDTO;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 
 /**
@@ -31,17 +30,6 @@ import com.epam.reportportal.base.reporting.OperationCompletionRS;
  * @author Hanna_Sukhadolava
  */
 public interface UpdateProjectHandler {
-
-  /**
-   * Update specified project email configuration
-   *
-   * @param projectName                       Project Name
-   * @param updateProjectNotificationConfigRQ Request Data
-   * @param user                              User performing that update
-   * @return Operation Result
-   */
-  OperationCompletionRS updateProjectNotificationConfig(String projectName, ReportPortalUser user,
-      ProjectNotificationConfigDTO updateProjectNotificationConfigRQ);
 
   /**
    * Update specified project(projectName, customer and addInfo)

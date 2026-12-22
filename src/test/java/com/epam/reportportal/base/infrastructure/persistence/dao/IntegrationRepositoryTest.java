@@ -34,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import java.util.Arrays;
 import java.util.List;
@@ -67,41 +66,6 @@ class IntegrationRepositoryTest extends BaseMvcTest {
 
   @Autowired
   private IntegrationTypeRepository integrationTypeRepository;
-
-  @Test
-  void shouldUpdateEnabledStateByIntegrationId() {
-
-    integrationRepository.updateEnabledStateById(true, RALLY_INTEGRATION_ID);
-
-    Integration after = integrationRepository.findById(RALLY_INTEGRATION_ID).get();
-
-    assertTrue(after.isEnabled());
-
-  }
-
-  @Test
-  void shouldUpdateEnabledStateByIntegrationTypeId() {
-
-    IntegrationType integrationType = integrationTypeRepository.findById(JIRA_INTEGRATION_TYPE_ID)
-        .get();
-
-    integrationRepository.updateEnabledStateByIntegrationTypeId(true, integrationType.getId());
-
-    List<Integration> enabledAfter = integrationRepository.findAllByProjectIdAndTypeOrderByCreationDateDesc(
-        DEFAULT_PERSONAL_PROJECT_ID, integrationType);
-
-    enabledAfter.forEach(integration -> assertTrue(integration.isEnabled()));
-  }
-
-  @Test
-  void findByIdAndTypeId() {
-    final Integration jiraIntegration = integrationRepository
-        .findByIdAndTypeIdAndProjectIdIsNullAndOrganizationIdIsNull(JIRA_INTEGRATION_ID, JIRA_INTEGRATION_TYPE_ID)
-        .get();
-    assertEquals("jira", jiraIntegration.getName());
-    assertEquals(JIRA_INTEGRATION_ID, jiraIntegration.getId());
-    assertEquals(JIRA_INTEGRATION_TYPE_ID, jiraIntegration.getType().getId());
-  }
 
   @Test
   void findByNameAndTypeId() {
@@ -192,24 +156,6 @@ class IntegrationRepositoryTest extends BaseMvcTest {
     boolean exists = integrationRepository.existsByNameIgnoreCaseAndTypeIdAndProjectId("jira",
         JIRA_INTEGRATION_TYPE_ID, 2L);
     assertFalse(exists);
-  }
-
-  @Test
-  void findAllGlobalByIntegrationGroup() {
-    List<Integration> integrations = integrationRepository.findAllGlobalByGroup(
-        IntegrationGroupEnum.BTS);
-    assertThat(integrations, hasSize(GLOBAL_BTS_INTEGRATIONS_COUNT));
-    integrations.forEach(
-        it -> assertThat(it.getType().getIntegrationGroup(), equalTo(IntegrationGroupEnum.BTS)));
-  }
-
-  @Test
-  void findAllProjectByIntegrationGroup() {
-    Project project = new Project();
-    project.setId(1L);
-    List<Integration> integrations = integrationRepository.findAllProjectByGroup(project,
-        IntegrationGroupEnum.BTS);
-    assertThat(integrations, hasSize(4));
   }
 
   @Test

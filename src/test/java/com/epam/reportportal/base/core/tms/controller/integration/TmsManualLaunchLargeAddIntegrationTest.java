@@ -20,18 +20,19 @@ import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.context.jdbc.Sql;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Adds more than one partition (1000) of test cases to a manual launch in one request, so the persistence context is
- * flushed and cleared in the middle of the request, and checks that the clear neither duplicates a SUITE item nor
- * detaches a TEST item from its folder's SUITE. Folder layout (test case ids in brackets, added in id order):
+ * Verifies that bulk inserts reuse suites across partitions. Folder layout (case ids in request order):
  * <pre>
  * ROOT [910001-910600] [911501-911600]
  * +-- CHILD [910601-910900]
  * |   +-- GRANDCHILD [910901-911200]   (the partition boundary falls after 911000)
- * +-- SECOND_CHILD [911201-911500]     (created after the clear, under ROOT created before it)
+ * +-- SECOND_CHILD [911201-911500]     (created under ROOT from the first partition)
  * </pre>
  */
 @Sql("/db/tms/tms-manual-launch/tms-manual-launch-fill.sql")
@@ -94,10 +95,93 @@ class TmsManualLaunchLargeAddIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.executionStatistic.total").value(TEST_CASES))
         .andReturn();
-    var launchId = mapper.readValue(result.getResponse().getContentAsString(),
-        TmsManualLaunchRS.class).getId();
+    var launch = mapper.readValue(result.getResponse().getContentAsString(), TmsManualLaunchRS.class);
+    assertLaunchContent(launch.getId());
+    assertEquals(launch.getDisplayId(), entityManager.createNativeQuery(
+            "SELECT display_id FROM launch WHERE id = :id AND display_id IS NOT NULL")
+        .setParameter("id", launch.getId()).getSingleResult());
+  }
 
-    assertLaunchContent(launchId);
+  @Test
+  void mixedScenariosKeepStepIdsTagsSnapshotsAndPaths() throws Exception {
+    var request = BatchAddTestCasesToLaunchRQ.builder().testCaseIds(List.of(4L, 9L)).build();
+    mockMvc.perform(post(LAUNCH_URL + "/" + LAUNCH_WITHOUT_EXECUTIONS + "/test-case/batch")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(request))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.successCount").value(2));
+
+    assertEquals(Map.of(4L, 1L, 9L, 3L), countByFolder("""
+        SELECT e.test_case_id, count(*)
+        FROM tms_test_case_execution e
+        JOIN test_item parent ON parent.item_id = e.test_item_id
+        JOIN test_item_results pr ON pr.result_id = parent.item_id
+        JOIN item_attribute a ON a.item_id = parent.item_id AND a.key = 'tag' AND a.value = 'test4'
+        JOIN tms_step_execution se ON se.test_case_execution_id = e.id AND se.launch_id = e.launch_id
+        JOIN test_item step ON step.item_id = se.test_item_id AND step.parent_id = parent.item_id
+        JOIN test_item_results sr ON sr.result_id = step.item_id
+        WHERE e.launch_id = 201 AND e.test_case_snapshot->>'name' = e.name
+          AND e.test_case_snapshot->>'displayId' = e.display_id
+          AND parent.has_stats AND NOT step.has_stats AND parent.test_case_hash = step.test_case_hash
+          AND pr.status = 'TO_RUN' AND sr.status = 'INFO'
+          AND step.path = parent.path || text2ltree(CAST(step.item_id AS text))
+          AND ((e.test_case_id = 4 AND se.tms_step_id IS NULL AND step.name = 'Execute test case 4 functionality')
+            OR (e.test_case_id = 9 AND se.tms_step_id IN (1, 2, 3)))
+        GROUP BY e.test_case_id
+        """));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"16800, 0", "50000, 0", "16800, 5", "50000, 5"})
+  @EnabledIfEnvironmentVariable(named = "TMS_LARGE_LAUNCH_TEST", matches = "true")
+  void createFromHundredsOfFolders(int count, int stepsPerCase) throws Exception {
+    entityManager.createNativeQuery("""
+        INSERT INTO tms_test_folder (id, name, parent_id, project_id)
+        SELECT g, 'Branch ' || g, 91001, 1 FROM generate_series(92001, 92500) g
+        """).executeUpdate();
+    insertTestCases(ROOT, LAST_TEST_CASE_ID + 1, FIRST_TEST_CASE_ID + count - 1);
+    entityManager.createNativeQuery("""
+        UPDATE tms_test_case SET test_folder_id = 92001 + mod(id, 500) WHERE id BETWEEN 911601 AND :lastId
+        """).setParameter("lastId", FIRST_TEST_CASE_ID + count - 1).executeUpdate();
+    if (stepsPerCase > 0) {
+      entityManager.createNativeQuery("""
+          INSERT INTO tms_manual_scenario (id, test_case_version_id, type)
+          SELECT id, id, 'STEPS' FROM tms_test_case_version WHERE id BETWEEN 910001 AND :lastId
+          """).setParameter("lastId", FIRST_TEST_CASE_ID + count - 1).executeUpdate();
+      entityManager.createNativeQuery("""
+          INSERT INTO tms_steps_manual_scenario (manual_scenario_id)
+          SELECT id FROM tms_manual_scenario WHERE id BETWEEN 910001 AND :lastId
+          """).setParameter("lastId", FIRST_TEST_CASE_ID + count - 1).executeUpdate();
+      entityManager.createNativeQuery("""
+          INSERT INTO tms_step (steps_manual_scenario_id, instructions, expected_result, number)
+          SELECT id, 'Instruction ' || n, 'Result ' || n, n
+          FROM tms_manual_scenario CROSS JOIN generate_series(1, :steps) n WHERE id BETWEEN 910001 AND :lastId
+          """).setParameter("steps", stepsPerCase).setParameter("lastId", FIRST_TEST_CASE_ID + count - 1)
+          .executeUpdate();
+    }
+
+    var request = CreateTmsManualLaunchRQ.builder().name("Scale test").folderIds(List.of(ROOT)).build();
+    var start = System.nanoTime();
+    var result = mockMvc.perform(post(LAUNCH_URL)
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(request))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.executionStatistic.total").value(count))
+        .andReturn();
+    var elapsed = (System.nanoTime() - start) / 1_000_000;
+    System.out.printf("Manual launch: %d cases, %d steps per case, 504 folders, %d ms (MockMvc)%n",
+        count, stepsPerCase, elapsed);
+    var launchId = mapper.readValue(result.getResponse().getContentAsString(), TmsManualLaunchRS.class).getId();
+    assertEquals(Map.of(504L, (long) count), countByFolder("""
+        SELECT count(DISTINCT ti.parent_id), count(DISTINCT e.test_case_id)
+        FROM tms_test_case_execution e JOIN test_item ti ON ti.item_id = e.test_item_id
+        WHERE e.launch_id = %d
+        """.formatted(launchId)));
+    assertEquals((long) count * stepsPerCase, entityManager.createNativeQuery(
+            "SELECT count(*) FROM tms_step_execution WHERE launch_id = :id")
+        .setParameter("id", launchId).getSingleResult());
   }
 
   @Test

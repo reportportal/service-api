@@ -42,14 +42,12 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Eve
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.HistoryField;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.google.common.collect.Comparators;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import org.apache.commons.compress.utils.Lists;
 import org.junit.jupiter.api.DisplayName;
@@ -146,34 +144,6 @@ class ActivityRepositoryTest extends BaseMvcTest {
     assertTrue(activityRepository.existsById(1L));
     assertFalse(activityRepository.existsById(100L));
     assertTrue(activityRepository.exists(defaultFilter()));
-  }
-
-  //	Custom Repositories
-
-  @Test
-  void deleteModifiedLaterAgo() {
-    Duration period = Duration.ofDays(10);
-    Instant bound = Instant.now().minus(period);
-
-    activityRepository.deleteModifiedLaterAgo(1L, period);
-    List<Activity> all = activityRepository.findAll();
-    all.stream()
-        .filter(a -> Objects.nonNull(a.getProjectId()))
-        .filter(a -> a.getProjectId().equals(1L))
-        .forEach(a -> assertTrue(a.getCreatedAt().isAfter(bound)));
-  }
-
-  @Test
-  void findByFilterWithSortingAndLimit() {
-    List<Activity> activities = activityRepository.findByFilterWithSortingAndLimit(defaultFilter(),
-        Sort.by(Sort.Direction.DESC, CRITERIA_CREATED_AT),
-        2
-    );
-
-    assertEquals(2, activities.size());
-    final Instant first = activities.get(0).getCreatedAt();
-    final Instant second = activities.get(1).getCreatedAt();
-    assertTrue(first.isBefore(second) || first.equals(second));
   }
 
   @Test

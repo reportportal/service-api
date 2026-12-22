@@ -40,6 +40,7 @@ public interface TmsTestCaseRepository extends ReportPortalRepository<TmsTestCas
 
   @Query("SELECT DISTINCT tc FROM TmsTestCase tc " +
       "LEFT JOIN FETCH tc.attributes t " +
+      "LEFT JOIN FETCH t.attribute " +
       "WHERE tc.project.id = :projectId AND tc.id IN (:ids)"
   )
   List<TmsTestCase> findByProjectIdAndIds(@Param("projectId") Long projectId,

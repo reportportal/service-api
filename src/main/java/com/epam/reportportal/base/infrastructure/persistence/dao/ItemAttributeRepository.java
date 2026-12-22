@@ -28,7 +28,5 @@ import java.util.List;
 public interface ItemAttributeRepository extends ReportPortalRepository<ItemAttribute, Long>,
     ItemAttributeRepositoryCustom {
 
-  int deleteAllByKeyAndSystem(String key, boolean isSystem);
-
   List<ItemAttribute> findAllByTestItem(TestItem testItem);
 }

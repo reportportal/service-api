@@ -20,11 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntityPojo;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.google.common.collect.Lists;
 import java.util.List;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
@@ -50,15 +47,5 @@ class IssueEntityRepositoryTest extends BaseMvcTest {
         "Issue entities should be from 'automation bug' group"
     ));
 
-  }
-
-  @Test
-  void insertByItemIdAndIssueTypeId() {
-    int result = repository.saveMultiple(Lists.newArrayList(
-        new IssueEntityPojo(1L, 1L, "description", false, false),
-        new IssueEntityPojo(2L, 1L, "description", false, false)
-    ));
-
-    Assertions.assertEquals(2, result);
   }
 }

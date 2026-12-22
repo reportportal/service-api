@@ -19,6 +19,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -42,7 +43,8 @@ public class TmsManualScenario {
   private Integer executionEstimationTime;
 
   @OneToMany(mappedBy = "manualScenario")
-  @Fetch(FetchMode.SUBSELECT)
+  // Bind scenario IDs instead of repeating the full default-version join for every collection.
+  @BatchSize(size = 1000)
   @OrderBy("number ASC")
   private List<TmsManualScenarioRequirement> requirements;
 

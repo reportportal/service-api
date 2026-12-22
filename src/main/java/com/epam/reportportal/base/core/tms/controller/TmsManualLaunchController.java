@@ -59,6 +59,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "TMS Manual Launch Controller", description = "Operations for managing TMS Manual Launches")
 public class TmsManualLaunchController {
 
+  private static final String LAUNCH_LIMIT_NOTE = " Requests with more distinct test cases than "
+      + "rp.tms.add-by-folder.max-test-cases.launch (default 50000) return 400.";
   private static final String SELECTION_NOTE = " Instead of IDs and folders, a \"select all\" "
       + "selection (the filter parameters of the Test Case Library list and the unchecked IDs) "
       + "adds the test cases of the list like a folder, with the same limit.";
@@ -71,9 +73,9 @@ public class TmsManualLaunchController {
   @Operation(
       summary = "Create a new TMS Manual Launch",
       description = "Adds the test cases given by testCaseIds and/or the whole subtrees of folderIds; "
-          + "when both are empty, adds all test cases of the test plan. An unknown folder returns "
-          + "404; more distinct test cases (testCaseIds and folder test cases together) than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan links "
+          + "when both are empty and no selection is given, adds all test cases of the test plan. "
+          + "An unknown folder returns 404." + LAUNCH_LIMIT_NOTE
+          + " The limit applies to IDs and folders together or to the whole plan. testPlan links "
           + "an existing plan (id) or creates a new plan in the same transaction (name and "
           + "milestoneId, optional description and attributes); id together with new-plan fields, "
           + "or a new plan without name or milestoneId, returns 400. Create only links the plan: "
@@ -149,8 +151,7 @@ public class TmsManualLaunchController {
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
       summary = "Patch Manual Launch",
-      description = "testCaseIds are added to the launch; more distinct test cases than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. testPlan "
+      description = "testCaseIds are added to the launch." + LAUNCH_LIMIT_NOTE + " testPlan "
           + "links an existing plan (id), creates and links a new plan (name and milestoneId, "
           + "optional description and attributes), or unlinks the launch (empty object). When "
           + "the launch is linked to another plan, its test cases are added to that plan; on "
@@ -211,7 +212,7 @@ public class TmsManualLaunchController {
           + "testCaseFilter all test cases are copied. With it, only those whose execution has one "
           + "of the statuses AND one of the priorities; a group with nothing in it does not "
           + "filter, and both groups empty give an empty launch. testPlan works as in create, a "
-          + "new plan included, in one transaction. A Quick launch returns 400."
+          + "new plan included, in one transaction. A Quick launch returns 400." + LAUNCH_LIMIT_NOTE
   )
   public CreateTmsManualLaunchRS duplicateManualLaunch(
       @Parameter(description = "Project key", required = true)
@@ -290,10 +291,9 @@ public class TmsManualLaunchController {
           + "Test cases already in the launch, given by ID or through a folder, are skipped "
           + "(skippedCount, skippedTestCaseIds); unknown or repeated IDs are reported as errors. "
           + "totalCount = successCount + skippedCount + failureCount. "
-          + "An unknown folder returns 404; "
-          + "more distinct test cases (testCaseIds and folder test cases together) than "
-          + "rp.tms.add-by-folder.max-test-cases.launch (default 5000) return 400. "
-          + "All-or-nothing: nothing is written when the request fails." + SELECTION_NOTE
+          + "An unknown folder returns 404." + LAUNCH_LIMIT_NOTE
+          + " IDs and folder test cases count together. Nothing is written when the request fails."
+          + SELECTION_NOTE
   )
   public BatchTestCaseOperationResultRS addTestCasesToLaunch(
       @Parameter(description = "Project key", required = true)

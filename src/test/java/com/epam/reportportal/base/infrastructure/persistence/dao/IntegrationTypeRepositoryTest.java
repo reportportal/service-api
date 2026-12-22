@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.PluginTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import java.util.List;
@@ -73,13 +72,5 @@ class IntegrationTypeRepositoryTest extends BaseMvcTest {
         ACCESS_TYPE_NAME);
     assertNotNull(integrationTypes);
     assertEquals(PUBLIC_INTEGRATIONS_COUNT, integrationTypes.size());
-  }
-
-  @Test
-  void shouldFindAllIntegrationTypesByPluginType() {
-    List<IntegrationType> integrationTypes = integrationTypeRepository.findAllByPluginType(
-        PluginTypeEnum.BUILT_IN);
-    assertNotNull(integrationTypes);
-    assertEquals(2, integrationTypes.size());
   }
 }

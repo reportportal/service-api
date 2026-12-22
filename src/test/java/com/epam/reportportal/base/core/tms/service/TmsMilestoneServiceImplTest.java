@@ -52,6 +52,8 @@ import org.springframework.data.domain.Pageable;
 @ExtendWith(MockitoExtension.class)
 class TmsMilestoneServiceImplTest {
 
+  private static final Long TARGET_MILESTONE_ID = 200L;
+
   @Mock
   private TmsMilestoneMapper tmsMilestoneMapper;
 
@@ -665,54 +667,54 @@ class TmsMilestoneServiceImplTest {
     verify(tmsMilestoneRepository).deleteByIdAndProjectId(milestoneId, projectId);
   }
 
-  // Tests for removeTestPlanFromMilestone method
+  // Tests for moveTestPlanToMilestone method
 
   @Test
-  void removeTestPlanFromMilestone_WhenMilestoneExists_ShouldRemoveSuccessfully() {
+  void moveTestPlanToMilestone_WhenMilestoneExists_ShouldMoveSuccessfully() {
     // Given
     when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId))
         .thenReturn(true);
 
     // When/Then
     assertDoesNotThrow(() ->
-        sut.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId));
+        sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, TARGET_MILESTONE_ID));
 
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService).removeTestPlanFromMilestone(projectId, milestoneId, testPlanId);
+    verify(tmsTestPlanService).moveTestPlanToMilestone(projectId, milestoneId, testPlanId, TARGET_MILESTONE_ID);
   }
 
   @Test
-  void removeTestPlanFromMilestone_WhenMilestoneNotFound_ShouldThrowException() {
+  void moveTestPlanToMilestone_WhenMilestoneNotFound_ShouldThrowException() {
     // Given
     when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId))
         .thenReturn(false);
 
     // When/Then
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId));
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, TARGET_MILESTONE_ID));
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService, never()).removeTestPlanFromMilestone(anyLong(), anyLong(),
-        anyLong());
+    verify(tmsTestPlanService, never()).moveTestPlanToMilestone(anyLong(), anyLong(),
+        anyLong(), anyLong());
   }
 
   @Test
-  void removeTestPlanFromMilestone_WhenTestPlanServiceThrowsException_ShouldPropagateException() {
+  void moveTestPlanToMilestone_WhenTestPlanServiceThrowsException_ShouldPropagateException() {
     // Given
     when(tmsMilestoneRepository.existsByIdAndProjectId(milestoneId, projectId))
         .thenReturn(true);
     doThrow(new ReportPortalException(ErrorType.NOT_FOUND, "Test plan not found"))
         .when(tmsTestPlanService)
-        .removeTestPlanFromMilestone(projectId, milestoneId, testPlanId);
+        .moveTestPlanToMilestone(projectId, milestoneId, testPlanId, TARGET_MILESTONE_ID);
 
     // When/Then
     var exception = assertThrows(ReportPortalException.class,
-        () -> sut.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId));
+        () -> sut.moveTestPlanToMilestone(projectId, milestoneId, testPlanId, TARGET_MILESTONE_ID));
 
     assertEquals(ErrorType.NOT_FOUND, exception.getErrorType());
     verify(tmsMilestoneRepository).existsByIdAndProjectId(milestoneId, projectId);
-    verify(tmsTestPlanService).removeTestPlanFromMilestone(projectId, milestoneId, testPlanId);
+    verify(tmsTestPlanService).moveTestPlanToMilestone(projectId, milestoneId, testPlanId, TARGET_MILESTONE_ID);
   }
 
   // Tests for addTestPlanToMilestone method

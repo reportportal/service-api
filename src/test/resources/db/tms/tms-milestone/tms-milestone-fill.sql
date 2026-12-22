@@ -143,10 +143,18 @@ VALUES (410, 'Quokka smoke A', 'Matches the search', 1, 'TP-11', 110),
        (413, 'Quokka plan without milestone', 'Not in a milestone', 1, 'TP-14', NULL),
        (414, 'Quokka plan in other project', 'Other project', 2, 'TP-1', 112);
 
+-- Test plans for moving a test plan between milestones (406's name is taken in milestone 113)
+INSERT INTO tms_milestone (id, "name", status, start_date, end_date, "type", project_id, display_id)
+VALUES (113, 'Milestone 113 Move target', 'SCHEDULED',
+        '2026-10-01 00:00:00.000', '2026-12-31 23:59:59.000', 'SPRINT', 1, 'M-12');
+
+INSERT INTO tms_test_plan (id, "name", description, project_id, display_id, milestone_id)
+VALUES (415, 'Test Plan 406 in Milestone 107', 'Same name as plan 406', 1, 'TP-15', 113);
+
 -- Project sequences
 INSERT INTO tms_project_sequence (project_id, entity_type, current_value)
-VALUES (1, 'MILESTONE', 11),
-       (1, 'TEST_PLAN',  14),
+VALUES (1, 'MILESTONE', 12),
+       (1, 'TEST_PLAN',  15),
        (1, 'TEST_CASE',  7);
 
 -- Update sequences

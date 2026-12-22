@@ -2,6 +2,7 @@ package com.epam.reportportal.base.core.tms.service;
 
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
+import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.RESOURCE_ALREADY_EXISTS;
 
 import com.epam.reportportal.base.core.tms.TmsTestCasePriority;
 import com.epam.reportportal.base.core.tms.dto.CreateTmsTestPlanRQ;
@@ -62,6 +63,11 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
       "Test plan '%s' is not under the specified project.";
   private static final String TMS_MILESTONE_NOT_FOUND_BY_ID =
       "TMS Milestone with id: %d for project: %d";
+  private static final String TMS_TEST_PLAN_IN_MILESTONE = "Test plan %d in milestone %d";
+  private static final String TARGET_MILESTONE_IS_SOURCE =
+      "The target milestone must differ from the milestone the test plan is in";
+  private static final String TMS_TEST_PLAN_NAME_IN_MILESTONE =
+      "Test plan with name '%s' in milestone %d";
   private static final int INSERT_CHUNK_SIZE = 1000;
   private static final String NO_TEST_CASES_TO_ADD =
       "The folders contain no test cases, so the test plan would be created empty";
@@ -201,13 +207,12 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Override
   @Transactional
   public void delete(long projectId, Long testPlanId) {
-    var tmsTestPlan = testPlanRepository.findByIdAndProjectId(testPlanId,
-        projectId).orElseThrow(() -> new ReportPortalException(
-        NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId))
-    );
+    if (!Boolean.TRUE.equals(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId))) {
+      throw new ReportPortalException(NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId));
+    }
     launchRepository.clearTestPlanIdsByProjectIdAndTestPlanIds(projectId, List.of(testPlanId));
     tmsTestPlanAttributeService.deleteAllByTestPlanId(testPlanId);
-    testPlanRepository.delete(tmsTestPlan);
+    testPlanRepository.deleteByIdAndProjectId(testPlanId, projectId);
   }
 
   @Override
@@ -574,17 +579,29 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
 
   @Override
   @Transactional
-  public void removeTestPlanFromMilestone(Long projectId, Long milestoneId, Long testPlanId) {
+  public void moveTestPlanToMilestone(Long projectId, Long milestoneId, Long testPlanId,
+      Long targetMilestoneId) {
     verifyMilestoneExists(projectId, milestoneId);
-    verifyTestPlanExists(projectId, testPlanId);
+    var testPlan = testPlanRepository.findByIdAndProjectId(testPlanId, projectId)
+        .orElseThrow(() -> new ReportPortalException(
+            NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId)));
 
-    var updatedCount = testPlanRepository.removeTestPlanFromMilestone(milestoneId, testPlanId,
-        projectId);
-
-    if (updatedCount == 0) {
+    if (testPlan.getMilestone() == null
+        || !Objects.equals(testPlan.getMilestone().getId(), milestoneId)) {
       throw new ReportPortalException(NOT_FOUND,
-          "Test plan " + testPlanId + " in milestone " + milestoneId);
+          TMS_TEST_PLAN_IN_MILESTONE.formatted(testPlanId, milestoneId));
     }
+    if (Objects.equals(milestoneId, targetMilestoneId)) {
+      throw new ReportPortalException(BAD_REQUEST_ERROR, TARGET_MILESTONE_IS_SOURCE);
+    }
+    verifyMilestoneExists(projectId, targetMilestoneId);
+    if (testPlanRepository.existsOtherByNameInMilestone(projectId, targetMilestoneId,
+        testPlan.getName(), testPlanId)) {
+      throw new ReportPortalException(RESOURCE_ALREADY_EXISTS,
+          TMS_TEST_PLAN_NAME_IN_MILESTONE.formatted(testPlan.getName(), targetMilestoneId));
+    }
+
+    testPlan.setMilestone(tmsMilestoneRepository.getReferenceById(targetMilestoneId));
   }
 
   @Override

@@ -152,18 +152,6 @@ public class GetLogHandlerImpl implements GetLogHandler {
   }
 
   @Override
-  public long getPageNumber(Long logId, MembershipDetails membershipDetails,
-      Filter filterable, Pageable pageable) {
-    // Ownership only: the log row carries its item and launch, while LogService would also load the message.
-    Log log = logRepository.findById(logId)
-        .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
-    validateOwnership(log.getId(), log.getTestItem(), log.getLaunch(), membershipDetails);
-    return logRepository.getPageNumber(logId,
-        logFilterPreparator.prepare(filterable, membershipDetails.getProjectId()),
-        pageable);
-  }
-
-  @Override
   public LogResource getLog(String logId, MembershipDetails membershipDetails,
       ReportPortalUser user) {
     LogFull logFull;

@@ -28,7 +28,6 @@ public enum PredefinedFilterType {
 
   COLLAPSED("collapsed"),
   USERS("users"),
-  PROJECTS("projects"),
   ACTIVITIES("activities");
 
   private String type;

@@ -17,16 +17,13 @@
 package com.epam.reportportal.base.ws.controller;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
-import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
 
-import com.epam.reportportal.base.core.file.DeleteFilesHandler;
 import com.epam.reportportal.base.core.file.FileSignedLinkService;
 import com.epam.reportportal.base.core.file.GetFileHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.BinaryData;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.SignedFileLinkRs;
-import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,7 +37,6 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.io.IOUtils;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -49,9 +45,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -68,7 +62,6 @@ public class FileStorageController {
 
   private final ProjectExtractor projectExtractor;
   private final GetFileHandler getFileHandler;
-  private final DeleteFilesHandler deleteFilesHandler;
   private final FileSignedLinkService fileSignedLinkService;
   private final AttachmentStreamResponseFactory attachmentStreamResponseFactory;
 
@@ -146,20 +139,6 @@ public class FileStorageController {
         .queryParam("sig", signedLink.signature()).buildAndExpand(dataId).encode().toUriString();
 
     return new SignedFileLinkRs(url, Instant.ofEpochSecond(signedLink.expiresAtEpochSecond()));
-  }
-
-  /**
-   * Remove attachments from file storage according to uploaded csv file.
-   *
-   * @param file Csv file with attachment ids to remove
-   * @return Operation completion response
-   */
-  @Transactional
-  @PreAuthorize(IS_ADMIN)
-  @PostMapping(value = "/clean", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE})
-  @Operation(summary = "Remove attachments from file storage according to uploaded csv file")
-  public OperationCompletionRS removeAttachmentsByCsv(@RequestParam("file") MultipartFile file) {
-    return deleteFilesHandler.removeFilesByCsv(file);
   }
 
   /**

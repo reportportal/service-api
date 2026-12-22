@@ -19,13 +19,10 @@ package com.epam.reportportal.base.ws.controller;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_USER;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_OWNER;
 import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
-import static com.epam.reportportal.base.core.jasper.ReportFormat.CSV;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.OK;
 
 import com.epam.reportportal.base.core.integration.grafana.GrafanaSessionCookieIssuer;
-import com.epam.reportportal.base.core.jasper.GetJasperReportHandler;
-import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.core.launch.util.LinkGenerator;
 import com.epam.reportportal.base.core.user.ApiKeyHandler;
 import com.epam.reportportal.base.core.user.CreateUserHandler;
@@ -38,10 +35,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Co
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
-import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserExportProjection;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
-import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.ApiKeyRQ;
 import com.epam.reportportal.base.model.ApiKeyRS;
 import com.epam.reportportal.base.model.ApiKeysRS;
@@ -60,18 +54,13 @@ import com.epam.reportportal.base.ws.resolver.FilterFor;
 import com.epam.reportportal.base.ws.resolver.ResponseView;
 import com.epam.reportportal.base.ws.resolver.SortFor;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.jooq.Operator;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -90,6 +79,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/v1/users")
+@RequiredArgsConstructor
 @Tag(name = "Users", description = "User Controller")
 public class UserController {
 
@@ -103,25 +93,8 @@ public class UserController {
 
   private final GetUserHandler getUserHandler;
 
-  private final GetJasperReportHandler<UserExportProjection> jasperReportHandler;
   private final LinkGenerator linkGenerator;
   private final GrafanaSessionCookieIssuer grafanaSessionCookieIssuer;
-
-  @Autowired
-  public UserController(CreateUserHandler createUserMessageHandler,
-      EditUserHandler editUserMessageHandler, DeleteUserHandler deleteUserHandler,
-      GetUserHandler getUserHandler,
-      @Qualifier("userJasperReportHandler") GetJasperReportHandler<UserExportProjection> jasperReportHandler,
-      ApiKeyHandler apiKeyHandler, LinkGenerator linkGenerator, GrafanaSessionCookieIssuer grafanaSessionCookieIssuer) {
-    this.createUserMessageHandler = createUserMessageHandler;
-    this.editUserMessageHandler = editUserMessageHandler;
-    this.deleteUserHandler = deleteUserHandler;
-    this.getUserHandler = getUserHandler;
-    this.jasperReportHandler = jasperReportHandler;
-    this.apiKeyHandler = apiKeyHandler;
-    this.linkGenerator = linkGenerator;
-    this.grafanaSessionCookieIssuer = grafanaSessionCookieIssuer;
-  }
 
   @DeleteMapping(value = "/{id}")
   @Operation(summary = "Delete specified user")
@@ -231,32 +204,6 @@ public class UserController {
   public Iterable<UserResource> findUsers(@RequestParam(value = "term") String term,
       Pageable pageable, @AuthenticationPrincipal ReportPortalUser user) {
     return getUserHandler.searchUsers(term, pageable);
-  }
-
-  @Transactional(readOnly = true)
-  @GetMapping(value = "/export")
-  @PreAuthorize(IS_ADMIN)
-  @Operation(summary = "Exports information about all users", description = "Allowable only for users with administrator role")
-  public void export(@Parameter(schema = @Schema(allowableValues = "csv"))
-      @RequestParam(value = "view", required = false, defaultValue = "csv") String view,
-      @FilterFor(User.class) Filter filter, @FilterFor(User.class) Queryable queryable,
-      @AuthenticationPrincipal ReportPortalUser currentUser, HttpServletResponse response) {
-
-    ReportFormat format = jasperReportHandler.getReportFormat(view);
-    response.setContentType(format.getContentType());
-
-    response.setHeader(com.google.common.net.HttpHeaders.CONTENT_DISPOSITION,
-        String.format("attachment; filename=\"RP_USERS_%s_Report.%s\"", CSV.name(), CSV.getValue()));
-
-    try (OutputStream outputStream = response.getOutputStream()) {
-      getUserHandler.exportUsers(format, outputStream,
-          new CompositeFilter(Operator.AND, filter, queryable)
-      );
-    } catch (IOException e) {
-      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
-          "Unable to write data to the response."
-      );
-    }
   }
 
   @PostMapping(value = "/{userId}/api-keys")

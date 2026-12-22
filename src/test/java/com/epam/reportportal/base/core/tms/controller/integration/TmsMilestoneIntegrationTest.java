@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanMoveRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
@@ -503,13 +504,31 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
         .andExpect(status().isOk());
   }
 
-  // ========== Remove Test Plan Tests ==========
+  // ========== Move Test Plan Tests ==========
+
+  private String moveBody(Long targetMilestoneId) throws Exception {
+    return objectMapper.writeValueAsString(new TmsTestPlanMoveRQ(targetMilestoneId));
+  }
 
   @Test
-  void removeTestPlanFromMilestone_shouldRemoveSuccessfully() throws Exception {
+  void removeTestPlanFromMilestone_shouldReturn405() throws Exception {
+    // Unlinking is not allowed: a test plan always belongs to a milestone
+    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isMethodNotAllowed());
+
+    assertEquals(MILESTONE_WITH_TEST_PLANS_ID,
+        tmsTestPlanRepository.findById(TEST_PLAN_IN_MILESTONE_ID).orElseThrow()
+            .getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_shouldMoveToTargetMilestone() throws Exception {
     // Given
     Long milestoneId = 106L;
     Long testPlanId = 405L;
+    Long targetMilestoneId = 108L;
 
     // Verify initial state
     var testPlanBefore = tmsTestPlanRepository.findById(testPlanId);
@@ -517,26 +536,115 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
     assertEquals(milestoneId, testPlanBefore.get().getMilestone().getId());
 
     // When/Then
-    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
-            + milestoneId + "/test-plan/" + testPlanId)
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + milestoneId + "/test-plan/" + testPlanId + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(targetMilestoneId))
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
+
+    var testPlanAfter = tmsTestPlanRepository.findById(testPlanId);
+    assertTrue(testPlanAfter.isPresent());
+    assertEquals(targetMilestoneId, testPlanAfter.get().getMilestone().getId());
   }
 
   @Test
-  void removeTestPlanFromMilestone_whenMilestoneNotFound_shouldReturn404() throws Exception {
-    // When/Then
-    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
-            + NON_EXISTENT_MILESTONE_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID)
+  void moveTestPlanToMilestone_whenTargetMilestoneMissing_shouldReturn400() throws Exception {
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    assertEquals(MILESTONE_WITH_TEST_PLANS_ID,
+        tmsTestPlanRepository.findById(TEST_PLAN_IN_MILESTONE_ID).orElseThrow()
+            .getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_whenTargetIsSourceMilestone_shouldReturn400()
+      throws Exception {
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(MILESTONE_WITH_TEST_PLANS_ID))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_whenTargetMilestoneNotFound_shouldReturn404()
+      throws Exception {
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(NON_EXISTENT_MILESTONE_ID))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound());
+
+    assertEquals(MILESTONE_WITH_TEST_PLANS_ID,
+        tmsTestPlanRepository.findById(TEST_PLAN_IN_MILESTONE_ID).orElseThrow()
+            .getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_whenTargetMilestoneInOtherProject_shouldReturn404()
+      throws Exception {
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(112L))
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isNotFound());
   }
 
   @Test
-  void removeTestPlanFromMilestone_whenTestPlanNotFound_shouldReturn404() throws Exception {
+  void moveTestPlanToMilestone_whenNameTakenInTargetMilestone_shouldReturn409()
+      throws Exception {
+    Long sourceMilestoneId = 107L;
+    Long testPlanId = 406L;
+
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + sourceMilestoneId + "/test-plan/" + testPlanId + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(113L))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isConflict());
+
+    assertEquals(sourceMilestoneId,
+        tmsTestPlanRepository.findById(testPlanId).orElseThrow().getMilestone().getId());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_whenMilestoneNotFound_shouldReturn404() throws Exception {
     // When/Then
-    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
-            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/99999")
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + NON_EXISTENT_MILESTONE_ID + "/test-plan/" + TEST_PLAN_IN_MILESTONE_ID + "/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(MILESTONE_ID))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_whenTestPlanNotFound_shouldReturn404() throws Exception {
+    // When/Then
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/99999/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(MILESTONE_ID))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void moveTestPlanToMilestone_whenTestPlanNotInMilestone_shouldReturn404() throws Exception {
+    // Test plan 402 is not in any milestone
+    mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/milestone/"
+            + MILESTONE_WITH_TEST_PLANS_ID + "/test-plan/402/move")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(moveBody(MILESTONE_ID))
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isNotFound());
   }

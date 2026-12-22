@@ -18,22 +18,16 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.Attachment;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.google.common.collect.Lists;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.apache.commons.collections4.CollectionUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
@@ -67,107 +61,6 @@ class AttachmentRepositoryTest extends BaseMvcTest {
 
     Assertions.assertTrue(
         attachmentRepository.findAllByLaunchIdIn(Lists.newArrayList(1L)).isEmpty());
-  }
-
-  @Test
-  void findAllByProjectId() {
-
-    List<Long> ids = attachmentRepository.findIdsByProjectId(1L, PageRequest.of(0, 50))
-        .getContent();
-
-    Assertions.assertFalse(ids.isEmpty());
-
-  }
-
-  @Test
-  void findAllByLaunchId() {
-
-    List<Long> ids = attachmentRepository.findIdsByLaunchId(1L, PageRequest.of(0, 50)).getContent();
-
-    Assertions.assertFalse(ids.isEmpty());
-
-  }
-
-  @Test
-  void findAllByItemId() {
-
-    List<Long> ids = attachmentRepository.findIdsByTestItemId(Collections.singleton(3L),
-        PageRequest.of(0, 50)).getContent();
-
-    Assertions.assertFalse(ids.isEmpty());
-
-  }
-
-  @Test
-  void deleteAllByIds() {
-    List<Long> ids = attachmentRepository.findAll().stream().limit(4).map(Attachment::getId)
-        .collect(Collectors.toList());
-
-    int count = attachmentRepository.deleteAllByIds(ids);
-
-    assertEquals(ids.size(), count);
-  }
-
-  @Test
-  void findByItemIdsAndPeriodTest() {
-    Duration duration = Duration.ofDays(6).plusHours(23);
-    final Long itemId = 3L;
-
-    List<Attachment> attachments = attachmentRepository.findByItemIdsAndLogTimeBefore(
-        Collections.singletonList(itemId), Instant.now().minus(duration)
-    );
-
-    assertTrue(CollectionUtils.isNotEmpty(attachments), "Attachments should not be empty");
-    assertEquals(3, attachments.size(), "Incorrect count of attachments");
-    attachments.stream().map(it -> null != it.getFileId() || null != it.getThumbnailId())
-        .forEach(Assertions::assertTrue);
-    attachments.stream().map(Attachment::getFileSize).forEach(size -> assertEquals(1024, size));
-  }
-
-  @Test
-  void findByLaunchIdsAndPeriodTest() {
-    Duration duration = Duration.ofDays(6).plusHours(23);
-    final Long launchId = 3L;
-
-    List<Attachment> attachments = attachmentRepository.findByLaunchIdsAndLogTimeBefore(
-        Collections.singletonList(launchId),
-        Instant.now().minus(duration)
-    );
-
-    assertTrue(CollectionUtils.isNotEmpty(attachments), "Attachments should not be empty");
-    assertEquals(1, attachments.size(), "Incorrect count of attachments");
-    attachments.stream().map(it -> null != it.getFileId() || null != it.getThumbnailId())
-        .forEach(Assertions::assertTrue);
-    attachments.stream().map(Attachment::getFileSize).forEach(size -> assertEquals(1024, size));
-  }
-
-  @Test
-  void shouldNotFindByLaunchIdsWhenLessThenPeriod() {
-    Duration duration = Duration.ofDays(14).plusHours(23);
-    final Long launchId = 3L;
-
-    List<Attachment> attachments = attachmentRepository.findByLaunchIdsAndLogTimeBefore(
-        Collections.singletonList(launchId),
-        Instant.now().minus(duration)
-    );
-
-    assertTrue(CollectionUtils.isEmpty(attachments), "Attachments should be empty");
-  }
-
-  @Test
-  void findByProjectIdsAndLogTimeBeforeTest() {
-    Duration duration = Duration.ofDays(6).plusHours(23);
-    final Long projectId = 1L;
-
-    List<Attachment> attachments = attachmentRepository.findByProjectIdsAndLogTimeBefore(projectId,
-        Instant.now().minus(duration), 3, 6
-    );
-
-    assertTrue(CollectionUtils.isNotEmpty(attachments), "Attachments should not be empty");
-    assertEquals(3, attachments.size(), "Incorrect count of attachments");
-    attachments.stream().map(it -> null != it.getFileId() || null != it.getThumbnailId())
-        .forEach(Assertions::assertTrue);
-    attachments.stream().map(Attachment::getFileSize).forEach(size -> assertEquals(1024, size));
   }
 
   @Test

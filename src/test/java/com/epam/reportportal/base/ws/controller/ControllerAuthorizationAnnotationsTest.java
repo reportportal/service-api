@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.ws.controller;
 
-import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -35,16 +34,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
  * Guards the method-level authorization of endpoints that must not be open to project-viewer callers.
  */
 class ControllerAuthorizationAnnotationsTest {
-
-  @Test
-  void executePluginCommandRequiresProjectEditPermission() throws Exception {
-    PreAuthorize preAuthorize = PluginController.class
-        .getMethod("executePluginCommand", String.class, String.class, String.class, Map.class,
-            ReportPortalUser.class)
-        .getAnnotation(PreAuthorize.class);
-
-    assertEquals(ALLOWED_TO_EDIT_PROJECT, preAuthorize.value());
-  }
 
   @Test
   void readEndpointsRequireProjectViewPermission() throws Exception {

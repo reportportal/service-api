@@ -9,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -44,7 +46,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.item.UpdateTestItemRQ;
 import jakarta.persistence.EntityManager;
-import java.util.ArrayList;
+import jakarta.persistence.LockModeType;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -116,6 +118,9 @@ class TmsTestCaseExecutionServiceImplTest {
   @Mock
   private EntityManager entityManager;
 
+  @Mock
+  private TmsTestCaseExecutionBulkWriter bulkWriter;
+
   @InjectMocks
   private TmsTestCaseExecutionServiceImpl sut;
 
@@ -180,6 +185,7 @@ class TmsTestCaseExecutionServiceImplTest {
 
     sut.setTmsManualLaunchService(tmsManualLaunchService);
     sut.setTmsTestCaseService(tmsTestCaseService);
+    ReflectionTestUtils.setField(sut, "entityManager", entityManager);
   }
 
   // ==================== patch: Active -> Active ====================
@@ -650,13 +656,6 @@ class TmsTestCaseExecutionServiceImplTest {
     when(tmsTestCaseService.getByIdsMap(projectId, testCaseIds, false))
         .thenReturn(Map.of(testCaseId1, testCaseRS1, testCaseId2, testCaseRS2));
 
-    var suiteItem = new TestItem();
-    suiteItem.setItemId(50L);
-    when(testFolderItemService.findTestFolderItem(eq(projectId), eq(100L), eq(launch), any())).thenReturn(suiteItem);
-    when(testCaseItemService.createTestCaseItem(any(), eq(suiteItem), eq(launch), any())).thenReturn(testItem1);
-    when(tmsTestCaseExecutionMapper.createTestCaseExecution(any(), eq(launch), any(), any())).thenReturn(execution1);
-    when(tmsTestCaseExecutionRepository.save(any(TmsTestCaseExecution.class))).thenReturn(execution1);
-
     // When
     var result = sut.addTestCasesToLaunch(projectId, launch, testCaseIds);
 
@@ -666,6 +665,8 @@ class TmsTestCaseExecutionServiceImplTest {
     assertEquals(0, result.getFailureCount());
     verify(tmsTestCaseExecutionRepository).findTestCaseIdsByLaunchId(10L);
     verify(tmsTestCaseService).getByIdsMap(projectId, testCaseIds, false);
+    verify(bulkWriter).write(projectId, launch, List.of(testCaseRS1, testCaseRS2));
+    verifyNoInteractions(testFolderItemService, testCaseItemService);
     verify(tmsTestCaseExecutionRepository, never()).existsByTestCaseIdAndLaunchId(any(), any());
     verify(tmsTestCaseVersionService, never()).findDefaultVersionIdByTestCaseId(any());
   }
@@ -677,9 +678,7 @@ class TmsTestCaseExecutionServiceImplTest {
     var projectId = 1L;
     var unknownId = 99L;
     var testCaseIds = List.of(testCaseId1, testCaseId2, unknownId, testCaseId1);
-    var suiteItem = new TestItem();
-    suiteItem.setItemId(50L);
-    stubAddTestCasesToLaunch(projectId, launch, testCaseIds, suiteItem, new ArrayList<>());
+    stubAddTestCasesToLaunch(projectId);
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds))
         .thenReturn(List.of(testCaseId1, testCaseId2));
     when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launch.getId()))
@@ -699,32 +698,28 @@ class TmsTestCaseExecutionServiceImplTest {
   }
 
   @Test
-  void addTestCasesToLaunchFlushesAndClearsBeforeEachFollowingPartition() {
+  void addTestCasesToLaunchLocksBeforeCheckingAndWritesBoundedPartitions() {
     var launch = new Launch();
     launch.setId(10L);
     var projectId = 1L;
     var testCaseIds = LongStream.rangeClosed(1, 2500).boxed().toList();
-    var suiteItem = new TestItem();
-    suiteItem.setItemId(50L);
-    // size of the request's SUITE item cache seen by each lookup
-    var cachedSuiteItems = new ArrayList<Integer>();
-    stubAddTestCasesToLaunch(projectId, launch, testCaseIds, suiteItem, cachedSuiteItems);
+    stubAddTestCasesToLaunch(projectId);
 
     var result = sut.addTestCasesToLaunch(projectId, launch, testCaseIds);
 
     assertEquals(2500, result.getSuccessCount());
-    var inOrder = inOrder(entityManager);
+    var inOrder = inOrder(entityManager, tmsTestCaseExecutionRepository, bulkWriter);
     inOrder.verify(entityManager).flush();
+    inOrder.verify(entityManager).lock(launch, LockModeType.PESSIMISTIC_WRITE);
+    inOrder.verify(tmsTestCaseExecutionRepository).findTestCaseIdsByLaunchId(10L);
+    inOrder.verify(bulkWriter).write(eq(projectId), eq(launch), argThat(cases -> cases.size() == 1000));
     inOrder.verify(entityManager).clear();
-    inOrder.verify(entityManager).flush();
+    inOrder.verify(bulkWriter).write(eq(projectId), eq(launch), argThat(cases -> cases.size() == 1000));
+    inOrder.verify(entityManager).clear();
+    inOrder.verify(bulkWriter).write(eq(projectId), eq(launch), argThat(cases -> cases.size() == 500));
     inOrder.verify(entityManager).clear();
     inOrder.verifyNoMoreInteractions();
-    // the cache is emptied together with the persistence context: the first case of every
-    // partition looks its SUITE item up again
-    assertEquals(0, cachedSuiteItems.get(0));
-    assertEquals(0, cachedSuiteItems.get(1000));
-    assertEquals(0, cachedSuiteItems.get(2000));
-    assertEquals(1, cachedSuiteItems.get(1999));
+    assertEquals(testCaseIds, result.getSuccessTestCaseIds());
   }
 
   @Test
@@ -733,22 +728,17 @@ class TmsTestCaseExecutionServiceImplTest {
     launch.setId(10L);
     var projectId = 1L;
     var testCaseIds = LongStream.rangeClosed(1, 1000).boxed().toList();
-    var suiteItem = new TestItem();
-    suiteItem.setItemId(50L);
-    stubAddTestCasesToLaunch(projectId, launch, testCaseIds, suiteItem, new ArrayList<>());
+    stubAddTestCasesToLaunch(projectId);
 
     var result = sut.addTestCasesToLaunch(projectId, launch, testCaseIds);
 
     assertEquals(1000, result.getSuccessCount());
-    verifyNoInteractions(entityManager);
+    verify(entityManager, never()).clear();
   }
 
-  private void stubAddTestCasesToLaunch(long projectId, Launch launch, List<Long> testCaseIds,
-      TestItem suiteItem, List<Integer> cachedSuiteItems) {
-    ReflectionTestUtils.setField(sut, "entityManager", entityManager);
-    when(tmsTestCaseService.getExistingTestCaseIds(projectId, testCaseIds)).thenReturn(testCaseIds);
-    when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launch.getId()))
-        .thenReturn(Set.of());
+  private void stubAddTestCasesToLaunch(long projectId) {
+    when(tmsTestCaseService.getExistingTestCaseIds(eq(projectId), any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
     when(tmsTestCaseService.getByIdsMap(eq(projectId), any(), eq(false))).thenAnswer(invocation -> {
       List<Long> ids = invocation.getArgument(1);
       return ids.stream().collect(Collectors.toMap(id -> id, id -> TmsTestCaseRS.builder()
@@ -758,19 +748,6 @@ class TmsTestCaseExecutionServiceImplTest {
           .defaultVersionId(id)
           .build()));
     });
-    when(testFolderItemService.findTestFolderItem(eq(projectId), eq(100L), eq(launch), any()))
-        .thenAnswer(invocation -> {
-          Map<Long, TestItem> suiteItemsByIds = invocation.getArgument(3);
-          cachedSuiteItems.add(suiteItemsByIds.size());
-          suiteItemsByIds.put(100L, suiteItem);
-          return suiteItem;
-        });
-    when(testCaseItemService.createTestCaseItem(any(), eq(suiteItem), eq(launch), any()))
-        .thenReturn(testItem1);
-    when(tmsTestCaseExecutionMapper.createTestCaseExecution(any(), eq(launch), any(), any()))
-        .thenReturn(execution1);
-    when(tmsTestCaseExecutionRepository.save(any(TmsTestCaseExecution.class)))
-        .thenReturn(execution1);
   }
 
   @Test
@@ -783,19 +760,14 @@ class TmsTestCaseExecutionServiceImplTest {
         .name("TC 1")
         .testFolder(TmsTestCaseTestFolderRS.builder().id(100L).build())
         .build();
-    var suiteItem = new TestItem();
-    suiteItem.setItemId(50L);
-
     when(tmsTestCaseService.getExistingTestCaseIds(projectId, List.of(testCaseId1)))
         .thenReturn(List.of(testCaseId1));
     when(tmsTestCaseExecutionRepository.findTestCaseIdsByLaunchId(launch.getId()))
         .thenReturn(Set.of());
     when(tmsTestCaseService.getByIdsMap(projectId, List.of(testCaseId1), false))
         .thenReturn(Map.of(testCaseId1, testCase));
-    when(testFolderItemService.findTestFolderItem(eq(projectId), eq(100L), eq(launch), any()))
-        .thenReturn(suiteItem);
-    when(testCaseItemService.createTestCaseItem(any(), eq(suiteItem), eq(launch), any()))
-        .thenThrow(new DataIntegrityViolationException("database failure"));
+    doThrow(new DataIntegrityViolationException("database failure"))
+        .when(bulkWriter).write(projectId, launch, List.of(testCase));
 
     assertThrows(DataIntegrityViolationException.class,
         () -> sut.addTestCasesToLaunch(projectId, launch, List.of(testCaseId1)));
@@ -818,8 +790,8 @@ class TmsTestCaseExecutionServiceImplTest {
         .thenReturn(Set.of());
     when(tmsTestCaseService.getByIdsMap(projectId, List.of(testCaseId1), false))
         .thenReturn(Map.of(testCaseId1, testCase));
-    when(testFolderItemService.findTestFolderItem(eq(projectId), eq(100L), eq(launch), any()))
-        .thenThrow(new ReportPortalException(ErrorType.NOT_FOUND, "folder"));
+    doThrow(new ReportPortalException(ErrorType.NOT_FOUND, "folder"))
+        .when(bulkWriter).write(projectId, launch, List.of(testCase));
 
     assertThrows(ReportPortalException.class,
         () -> sut.addTestCasesToLaunch(projectId, launch, List.of(testCaseId1)));

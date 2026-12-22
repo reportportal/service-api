@@ -28,7 +28,6 @@ import static com.epam.reportportal.base.ws.converter.converters.LaunchConverter
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.events.domain.LaunchDeletedEvent;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.core.remover.ContentRemover;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
@@ -81,7 +80,6 @@ public class DeleteLaunchHandlerImpl implements DeleteLaunchHandler {
 
   private final AttachmentRepository attachmentRepository;
 
-  private final LogService logService;
 
   public OperationCompletionRS deleteLaunch(Long launchId,
       MembershipDetails membershipDetails, ReportPortalUser user) {
@@ -92,7 +90,6 @@ public class DeleteLaunchHandlerImpl implements DeleteLaunchHandler {
 
     logIndexer.indexLaunchesRemove(membershipDetails.getProjectId(), Lists.newArrayList(launchId));
     launchContentRemover.remove(launch);
-    logService.deleteLogMessageByLaunch(membershipDetails.getProjectId(), launch.getId());
     attachmentRepository.moveForDeletionByLaunchId(launchId);
     deleteAttributes(Lists.newArrayList(launch));
     launchRepository.delete(launch);
@@ -130,7 +127,6 @@ public class DeleteLaunchHandlerImpl implements DeleteLaunchHandler {
           toDelete.stream().map(TO_ACTIVITY_RESOURCE).collect(Collectors.toList());
       logIndexer.indexLaunchesRemove(membershipDetails.getProjectId(), launchIds);
       toDelete.forEach(launchContentRemover::remove);
-      logService.deleteLogMessageByLaunchList(membershipDetails.getProjectId(), launchIds);
       attachmentRepository.moveForDeletionByLaunchIds(launchIds);
       deleteAttributes(toDelete);
       launchRepository.deleteAll(toDelete);
@@ -191,6 +187,4 @@ public class DeleteLaunchHandlerImpl implements DeleteLaunchHandler {
       }
     }
   }
-
-
 }

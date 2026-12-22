@@ -180,21 +180,6 @@ class ItemAttributeRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void saveItemAttributeByItemId() {
-    int result = repository.saveByItemId(1L, "new key", "new value", false);
-
-    Assertions.assertEquals(1, result);
-
-    List<String> attributeKeys =
-        repository.findUniqueAttributeKeysByPart(1L, "new", 1L, false);
-
-    Assertions.assertNotNull(attributeKeys);
-    Assertions.assertFalse(attributeKeys.isEmpty());
-    Assertions.assertTrue(
-        attributeKeys.stream().anyMatch(k -> k.equals("new key")));
-  }
-
-  @Test
   void saveItemAttributeByLaunchId() {
     var result = launchAttributeRepository.saveByLaunchId(1L, "new", "new value", false);
 

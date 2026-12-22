@@ -123,6 +123,7 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
   private final TmsAddTestCasesLimits tmsAddTestCasesLimits;
   private final TmsTestCaseSelectionResolver tmsTestCaseSelectionResolver;
   private final TmsTestCaseExecutionSelectionResolver tmsTestCaseExecutionSelectionResolver;
+  private final TmsDisplayIdService tmsDisplayIdService;
 
   private TmsTestCaseExecutionService tmsTestCaseExecutionService;
   private TmsTestCaseService tmsTestCaseService;
@@ -206,8 +207,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   /**
    * Creates a manual launch. Without {@code copiedTestCaseIds} the test cases come from the request:
-   * its IDs and folders, or the whole test plan when both are empty. With them, exactly these test
-   * cases are added, so an empty list gives an empty launch.
+   * its IDs, folders or selection, or the whole test plan when none are supplied. With them,
+   * exactly these test cases are added, so an empty list gives an empty launch.
    */
   private CreateTmsManualLaunchRS createLaunch(Long projectId, ReportPortalUser user,
       CreateTmsManualLaunchRQ request, List<Long> copiedTestCaseIds) {
@@ -215,12 +216,18 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     request.setAttributes(withoutQuickLaunchMarker(request.getAttributes()));
 
     validateTestPlan(request.getTestPlan());
+    var testCaseIds = copiedTestCaseIds != null ? copiedTestCaseIds : request.getTestCaseIds();
     if (request.getTestPlan() != null && request.getTestPlan().getId() != null) {
-      tmsTestPlanService.verifyTestPlanExists(projectId, request.getTestPlan().getId());
+      var existingPlanId = request.getTestPlan().getId();
+      if (copiedTestCaseIds == null && CollectionUtils.isEmpty(testCaseIds)
+          && CollectionUtils.isEmpty(request.getFolderIds()) && request.getSelection() == null) {
+        testCaseIds = tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, existingPlanId);
+      } else {
+        tmsTestPlanService.verifyTestPlanExists(projectId, existingPlanId);
+      }
     }
     var folderTestCaseIds = resolveFolderOrSelectionTestCaseIds(projectId, request);
-    checkLaunchLimit(copiedTestCaseIds != null ? copiedTestCaseIds : request.getTestCaseIds(),
-        folderTestCaseIds);
+    checkLaunchLimit(testCaseIds, folderTestCaseIds);
 
     // A new test plan is created in the same transaction: if the launch fails, the plan is rolled back
     var testPlanId = resolveTestPlanId(projectId, request.getTestPlan());
@@ -241,16 +248,11 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
     }
     retentionPolicyAttributeHandler.handleLaunchStart(launch);
 
-    launch = launchRepository.save(launch);
+    var addTestCasesResult = addTestCasesToLaunch(projectId, launch, testCaseIds, folderTestCaseIds);
 
-    // Add test cases to launch if present; the whole test plan only when no ids, folders or selection
-    var addTestCasesResult = copiedTestCaseIds != null
-        ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch, copiedTestCaseIds)
-        : CollectionUtils.isEmpty(request.getTestCaseIds()) && CollectionUtils.isEmpty(
-            request.getFolderIds()) && request.getSelection() == null
-            ? tmsTestCaseExecutionService.addTestCasesToLaunch(projectId, launch,
-                resolveTestCaseIdsToAdd(projectId, request.getTestCaseIds(), testPlanId))
-            : addTestCasesToLaunch(projectId, launch, request.getTestCaseIds(), folderTestCaseIds);
+    // The project-wide MANUAL_LAUNCH counter row stays locked until commit.
+    launch.setDisplayId(tmsDisplayIdService.generateManualLaunchDisplayId(projectId));
+    launch = launchRepository.save(launch);
 
     log.debug("Created manual launch with ID: {} for project: {}", launch.getId(), projectId);
 
@@ -521,8 +523,8 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
 
   /**
    * Rejects a request that would add more distinct test cases to a launch than
-   * {@code rp.tms.add-by-folder.max-test-cases.launch}, counting explicit and folder-resolved IDs
-   * together, so the limit cannot be bypassed by sending IDs instead of (or next to) folders.
+   * {@code rp.tms.add-by-folder.max-test-cases.launch}. This includes a whole plan, a copied
+   * launch, a selection, or explicit and folder-resolved IDs counted together.
    */
   private void checkLaunchLimit(List<Long> testCaseIds, List<Long> folderTestCaseIds) {
     var maxTestCases = tmsAddTestCasesLimits.getLaunchMaxTestCases();
@@ -799,22 +801,6 @@ public class TmsManualLaunchServiceImpl implements TmsManualLaunchService {
                 Launch::getId, Function.identity()
             )
         );
-  }
-
-  /**
-   * Resolves test case IDs to add to a new manual launch: explicit IDs from the request, otherwise
-   * all test cases of the given test plan, otherwise none (a launch may be created without a test
-   * plan).
-   */
-  private List<Long> resolveTestCaseIdsToAdd(Long projectId, List<Long> testCaseIds,
-      Long testPlanId) {
-    if (CollectionUtils.isNotEmpty(testCaseIds)) {
-      return testCaseIds;
-    }
-    if (testPlanId == null) {
-      return Collections.emptyList();
-    }
-    return tmsTestPlanService.getTestCaseIdsAddedToPlan(projectId, testPlanId);
   }
 
   /**

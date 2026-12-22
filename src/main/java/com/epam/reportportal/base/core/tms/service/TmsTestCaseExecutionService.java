@@ -86,15 +86,12 @@ public interface TmsTestCaseExecutionService {
   /**
    * Adds test cases to launch (creates executions).
    *
-   * <p>Test cases are processed in partitions of 1000. Before each partition after the first one
-   * that created executions, the persistence context is flushed and cleared, so its size (and the
-   * cost of every auto-flush) stays bounded by one partition. After a call with more than 1000
-   * test cases every entity the caller loaded before, the {@code launch} included, is detached:
-   * its pending changes are already written, but later changes must be made on a re-loaded
-   * instance.
+   * <p>Flushes pending changes before writing executions in partitions of 1000 in the same
+   * transaction. For larger requests the persistence context is cleared between reads; reload
+   * previously managed entities, including the launch, before making further changes.
    *
    * @param projectId   project ID
-   * @param launch      launch entity
+   * @param launch      managed launch entity
    * @param testCaseIds list of test case IDs
    */
   BatchTestCaseOperationResultRS addTestCasesToLaunch(long projectId, Launch launch, List<Long> testCaseIds);

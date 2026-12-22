@@ -44,7 +44,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserIdD
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserType;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -53,15 +52,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.util.Lists;
-import org.assertj.core.util.Sets;
 import org.hamcrest.Matchers;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -182,25 +178,6 @@ class UserRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findUserDetailsInfoByLogin() {
-    Optional<ReportPortalUser> chubaka = userRepository.findUserDetails("chubaka");
-    assertTrue(chubaka.isPresent(), "User not found");
-    assertThat(chubaka.get().getUsername(), Matchers.equalTo("chubaka"));
-    assertThat(chubaka.get().getUserId(), Matchers.notNullValue());
-    assertThat(chubaka.get().getPassword(), Matchers.equalTo("601c4731aeff3b84f76672ad024bb2a0"));
-    assertThat(chubaka.get().getEmail(), Matchers.equalTo("chybaka@domain.com"));
-    assertThat(chubaka.get().getUserRole(), Matchers.equalTo(UserRole.USER));
-
-    var orgDetails = chubaka.get().getOrganizationDetails().get("Test organization");
-    assertNotNull(orgDetails);
-
-    var projectDetails = orgDetails.getProjectDetails().get("millennium_falcon");
-    assertThat(projectDetails.getProjectId(), Matchers.equalTo(3L));
-    assertThat(projectDetails.getProjectKey(), Matchers.equalTo("millennium_falcon"));
-    assertThat(projectDetails.getProjectRole(), Matchers.equalTo(ProjectRole.VIEWER));
-  }
-
-  @Test
   void shouldFindReportPortalUserByLogin() {
     Optional<ReportPortalUser> chubaka = userRepository.findReportPortalUser("chubaka");
     assertTrue(chubaka.isPresent(), "User not found");
@@ -251,53 +228,6 @@ class UserRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findAllByEmailIn() {
-    List<String> emails = Arrays.asList("han_solo@domain.com", "chybaka@domain.com");
-
-    List<User> users = userRepository.findAllByEmailIn(emails);
-
-    assertThat("Users not found", users, Matchers.notNullValue());
-    assertThat("Incorrect size of users", users, Matchers.hasSize(2));
-    assertTrue(users.stream().anyMatch(u -> u.getEmail().equalsIgnoreCase(emails.get(0))),
-        "Incorrect user email");
-    assertTrue(users.stream().anyMatch(u -> u.getEmail().equalsIgnoreCase(emails.get(1))),
-        "Incorrect user email");
-  }
-
-  @Test
-  void findAllByLoginIn() {
-    final String hanLogin = "han_solo";
-    final String defaultLogin = "default@reportportal.internal";
-    Set<String> logins = Sets.newHashSet(Arrays.asList(hanLogin, defaultLogin));
-
-    List<User> users = userRepository.findAllByLoginIn(logins);
-
-    assertThat("Users not found", users, Matchers.notNullValue());
-    assertThat("Incorrect size of users", users, Matchers.hasSize(2));
-    assertTrue(users.stream().anyMatch(u -> u.getLogin().equalsIgnoreCase(hanLogin)),
-        "Incorrect user login");
-    assertTrue(users.stream().anyMatch(u -> u.getLogin().equalsIgnoreCase(defaultLogin)),
-        "Incorrect user login");
-  }
-
-  @Test
-  void findAllByRole() {
-    List<User> users = userRepository.findAllByRole(UserRole.USER);
-
-    assertEquals(4, users.size());
-    users.forEach(it -> assertEquals(UserRole.USER, it.getRole()));
-  }
-
-  @Test
-  void findAllByUserTypeAndExpired() {
-    Page<User> users = userRepository.findAllByUserTypeAndExpired(UserType.INTERNAL, false,
-        Pageable.unpaged());
-
-    assertNotNull(users);
-    assertEquals(6, users.getNumberOfElements());
-  }
-
-  @Test
   void searchForUserTest() {
     Filter filter = Filter.builder()
         .withTarget(User.class)
@@ -328,21 +258,6 @@ class UserRepositoryTest extends BaseMvcTest {
     assertEquals(2, result.getTotalElements());
   }
 
-  @Test
-  void shouldFindRawById() {
-    final Optional<User> user = userRepository.findRawById(1L);
-    assertTrue(user.isPresent());
-    assertEquals(1L, user.get().getId());
-    assertEquals("admin@reportportal.internal", user.get().getLogin());
-    assertTrue(user.get().getProjects().isEmpty());
-  }
-
-  @Test
-  void shouldNotFindRawById() {
-    final Optional<User> user = userRepository.findRawById(123L);
-    assertTrue(user.isEmpty());
-  }
-
   @SuppressWarnings("OptionalGetWithoutIsPresent")
   @Test
   void createUserTest() {
@@ -371,53 +286,6 @@ class UserRepositoryTest extends BaseMvcTest {
 
     final Optional<User> created = userRepository.findByLogin("created");
     assertTrue(created.isPresent());
-  }
-
-  @Test
-  void findUsernamesWithProjectRolesByProjectIdTest() {
-
-    Map<String, ProjectRole> usernamesWithProjectRoles = userRepository.findUsernamesWithProjectRolesByProjectId(
-        3L);
-
-    assertNotNull(usernamesWithProjectRoles);
-    assertFalse(usernamesWithProjectRoles.isEmpty());
-    assertEquals(3L, usernamesWithProjectRoles.size());
-
-    usernamesWithProjectRoles.values().forEach(Assertions::assertNotNull);
-  }
-
-  @Test
-  void findAllMembersByProjectManagerRole() {
-    List<String> emails = userRepository.findEmailsByProjectAndRole(1L, ProjectRole.EDITOR);
-
-    assertFalse(emails.isEmpty());
-
-    emails.forEach(e -> {
-      User user = userRepository.findByEmail(e).get();
-      assertEquals(ProjectRole.EDITOR,
-          user.getProjects()
-              .stream()
-              .filter(it -> it.getId().getProjectId().equals(1L))
-              .map(ProjectUser::getProjectRole)
-              .findFirst()
-              .get()
-      );
-    });
-  }
-
-  @Test
-  void findAllMembersByViewerRole() {
-    List<String> emails = userRepository.findEmailsByProjectAndRole(1L, ProjectRole.VIEWER);
-
-    assertTrue(emails.isEmpty());
-  }
-
-  @Test
-  void findAllMembersByProject() {
-    List<String> emails = userRepository.findEmailsByProject(1L);
-
-    assertFalse(emails.isEmpty());
-    assertEquals(1, emails.size());
   }
 
   @Test

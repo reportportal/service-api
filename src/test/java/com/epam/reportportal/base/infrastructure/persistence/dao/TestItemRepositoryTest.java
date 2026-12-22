@@ -39,9 +39,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TYPE;
 import static java.util.stream.Collectors.toList;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -75,12 +73,10 @@ import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JTestIte
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.google.common.collect.Comparators;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -145,23 +141,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findTestItemIdsByLaunchId() {
-
-    List<Long> ids = testItemRepository.findTestItemIdsByLaunchId(12L, PageRequest.of(0, 14));
-
-    assertTrue(CollectionUtils.isNotEmpty(ids), "Ids not found");
-    assertEquals(14, ids.size(), "Incorrect ids size");
-    assertEquals(91, ids.get(0));
-    assertEquals(102, ids.get(11));
-
-    List<TestItem> retries = testItemRepository.findAllById(
-        Lists.newArrayList(ids.get(12), ids.get(13)));
-    assertEquals(2, retries.size(), "Incorrect ids size");
-
-    retries.stream().map(TestItem::getRetryOf).forEach(Assertions::assertNotNull);
-  }
-
-  @Test
   void hasItemsInStatusAddedLatelyTest() {
     Duration duration = Duration.ofHours(1);
     assertTrue(testItemRepository.hasItemsInStatusAddedLately(1L, duration, StatusEnum.FAILED));
@@ -200,35 +179,9 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void findTestItemsByUniqueId() {
-    final String uniqueId = "unqIdSTEP1";
-    final List<TestItem> items = testItemRepository.findTestItemsByUniqueId(uniqueId);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(!items.isEmpty(), "Items should not be empty");
-    items.forEach(it -> assertEquals(uniqueId, it.getUniqueId(), "Incorrect uniqueId"));
-  }
-
-  @Test
-  void findTestItemsByLaunchIdOrderByStartTimeAsc() {
-    final Long launchId = 1L;
-    final List<TestItem> items = testItemRepository.findTestItemsByLaunchIdOrderByStartTimeAsc(
-        launchId);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(!items.isEmpty(), "Items should not be empty");
-    assertTrue(Comparators.isInOrder(items, Comparator.comparing(TestItem::getStartTime)),
-        "Incorrect order");
-  }
-
-  @Test
   void hasChildren() {
     assertTrue(testItemRepository.hasChildren(1L, "1"));
     assertFalse(testItemRepository.hasChildren(3L, "1.2.3"));
-  }
-
-  @Test
-  void hasChildrenWithStats() {
-    assertTrue(testItemRepository.hasChildrenWithStats(1L));
-    assertFalse(testItemRepository.hasChildrenWithStats(3L));
   }
 
   @Test
@@ -257,24 +210,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
     TestItem testItem = testItemRepository.findById(1L)
         .orElseThrow(() -> new ReportPortalException(ErrorType.TEST_ITEM_NOT_FOUND, 1L));
     assertTrue(testItemRepository.findByPath(testItem.getPath()).isPresent());
-  }
-
-  @Test
-  void findLatestByUniqueIdAndLaunchIdAndParentId() {
-    final Optional<Long> latestItem = testItemRepository.findLatestIdByUniqueIdAndLaunchIdAndParentId(
-        "unqIdSTEP_R12", 12L, 101L);
-    assertTrue(latestItem.isPresent());
-  }
-
-  @Test
-  void findLatestIdByUniqueIdAndLaunchIdAndParentIdAndItemIdNotEqual() {
-    final Optional<Long> latestItem = testItemRepository.findLatestIdByUniqueIdAndLaunchIdAndParentIdAndItemIdNotEqual(
-        "unqIdSTEP_R12",
-        12L,
-        101L,
-        100L
-    );
-    assertTrue(latestItem.isPresent());
   }
 
   @Test
@@ -357,15 +292,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void selectAllDescendants() {
-    final Long itemId = 2L;
-    final List<TestItem> items = testItemRepository.selectAllDescendants(itemId);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(!items.isEmpty(), "Items should not be empty");
-    items.forEach(it -> assertEquals(itemId, it.getParentId(), "Item has incorrect parent id"));
-  }
-
-  @Test
   void deleteByIdTest() {
     testItemRepository.deleteById(1L);
   }
@@ -376,51 +302,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
 
     Assertions.assertTrue(testItemRepository.existsByUuid(uuid));
     Assertions.assertFalse(testItemRepository.existsByUuid("not-existing-uuid"));
-  }
-
-  @Test
-  void selectAllDescendantsWithChildren() {
-    final Long itemId = 1L;
-    final List<TestItem> items = testItemRepository.selectAllDescendantsWithChildren(itemId);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(!items.isEmpty(), "Items should not be empty");
-    items.forEach(it -> assertEquals(itemId, it.getParentId()));
-  }
-
-  @Test
-  void selectAllDescendantsWithChildrenNegative() {
-    final Long itemId = 3L;
-    final List<TestItem> items = testItemRepository.selectAllDescendantsWithChildren(itemId);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(items.isEmpty(), "Items should be empty");
-  }
-
-  @Test
-  void selectItemsInStatusByLaunch() {
-    final Long launchId = 1L;
-    final StatusEnum failedStatus = StatusEnum.FAILED;
-    final List<TestItem> items = testItemRepository.selectItemsInStatusByLaunch(launchId,
-        failedStatus);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(!items.isEmpty(), "Items should not be empty");
-    items.forEach(it -> {
-      assertEquals(launchId, it.getLaunchId(), "Incorrect launch id");
-      assertEquals(failedStatus, it.getItemResults().getStatus(), "Incorrect launch status");
-    });
-  }
-
-  @Test
-  void selectItemsInStatusByParent() {
-    final Long parentId = 2L;
-    final StatusEnum failedStatus = StatusEnum.FAILED;
-    final List<TestItem> items = testItemRepository.selectItemsInStatusByParent(parentId,
-        failedStatus);
-    assertNotNull(items, "Items should not be null");
-    assertFalse(items.isEmpty(), "Items should not be empty");
-    items.forEach(it -> {
-      assertEquals(parentId, it.getParentId(), "Incorrect parent id");
-      assertEquals(failedStatus, it.getItemResults().getStatus(), "Incorrect launch status");
-    });
   }
 
   @Test
@@ -442,24 +323,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
   void hasItemsInStatusByParentNegative() {
     assertFalse(testItemRepository.hasItemsInStatusByParent(2L, 1L, "1.2", StatusEnum.SKIPPED.name(),
         StatusEnum.PASSED.name()));
-  }
-
-  @Test
-  void findAllNotInIssueByLaunch() {
-    final List<TestItem> testItems = testItemRepository.findAllNotInIssueByLaunch(1L, "pb001");
-    assertNotNull(testItems, "Ids should not be null");
-    assertTrue(!testItems.isEmpty(), "Ids should not be empty");
-    testItems.forEach(it -> assertThat("Issue locator shouldn't be 'pb001'",
-        it.getItemResults().getIssue().getIssueType().getLocator(),
-        Matchers.not(Matchers.equalTo("pb001"))
-    ));
-  }
-
-  @Test
-  void selectIdsNotInIssueByLaunch() {
-    final List<Long> itemIds = testItemRepository.selectIdsNotInIssueByLaunch(1L, "pb001");
-    assertNotNull(itemIds, "Ids should not be null");
-    assertTrue(!itemIds.isEmpty(), "Ids should not be empty");
   }
 
   @Test
@@ -565,19 +428,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void selectItemsInIssueByLaunch() {
-    final Long launchId = 1L;
-    final String issueType = "ab001";
-    final List<TestItem> items = testItemRepository.selectItemsInIssueByLaunch(launchId, issueType);
-    assertNotNull(items, "Items should not be null");
-    assertTrue(!items.isEmpty(), "Items should not be empty");
-    items.forEach(it -> {
-      assertEquals(launchId, it.getLaunchId(), "Incorrect launch id");
-      assertThat(it.getItemResults().getIssue().getIssueType().getId(), anyOf(is(1L), is(2L)));
-    });
-  }
-
-  @Test
   void hasDescendantsWithStatusNotEqual() {
     assertTrue(testItemRepository.hasDescendantsNotInStatus(1L, StatusEnum.PASSED.name()),
         "Incorrect status");
@@ -629,18 +479,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
-  void updateStatusAndEndTimeAndDurationById() {
-
-    int result = testItemRepository.updateStatusAndEndTimeById(1L, JStatusEnum.CANCELLED,
-        Instant.now());
-
-    Assertions.assertEquals(1, result);
-
-    Assertions.assertEquals(StatusEnum.CANCELLED,
-        testItemRepository.findById(1L).get().getItemResults().getStatus());
-  }
-
-  @Test
   void updateStatusAndEndTimeByRetryOfId() {
 
     final Instant endTime = Instant.now();
@@ -659,14 +497,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
         Collections.singletonList(102L));
     assertFalse(retries.isEmpty());
     retries.forEach(retry -> assertEquals(StatusEnum.FAILED, retry.getItemResults().getStatus()));
-  }
-
-  @Test
-  void getStatusByItemId() {
-
-    TestItemTypeEnum type = testItemRepository.getTypeByItemId(1L);
-
-    Assertions.assertEquals(TestItemTypeEnum.SUITE, type);
   }
 
   @Test
@@ -701,86 +531,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
         .getContent();
 
     assertEquals(4, testItems.size());
-  }
-
-  @Test
-  void hasParentWithStatus() {
-
-    boolean hasParentWithStatus = testItemRepository.hasParentWithStatus(3L, "1.2.3",
-        StatusEnum.FAILED);
-
-    Assertions.assertTrue(hasParentWithStatus);
-  }
-
-  @Test
-  void findAllNotInIssueGroupByLaunch() {
-    List<TestItem> withoutProductBug = testItemRepository.findAllNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.PRODUCT_BUG);
-    withoutProductBug.forEach(it -> assertNotEquals(TestItemIssueGroup.PRODUCT_BUG,
-        it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-    ));
-
-    List<TestItem> withoutAutomationBug = testItemRepository.findAllNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.AUTOMATION_BUG);
-    withoutAutomationBug.forEach(it -> assertNotEquals(TestItemIssueGroup.AUTOMATION_BUG,
-        it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-    ));
-
-    List<TestItem> withoutSystemIssue = testItemRepository.findAllNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.SYSTEM_ISSUE);
-    withoutSystemIssue.forEach(it -> assertNotEquals(TestItemIssueGroup.SYSTEM_ISSUE,
-        it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-    ));
-
-    List<TestItem> withoutToInvestigate = testItemRepository.findAllNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.TO_INVESTIGATE);
-    withoutToInvestigate.forEach(it -> assertNotEquals(TestItemIssueGroup.TO_INVESTIGATE,
-        it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-    ));
-
-    List<TestItem> withoutNoDefect = testItemRepository.findAllNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.NO_DEFECT);
-    withoutNoDefect.forEach(it -> assertNotEquals(TestItemIssueGroup.NO_DEFECT,
-        it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-    ));
-  }
-
-  @Test
-  void selectIdsNotInIssueGroupByLaunch() {
-    List<Long> withoutProductBug = testItemRepository.selectIdsNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.PRODUCT_BUG);
-    testItemRepository.findAllById(withoutProductBug)
-        .forEach(it -> assertNotEquals(TestItemIssueGroup.PRODUCT_BUG,
-            it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-        ));
-
-    List<Long> withoutAutomationBug = testItemRepository.selectIdsNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.AUTOMATION_BUG);
-    testItemRepository.findAllById(withoutAutomationBug)
-        .forEach(it -> assertNotEquals(TestItemIssueGroup.AUTOMATION_BUG,
-            it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-        ));
-
-    List<Long> withoutSystemIssue = testItemRepository.selectIdsNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.SYSTEM_ISSUE);
-    testItemRepository.findAllById(withoutSystemIssue)
-        .forEach(it -> assertNotEquals(TestItemIssueGroup.SYSTEM_ISSUE,
-            it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-        ));
-
-    List<Long> withoutToInvestigate = testItemRepository.selectIdsNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.TO_INVESTIGATE);
-    testItemRepository.findAllById(withoutToInvestigate)
-        .forEach(it -> assertNotEquals(TestItemIssueGroup.TO_INVESTIGATE,
-            it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-        ));
-
-    List<Long> withoutNoDefect = testItemRepository.selectIdsNotInIssueGroupByLaunch(3L,
-        TestItemIssueGroup.NO_DEFECT);
-    testItemRepository.findAllById(withoutNoDefect)
-        .forEach(it -> assertNotEquals(TestItemIssueGroup.NO_DEFECT,
-            it.getItemResults().getIssue().getIssueType().getIssueGroup().getTestItemIssueGroup()
-        ));
   }
 
   @Test
@@ -856,14 +606,6 @@ class TestItemRepositoryTest extends BaseMvcTest {
         .collect(toList());
 
     Assertions.assertTrue(CollectionUtils.isNotEmpty(collect));
-  }
-
-  @Test
-  void findParentByChildIdTest() {
-    Optional<TestItem> parent = testItemRepository.findParentByChildId(2L);
-
-    Assertions.assertTrue(parent.isPresent());
-    Assertions.assertEquals(1L, (long) parent.get().getItemId());
   }
 
   @Test

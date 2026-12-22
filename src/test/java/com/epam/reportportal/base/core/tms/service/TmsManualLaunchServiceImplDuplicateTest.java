@@ -98,6 +98,8 @@ class TmsManualLaunchServiceImplDuplicateTest {
   private TmsTestCaseExecutionRepository tmsTestCaseExecutionRepository;
   @Mock
   private TmsAddTestCasesLimits tmsAddTestCasesLimits;
+  @Mock
+  private TmsDisplayIdService tmsDisplayIdService;
   @InjectMocks
   private TmsManualLaunchServiceImpl sut;
 
@@ -110,7 +112,7 @@ class TmsManualLaunchServiceImplDuplicateTest {
     sut.setTmsTestCaseExecutionService(tmsTestCaseExecutionService);
     sut.setTmsTestCaseService(tmsTestCaseService);
     sut.setTransactionManager(transactionManager);
-    lenient().when(tmsAddTestCasesLimits.getLaunchMaxTestCases()).thenReturn(5000);
+    lenient().when(tmsAddTestCasesLimits.getLaunchMaxTestCases()).thenReturn(50000);
 
     sourceLaunch = new Launch();
     sourceLaunch.setId(SOURCE_LAUNCH_ID);

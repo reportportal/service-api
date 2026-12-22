@@ -29,7 +29,7 @@ class InfoContributorCompositeTest {
   private static final ExtensionContributor SERVER_SETTINGS =
       () -> Map.of("result", Map.of("server.password.min.length", "12"));
   private static final ExtensionContributor TMS_LIMITS =
-      () -> Map.of("result", Map.of("tms.add-by-folder.max-test-cases.launch", 5000));
+      () -> Map.of("result", Map.of("tms.add-by-folder.max-test-cases.launch", 50000));
   private static final ExtensionContributor PLUGINS =
       () -> Map.of("extension", List.of("plugin"));
 
@@ -37,7 +37,7 @@ class InfoContributorCompositeTest {
   void mergesMapsUnderTheSameKeyInAnyOrder() {
     var expected = Map.of(
         "result", Map.of("server.password.min.length", "12",
-            "tms.add-by-folder.max-test-cases.launch", 5000),
+            "tms.add-by-folder.max-test-cases.launch", 50000),
         "extension", List.of("plugin"));
 
     assertEquals(expected, extensions(SERVER_SETTINGS, TMS_LIMITS, PLUGINS));

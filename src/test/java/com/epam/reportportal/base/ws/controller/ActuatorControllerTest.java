@@ -50,7 +50,7 @@ public class ActuatorControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").isNumber())
         .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").value(50000))
         .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").isNumber())
-        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(5000));
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(50000));
   }
 
   @Test
@@ -61,7 +61,7 @@ public class ActuatorControllerTest extends BaseMvcTest {
         .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").isNumber())
         .andExpect(jsonPath("$.extensions.result['" + TEST_PLAN_LIMIT + "']").value(50000))
         .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").isNumber())
-        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(5000));
+        .andExpect(jsonPath("$.extensions.result['" + LAUNCH_LIMIT + "']").value(50000));
   }
 
   @Test

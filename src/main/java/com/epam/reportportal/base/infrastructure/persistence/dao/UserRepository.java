@@ -17,23 +17,15 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserAuthProjection;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserIdDisplayNameProjection;
-import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
-import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserType;
-import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -71,21 +63,6 @@ public interface UserRepository extends ReportPortalRepository<User, Long>, User
    */
   Optional<User> findByExternalId(String externalId);
 
-  List<User> findAllByEmailIn(Collection<String> mails);
-
-  List<User> findAllByLoginIn(Set<String> loginSet);
-
-  List<User> findAllByRole(UserRole role);
-
-  @Query(value = "SELECT u FROM User u WHERE u.userType = :userType AND u.isExpired = :isExpired")
-  Page<User> findAllByUserTypeAndExpired(@Param("userType") UserType userType,
-      @Param("isExpired") boolean isExpired, Pageable pageable);
-
-  @CacheEvict(value = "userAuthDataCache", allEntries = true, cacheManager = "caffeineCacheManager")
-  @Modifying(clearAutomatically = true)
-  @Query(value = "UPDATE users SET expired = TRUE WHERE CAST(metadata-> 'metadata' ->> 'last_login' AS DOUBLE PRECISION) < (extract(EPOCH FROM CAST (:lastLogin AS TIMESTAMP)) * 1000);", nativeQuery = true)
-  void expireUsersLoggedOlderThan(@Param("lastLogin") Instant lastLogin);
-
   /**
    * Updates user's last login value
    *
@@ -98,9 +75,6 @@ public interface UserRepository extends ReportPortalRepository<User, Long>, User
   @Query(value = "SELECT u.login FROM users u JOIN project_user pu ON u.id = pu.user_id WHERE pu.project_id = :projectId", nativeQuery = true)
   List<String> findNamesByProject(@Param("projectId") Long projectId);
 
-  @Query(value = "SELECT u.email FROM users u JOIN project_user pu ON u.id = pu.user_id WHERE pu.project_id = :projectId", nativeQuery = true)
-  List<String> findEmailsByProject(@Param("projectId") Long projectId);
-
   @Query(value = "SELECT u.email FROM users u JOIN organization_user ou ON u.id = ou.user_id WHERE ou.organization_id = :organizationId", nativeQuery = true)
   List<String> findEmailsByOrganization(@Param("organizationId") Long organizationId);
 
@@ -112,10 +86,6 @@ public interface UserRepository extends ReportPortalRepository<User, Long>, User
       """, nativeQuery = true)
   List<String> findEmailsByOrganizationAndRole(@Param("organizationId") Long organizationId,
       @Param("organizationRole") OrganizationRole organizationRole);
-
-  @Query(value = "SELECT u.email FROM users u JOIN project_user pu ON u.id = pu.user_id WHERE pu.project_id = :projectId AND pu.project_role = cast(:#{#projectRole.name()} AS PROJECT_ROLE_ENUM)", nativeQuery = true)
-  List<String> findEmailsByProjectAndRole(@Param("projectId") Long projectId,
-      @Param("projectRole") ProjectRole projectRole);
 
   @Query(value = "SELECT u.login FROM users u JOIN project_user pu ON u.id = pu.user_id WHERE pu.project_id = :projectId AND u.login LIKE %:term%", nativeQuery = true)
   List<String> findNamesByProject(@Param("projectId") Long projectId, @Param("term") String term);

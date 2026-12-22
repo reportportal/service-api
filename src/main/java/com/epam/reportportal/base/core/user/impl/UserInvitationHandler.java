@@ -37,7 +37,6 @@ import static java.util.function.Predicate.isEqual;
 import com.epam.reportportal.api.model.Invitation;
 import com.epam.reportportal.api.model.InvitationActivation;
 import com.epam.reportportal.api.model.InvitationRequest;
-import com.epam.reportportal.api.model.UserProjectInfo;
 import com.epam.reportportal.auth.event.UiAuthenticationFailureEventHandler;
 import com.epam.reportportal.base.auth.authenticator.UserAuthenticator;
 import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
@@ -70,10 +69,8 @@ import com.epam.reportportal.base.ws.converter.converters.InvitationConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -131,7 +128,7 @@ public class UserInvitationHandler {
     log.debug("User '{}' is trying to create invitation for user '{}'",
         getPrincipal().getUsername(),
         invitationRq.getEmail());
-    mergeDuplicatedProjects(invitationRq);
+    validateNoDuplicates(invitationRq);
     var userOptional = userRepository.findByEmail(NORMALIZE_EMAIL.apply(invitationRq.getEmail()));
     if (userOptional.isPresent()) {
       return userOptional
@@ -143,21 +140,21 @@ public class UserInvitationHandler {
   }
 
   /**
-   * Collapses repeated projects within each organization into a single entry with the highest
-   * requested project role.
+   * Rejects a request that lists the same organization more than once, or the same project more than once
+   * within an organization.
    */
-  private void mergeDuplicatedProjects(InvitationRequest invitationRq) {
+  private void validateNoDuplicates(InvitationRequest invitationRq) {
+    var orgIds = new HashSet<Long>();
     invitationRq.getOrganizations().forEach(org -> {
-      var merged = new LinkedHashMap<Long, UserProjectInfo>();
-      org.getProjects().forEach(project -> merged.merge(project.getId(), project,
-          (existing, candidate) -> hasHigherRole(candidate, existing) ? candidate : existing));
-      org.setProjects(new ArrayList<>(merged.values()));
-    });
-  }
+      expect(orgIds.add(org.getId()), isEqual(true)).verify(BAD_REQUEST_ERROR,
+          formattedSupplier("Organization '{}' is specified more than once", org.getId()));
 
-  private boolean hasHigherRole(UserProjectInfo candidate, UserProjectInfo existing) {
-    return ProjectRole.valueOf(candidate.getProjectRole().getValue())
-        .higherThan(ProjectRole.valueOf(existing.getProjectRole().getValue()));
+      var projectIds = new HashSet<Long>();
+      org.getProjects().forEach(project ->
+          expect(projectIds.add(project.getId()), isEqual(true)).verify(BAD_REQUEST_ERROR,
+              formattedSupplier("Project '{}' is specified more than once in organization '{}'",
+                  project.getId(), org.getId())));
+    });
   }
 
   /**

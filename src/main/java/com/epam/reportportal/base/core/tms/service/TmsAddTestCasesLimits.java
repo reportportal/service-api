@@ -20,9 +20,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Limits on the number of test cases one request may add, per target. Adding to a test plan only
- * links rows and stays cheap at tens of thousands of cases; adding to a manual launch creates test
- * items, nested steps and executions for every case, so its limit is much lower.
+ * Independently configurable limits on the number of test cases one request may add to a test
+ * plan or a manual launch.
  */
 @Component
 public class TmsAddTestCasesLimits {
@@ -38,7 +37,7 @@ public class TmsAddTestCasesLimits {
    */
   public TmsAddTestCasesLimits(
       @Value("${rp.tms.add-by-folder.max-test-cases.plan:50000}") int testPlanMaxTestCases,
-      @Value("${rp.tms.add-by-folder.max-test-cases.launch:5000}") int launchMaxTestCases) {
+      @Value("${rp.tms.add-by-folder.max-test-cases.launch:50000}") int launchMaxTestCases) {
     this.testPlanMaxTestCases = testPlanMaxTestCases;
     this.launchMaxTestCases = launchMaxTestCases;
   }

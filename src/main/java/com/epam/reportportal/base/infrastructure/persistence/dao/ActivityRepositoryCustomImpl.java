@@ -16,21 +16,16 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import static com.epam.reportportal.base.infrastructure.persistence.dao.util.RecordMappers.ACTIVITY_MAPPER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.ACTIVITY_FETCHER;
-import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JActivity.ACTIVITY;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Activity;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
 
@@ -40,27 +35,10 @@ import org.springframework.stereotype.Repository;
  * @author Ihar Kahadouski
  */
 @Repository
+@RequiredArgsConstructor
 public class ActivityRepositoryCustomImpl implements ActivityRepositoryCustom {
 
   private final DSLContext dsl;
-
-  @Autowired
-  public ActivityRepositoryCustomImpl(DSLContext dsl) {
-    this.dsl = dsl;
-  }
-
-  @Override
-  public void deleteModifiedLaterAgo(Long projectId, Duration period) {
-    Instant bound = Instant.now().minus(period);
-    dsl.delete(ACTIVITY).where(ACTIVITY.PROJECT_ID.eq(projectId))
-        .and(ACTIVITY.CREATED_AT.lt(bound)).execute();
-  }
-
-  @Override
-  public List<Activity> findByFilterWithSortingAndLimit(Queryable filter, Sort sort, int limit) {
-    return dsl.fetch(QueryBuilder.newBuilder(filter).with(sort).with(limit).wrap().build())
-        .map(ACTIVITY_MAPPER);
-  }
 
   @Override
   public List<Activity> findByFilter(Queryable filter) {

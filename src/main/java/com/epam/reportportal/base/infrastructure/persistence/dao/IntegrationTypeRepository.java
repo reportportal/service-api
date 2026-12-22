@@ -64,14 +64,6 @@ public interface IntegrationTypeRepository extends ReportPortalRepository<Integr
   List<IntegrationType> findAllByAccessType(@Param("accessType") String accessType);
 
   /**
-   * Retrieve all {@link IntegrationType} by {@link PluginTypeEnum}
-   *
-   * @param pluginType {@link PluginTypeEnum}
-   * @return The {@link List} of the {@link IntegrationType}
-   */
-  List<IntegrationType> findAllByPluginType(PluginTypeEnum pluginType);
-
-  /**
    * Returns identifiers of integration types that belong to the given integration group.
    *
    * @param group integration group
@@ -84,7 +76,7 @@ public interface IntegrationTypeRepository extends ReportPortalRepository<Integr
    * Check whether an integration type with the given plugin type and name exists.
    *
    * @param pluginType {@link PluginTypeEnum}
-   * @param name integration type name
+   * @param name       integration type name
    * @return {@code true} if such an integration type exists
    */
   boolean existsByPluginTypeAndName(PluginTypeEnum pluginType, String name);

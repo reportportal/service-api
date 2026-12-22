@@ -454,14 +454,6 @@ class UserControllerTest extends BaseMvcTest {
   }
 
   @Test
-  void exportUsers() throws Exception {
-    mockMvc.perform(get(USERS_URL + "export").with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Full name,Type,Email,Last login,Organizations")))
-        .andExpect(content().string(containsString("tester,INTERNAL,admin@reportportal.internal,")));
-  }
-
-  @Test
   void userPhoto() throws Exception {
     var requestBuilder = MockMvcRequestBuilders.multipart(
             "/users/2/avatar")

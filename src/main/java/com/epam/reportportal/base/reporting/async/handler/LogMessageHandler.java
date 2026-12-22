@@ -20,7 +20,6 @@ import static com.epam.reportportal.base.ws.converter.converters.LogConverter.LO
 
 import com.epam.reportportal.base.core.configs.rabbit.DeserializablePair;
 import com.epam.reportportal.base.core.item.TestItemService;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
@@ -67,7 +66,6 @@ public class LogMessageHandler implements ReportingMessageHandler {
   private final LogRepository logRepository;
   private final TestItemService testItemService;
   private final AttachmentBinaryDataService attachmentBinaryDataService;
-  private final LogService logService;
   private final JsonMapper objectMapper;
   private final LogTypeResolver logTypeResolver;
 
@@ -132,10 +130,10 @@ public class LogMessageHandler implements ReportingMessageHandler {
   }
 
   /**
-   * The message is discarded (not retried, not parked): redelivery cannot make a launch of another
-   * project belong to the project from the message header. The binary stored before the message was published is
-   * not referenced by any attachment row, so it is removed here, the same way {@code attachToLog} removes it when
-   * the attachment cannot be saved. A failure of the cleanup must not turn the deliberate drop into a retry.
+   * The message is discarded (not retried, not parked): redelivery cannot make a launch of another project belong to
+   * the project from the message header. The binary stored before the message was published is not referenced by any
+   * attachment row, so it is removed here, the same way {@code attachToLog} removes it when the attachment cannot be
+   * saved. A failure of the cleanup must not turn the deliberate drop into a retry.
    */
   private void dropForeignLog(SaveLogRQ request, BinaryDataMetaInfo metaInfo, Long projectId,
       Launch launch) {
@@ -163,7 +161,6 @@ public class LogMessageHandler implements ReportingMessageHandler {
     Log log = LOG_FULL_TO_LOG.apply(logFull);
     logRepository.save(log);
     logFull.setId(log.getId());
-    logService.saveLogMessage(logFull, effectiveLaunch.getId());
 
     if (request.getFile() != null) {
       saveAttachment(request.getFile().getName(), metaInfo,
@@ -188,7 +185,6 @@ public class LogMessageHandler implements ReportingMessageHandler {
     Log log = LOG_FULL_TO_LOG.apply(logFull);
     logRepository.save(log);
     logFull.setId(log.getId());
-    logService.saveLogMessage(logFull, launch.getId());
 
     if (request.getFile() != null) {
       saveAttachment(request.getFile().getName(), metaInfo, logFull.getId(), projectId,

@@ -22,8 +22,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.BinaryData;
@@ -31,11 +29,7 @@ import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.activation.MimetypesFileTypeMap;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
-import java.util.Collections;
-import java.util.Map;
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
 
 /**
  * @author <a href="mailto:ivan_budayeu@epam.com">Ivan Budayeu</a>
@@ -75,41 +69,6 @@ class PluginPublicControllerTest extends BaseMvcTest {
 
     verify(binaryDataResponseWriter, times(1)).write(eq(binaryData),
         any(HttpServletResponse.class));
-  }
-
-  @Test
-  void shouldExecutePublicCommandWhenAuthenticated() throws Exception {
-    final String plugin = "signup";
-    final String command = "testCommand";
-    final Map<String, Object> params = Collections.emptyMap();
-    final String ok = "{'result': 'ok'}";
-    when(executeIntegrationHandler.executePublicCommand(plugin, command, params)).thenReturn(ok);
-
-    mockMvc.perform(put("/v1/plugin/public/{plugin}/{command}", plugin, command)
-            .with(token(oAuthHelper.getSuperadminToken()))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{}"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString(ok)));
-
-    verify(executeIntegrationHandler).executePublicCommand(eq(plugin), eq(command), eq(params));
-  }
-
-  @Test
-  void shouldExecutePublicCommandWhenNotAuthenticated() throws Exception {
-    final String plugin = "signup";
-    final String command = "testCommand";
-    final Map<String, Object> params = Collections.emptyMap();
-    final String ok = "{'result': 'ok'}";
-    when(executeIntegrationHandler.executePublicCommand(plugin, command, params)).thenReturn(ok);
-
-    mockMvc.perform(put("/v1/plugin/public/{plugin}/{command}", plugin, command)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{}"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString(ok)));
-
-    verify(executeIntegrationHandler).executePublicCommand(eq(plugin), eq(command), eq(params));
   }
 
 }

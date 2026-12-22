@@ -16,12 +16,7 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.Attachment;
-import java.time.Instant;
 import java.util.Collection;
-import java.util.List;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 /**
  * MinIO path updates and content lookup for binary attachments.
@@ -77,20 +72,4 @@ public interface AttachmentRepositoryCustom {
    * @return Number of moved attachments
    */
   int moveForDeletion(Collection<Long> attachmentIds);
-
-  Page<Long> findIdsByProjectId(Long projectId, Pageable pageable);
-
-  Page<Long> findIdsByLaunchId(Long launchId, Pageable pageable);
-
-  Page<Long> findIdsByTestItemId(Collection<Long> itemIds, Pageable pageable);
-
-  int deleteAllByIds(Collection<Long> ids);
-
-  List<Attachment> findByItemIdsAndLogTimeBefore(Collection<Long> itemIds, Instant before);
-
-  List<Attachment> findByLaunchIdsAndLogTimeBefore(Collection<Long> launchIds,
-      Instant before);
-
-  List<Attachment> findByProjectIdsAndLogTimeBefore(Long projectId, Instant before, int limit,
-      long offset);
 }

@@ -537,6 +537,20 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void deleteTestPlanWithAttributesIntegrationTest() throws Exception {
+    mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/4")
+            .contentType(MediaType.APPLICATION_JSON)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+
+    assertFalse(testPlanRepository.findById(4L).isPresent());
+    var remainingAttributes = ((Number) entityManager
+        .createNativeQuery("SELECT COUNT(*) FROM tms_test_plan_attribute WHERE test_plan_id = 4")
+        .getSingleResult()).longValue();
+    assertEquals(0L, remainingAttributes);
+  }
+
+  @Test
   void deleteTestPlanClearsTestPlanIdOfItsLaunchesIntegrationTest() throws Exception {
     mockMvc.perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-plan/"
             + TEST_PLAN_WITH_TEST_CASES_ID)
@@ -737,8 +751,7 @@ public class TmsTestPlanIntegrationTest extends BaseMvcTest {
   }
 
   @Test
-  void addFolderSubtreeOverLaunchLimitToPlanIntegrationTest() throws Exception {
-    // over the launch limit (5000) but within the test plan limit (50000)
+  void addLargeFolderSubtreeToPlanIntegrationTest() throws Exception {
     seedFolderChain(1L, 90001L, 3, 2000, 900001L);
     var addRequest = BatchAddTestCasesToPlanRQ.builder().folderIds(List.of(90001L)).build();
 

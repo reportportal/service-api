@@ -31,13 +31,11 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Fi
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
@@ -50,10 +48,6 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
   private static final String FILTERED_PROJECT = "filtered_project";
 
   private final DSLContext dsl;
-  private final ProjectInfoCteQueryBuilder cteQueryBuilder;
-
-  @Value("${rp.feature.project-info-use-cte-query:false}")
-  private boolean useCteQuery;
 
   @Override
   public List<Project> findByFilter(Queryable filter) {
@@ -76,40 +70,6 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
   public Optional<Project> findRawByName(String name) {
     return dsl.select(PROJECT.fields()).from(PROJECT).where(PROJECT.NAME.eq(name))
         .fetchOptional(PROJECT_MAPPER);
-  }
-
-  @Override
-  public List<ProjectInfo> findProjectInfoByFilter(Queryable filter) {
-    if (shouldUseCteQuery(filter)) {
-      return cteQueryBuilder.findProjectInfo(filter);
-    }
-    return dsl.fetch(QueryBuilder.newBuilder(filter).build()).into(ProjectInfo.class);
-  }
-
-  @Override
-  public Page<ProjectInfo> findProjectInfoByFilter(Queryable filter, Pageable pageable) {
-    if (shouldUseCteQuery(filter)) {
-      return cteQueryBuilder.findPagedProjectInfo(filter, pageable);
-    }
-
-    return PageableExecutionUtils.getPage(
-        dsl.fetch(QueryBuilder.newBuilder(filter).with(pageable).build()).into(ProjectInfo.class),
-        pageable,
-        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter).build())
-    );
-  }
-
-  @Override
-  public List<String> findAllProjectNames() {
-    return dsl.select(PROJECT.NAME).from(PROJECT).fetchInto(String.class);
-  }
-
-  @Override
-  public List<String> findAllProjectNamesByTerm(String term) {
-    return dsl.select(PROJECT.NAME)
-        .from(PROJECT)
-        .where(PROJECT.NAME.likeIgnoreCase("%" + DSL.escape(term, '\\') + "%"))
-        .fetchInto(String.class);
   }
 
   @Override
@@ -141,10 +101,6 @@ public class ProjectRepositoryCustomImpl implements ProjectRepositoryCustom {
         pageable,
         () -> dsl.fetchCount(QueryBuilder.newBuilder(FilterTarget.PROJECT_TARGET).build())
     );
-  }
-
-  private boolean shouldUseCteQuery(Queryable filter) {
-    return useCteQuery && filter.getTarget() == FilterTarget.PROJECT_INFO;
   }
 
 }

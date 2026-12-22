@@ -22,9 +22,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.Prec
 import static com.epam.reportportal.base.infrastructure.persistence.commons.Predicates.equalTo;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.Predicates.isNull;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.Predicates.not;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.Predicates.notNull;
 import static com.epam.reportportal.base.infrastructure.persistence.entity.enums.ProjectAttributeEnum.AUTO_PATTERN_ANALYZER_ENABLED;
-import static com.epam.reportportal.base.infrastructure.persistence.entity.enums.SendCase.findByName;
 import static com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole.MANAGER;
 import static com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole.MEMBER;
 import static com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule.expect;
@@ -40,7 +38,6 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static com.epam.reportportal.base.ws.converter.converters.ProjectActivityConverter.TO_ACTIVITY_RESOURCE;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toSet;
 
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.analyzer.auto.client.AnalyzerServiceClient;
@@ -50,7 +47,6 @@ import com.epam.reportportal.base.core.analyzer.auto.indexer.IndexerStatusCache;
 import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
 import com.epam.reportportal.base.core.events.domain.ChangeRoleEvent;
 import com.epam.reportportal.base.core.events.domain.NotificationSettingsUpdatedEvent;
-import com.epam.reportportal.base.core.events.domain.NotificationsConfigUpdatedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectAnalyzerConfigEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectPatternAnalyzerUpdateEvent;
@@ -59,7 +55,6 @@ import com.epam.reportportal.base.core.events.domain.UnassignUserEvent;
 import com.epam.reportportal.base.core.project.UpdateProjectHandler;
 import com.epam.reportportal.base.core.project.validator.attribute.OrganizationRetentionLimitValidator;
 import com.epam.reportportal.base.core.project.validator.attribute.ProjectAttributeValidator;
-import com.epam.reportportal.base.infrastructure.model.ValidationConstraints;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttributeRepository;
@@ -71,14 +66,12 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.organization.Or
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attribute.Attribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.OrganizationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ProjectAttributeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ProjectAttributeEnum.Prefix;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectUtils;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.email.SenderCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.OrganizationUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.ProjectUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
@@ -89,18 +82,12 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.activity.ProjectAttributesActivityResource;
 import com.epam.reportportal.base.model.activity.UserActivityResource;
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
-import com.epam.reportportal.base.model.project.ProjectResource;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
 import com.epam.reportportal.base.model.project.config.ProjectConfigurationUpdate;
-import com.epam.reportportal.base.model.project.email.ProjectNotificationConfigDTO;
-import com.epam.reportportal.base.model.project.email.SenderCaseDTO;
-import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
 import com.epam.reportportal.base.util.ProjectExtractor;
-import com.epam.reportportal.base.util.email.EmailRulesValidator;
 import com.epam.reportportal.base.util.email.MailServiceFactory;
-import com.epam.reportportal.base.ws.converter.converters.NotificationConfigConverter;
 import com.epam.reportportal.base.ws.converter.converters.ProjectConverter;
 import com.epam.reportportal.base.ws.converter.converters.UserConverter;
 import com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil;
@@ -110,12 +97,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.context.ApplicationEventPublisher;
@@ -181,28 +166,6 @@ public class UpdateProjectHandlerImpl implements UpdateProjectHandler {
 
     return new OperationCompletionRS(
         "Project with name = '" + project.getName() + "' is successfully updated.");
-  }
-
-  @Override
-  public OperationCompletionRS updateProjectNotificationConfig(String projectKey,
-      ReportPortalUser user, ProjectNotificationConfigDTO updateProjectNotificationConfigRQ) {
-    Project project = projectRepository.findByKey(projectKey)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
-    ProjectResource before = projectConverter.TO_PROJECT_RESOURCE.apply(project);
-
-    updateSenderCases(project, updateProjectNotificationConfigRQ.getSenderCases());
-
-    project.getProjectAttributes().stream().filter(it -> it.getAttribute().getName()
-            .equalsIgnoreCase(ProjectAttributeEnum.NOTIFICATIONS_ENABLED.getAttribute())).findAny()
-        .ifPresent(
-            pa -> pa.setValue(String.valueOf(updateProjectNotificationConfigRQ.isEnabled())));
-
-    applicationEventPublisher.publishEvent(
-        new NotificationsConfigUpdatedEvent(before, updateProjectNotificationConfigRQ,
-            user.getUserId(), user.getUsername(), project.getOrganizationId()
-        ));
-    return new OperationCompletionRS(
-        "Notification configuration of project - '" + projectKey + "' is successfully updated.");
   }
 
   @Override
@@ -524,67 +487,6 @@ public class UpdateProjectHandlerImpl implements UpdateProjectHandler {
             }
           });
         });
-  }
-
-  private void updateSenderCases(Project project, List<SenderCaseDTO> cases) {
-
-    project.getSenderCases().clear();
-    if (CollectionUtils.isNotEmpty(cases)) {
-      cases.forEach(sendCase -> validateSenderCase(sendCase, project));
-
-      /* Check project notification settings duplicates */
-      Set<SenderCase> withoutDuplicateCases =
-          cases.stream().distinct().map(NotificationConfigConverter.TO_CASE_MODEL)
-              .peek(sc -> sc.setProject(project)).collect(toSet());
-      if (cases.size() != withoutDuplicateCases.size()) {
-        fail().withError(
-            BAD_REQUEST_ERROR,
-            "Project notification settings contain duplicate cases for this communication channel"
-        );
-      }
-
-      project.getSenderCases().addAll(withoutDuplicateCases);
-    }
-
-  }
-
-  private void validateSenderCase(SenderCaseDTO sendCase, Project project) {
-    expect(findByName(sendCase.getSendCase()).isPresent(), equalTo(true)).verify(
-        BAD_REQUEST_ERROR, sendCase.getSendCase());
-    expect(sendCase.getRecipients(), notNull()).verify(BAD_REQUEST_ERROR,
-        "Recipients list should not be null"
-    );
-    expect(sendCase.getRecipients().isEmpty(), equalTo(false)).verify(BAD_REQUEST_ERROR,
-        formattedSupplier("Empty recipients list for case '{}' ", sendCase)
-    );
-    sendCase.setRecipients(sendCase.getRecipients().stream().map(it -> {
-      EmailRulesValidator.validateRecipient(project, it);
-      return it.trim();
-    }).distinct().collect(toList()));
-
-    ofNullable(sendCase.getLaunchNames()).ifPresent(
-        launchNames -> sendCase.setLaunchNames(launchNames.stream().map(name -> {
-          EmailRulesValidator.validateLaunchName(name);
-          return name.trim();
-        }).distinct().collect(toList())));
-
-    ofNullable(sendCase.getAttributes()).ifPresent(
-        attributes -> sendCase.setAttributes(attributes.stream().peek(attribute -> {
-          EmailRulesValidator.validateLaunchAttribute(attribute);
-          cutAttributeToMaxLength(attribute);
-          attribute.setValue(attribute.getValue().trim());
-        }).collect(Collectors.toSet())));
-  }
-
-  private void cutAttributeToMaxLength(AttributeResource entity) {
-    String key = entity.getKey();
-    String value = entity.getValue();
-    if (key != null && key.length() > ValidationConstraints.MAX_ATTRIBUTE_LENGTH) {
-      entity.setKey(key.substring(0, ValidationConstraints.MAX_ATTRIBUTE_LENGTH));
-    }
-    if (value != null && value.length() > ValidationConstraints.MAX_ATTRIBUTE_LENGTH) {
-      entity.setValue(value.substring(0, ValidationConstraints.MAX_ATTRIBUTE_LENGTH));
-    }
   }
 
   /**

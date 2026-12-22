@@ -16,8 +16,6 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import java.time.Instant;
 import java.util.List;
 
 /**
@@ -44,14 +42,5 @@ public interface TicketRepositoryCustom {
    * @return List of ticket ids
    */
   List<String> findByProjectIdAndTerm(Long projectId, String term);
-
-  /**
-   * Returns number of unique tickets on specified project posted before {@code from} parameter
-   *
-   * @param projectId {@link Project#id} Id of project
-   * @param from      Date threshold
-   * @return Number of unique tickets
-   */
-  Integer findUniqueCountByProjectBefore(Long projectId, Instant from);
 
 }

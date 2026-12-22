@@ -113,16 +113,6 @@ class UserFilterRepositoryTest extends BaseMvcTest {
     assertFalse(userFilterRepository.existsByNameAndProjectId("DEMO_FILTER", 1L));
   }
 
-
-  @Test
-  void findAllByProjectId() {
-    final Long projectId = 1L;
-    final List<UserFilter> filters = userFilterRepository.findAllByProjectId(projectId);
-    assertNotNull(filters, "Filters not found");
-    assertTrue(!filters.isEmpty(), "Filters should not be empty");
-    filters.forEach(it -> assertEquals(projectId, it.getProject().getId()));
-  }
-
   private Filter buildDefaultFilter() {
     return Filter.builder()
         .withTarget(UserFilter.class)

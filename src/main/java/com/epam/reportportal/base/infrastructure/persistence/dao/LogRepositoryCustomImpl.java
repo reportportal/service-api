@@ -18,12 +18,10 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LogCriteriaConstant.CRITERIA_LOG_TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_STATUS;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.DISTINCT_LOGS_TABLE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.LOGS;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.LOG_LEVEL;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.PAGE_NUMBER;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.ROW_NUMBER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.NESTED;
@@ -39,12 +37,10 @@ import static com.epam.reportportal.base.infrastructure.persistence.dao.util.Res
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.NESTED_ITEM_FETCHER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.NESTED_ITEM_LOCATED_FETCHER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.CLUSTERS;
-import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LOG;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JAttachment.ATTACHMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem.TEST_ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItemResults.TEST_ITEM_RESULTS;
-import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toList;
 import static org.jooq.impl.DSL.field;
 
@@ -62,16 +58,11 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedI
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
-import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.google.common.collect.Lists;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -119,11 +110,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   private Condition logLevelInStandardRange(int logLevel) {
     return LOG.LOG_LEVEL.greaterOrEqual(logLevel)
         .and(LOG.LOG_LEVEL.lessOrEqual(LogLevel.UNKNOWN_INT));
-  }
-
-  @Override
-  public boolean hasLogs(Long itemId) {
-    return dsl.fetchExists(dsl.selectOne().from(LOG).where(LOG.ITEM_ID.eq(itemId)));
   }
 
   @Override
@@ -269,70 +255,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
 
 
   @Override
-  public List<Long> findIdsByTestItemId(Long testItemId) {
-    return dsl.select(LOG.ID).from(LOG).where(LOG.ITEM_ID.eq(testItemId)).fetchInto(Long.class);
-  }
-
-  @Override
-  public List<Long> findIdsUnderTestItemByLaunchIdAndTestItemIdsAndLogLevelGte(Long launchId,
-      List<Long> itemIds, int logLevel) {
-
-    JTestItem parentItemTable = TEST_ITEM.as(PARENT_ITEM_TABLE);
-    JTestItem childItemTable = TEST_ITEM.as(CHILD_ITEM_TABLE);
-
-    return dsl.selectDistinct(LOG.ID)
-        .from(LOG)
-        .join(childItemTable)
-        .on(LOG.ITEM_ID.eq(childItemTable.ITEM_ID))
-        .join(parentItemTable)
-        .on(castToText(fieldName(childItemTable.getName(), TEST_ITEM.PATH.getName()))
-            .eq(castToText(fieldName(parentItemTable.getName(), TEST_ITEM.PATH.getName())))
-            .or(castToText(fieldName(childItemTable.getName(), TEST_ITEM.PATH.getName()))
-                .like(castToText(fieldName(parentItemTable.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
-        )
-        .where(childItemTable.LAUNCH_ID.eq(launchId))
-        .and(parentItemTable.LAUNCH_ID.eq(launchId))
-        .and(parentItemTable.ITEM_ID.in(itemIds))
-        .and(logLevelInStandardRange(logLevel))
-        .fetchInto(Long.class);
-  }
-
-  @Override
-  public List<Long> findItemLogIdsByLaunchIdAndLogLevelGte(Long launchId, int logLevel) {
-    return dsl.select(LOG.ID)
-        .from(LOG)
-        .leftJoin(TEST_ITEM)
-        .on(LOG.ITEM_ID.eq(TEST_ITEM.ITEM_ID))
-        .join(LAUNCH)
-        .on(TEST_ITEM.LAUNCH_ID.eq(LAUNCH.ID))
-        .where(LAUNCH.ID.eq(launchId))
-        .and(logLevelInStandardRange(logLevel))
-        .fetch(LOG.ID, Long.class);
-  }
-
-  @Override
-  public List<Long> findItemLogIdsByLaunchIdsAndLogLevelGte(List<Long> launchIds, int logLevel) {
-    return dsl.select(LOG.ID)
-        .from(LOG)
-        .leftJoin(TEST_ITEM)
-        .on(LOG.ITEM_ID.eq(TEST_ITEM.ITEM_ID))
-        .join(LAUNCH)
-        .on(TEST_ITEM.LAUNCH_ID.eq(LAUNCH.ID))
-        .where(LAUNCH.ID.in(launchIds))
-        .and(logLevelInStandardRange(logLevel))
-        .fetch(LOG.ID, Long.class);
-  }
-
-  @Override
-  public List<Long> findIdsByTestItemIdsAndLogLevelGte(List<Long> itemIds, int logLevel) {
-    return dsl.select(LOG.ID)
-        .from(LOG)
-        .where(LOG.ITEM_ID.in(itemIds))
-        .and(logLevelInStandardRange(logLevel))
-        .fetch(LOG.ID, Long.class);
-  }
-
-  @Override
   public List<Log> findByFilter(Queryable filter) {
     return LOG_FETCHER.apply(dsl.fetch(
         QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter)).wrap().build()));
@@ -351,34 +273,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   }
 
   @Override
-  public Integer getPageNumber(Long id, Filter filter, Pageable pageable) {
-
-    Sort.Order order = ofNullable(pageable.getSort().getOrderFor(CRITERIA_LOG_TIME)).orElseThrow(
-        () -> new ReportPortalException(
-            ErrorType.INCORRECT_SORTING_PARAMETERS));
-
-    OrderField<?> sortField =
-        order.getDirection().isAscending() ? LOG.LOG_TIME.asc() : LOG.LOG_TIME.desc();
-
-    return ofNullable(dsl.select(fieldName(ROW_NUMBER))
-        .from(dsl.select(LOG.ID, DSL.rowNumber().over(DSL.orderBy(sortField)).as(ROW_NUMBER))
-            .from(LOG)
-            .join(QueryBuilder.newBuilder(filter,
-                    QueryUtils.collectJoinFields(filter, pageable.getSort()))
-                .with(pageable.getSort())
-                .build()
-                .asTable(DISTINCT_LOGS_TABLE))
-            .on(LOG.ID.eq(fieldName(DISTINCT_LOGS_TABLE, ID).cast(Long.class))))
-        .where(fieldName(ID).cast(Long.class).eq(id))
-        .fetchAny()).map(r -> {
-      Long rowNumber = r.into(Long.class);
-      return BigDecimal.valueOf(rowNumber)
-          .divide(BigDecimal.valueOf(pageable.getPageSize()), RoundingMode.CEILING).intValue();
-    }).orElseThrow(() -> new ReportPortalException(ErrorType.LOG_NOT_FOUND, id));
-
-  }
-
-  @Override
   public boolean hasLogsAddedLately(Duration period, Long launchId, StatusEnum... statuses) {
     List<JStatusEnum> jStatuses = Arrays.stream(statuses).map(it -> JStatusEnum.valueOf(it.name()))
         .collect(toList());
@@ -392,23 +286,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .and(TEST_ITEM_RESULTS.STATUS.in(jStatuses))
         .and(LOG.LOG_TIME.gt(TimestampUtils.getInstantBackFromNow(period)))
         .limit(1));
-  }
-
-  @Override
-  public int deleteByPeriodAndTestItemIds(Duration period, Collection<Long> testItemIds) {
-
-    return dsl.deleteFrom(LOG)
-        .where(LOG.ITEM_ID.in(testItemIds)
-            .and(LOG.LOG_TIME.lt(TimestampUtils.getInstantBackFromNow(period))))
-        .execute();
-  }
-
-  @Override
-  public int deleteByPeriodAndLaunchIds(Duration period, Collection<Long> launchIds) {
-    return dsl.deleteFrom(LOG)
-        .where(LOG.LAUNCH_ID.in(launchIds)
-            .and(LOG.LOG_TIME.lt(TimestampUtils.getInstantBackFromNow(period))))
-        .execute();
   }
 
   @Override
@@ -492,23 +369,6 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
                         .or(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).like(path + ".%"))
                     ))))
         .fetch(LOG.LOG_MESSAGE);
-  }
-
-  @Override
-  public List<Long> findIdsByLaunchIdAndItemIdAndPathAndLevelGte(Long launchId, Long itemId,
-      String path, Integer level) {
-    return dsl.select(LOG.ID)
-        .from(LOG)
-        .join(TEST_ITEM)
-        .on(LOG.ITEM_ID.eq(TEST_ITEM.ITEM_ID))
-        .where(logLevelInStandardRange(level)
-            .and(TEST_ITEM.LAUNCH_ID.eq(launchId))
-            .and(TEST_ITEM.ITEM_ID.eq(itemId)
-                .or(TEST_ITEM.HAS_STATS.eq(false)
-                    .and(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).eq(path)
-                        .or(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).like(path + ".%"))
-                    ))))
-        .fetch(LOG.ID);
   }
 
   @Override

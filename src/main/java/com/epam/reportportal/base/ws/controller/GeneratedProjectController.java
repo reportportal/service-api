@@ -21,31 +21,21 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO
 import static com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils.normalizeId;
 
 import com.epam.reportportal.api.ProjectsApi;
-import com.epam.reportportal.api.model.AddProjectToGroupByIdRequest;
 import com.epam.reportportal.api.model.GetLogTypes200Response;
 import com.epam.reportportal.api.model.LogTypeRequest;
 import com.epam.reportportal.api.model.LogTypeResponse;
-import com.epam.reportportal.api.model.ProjectGroupInfo;
-import com.epam.reportportal.api.model.ProjectGroupsPage;
 import com.epam.reportportal.api.model.SuccessfulUpdate;
-import com.epam.reportportal.base.core.group.GroupAccessCacheEvictor;
-import com.epam.reportportal.base.core.group.GroupExtensionPoint;
-import com.epam.reportportal.base.core.group.GroupOrganizationBinding;
 import com.epam.reportportal.base.core.logtype.CreateLogTypeHandler;
 import com.epam.reportportal.base.core.logtype.DeleteLogTypeHandler;
 import com.epam.reportportal.base.core.logtype.GetLogTypeHandler;
 import com.epam.reportportal.base.core.logtype.UpdateLogTypeHandler;
-import com.epam.reportportal.base.core.plugin.PluginBox;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
-import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import lombok.RequiredArgsConstructor;
 import org.pf4j.PluginManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -57,60 +47,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class GeneratedProjectController implements ProjectsApi {
 
-  private final PluginManager pluginManager;
-  private final PluginBox pluginBox;
-  private final GroupOrganizationBinding groupOrganizationBinding;
-  private final GroupAccessCacheEvictor groupAccessCacheEvictor;
   private final GetLogTypeHandler getLogTypeHandler;
   private final CreateLogTypeHandler createLogTypeHandler;
   private final UpdateLogTypeHandler updateLogTypeHandler;
   private final DeleteLogTypeHandler deleteLogTypeHandler;
-
-  @Override
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  @Transactional(readOnly = true)
-  public ResponseEntity<ProjectGroupsPage> getGroupsOfProject(
-      String projectKey,
-      Integer offset,
-      Integer limit
-  ) {
-    var page = getGroupExtension().getProjectGroups(projectKey, offset, limit);
-    return ResponseEntity.ok(page);
-  }
-
-  @Override
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  @Transactional(readOnly = true)
-  public ResponseEntity<ProjectGroupInfo> getProjectGroupById(String projectKey, Long groupId) {
-    var group = getGroupExtension().getProjectGroupById(projectKey, groupId).orElseThrow(
-        () -> new ReportPortalException(ErrorType.NOT_FOUND, groupId)
-    );
-    return ResponseEntity.ok(group);
-  }
-
-  @Override
-  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @Transactional
-  public ResponseEntity<SuccessfulUpdate> addGroupToProjectById(
-      String projectKey,
-      Long groupId,
-      AddProjectToGroupByIdRequest addProjectToGroupByIdRequest
-  ) {
-    var extension = getGroupExtension();
-    groupOrganizationBinding.requireProjectInGroupOrganization(extension, groupId, normalizeId(projectKey));
-    extension.addGroupToProject(projectKey, groupId, addProjectToGroupByIdRequest);
-    groupAccessCacheEvictor.evictAll();
-    return ResponseEntity.ok(new SuccessfulUpdate("Group updated successfully"));
-  }
-
-  @Override
-  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @Transactional
-  public ResponseEntity<Void> deleteGroupFromProjectById(String projectKey, Long groupId) {
-    getGroupExtension().deleteGroupFromProject(projectKey, groupId);
-    groupAccessCacheEvictor.evictAll();
-    return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-  }
 
   @Override
   @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
@@ -148,11 +88,4 @@ public class GeneratedProjectController implements ProjectsApi {
         .getPrincipal();
   }
 
-  private GroupExtensionPoint getGroupExtension() {
-    return pluginBox.getInstance(GroupExtensionPoint.class)
-        .orElseThrow(() -> new ReportPortalException(
-            ErrorType.PAID_PLUGIN_REQUIRED,
-            "Group", "Group management is not available"
-        ));
-  }
 }

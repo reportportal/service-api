@@ -201,13 +201,12 @@ public class TmsTestPlanServiceImpl implements TmsTestPlanService {
   @Override
   @Transactional
   public void delete(long projectId, Long testPlanId) {
-    var tmsTestPlan = testPlanRepository.findByIdAndProjectId(testPlanId,
-        projectId).orElseThrow(() -> new ReportPortalException(
-        NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId))
-    );
+    if (!Boolean.TRUE.equals(testPlanRepository.existsByIdAndProject_Id(testPlanId, projectId))) {
+      throw new ReportPortalException(NOT_FOUND, TMS_TEST_PLAN_NOT_FOUND_BY_ID.formatted(testPlanId, projectId));
+    }
     launchRepository.clearTestPlanIdsByProjectIdAndTestPlanIds(projectId, List.of(testPlanId));
     tmsTestPlanAttributeService.deleteAllByTestPlanId(testPlanId);
-    testPlanRepository.delete(tmsTestPlan);
+    testPlanRepository.deleteByIdAndProjectId(testPlanId, projectId);
   }
 
   @Override

@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.core.configs;
 
-import com.epam.reportportal.base.core.project.impl.ProjectInfoWidgetDataConverter;
 import com.epam.reportportal.base.core.widget.content.BuildFilterStrategy;
 import com.epam.reportportal.base.core.widget.content.LoadContentStrategy;
 import com.epam.reportportal.base.core.widget.content.MultilevelLoadContentStrategy;
@@ -64,7 +63,6 @@ import com.epam.reportportal.base.core.widget.content.remover.MaterializedViewRe
 import com.epam.reportportal.base.core.widget.content.remover.StaleMaterializedViewRemover;
 import com.epam.reportportal.base.core.widget.content.remover.WidgetContentRemover;
 import com.epam.reportportal.base.infrastructure.persistence.dao.WidgetRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.InfoInterval;
 import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetState;
 import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetType;
 import com.google.common.collect.ImmutableMap;
@@ -209,17 +207,6 @@ public class WidgetConfig implements ApplicationContextAware {
             applicationContext.getBean(ProductStatusLaunchGroupedContentLoader.class)
         )
         .put("filter", applicationContext.getBean(ProductStatusFilterGroupedContentLoader.class))
-        .build();
-  }
-
-  @Bean("groupingStrategy")
-  public Map<InfoInterval, ProjectInfoWidgetDataConverter.ProjectInfoGroup> group() {
-    return ImmutableMap.<InfoInterval, ProjectInfoWidgetDataConverter.ProjectInfoGroup>builder()
-        .put(InfoInterval.ONE_MONTH,
-            ProjectInfoWidgetDataConverter.ProjectInfoGroup.BY_DAY
-        )
-        .put(InfoInterval.THREE_MONTHS, ProjectInfoWidgetDataConverter.ProjectInfoGroup.BY_WEEK)
-        .put(InfoInterval.SIX_MONTHS, ProjectInfoWidgetDataConverter.ProjectInfoGroup.BY_WEEK)
         .build();
   }
 

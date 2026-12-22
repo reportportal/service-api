@@ -29,7 +29,6 @@ import com.epam.reportportal.base.core.events.domain.ProjectBulkDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectDeletedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
 import com.epam.reportportal.base.core.group.GroupAccessCacheEvictor;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.core.project.DeleteProjectHandler;
 import com.epam.reportportal.base.core.remover.ContentRemover;
 import com.epam.reportportal.base.core.tms.service.TmsAttachmentService;
@@ -44,7 +43,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.I
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectIssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
-import com.epam.reportportal.base.infrastructure.persistence.util.AfterCommit;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.DeleteBulkRS;
@@ -95,7 +93,6 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
 
   private final AttachmentRepository attachmentRepository;
 
-  private final LogService logService;
 
   private final TmsAttachmentService tmsAttachmentService;
 
@@ -208,11 +205,6 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
     projectContentRemover.remove(project);
     projectRepository.delete(project);
     groupAccessCacheEvictor.evictAll();
-    // the log storage documents cannot be restored by a rollback, so they are removed only once the
-    // project deletion and everything that follows it in the transaction have committed
-    Long projectId = project.getId();
-    AfterCommit.run("delete the log storage documents of project " + projectId,
-        () -> logService.deleteLogMessageByProject(projectId));
 
     return new OperationCompletionRS(
         "Project with id = '" + project.getId() + "' has been successfully deleted.");

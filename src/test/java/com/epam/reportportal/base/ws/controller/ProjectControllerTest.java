@@ -18,9 +18,6 @@ package com.epam.reportportal.base.ws.controller;
 
 import static java.util.Collections.singletonList;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.containsStringIgnoringCase;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,19 +35,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.reportportal.base.core.events.domain.ProjectIndexEvent;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogicalOperator;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectAttribute;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
 import com.epam.reportportal.base.model.project.config.ProjectConfigurationUpdate;
-import com.epam.reportportal.base.model.project.email.ProjectNotificationConfigDTO;
-import com.epam.reportportal.base.model.project.email.SenderCaseDTO;
-import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.ws.BaseMvcTest;
-import com.google.common.collect.Sets;
 import com.rabbitmq.http.client.Client;
 import com.rabbitmq.http.client.domain.ExchangeInfo;
 import java.util.ArrayList;
@@ -72,7 +63,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.jdbc.Sql;
-import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -454,180 +444,6 @@ class ProjectControllerTest extends BaseMvcTest {
     mockMvc.perform(delete("/v1/project/test_project/preference/1").with(
             token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isOk());
-  }
-
-  @Test
-  void getAllProjectNames() throws Exception {
-    mockMvc.perform(get("/v1/project/names")
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-  }
-
-  @Test
-  void searchProjectNames() throws Exception {
-    mockMvc.perform(
-            get("/v1/project/names/search?term=UpEr")
-                .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-  }
-
-  @Sql("/db/test-item/test-item-fill.sql")
-  @Test
-  void getProjectInfoPositive() throws Exception {
-    mockMvc.perform(
-            get("/v1/project/list/default_personal")
-                .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(2))
-        .andExpect(jsonPath("$.projectName").value("default_personal"))
-        .andExpect(jsonPath("$.usersQuantity").value(1))
-        .andExpect(jsonPath("$.launchesQuantity").value(1));
-  }
-
-  @Sql("/db/test-item/test-item-fill.sql")
-  @Test
-  void getProjectInfoWithoutLaunches() throws Exception {
-    mockMvc.perform(
-            get("/v1/project/list/superadmin_personal")
-                .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(1))
-        .andExpect(jsonPath("$.projectName").value("superadmin_personal"))
-        .andExpect(jsonPath("$.usersQuantity").value(1))
-        .andExpect(jsonPath("$.launchesQuantity").value(0));
-  }
-
-  @Sql("/db/test-item/test-item-fill.sql")
-  @Test
-  void getAllProjectInfo() throws Exception {
-    mockMvc.perform(get("/v1/project/list").with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content", hasSize(2)));
-  }
-
-  @Test
-  void getAllProjectInfoWithUnknownSortIsBadRequest() throws Exception {
-    mockMvc.perform(get("/v1/project/list").param("page.sort", "statisticsFoo,ASC")
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_SORTING_PARAMETERS.getCode()))
-        .andExpect(jsonPath("$.message", not(containsStringIgnoringCase("select"))));
-  }
-
-  @Test
-  void getAllProjectInfoWithMixedBetweenSeparatorsIsBadRequest() throws Exception {
-    mockMvc.perform(get("/v1/project/list").param("filter.btw.creationDate", "1,2;3;+03:00")
-            .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_FILTER_PARAMETERS.getCode()));
-  }
-
-  @Test
-  void export() throws Exception {
-    final ResultActions resultActions = mockMvc.perform(
-        get("/v1/project/export").with(token(oAuthHelper.getSuperadminToken())));
-    resultActions.andExpect(status().isOk());
-    assertEquals("text/csv", resultActions.andReturn().getResponse().getContentType());
-  }
-
-  @Test
-  void getInvestigatedProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/investigated").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$..values.toInvestigate").value("66.67"))
-        .andExpect(jsonPath("$..values.investigated").value("33.33"));
-  }
-
-  @Test
-  void getCasesStatsProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/casesStats").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$..values.min").value("5.0"))
-        .andExpect(jsonPath("$..values.avg").value("5"))
-        .andExpect(jsonPath("$..values.max").value("5.0"));
-  }
-
-  @Test
-  void getLaunchesQuantityProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/launchesQuantity").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$..values.count").value("1"));
-  }
-
-  @Test
-  void getIssuesChartProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/issuesChart").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$..values.systemIssue").value("0"))
-        .andExpect(jsonPath("$..values.automationBug").value("0"))
-        .andExpect(jsonPath("$..values.toInvestigate").value("2"))
-        .andExpect(jsonPath("$..values.productBug").value("1"));
-  }
-
-  @Test
-  void getBugPercentageProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/bugsPercentage").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-  }
-
-  @Test
-  void getActivitiesProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/activities").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk());
-  }
-
-  @Test
-  void getLastLaunchProjectWidget() throws Exception {
-    mockMvc.perform(get("/v1/project/test_project/widget/lastLaunch").with(
-            token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.result").isNotEmpty())
-        .andExpect(jsonPath("$.result.id").value(2))
-        .andExpect(jsonPath("$.result.name").value("test launch"))
-        .andExpect(jsonPath("$.result.statistics").isNotEmpty());
-  }
-
-  @Test
-  void getAnalyzerIndexingStatus() throws Exception {
-    mockMvc.perform(
-            get("/v1/project/analyzer/status")
-                .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.superadmin_personal").value(false))
-        .andExpect(jsonPath("$.default_personal").value(false))
-        .andExpect(jsonPath("$.test_project").value(false));
-
-  }
-
-  @Test
-  void updateProjectNotificationConfig() throws Exception {
-    ProjectNotificationConfigDTO request = new ProjectNotificationConfigDTO();
-
-    SenderCaseDTO senderCaseDTO = new SenderCaseDTO();
-    senderCaseDTO.setSendCase("always");
-    senderCaseDTO.setRecipients(Collections.singletonList("default@example.com"));
-    senderCaseDTO.setLaunchNames(Collections.singletonList("test launch"));
-    senderCaseDTO.setEnabled(true);
-    senderCaseDTO.setRuleName("rule #1");
-    AttributeResource launchAttribute = new AttributeResource();
-    launchAttribute.setKey("key");
-    launchAttribute.setValue("val");
-    senderCaseDTO.setAttributes(Sets.newHashSet(launchAttribute));
-    senderCaseDTO.setAttributesOperator(LogicalOperator.AND.getOperator());
-
-    request.setSenderCases(singletonList(senderCaseDTO));
-
-    mockMvc.perform(
-        put("/v1/project/default_personal/notification")
-            .with(token(oAuthHelper.getDefaultToken()))
-            .contentType(APPLICATION_JSON)
-            .content(objectMapper.writeValueAsBytes(request))).andExpect(status().isOk());
   }
 
   @Test

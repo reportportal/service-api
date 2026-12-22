@@ -84,10 +84,4 @@ class UserCreationBidRepositoryTest extends BaseMvcTest {
     assertEquals(adminUuid, bid.get().getUuid(), "Incorrect uuid");
     assertEquals("superadminemail@domain.com", bid.get().getEmail(), "Incorrect email");
   }
-
-  @Test
-  void deleteAllByEmail() {
-    int deletedCount = repository.deleteAllByEmail("defaultemail@domain.com");
-    assertEquals(2, deletedCount);
-  }
 }

@@ -55,7 +55,6 @@ import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter;
 import com.epam.reportportal.base.ws.resolver.FilterFor;
 import com.epam.reportportal.base.ws.resolver.SortFor;
-import com.google.common.collect.ImmutableMap;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -64,7 +63,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.Part;
 import jakarta.validation.Validator;
-import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.collections4.MultiValuedMap;
@@ -253,20 +251,6 @@ public class LogController {
     return getLogHandler.getLogs(logsUnderRq,
         projectExtractor.extractMembershipDetails(user, projectKey)
     );
-  }
-
-  @GetMapping(value = "/{logId}/page")
-  @Operation(summary = "Get logs by filter")
-  @Transactional(readOnly = true)
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  public Map<String, Serializable> getPageNumber(@PathVariable String projectKey,
-      @PathVariable Long logId, @FilterFor(Log.class) Filter filter,
-      @SortFor(Log.class) Pageable pageable, @AuthenticationPrincipal ReportPortalUser user) {
-    return ImmutableMap.<String, Serializable>builder().put("number",
-        getLogHandler.getPageNumber(logId,
-            projectExtractor.extractMembershipDetails(user, projectKey), filter, pageable
-        )
-    ).build();
   }
 
   @GetMapping(value = "/{logId}")

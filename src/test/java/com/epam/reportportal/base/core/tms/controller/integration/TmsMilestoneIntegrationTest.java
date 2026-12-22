@@ -30,6 +30,7 @@ import java.time.format.DateTimeFormatter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.jdbc.Sql;
@@ -50,7 +51,9 @@ public class TmsMilestoneIntegrationTest extends BaseMvcTest {
   private static final Long NON_EXISTENT_MILESTONE_ID = 99999L;
   private static final Long TEST_PLAN_IN_MILESTONE_ID = 400L;
 
-  private final JsonMapper objectMapper = JsonMapper.builder().build();
+  private final JsonMapper objectMapper = JsonMapper.builder()
+      .addModule(new JsonNullableJackson3Module())
+      .build();
 
   @PersistenceContext
   private EntityManager entityManager;

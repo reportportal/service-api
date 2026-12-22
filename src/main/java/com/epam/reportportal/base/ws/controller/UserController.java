@@ -222,11 +222,10 @@ public class UserController {
     return apiKeyHandler.deleteApiKey(keyId, userId);
   }
 
-  @GetMapping(value = "/{userId}/api-keys")
+  @GetMapping(value = "/api-keys")
   @ResponseStatus(OK)
   @Operation(summary = "Get List of users Api Keys")
-  public ApiKeysRS getUsersApiKeys(@AuthenticationPrincipal ReportPortalUser currentUser,
-      @PathVariable Long userId) {
+  public ApiKeysRS getUsersApiKeys(@AuthenticationPrincipal ReportPortalUser currentUser) {
     return apiKeyHandler.getAllUsersApiKeys(currentUser.getUserId());
   }
 

@@ -277,33 +277,52 @@ class InvitationControllerTest extends BaseMvcTest {
   }
 
   @Test
-  void activateInvitationWithDuplicatedProjectsAssignsHighestRole() throws Exception {
+  void createInvitationWithDuplicatedProjectsReturnsBadRequest() throws Exception {
     var rq = getInvitationRequest(OrgRole.MEMBER, ProjectRole.VIEWER);
     var projects = rq.getOrganizations().getFirst().getProjects();
     projects.add(new UserProjectInfo().id(1L).projectRole(ProjectRole.EDITOR));
     projects.add(new UserProjectInfo().id(1L).projectRole(ProjectRole.VIEWER));
 
-    var invitationAsString = mockMvc.perform(post(INVITATIONS_ENDPOINT)
+    mockMvc.perform(post(INVITATIONS_ENDPOINT)
             .content(objectMapper.writeValueAsBytes(rq))
             .contentType(APPLICATION_JSON)
             .with(token(oAuthHelper.getSuperadminToken())))
-        .andExpect(status().isCreated())
-        .andReturn()
-        .getResponse().getContentAsString();
-    var invitation = objectMapper.readValue(invitationAsString, Invitation.class);
+        .andExpect(status().isBadRequest());
+  }
 
-    var activatedAsString = mockMvc.perform(put(INVITATIONS_ENDPOINT + "/" + invitation.getId())
-            .content(objectMapper.writeValueAsBytes(activationRq))
-            .contentType(APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andReturn()
-        .getResponse().getContentAsString();
-    var activated = objectMapper.readValue(activatedAsString, Invitation.class);
+  @Test
+  void createInvitationWithDuplicatedOrganizationsReturnsBadRequest() throws Exception {
+    var rq = new InvitationRequest();
+    rq.setEmail("invitation@example.com");
+    rq.setOrganizations(List.of(
+        new InvitationRequestOrganizationsInner().id(1L).orgRole(OrgRole.MEMBER),
+        new InvitationRequestOrganizationsInner().id(1L).orgRole(OrgRole.MANAGER),
+        new InvitationRequestOrganizationsInner().id(1L).orgRole(OrgRole.MEMBER)
+    ));
 
-    var projectUser = projectUserRepository
-        .findProjectUserByUserIdAndProjectId(activated.getUserId(), 1L)
-        .orElseThrow();
-    assertEquals(ProjectRole.EDITOR.getValue(), projectUser.getProjectRole().name());
+    mockMvc.perform(post(INVITATIONS_ENDPOINT)
+            .content(objectMapper.writeValueAsBytes(rq))
+            .contentType(APPLICATION_JSON)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void createInvitationForExistingUserWithDuplicatedOrganizationsReturnsBadRequest() throws Exception {
+    var rq = new InvitationRequest();
+    rq.setEmail("no-orgs-user@example.com");
+    rq.setOrganizations(List.of(
+        new InvitationRequestOrganizationsInner().id(1L).orgRole(OrgRole.MEMBER),
+        new InvitationRequestOrganizationsInner().id(1L).orgRole(OrgRole.MANAGER)
+    ));
+
+    mockMvc.perform(post(INVITATIONS_ENDPOINT)
+            .content(objectMapper.writeValueAsBytes(rq))
+            .contentType(APPLICATION_JSON)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isBadRequest());
+
+    assertTrue(organizationUserRepository.findByUserIdAndOrganization_Id(108L, 1L).isEmpty());
   }
 
   @Test

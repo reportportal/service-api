@@ -166,7 +166,17 @@ public interface TmsTestPlanService extends CrudService<TmsTestPlanRQ, TmsTestPl
 
   List<Long> getTestCaseIdsAddedToPlan(long projectId, Long testPlanId);
 
-  void removeTestPlanFromMilestone(Long projectId, Long milestoneId, Long testPlanId);
+  /**
+   * Moves a test plan from its milestone to the target milestone. The test plan must be in the
+   * source milestone, and no other test plan with the same name may be in the target milestone.
+   *
+   * @param projectId         the project ID
+   * @param milestoneId       the ID of the milestone the test plan is in
+   * @param testPlanId        the test plan ID
+   * @param targetMilestoneId the ID of the milestone to move the test plan to
+   */
+  void moveTestPlanToMilestone(Long projectId, Long milestoneId, Long testPlanId,
+      Long targetMilestoneId);
 
   Map<Long, List<TmsTestPlanRS>> getByMilestoneIds(Long projectId, List<Long> milestoneIds);
 

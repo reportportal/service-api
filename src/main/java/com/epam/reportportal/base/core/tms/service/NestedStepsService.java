@@ -65,7 +65,7 @@ public class NestedStepsService {
 
     // Build all items without paths
     for (var i = 0; i < stepsRS.size(); i++) {
-      var nestedStep = createNestedStepFromStep(stepsRS.get(i), parentTestItem, launch, i);
+      var nestedStep = buildNestedStep(stepsRS.get(i), parentTestItem, launch, i);
       createdSteps.add(nestedStep);
     }
 
@@ -81,7 +81,7 @@ public class NestedStepsService {
     return createdSteps;
   }
 
-  private TestItem createNestedStepFromStep(
+  TestItem buildNestedStep(
       TmsStepRS step,
       TestItem parentTestItem,
       Launch launch,
@@ -116,6 +116,13 @@ public class NestedStepsService {
       TestItem parentTestItem,
       Launch launch) {
 
+    var nestedStep = testItemRepository.save(buildNestedStep(textScenario, parentTestItem, launch));
+    nestedStep.setPath(parentTestItem.getPath() + "." + nestedStep.getItemId());
+    return testItemRepository.save(nestedStep);
+  }
+
+  TestItem buildNestedStep(TmsTextManualScenarioRS textScenario, TestItem parentTestItem,
+      Launch launch) {
     log.debug("Creating nested step from text-based scenario for parent item: {}",
         parentTestItem.getItemId());
 
@@ -128,14 +135,8 @@ public class NestedStepsService {
     var name = textScenario.getInstructions();
 
     // Build nested step item
-    var nestedStep = nestedStepItemBuilder.buildNestedStepItem(
+    return nestedStepItemBuilder.buildNestedStepItem(
         parentTestItem, name, description, launch
     );
-
-    nestedStep = testItemRepository.save(nestedStep);
-
-    nestedStep.setPath(parentTestItem.getPath() + "." + nestedStep.getItemId());
-
-    return testItemRepository.save(nestedStep);
   }
 }

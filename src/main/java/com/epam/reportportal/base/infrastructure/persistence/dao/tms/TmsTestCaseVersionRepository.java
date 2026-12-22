@@ -27,7 +27,9 @@ public interface TmsTestCaseVersionRepository extends ReportPortalRepository<Tms
       + "LEFT JOIN FETCH tcv.manualScenario ms "
       + "LEFT JOIN FETCH ms.textScenario ts "
       + "LEFT JOIN FETCH ms.stepsScenario ss "
+      + "LEFT JOIN FETCH ms.preconditions "
       + "LEFT JOIN FETCH ms.attributes t "
+      + "LEFT JOIN FETCH t.attribute "
       + "WHERE tcv.testCase.id IN (:testCaseIds) "
       + "AND tcv.isDefault = true"
   )

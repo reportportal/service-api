@@ -19,9 +19,7 @@ package com.epam.reportportal.base.ws.controller;
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
 import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
 import static org.springframework.http.HttpStatus.OK;
-import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
-import com.epam.reportportal.base.core.integration.ExecuteIntegrationHandler;
 import com.epam.reportportal.base.core.integration.plugin.CreatePluginHandler;
 import com.epam.reportportal.base.core.integration.plugin.DeletePluginHandler;
 import com.epam.reportportal.base.core.integration.plugin.GetPluginHandler;
@@ -33,7 +31,6 @@ import com.epam.reportportal.base.model.integration.IntegrationTypeResource;
 import com.epam.reportportal.base.model.integration.UpdatePluginStateRQ;
 import com.epam.reportportal.base.model.launch.LaunchImportRQ;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
-import com.epam.reportportal.base.util.ProjectExtractor;
 import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -42,7 +39,6 @@ import jakarta.servlet.http.Part;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -77,9 +73,7 @@ public class PluginController {
   private final UpdatePluginHandler updatePluginHandler;
   private final GetPluginHandler getPluginHandler;
   private final DeletePluginHandler deletePluginHandler;
-  private final ExecuteIntegrationHandler executeIntegrationHandler;
   private final ImportPluginCommandHandler importPluginCommandHandler;
-  private final ProjectExtractor projectExtractor;
   private final MultipartJsonConverter multipartJsonConverter;
 
   @Transactional
@@ -119,23 +113,6 @@ public class PluginController {
   public OperationCompletionRS deletePlugin(@PathVariable(value = "pluginId") Long id,
       @AuthenticationPrincipal ReportPortalUser user) {
     return deletePluginHandler.deleteById(id, user);
-  }
-
-  @Transactional
-  @PutMapping(
-      value = "{projectKey}/{pluginName}/common/{command}",
-      consumes = {APPLICATION_JSON_VALUE})
-  @ResponseStatus(HttpStatus.OK)
-  @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
-  @Operation(summary = "Execute command to the plugin instance")
-  public Object executePluginCommand(@PathVariable String projectKey,
-      @PathVariable("pluginName") String pluginName, @PathVariable("command") String command,
-      @RequestBody Map<String, Object> executionParams,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return executeIntegrationHandler.executeCommand(
-        projectExtractor.extractMembershipDetails(user, projectKey), pluginName, command,
-        executionParams
-    );
   }
 
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)

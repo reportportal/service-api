@@ -23,7 +23,6 @@ import static java.util.Optional.ofNullable;
 
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.log.CreateLogHandler;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
@@ -84,9 +83,6 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
   AttachmentBinaryDataService attachmentBinaryDataService;
 
   @Autowired
-  private LogService logService;
-
-  @Autowired
   @Qualifier("saveLogsTaskExecutor")
   private TaskExecutor taskExecutor;
 
@@ -127,7 +123,6 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
     CompletableFuture.supplyAsync(() -> logRepository.saveAndFlush(log), taskExecutor)
         .thenAcceptAsync(savedLog -> {
           logFull.setId(savedLog.getId());
-          logService.saveLogMessage(logFull, launch.getId());
           if (file != null) {
             saveBinaryData(file, launch, savedLog);
           }

@@ -347,7 +347,11 @@ publish.mustRunAfter build
 drill {
     groupId = "report-portal"
     appId = "service-api"
-    packagePrefixes = ["com/epam/reportportal"]
+    packagePrefixes = [
+            "com/epam/reportportal",
+            "!com/epam/reportportal/base/infrastructure/persistence/jooq",
+            "!com/epam/reportportal/api"
+    ]
     enableTestAgent {
         enabled = System.getenv("DRILL_AGENT_ENABLED") == "true" ?: false
         version = "0.23.5"

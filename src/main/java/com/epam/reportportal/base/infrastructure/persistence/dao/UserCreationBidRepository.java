@@ -28,8 +28,7 @@ import org.springframework.data.repository.query.Param;
  *
  * @author Ivan Budaev
  */
-public interface UserCreationBidRepository extends ReportPortalRepository<UserCreationBid, String>,
-    UserCreationBidRepositoryCustom {
+public interface UserCreationBidRepository extends ReportPortalRepository<UserCreationBid, String> {
 
   @Query(value = "SELECT bid.* FROM user_creation_bid bid WHERE bid.uuid = :uuid AND (bid.metadata -> 'metadata'->>'type' = :type)", nativeQuery = true)
   Optional<UserCreationBid> findByUuidAndType(@Param("uuid") String uuid,

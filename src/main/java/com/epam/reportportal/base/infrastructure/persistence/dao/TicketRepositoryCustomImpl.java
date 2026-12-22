@@ -23,7 +23,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TEST_ITEM_RESULTS;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TICKET;
 
-import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -73,19 +72,4 @@ public class TicketRepositoryCustomImpl implements TicketRepositoryCustom {
         .fetchInto(String.class);
   }
 
-  @Override
-  public Integer findUniqueCountByProjectBefore(Long projectId, Instant from) {
-    return dsl.fetchCount(dsl.selectDistinct(TICKET.TICKET_ID)
-        .from(TICKET)
-        .join(ISSUE_TICKET)
-        .on(TICKET.ID.eq(ISSUE_TICKET.TICKET_ID))
-        .join(ISSUE)
-        .on(ISSUE_TICKET.ISSUE_ID.eq(ISSUE.ISSUE_ID))
-        .join(TEST_ITEM)
-        .on(ISSUE.ISSUE_ID.eq(TEST_ITEM.ITEM_ID))
-        .join(LAUNCH)
-        .on(TEST_ITEM.LAUNCH_ID.eq(LAUNCH.ID))
-        .where(LAUNCH.PROJECT_ID.eq(projectId))
-        .and(TICKET.SUBMIT_DATE.greaterOrEqual(from)));
-  }
 }

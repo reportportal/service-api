@@ -18,15 +18,12 @@ package com.epam.reportportal.base.core.filter.predefined;
 
 import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.ACTIVITIES;
 import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.COLLAPSED;
-import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.PROJECTS;
 import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.USERS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_EVENT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_OBJECT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_OBJECT_TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_SUBJECT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_SUBJECT_TYPE;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_NAME;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_ORGANIZATION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_ISSUE_TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_STATUS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TYPE;
@@ -42,7 +39,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Act
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.google.common.collect.ImmutableMap;
 import java.util.Arrays;
@@ -96,18 +92,6 @@ public final class PredefinedFilters {
                   CRITERIA_FULL_NAME))
               .withCondition(new FilterCondition(Operator.OR, Condition.CONTAINS, false, params[0],
                   CRITERIA_EMAIL))
-              .build();
-        }
-      })
-      .put(PROJECTS, new PredefinedFilterBuilder() {
-        @Override
-        public Queryable build(String[] params) {
-          return Filter.builder()
-              .withTarget(ProjectInfo.class)
-              .withCondition(new FilterCondition(Operator.OR, Condition.CONTAINS, false, params[0],
-                  CRITERIA_PROJECT_NAME))
-              .withCondition(new FilterCondition(Operator.OR, Condition.CONTAINS, false, params[0],
-                  CRITERIA_PROJECT_ORGANIZATION))
               .build();
         }
       })

@@ -24,7 +24,6 @@ import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.configs.rabbit.DeserializablePair;
 import com.epam.reportportal.base.core.item.TestItemService;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
@@ -52,12 +51,11 @@ class LogMessageHandlerTest {
   private final TestItemService testItemService = mock(TestItemService.class);
   private final AttachmentBinaryDataService attachmentBinaryDataService =
       mock(AttachmentBinaryDataService.class);
-  private final LogService logService = mock(LogService.class);
   private final LogTypeResolver logTypeResolver = mock(LogTypeResolver.class);
   private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
   private final LogMessageHandler handler = new LogMessageHandler(launchRepository,
-      testItemRepository, logRepository, testItemService, attachmentBinaryDataService, logService,
+      testItemRepository, logRepository, testItemService, attachmentBinaryDataService,
       jsonMapper, logTypeResolver);
 
   @Test
@@ -70,7 +68,7 @@ class LogMessageHandlerTest {
 
     handler.handleMessage(message(1L, "launch-uuid", null));
 
-    verifyNoInteractions(logRepository, logService, attachmentBinaryDataService);
+    verifyNoInteractions(logRepository, attachmentBinaryDataService);
   }
 
   @Test
@@ -86,7 +84,7 @@ class LogMessageHandlerTest {
 
     verify(attachmentBinaryDataService).delete("file-id");
     verify(attachmentBinaryDataService).delete("thumb-id");
-    verifyNoInteractions(logRepository, logService);
+    verifyNoInteractions(logRepository);
   }
 
   @Test
@@ -100,7 +98,7 @@ class LogMessageHandlerTest {
     handler.handleMessage(message(1L, "launch-uuid", null,
         new BinaryDataMetaInfo("file-id", null, "image/png", 10L)));
 
-    verifyNoInteractions(logRepository, logService);
+    verifyNoInteractions(logRepository);
   }
 
   @Test
@@ -132,7 +130,7 @@ class LogMessageHandlerTest {
 
     handler.handleMessage(message(1L, "launch-uuid", "item-uuid"));
 
-    verifyNoInteractions(logRepository, logService, attachmentBinaryDataService);
+    verifyNoInteractions(logRepository, attachmentBinaryDataService);
   }
 
   @Test

@@ -69,18 +69,6 @@ public interface GetLogHandler {
       ReportPortalUser user);
 
   /**
-   * Calculates page number and returns entire page for specified log ID
-   *
-   * @param logId             ID of log to find
-   * @param membershipDetails Membership details
-   * @param filterable        Filter for paging
-   * @param pageable          Paging details
-   * @return Page Number
-   */
-  long getPageNumber(Long logId, MembershipDetails membershipDetails, Filter filterable,
-      Pageable pageable);
-
-  /**
    * Get logs and nested steps as one collection, filtered and sorted by passed args
    *
    * @param parentId          {@link Log#testItem} ID or {@link TestItem#parentId} ID

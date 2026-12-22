@@ -86,7 +86,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.OrganizationCriteriaConstant.CRITERIA_ORG_USER_ROLE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_ALLOCATED_STORAGE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_ATTRIBUTE_NAME;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_CREATION_DATE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_KEY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ProjectCriteriaConstant.CRITERIA_PROJECT_ORGANIZATION;
@@ -151,21 +150,21 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_CREATED_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DESCRIPTION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXTERNAL_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_FOLDER_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_FOLDER_ID_WITH_SUBFOLDERS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_INSTRUCTIONS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_LAST_EXECUTION_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_NAME;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXPECTED_RESULT;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_INSTRUCTIONS;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRECONDITION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_POSITION;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRECONDITION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRIORITY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PRIORITY_RANK;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_REQUIREMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_PROJECT_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_REQUIREMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_SEARCH;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_UPDATED_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseExecutionCriteriaConstant.CRITERIA_TMS_TEST_CASE_EXECUTION_DISPLAY_ID;
@@ -186,17 +185,13 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTES;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_ATTRIBUTE_KEY;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_DESCRIPTION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_EXPECTED_RESULT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_INSTRUCTIONS;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRECONDITION;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_EXPECTED_RESULT;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_INSTRUCTIONS;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_PRECONDITION;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_PRIORITY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_CASE_REQUIREMENT;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport.DEFAULT_VERSION_REQUIREMENTS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderCriteriaConstant.CRITERIA_TMS_TEST_FOLDER_TEST_PLAN_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderTestItemCriteriaConstant.CHILD_ATTR;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestFolderTestItemCriteriaConstant.CHILD_EXECUTION;
@@ -218,10 +213,14 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_UPDATED_AT;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.PROJECT_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.USER_ID;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_EXPECTED_RESULT;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_INSTRUCTIONS;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsContentSearchFilterSupport.DEFAULT_VERSION_PRECONDITION;
+import static com.epam.reportportal.base.infrastructure.persistence.dao.tms.util.TmsRequirementFilterSupport.DEFAULT_VERSION_REQUIREMENTS;
+import static com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationStatisticsFields.LAST_RUN;
+import static com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationStatisticsFields.LAUNCHES_QUANTITY;
 import static com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationStatisticsFields.PROJECTS_QUANTITY;
-import static com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo.LAST_RUN;
-import static com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo.LAUNCHES_QUANTITY;
-import static com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo.USERS_QUANTITY;
+import static com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationStatisticsFields.USERS_QUANTITY;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.ACTIVITY;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.ATTACHMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.ATTRIBUTE;
@@ -285,7 +284,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationFilter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationUserFilter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectProfile;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsMilestone;
@@ -404,91 +402,6 @@ public enum FilterTarget {
     @Override
     protected void joinTablesForFilter(QuerySupplier query) {
 
-    }
-
-    @Override
-    protected Field<Long> idField() {
-      return PROJECT.ID;
-    }
-  },
-
-  PROJECT_INFO(ProjectInfo.class,
-      Arrays.asList(
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_ID, PROJECT.ID, Long.class).get(),
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_PROJECT_NAME, PROJECT.NAME, String.class)
-              .get(),
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_PROJECT_KEY, PROJECT.KEY, String.class)
-              .get(),
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_PROJECT_ORGANIZATION,
-              PROJECT.ORGANIZATION, String.class).get(),
-
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_PROJECT_CREATION_DATE,
-              PROJECT.CREATED_AT, Timestamp.class).get(),
-
-          new CriteriaHolderBuilder().newBuilder(CRITERIA_ORG_ID,
-              PROJECT.ORGANIZATION_ID, Long.class).get(),
-
-          new CriteriaHolderBuilder().newBuilder(USERS_QUANTITY, USERS_QUANTITY, Long.class)
-              .withAggregateCriteria(DSL.countDistinct(PROJECT_USER.USER_ID).toString())
-              .get(),
-
-          new CriteriaHolderBuilder().newBuilder(LAST_RUN, LAST_RUN, Timestamp.class)
-              .withAggregateCriteria(DSL.max(LAUNCH.START_TIME).toString())
-              .get(),
-
-          new CriteriaHolderBuilder().newBuilder(LAUNCHES_QUANTITY, LAUNCHES_QUANTITY, Long.class)
-              .withAggregateCriteria(
-                  DSL.countDistinct(
-                          choose().when(LAUNCH.STATUS.ne(JStatusEnum.IN_PROGRESS), LAUNCH.ID))
-                      .toString())
-              .get()
-      )
-  ) {
-    @Override
-    public QuerySupplier getQuery() {
-      SelectQuery<? extends Record> query = DSL.select(selectFields()).getQuery();
-      addFrom(query);
-      query.addGroupBy(PROJECT.ID, PROJECT.CREATED_AT, PROJECT.KEY);
-      QuerySupplier querySupplier = new QuerySupplier(query);
-      joinTables(querySupplier);
-      return querySupplier;
-    }
-
-    @Override
-    protected Collection<? extends SelectField> selectFields() {
-      return Lists.newArrayList(DSL.countDistinct(PROJECT_USER.USER_ID).as(USERS_QUANTITY),
-          DSL.countDistinct(choose().when(LAUNCH.STATUS.ne(JStatusEnum.IN_PROGRESS), LAUNCH.ID))
-              .as(LAUNCHES_QUANTITY),
-          DSL.max(LAUNCH.START_TIME).as(LAST_RUN),
-          PROJECT.ID,
-          PROJECT.CREATED_AT,
-          PROJECT.KEY,
-          PROJECT.SLUG,
-          PROJECT.NAME,
-          PROJECT.ORGANIZATION,
-          PROJECT.ORGANIZATION_ID
-      );
-    }
-
-    @Override
-    protected void addFrom(SelectQuery<? extends Record> query) {
-      query.addFrom(PROJECT);
-    }
-
-    @Override
-    protected void joinTables(QuerySupplier query) {
-      query.addJoin(PROJECT_USER, JoinType.LEFT_OUTER_JOIN, PROJECT.ID.eq(PROJECT_USER.PROJECT_ID));
-      query.addJoin(LAUNCH, JoinType.LEFT_OUTER_JOIN, PROJECT.ID.eq(LAUNCH.PROJECT_ID));
-    }
-
-    @Override
-    public QuerySupplier wrapQuery(SelectQuery<? extends Record> query) {
-      throw new UnsupportedOperationException("Doesn't supported for Project Info query");
-    }
-
-    @Override
-    public QuerySupplier wrapQuery(SelectQuery<? extends Record> query, String... excluding) {
-      throw new UnsupportedOperationException("Doesn't supported for Project Info query");
     }
 
     @Override
@@ -2110,15 +2023,15 @@ public enum FilterTarget {
               String.class
           ).get(),
           new CriteriaHolderBuilder().newBuilder(
-              CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME,
-              DSL.field("concat_ws(', ', {0}, {1})", String.class,
-                  TMS_TEST_PLAN.NAME, TMS_MILESTONE.NAME).toString(),
-              String.class,
-              Lists.newArrayList(
-                  JoinEntity.of(TMS_MILESTONE, JoinType.LEFT_OUTER_JOIN,
-                      TMS_TEST_PLAN.MILESTONE_ID.eq(TMS_MILESTONE.ID))
+                  CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME,
+                  DSL.field("concat_ws(', ', {0}, {1})", String.class,
+                      TMS_TEST_PLAN.NAME, TMS_MILESTONE.NAME).toString(),
+                  String.class,
+                  Lists.newArrayList(
+                      JoinEntity.of(TMS_MILESTONE, JoinType.LEFT_OUTER_JOIN,
+                          TMS_TEST_PLAN.MILESTONE_ID.eq(TMS_MILESTONE.ID))
+                  )
               )
-          )
               // Filter only: the wrapper query of the sort has no Milestone join
               .withSortingDisabled()
               .get()
@@ -2524,12 +2437,12 @@ public enum FilterTarget {
           TICKET.PLUGIN_NAME
       );
     }
-    
+
     @Override
     protected void addFrom(SelectQuery<? extends Record> query) {
       query.addFrom(TMS_TEST_CASE_EXECUTION);
     }
-    
+
     @Override
     protected void joinTables(QuerySupplier query) {
       query.addJoin(TEST_ITEM, JoinType.LEFT_OUTER_JOIN,

@@ -26,7 +26,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.user.UserResource;
-import jakarta.servlet.http.HttpServletResponse;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
@@ -96,16 +95,6 @@ public interface GetUserHandler {
    * @return Page of {@link UserResource}
    */
   InstanceUserPage getUsersExcluding(Queryable filter, Pageable pageable, String... excludeFields);
-
-  /**
-   * Export Users info according to the {@link ReportFormat} type
-   *
-   * @param reportFormat {@link ReportFormat}
-   * @param filter       {@link Filter}
-   * @param outputStream {@link HttpServletResponse#getOutputStream()}
-   */
-  void exportUsers(ReportFormat reportFormat, OutputStream outputStream, Queryable filter);
-
 
   /**
    * Export users info according to the {@link ReportFormat} type with pagination.

@@ -26,38 +26,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface LogService {
-
-  /**
-   * launchId - temporary, need to bring log launch/testItem to normal value.
-   *
-   * @param logFull  Log info for saving
-   * @param launchId Log's launch id
-   */
-  void saveLogMessage(LogFull logFull, Long launchId);
-
-  /**
-   * Used only for generation demo data, that send all per message to avoid some object/collection wrapping during
-   * reporting.
-   *
-   * @param logFullList - The {@link List} of {@link LogFull}
-   * @param launchId    - temporary, need to bring log launch/testItem to normal value.
-   */
-  void saveLogMessageList(List<LogFull> logFullList, Long launchId);
-
-  void deleteLogMessage(Long projectId, Long logId);
-
-  void deleteLogMessageByTestItemSet(Long projectId, Set<Long> itemIds);
-
-  void deleteLogMessageByLaunch(Long projectId, Long launchId);
-
-  void deleteLogMessageByLaunchList(Long projectId, List<Long> launchIds);
-
-  void deleteLogMessageByProject(Long projectId);
 
   /**
    * Find logs as {@link IndexLog} under {@link TestItem} and group by {@link Log#getTestItem()} ID

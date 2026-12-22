@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,7 +23,6 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.organization.Or
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.PluginTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationTypeDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
@@ -34,22 +32,16 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRol
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.util.ProjectExtractor;
-import com.epam.reportportal.extension.CommonPluginCommand;
 import com.epam.reportportal.extension.ReportPortalExtensionPoint;
 import com.epam.reportportal.extension.builtin.BuiltinCommandResolver;
 import com.epam.reportportal.extension.command.ExtensionCommand;
-import java.util.Collections;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 public class ExecuteIntegrationHandlerTest {
-
-  private static final String PUBLIC_COMMAND_PREFIX = "public_";
 
   private final IntegrationRepository integrationRepository = mock(IntegrationRepository.class);
   private final IntegrationTypeRepository integrationTypeRepository = mock(IntegrationTypeRepository.class);
@@ -398,127 +390,6 @@ public class ExecuteIntegrationHandlerTest {
 
     assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
     verify(command, never()).executeCommand(any(PluginCommandRQ.class));
-  }
-
-
-  private void stubPluginAccessType(String pluginName, String accessType) {
-    IntegrationType type = new IntegrationType();
-    type.setName(pluginName);
-    if (accessType != null) {
-      IntegrationTypeDetails details = new IntegrationTypeDetails();
-      details.setDetails(Map.of("accessType", accessType));
-      type.setDetails(details);
-    }
-    when(integrationTypeRepository.findByName(pluginName)).thenReturn(Optional.of(type));
-  }
-
-  @Test
-  @DisplayName("Negative Test. Plugin without public access type is refused")
-  public void executePublicCommandOnNonPublicPluginTest() {
-    final String pluginName = "jira";
-    final String publicCommand = PUBLIC_COMMAND_PREFIX + "testCommand";
-    stubPluginAccessType(pluginName, null);
-
-    ReportPortalException ex = assertThrows(ReportPortalException.class, () ->
-        executeIntegrationHandler.executePublicCommand(pluginName, publicCommand, Collections.emptyMap()));
-
-    assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
-    verifyNoInteractions(pluginBox);
-  }
-
-  @Test
-  @DisplayName("Negative Test. Unknown plugin type is refused")
-  public void executePublicCommandOnUnknownPluginTest() {
-    when(integrationTypeRepository.findByName("ghost")).thenReturn(Optional.empty());
-
-    ReportPortalException ex = assertThrows(ReportPortalException.class, () ->
-        executeIntegrationHandler.executePublicCommand("ghost", PUBLIC_COMMAND_PREFIX + "x", Collections.emptyMap()));
-
-    assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
-    verifyNoInteractions(pluginBox);
-  }
-
-  @Test
-  @DisplayName("Positive Test. Everything is fine")
-  public void executePublicCommandPositiveTest() {
-    final String pluginName = "signup";
-    final String publicCommand = PUBLIC_COMMAND_PREFIX + "testCommand";
-    final Map<String, Object> params = Collections.emptyMap();
-    stubPluginAccessType(pluginName, "public");
-
-    CommonPluginCommand<String> commonPluginCommand = mock(CommonPluginCommand.class);
-    when(commonPluginCommand.executeCommand(params)).thenReturn("Ok");
-
-    ReportPortalExtensionPoint pluginInstance = mock(ReportPortalExtensionPoint.class);
-    when(pluginInstance.getCommonCommand(publicCommand)).thenReturn(commonPluginCommand);
-
-    when(pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)).thenReturn(
-        Optional.of(pluginInstance));
-
-    executeIntegrationHandler.executePublicCommand(pluginName, publicCommand, params);
-
-    verify(pluginBox).getInstance(eq(pluginName), eq(ReportPortalExtensionPoint.class));
-    verify(pluginInstance).getCommonCommand(eq(publicCommand));
-  }
-
-  @Test
-  @DisplayName("Negative Test. When command is not public")
-  public void executeNotPublicCommandTest() {
-    final String pluginName = "signup";
-    final String publicCommand = "testCommand";
-    final Map<String, Object> params = Collections.emptyMap();
-
-    assertThrows(ReportPortalException.class, () ->
-        executeIntegrationHandler.executePublicCommand(pluginName, publicCommand, params));
-
-    verifyNoInteractions(pluginBox);
-  }
-
-  @Test
-  @DisplayName("Negative Test. When Plugin not found")
-  public void executePublicCommandWOPluginTest() {
-    final String pluginName = "signup";
-    final String publicCommand = PUBLIC_COMMAND_PREFIX + "testCommand";
-    final Map<String, Object> params = Collections.emptyMap();
-    stubPluginAccessType(pluginName, "public");
-
-    CommonPluginCommand<String> commonPluginCommand = mock(CommonPluginCommand.class);
-    when(commonPluginCommand.executeCommand(params)).thenReturn("Ok");
-
-    ReportPortalExtensionPoint pluginInstance = mock(ReportPortalExtensionPoint.class);
-
-    when(pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)).thenReturn(
-        Optional.empty());
-
-    assertThrows(ReportPortalException.class, () ->
-        executeIntegrationHandler.executePublicCommand(pluginName, publicCommand, params));
-
-    verify(pluginBox).getInstance(eq(pluginName), eq(ReportPortalExtensionPoint.class));
-    verifyNoInteractions(pluginInstance);
-  }
-
-  @Test
-  @DisplayName("Negative Test. When Command not found")
-  public void executePublicCommandWOCommandTest() {
-    final String pluginName = "signup";
-    final String publicCommand = PUBLIC_COMMAND_PREFIX + "testCommand";
-    final Map<String, Object> params = Collections.emptyMap();
-    stubPluginAccessType(pluginName, "public");
-
-    CommonPluginCommand<String> commonPluginCommand = mock(CommonPluginCommand.class);
-    when(commonPluginCommand.executeCommand(params)).thenReturn("Ok");
-
-    ReportPortalExtensionPoint pluginInstance = mock(ReportPortalExtensionPoint.class);
-    when(pluginInstance.getCommonCommand(publicCommand)).thenReturn(null);
-
-    when(pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)).thenReturn(
-        Optional.of(pluginInstance));
-
-    assertThrows(ReportPortalException.class, () ->
-        executeIntegrationHandler.executePublicCommand(pluginName, publicCommand, params));
-
-    verify(pluginBox).getInstance(eq(pluginName), eq(ReportPortalExtensionPoint.class));
-    verify(pluginInstance).getCommonCommand(eq(publicCommand));
   }
 
 }

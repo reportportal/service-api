@@ -18,7 +18,6 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import com.epam.reportportal.base.infrastructure.model.analyzer.IndexLog;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
-import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -35,8 +34,6 @@ import org.springframework.data.repository.query.Param;
 public interface LogRepository extends ReportPortalRepository<Log, Long>, LogRepositoryCustom {
 
   Optional<Log> findByUuid(String uuid);
-
-  List<Log> findLogsByLogTime(Timestamp timestamp);
 
   /**
    * Selects, in one query, those of the given log IDs that belong to the project.

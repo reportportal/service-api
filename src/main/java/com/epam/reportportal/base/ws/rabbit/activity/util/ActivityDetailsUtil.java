@@ -52,7 +52,6 @@ public class ActivityDetailsUtil {
   public static final String ISSUE_TYPE = "issueType";
   public static final String IGNORE_ANALYZER = "ignoreAnalyzer";
   public static final String EMAIL_STATUS = "emailEnabled";
-  public static final String EMAIL_CASES = "emailCases";
   public static final String EMAIL_FROM = "from";
   public static final String ITEMS_COUNT = "itemsCount";
   public static final String CONTENT_FIELDS = "contentFields";

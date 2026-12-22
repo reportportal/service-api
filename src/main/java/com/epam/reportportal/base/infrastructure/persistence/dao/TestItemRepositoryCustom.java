@@ -22,7 +22,6 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Qu
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
-import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedStep;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.PathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
@@ -46,7 +45,6 @@ import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.repository.query.Param;
 import org.springframework.data.util.Pair;
 
 /**
@@ -65,10 +63,9 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
   Set<Statistics> accumulateStatisticsByFilter(Queryable filter);
 
   /**
-   * Gets accumulated statistics of items that match the test item filter and belong to the
-   * launches selected by the launch filter (same launch selection as
-   * {@link #findByFilter(boolean, Queryable, Queryable, Pageable, Pageable)}). Executed as a single
-   * query. The launch filter is responsible for project scoping.
+   * Gets accumulated statistics of items that match the test item filter and belong to the launches selected by the
+   * launch filter (same launch selection as {@link #findByFilter(boolean, Queryable, Queryable, Pageable, Pageable)}).
+   * Executed as a single query. The launch filter is responsible for project scoping.
    *
    * @param isLatest       Flag for retrieving only latest launches
    * @param launchFilter   {@link Queryable} with {@link FilterTarget#LAUNCH_TARGET}
@@ -191,42 +188,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
       boolean usingHash);
 
   /**
-   * Selects all descendants of TestItem with provided id.
-   *
-   * @param itemId TestItem id
-   * @return List of all descendants
-   */
-  List<TestItem> selectAllDescendants(Long itemId);
-
-  /**
-   * Selects all descendants of TestItem with provided id, which has at least one child.
-   *
-   * @param itemId TestItem id
-   * @return List of descendants
-   */
-  List<TestItem> selectAllDescendantsWithChildren(Long itemId);
-
-  List<Long> findTestItemIdsByLaunchId(@Param("launchId") Long launchId, Pageable pageable);
-
-  /**
-   * Select common items object that have provided status for specified launch.
-   *
-   * @param launchId Launch
-   * @param statuses Statuses
-   * @return List of items
-   */
-  List<TestItem> selectItemsInStatusByLaunch(Long launchId, StatusEnum... statuses);
-
-  /**
-   * Select common items object that have provided status for specified parent item.
-   *
-   * @param parentId Parent item
-   * @param statuses Statuses
-   * @return List of items
-   */
-  List<TestItem> selectItemsInStatusByParent(Long parentId, StatusEnum... statuses);
-
-  /**
    * True if the provided launch contains any items with a specified status.
    *
    * @param launchId Checking launch id
@@ -234,28 +195,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
    * @return True if contains, false if not
    */
   Boolean hasItemsInStatusByLaunch(Long launchId, StatusEnum... statuses);
-
-  /**
-   * Select items that has different issue from provided for specified launch.
-   *
-   * @param launchId Launch
-   * @param locator  Issue type locator
-   * @return List of items
-   */
-  List<TestItem> findAllNotInIssueByLaunch(Long launchId, String locator);
-
-  /**
-   * Select items that has different issue from provided for specified launch.
-   *
-   * @param launchId Launch
-   * @param locator  Issue type locator
-   * @return List of items
-   */
-  List<Long> selectIdsNotInIssueByLaunch(Long launchId, String locator);
-
-  List<TestItem> findAllNotInIssueGroupByLaunch(Long launchId, TestItemIssueGroup issueGroup);
-
-  List<Long> selectIdsNotInIssueGroupByLaunch(Long launchId, TestItemIssueGroup issueGroup);
 
   List<TestItem> findAllInIssueGroupByLaunch(Long launchId, TestItemIssueGroup issueGroup);
 
@@ -291,15 +230,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
    * @return true if {@link TestItem} wasn't modified before the provided 'period' and has logs
    */
   Boolean hasLogs(Long launchId, Duration period, StatusEnum... statuses);
-
-  /**
-   * Select test items that has issue with provided issue type for specified launch.
-   *
-   * @param launchId  Launch id
-   * @param issueType Issue type
-   * @return List of items
-   */
-  List<TestItem> selectItemsInIssueByLaunch(Long launchId, String issueType);
 
   List<TestItem> selectRetries(List<Long> retryOfIds);
 
@@ -349,14 +279,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
       Collection<IssueType> excludedIssueTypes);
 
   /**
-   * @param itemId  {@link TestItem#itemId}
-   * @param status  New status
-   * @param endTime {@link TestItemResults#endTime}
-   * @return 1 if updated, otherwise 0
-   */
-  int updateStatusAndEndTimeById(Long itemId, JStatusEnum status, Instant endTime);
-
-  /**
    * @param retryOfId {@link TestItem#getRetryOf()}
    * @param from      Previous item {@link TestItemResults#getStatus()} criteria to update
    * @param to        New {@link TestItemResults#getStatus()}
@@ -365,12 +287,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
    */
   int updateStatusAndEndTimeByRetryOfId(Long retryOfId, JStatusEnum from, JStatusEnum to,
       Instant endTime);
-
-  /**
-   * @param itemId {@link TestItem#itemId}
-   * @return {@link TestItemTypeEnum}
-   */
-  TestItemTypeEnum getTypeByItemId(Long itemId);
 
   /**
    * @param launchId {@link TestItem#getLaunchId()}
@@ -413,15 +329,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
   List<Long> selectIdsByRegexLogMessage(Collection<Long> itemIds, Integer logLevel, String pattern);
 
   /**
-   * Select Log IDs which log's level is greater than or equal to provided.
-   *
-   * @param itemIds  {@link Collection} of {@link TestItem#getItemId()} which logs should match
-   * @param logLevel {@link Log#getLogLevel()}
-   * @return The {@link List} of the {@link TestItem#getItemId()}
-   */
-  List<Long> selectLogIdsWithLogLevelCondition(Collection<Long> itemIds, Integer logLevel);
-
-  /**
    * Select item IDs which descendants' log's level is greater than or equal to provided and log's message match to the
    * REGEX pattern
    *
@@ -433,17 +340,6 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
    */
   List<Long> selectIdsUnderByStringLogMessage(Long launchId, Collection<Long> itemIds,
       Integer logLevel, String pattern);
-
-  /**
-   * Select Log IDs which descendants' log's level is greater than or equal to provided.
-   *
-   * @param launchId {@link TestItem#getLaunchId()}
-   * @param itemIds  {@link Collection} of {@link TestItem#getItemId()} which logs should match
-   * @param logLevel {@link Log#getLogLevel()}
-   * @return The {@link List} of the {@link TestItem#getItemId()}
-   */
-  List<Long> selectLogIdsUnderWithLogLevelCondition(Long launchId, Collection<Long> itemIds,
-      Integer logLevel);
 
   /**
    * Select item IDs which descendants' log's level is greater than or equal to provided and log's message match to the

@@ -7,6 +7,7 @@ import com.epam.reportportal.base.core.tms.dto.DuplicateTmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneCreateRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
+import com.epam.reportportal.base.core.tms.dto.TmsTestPlanMoveRQ;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -198,28 +199,34 @@ public class TmsMilestoneController {
   }
 
   /**
-   * Removes a test plan from a milestone.
+   * Moves a test plan from a milestone to the target milestone. A test plan always belongs to a
+   * milestone, so it is moved instead of being unlinked.
    *
    * @param projectKey  the key of the project
-   * @param milestoneId the ID of the milestone
-   * @param testPlanId  the ID of the test plan to remove
+   * @param milestoneId the ID of the milestone the test plan is in
+   * @param testPlanId  the ID of the test plan to move
+   * @param moveRQ      the move data ({@link TmsTestPlanMoveRQ})
    * @param user        authenticated user
    */
-  @DeleteMapping("/{id}/test-plan/{testPlanId}")
+  @PostMapping("/{id}/test-plan/{testPlanId}/move")
   @PreAuthorize(ALLOWED_TO_EDIT_PROJECT)
   @Operation(
-      summary = "Remove test plan from milestone",
-      description = "Removes a test plan from a milestone by their IDs."
+      summary = "Move test plan to another milestone",
+      description = "Moves a test plan from a milestone to the target milestone of the same "
+          + "project. A test plan always belongs to a milestone, so it is moved instead of being "
+          + "unlinked."
   )
-  @ApiResponse(responseCode = "204", description = "Test plan removed from milestone successfully")
-  public void removeTestPlanFromMilestone(@PathVariable String projectKey,
+  @ApiResponse(responseCode = "200", description = "Test plan moved to the target milestone")
+  public void moveTestPlanToMilestone(@PathVariable String projectKey,
       @PathVariable("id") Long milestoneId,
       @PathVariable("testPlanId") Long testPlanId,
+      @Valid @RequestBody TmsTestPlanMoveRQ moveRQ,
       @AuthenticationPrincipal ReportPortalUser user) {
     var projectId = projectExtractor
         .extractMembershipDetails(user, EntityUtils.normalizeId(projectKey))
         .getProjectId();
-    tmsMilestoneService.removeTestPlanFromMilestone(projectId, milestoneId, testPlanId);
+    tmsMilestoneService.moveTestPlanToMilestone(projectId, milestoneId, testPlanId,
+        moveRQ.getTargetMilestoneId());
   }
 
   /**

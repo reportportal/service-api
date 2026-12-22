@@ -198,11 +198,6 @@ public class GetUserHandlerImpl implements GetUserHandler {
   }
 
   @Override
-  public void exportUsers(ReportFormat reportFormat, OutputStream outputStream, Queryable filter) {
-    exportUsers(reportFormat, outputStream, filter, null);
-  }
-
-  @Override
   public void exportUsers(ReportFormat reportFormat, OutputStream outputStream, Queryable filter, Pageable pageable) {
     List<? extends Map<String, ?>> data = userRepository.findForExportByFilter(filter, pageable)
         .stream()

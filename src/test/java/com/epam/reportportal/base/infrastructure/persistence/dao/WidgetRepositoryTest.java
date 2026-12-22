@@ -19,7 +19,6 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
@@ -33,7 +32,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
@@ -48,18 +46,6 @@ public class WidgetRepositoryTest extends BaseMvcTest {
 
   @Autowired
   private WidgetRepository repository;
-
-  @Test
-  void findAllByProjectId() {
-    final long superadminProjectId = 1L;
-
-    final List<Widget> widgets = repository.findAllByProjectId(superadminProjectId);
-
-    assertNotNull(widgets, "Widgets not found");
-    assertEquals(5, widgets.size(), "Unexpected widgets size");
-    widgets.forEach(
-        it -> assertEquals(superadminProjectId, (long) it.getProject().getId(), "Widget has incorrect project id"));
-  }
 
   @Test
   public void shouldFindByIdAndProjectIdWhenExists() {
@@ -93,14 +79,6 @@ public class WidgetRepositoryTest extends BaseMvcTest {
   void existsByNameAndOwnerAndProjectId() {
     assertTrue(repository.existsByNameAndOwnerAndProjectId("INVESTIGATED PERCENTAGE OF LAUNCHES", "superadmin", 1L));
     assertFalse(repository.existsByNameAndOwnerAndProjectId("not exist name", "default", 2L));
-  }
-
-  @Test
-  void deleteRelationByFilterIdAndNotOwnerTest() {
-
-    int removedCount = repository.deleteRelationByFilterIdAndNotOwner(2L, "superadmin");
-
-    Assertions.assertEquals(1, removedCount);
   }
 
   @Test

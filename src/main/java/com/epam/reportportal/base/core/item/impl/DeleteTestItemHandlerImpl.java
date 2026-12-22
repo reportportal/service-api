@@ -31,10 +31,8 @@ import static java.util.stream.Collectors.toSet;
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.item.DeleteTestItemHandler;
 import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.core.remover.ContentRemover;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
@@ -46,6 +44,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestIte
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
+import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppliers;
@@ -88,8 +87,6 @@ public class DeleteTestItemHandlerImpl implements DeleteTestItemHandler {
 
   private final AttachmentRepository attachmentRepository;
 
-  private final LogService logService;
-
   private final TestItemStatisticsService testItemStatisticsService;
 
   @Override
@@ -108,7 +105,6 @@ public class DeleteTestItemHandlerImpl implements DeleteTestItemHandler {
         testItemRepository.selectAllDescendantsIds(item.getPath()));
     itemsForRemove.forEach(itemContentRemover::remove);
 
-    logService.deleteLogMessageByTestItemSet(membershipDetails.getProjectId(), itemsForRemove);
     itemContentRemover.remove(item.getItemId());
     TestItemPathContext cur = new TestItemPathContext(item.getItemId(),
         item.getLaunchId(), item.getPath());
@@ -169,7 +165,6 @@ public class DeleteTestItemHandlerImpl implements DeleteTestItemHandler {
         .collect(toSet());
 
     idsToDelete.forEach(itemContentRemover::remove);
-    logService.deleteLogMessageByTestItemSet(membershipDetails.getProjectId(), removedItems);
     if (CollectionUtils.isNotEmpty(removedItems)) {
       attachmentRepository.moveForDeletionByItems(removedItems);
     }

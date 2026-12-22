@@ -36,8 +36,6 @@ public interface ProjectRepository extends ReportPortalRepository<Project, Long>
 
   Optional<Project> findBySlugAndOrganizationId(String slug, Long organizationId);
 
-  boolean existsBySlugAndOrganizationId(String slug, Long organizationId);
-
   Optional<Project> findByIdAndOrganizationId(Long projectId, Long organizationId);
 
   List<Project> findAllByOrganizationId(Long organizationId);

@@ -141,8 +141,11 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
   @Test
   void unlockLockedDashboardIsAllowedForManagerAndAdministrator() throws Exception {
     patchLock(13, false, manager()).andExpect(status().isOk());
+    assertDashboardLocked(13, false);
     patchLock(13, true, admin()).andExpect(status().isOk());
+    assertDashboardLocked(13, true);
     patchLock(13, false, admin()).andExpect(status().isOk());
+    assertDashboardLocked(13, false);
   }
 
   @Test
@@ -155,8 +158,11 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
   @Test
   void lockUnlockedDashboardIsAllowedForManagerAndAdministrator() throws Exception {
     patchLock(16, true, manager()).andExpect(status().isOk());
+    assertDashboardLocked(16, true);
     patchLock(16, false, manager()).andExpect(status().isOk());
+    assertDashboardLocked(16, false);
     patchLock(16, true, admin()).andExpect(status().isOk());
+    assertDashboardLocked(16, true);
   }
 
   // ---- dashboard: delete / widgets on it ----
@@ -296,6 +302,12 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
     rq.setDescription("updated");
     return mockMvc.perform(put(BASE + "/dashboard/" + id).with(token(token)).contentType(APPLICATION_JSON)
         .content(objectMapper.writeValueAsBytes(rq)));
+  }
+
+  private void assertDashboardLocked(long id, boolean locked) {
+    entityManager.flush();
+    entityManager.clear();
+    assertEquals(locked, dashboardRepository.findById(id).orElseThrow().getLocked());
   }
 
   private ResultActions patchLock(long id, boolean locked, String token) throws Exception {

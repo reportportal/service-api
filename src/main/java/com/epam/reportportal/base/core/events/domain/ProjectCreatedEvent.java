@@ -46,18 +46,4 @@ public class ProjectCreatedEvent extends AbstractEvent<Void> {
     this.projectId = projectId;
     this.organizationId = orgId;
   }
-
-  /**
-   * Constructs a ProjectCreatedEvent as a system event (no user context).
-   *
-   * @param projectId   The ID of the created project
-   * @param projectName The name of the created project
-   * @param orgId       The organization ID
-   */
-  public ProjectCreatedEvent(Long projectId, String projectName, Long orgId) {
-    super();
-    this.projectName = projectName;
-    this.projectId = projectId;
-    this.organizationId = orgId;
-  }
 }

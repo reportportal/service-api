@@ -32,7 +32,6 @@ import static java.util.Optional.ofNullable;
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.log.DeleteLogHandler;
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
@@ -76,17 +75,14 @@ public class DeleteLogHandlerImpl implements DeleteLogHandler {
 
   private final LogIndexer logIndexer;
 
-  private final LogService logService;
-
   public DeleteLogHandlerImpl(LogRepository logRepository, ProjectRepository projectRepository,
       TestItemService testItemService,
-      LogIndexer logIndexer, AttachmentRepository attachmentRepository, LogService logService) {
+      LogIndexer logIndexer, AttachmentRepository attachmentRepository) {
     this.logRepository = logRepository;
     this.projectRepository = projectRepository;
     this.testItemService = testItemService;
     this.logIndexer = logIndexer;
     this.attachmentRepository = attachmentRepository;
-    this.logService = logService;
   }
 
   @Override
@@ -98,7 +94,6 @@ public class DeleteLogHandlerImpl implements DeleteLogHandler {
 
     Log log = validate(logId, user, membershipDetails);
     try {
-      logService.deleteLogMessage(membershipDetails.getProjectId(), log.getId());
       ofNullable(log.getAttachment()).ifPresent(
           attachment -> attachmentRepository.moveForDeletion(attachment.getId()));
       logRepository.delete(log);

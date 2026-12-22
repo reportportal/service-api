@@ -24,13 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.epam.reportportal.base.core.bts.handler.GetBugTrackingSystemHandler;
 import com.epam.reportportal.base.core.integration.GetIntegrationHandler;
 import com.epam.reportportal.base.core.integration.impl.util.IntegrationTestUtil;
 import com.epam.reportportal.base.core.integration.util.IntegrationService;
@@ -58,13 +56,10 @@ class GetIntegrationHandlerTest {
   private final IntegrationTypeRepository integrationTypeRepository =
       mock(IntegrationTypeRepository.class);
   private final ProjectRepository projectRepository = mock(ProjectRepository.class);
-  private final GetBugTrackingSystemHandler getBugTrackingSystemHandler =
-      mock(GetBugTrackingSystemHandler.class);
 
   private final GetIntegrationHandler getIntegrationHandler =
       new GetIntegrationHandlerImpl(integrationServiceMapming, basicIntegrationService,
-          integrationRepository, integrationTypeRepository, projectRepository,
-          getBugTrackingSystemHandler
+          integrationRepository, integrationTypeRepository, projectRepository
       );
 
   @Test

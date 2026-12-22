@@ -49,13 +49,11 @@ public class JasperReportRender {
   private static final Logger LOGGER = LoggerFactory.getLogger(JasperReportRender.class);
 
   private static final String ORGANIZATIONS_REPORT_JRXML_TEMPLATE = "classpath:/templates/report/organizations.jrxml";
-  private static final String PROJECTS_REPORT_JRXML_TEMPLATE = "classpath:/templates/report/projects.jrxml";
   private static final String USERS_REPORT_JRXML_TEMPLATE = "classpath:/templates/report/users.jrxml";
   private static final String LAUNCH_REPORT_JRXML_TEMPLATE = "classpath:/templates/report/report.jrxml";
   private static final Map<ReportType, String> reportTypeTemplatePathMapping =
       ImmutableMap.<ReportType, String>builder()
           .put(ReportType.ORGANIZATION, ORGANIZATIONS_REPORT_JRXML_TEMPLATE)
-          .put(ReportType.PROJECT, PROJECTS_REPORT_JRXML_TEMPLATE)
           .put(ReportType.USER, USERS_REPORT_JRXML_TEMPLATE)
           .put(ReportType.LAUNCH, LAUNCH_REPORT_JRXML_TEMPLATE)
           .build();

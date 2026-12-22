@@ -28,7 +28,6 @@ import static com.epam.reportportal.base.ws.converter.converters.LogConverter.LO
 import static java.util.stream.Collectors.toList;
 import static org.apache.commons.collections4.CollectionUtils.isNotEmpty;
 
-import com.epam.reportportal.base.core.log.LogService;
 import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
@@ -63,15 +62,12 @@ public class DemoLogsService {
   private final LogRepository logRepository;
   private final LaunchRepository launchRepository;
   private final TestItemRepository testItemRepository;
-  private final LogService logService;
-
   private final AttachmentBinaryDataService attachmentBinaryDataService;
 
   public DemoLogsService(@Value("${rp.environment.variable.demo.attachment.probability}") int attachmentProbability,
       LogRepository logRepository, LaunchRepository launchRepository, TestItemRepository testItemRepository,
-      LogService logService, AttachmentBinaryDataService attachmentBinaryDataService) {
+      AttachmentBinaryDataService attachmentBinaryDataService) {
     this.attachmentProbability = attachmentProbability;
-    this.logService = logService;
     this.random = new SplittableRandom();
     this.logRepository = logRepository;
     this.launchRepository = launchRepository;
@@ -93,7 +89,6 @@ public class DemoLogsService {
     List<Log> logs = logFulls.stream().map(LOG_FULL_TO_LOG).collect(toList());
     logRepository.saveAll(logs);
     fillIdByUuid(logFulls, logs);
-    logService.saveLogMessageList(logFulls, launch.getId());
 
     return logs;
   }
@@ -123,7 +118,6 @@ public class DemoLogsService {
     List<Log> logs = logFulls.stream().map(LOG_FULL_TO_LOG).collect(toList());
     logRepository.saveAll(logs);
     fillIdByUuid(logFulls, logs);
-    logService.saveLogMessageList(logFulls, testItem.getLaunchId());
 
     return logs;
   }

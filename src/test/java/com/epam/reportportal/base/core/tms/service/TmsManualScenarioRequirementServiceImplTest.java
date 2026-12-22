@@ -384,12 +384,57 @@ class TmsManualScenarioRequirementServiceImplTest {
   }
 
   @Test
-  void shouldNotPatchRequirementsWhenListIsEmpty() {
+  void shouldDeleteAllRequirementsWhenPatchListIsEmpty() {
+    var existingReq = createRequirementEntity("REQ-001", "Existing");
+    existingReq.setNumber(0);
+    manualScenario.setRequirements(new ArrayList<>(List.of(existingReq)));
+    when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
+        manualScenario.getId())).thenReturn(List.of(existingReq));
+
     // When
     tmsManualScenarioRequirementService.patchRequirements(manualScenario, Collections.emptyList());
 
     // Then
+    verify(tmsManualScenarioRequirementRepository).deleteAll(List.of(existingReq));
     verify(tmsManualScenarioRequirementRepository, never()).saveAll(any());
+    assertThat(manualScenario.getRequirements()).isEmpty();
+  }
+
+  @Test
+  void shouldDeleteSavedRequirementsMissingFromPatchList() {
+    var kept = createRequirementEntity("REQ-002", "Kept");
+    kept.setNumber(1);
+    var removed = createRequirementEntity("REQ-001", "Removed");
+    removed.setNumber(0);
+    manualScenario.setRequirements(new ArrayList<>(List.of(removed, kept)));
+    when(tmsManualScenarioRequirementRepository.findByManualScenarioIdOrderByNumberAsc(
+        manualScenario.getId())).thenReturn(List.of(removed, kept));
+    when(tmsManualScenarioRequirementRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    // When
+    tmsManualScenarioRequirementService.patchRequirements(manualScenario,
+        List.of(TmsRequirementRQ.builder().id("REQ-002").value("Updated").build()));
+
+    // Then
+    verify(tmsManualScenarioRequirementRepository).deleteAll(List.of(removed));
+    verify(tmsManualScenarioRequirementRepository).saveAll(requirementsCaptor.capture());
+    assertThat(requirementsCaptor.getValue()).containsExactly(kept);
+    assertThat(kept.getValue()).isEqualTo("Updated");
+    assertThat(manualScenario.getRequirements()).containsExactly(kept);
+  }
+
+  @Test
+  void shouldNotTouchRequirementsWhenPatchListIsEmptyAndNothingSaved() {
+    manualScenario.setRequirements(new ArrayList<>());
+
+    // When
+    tmsManualScenarioRequirementService.patchRequirements(manualScenario, Collections.emptyList());
+
+    // Then
+    verify(tmsManualScenarioRequirementRepository, never()).deleteAll(any());
+    verify(tmsManualScenarioRequirementRepository, never()).saveAll(any());
+    assertThat(manualScenario.getRequirements()).isEmpty();
   }
 
   // ===== DELETE =====

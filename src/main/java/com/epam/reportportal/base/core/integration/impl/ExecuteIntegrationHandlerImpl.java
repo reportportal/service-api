@@ -29,8 +29,6 @@ import com.epam.reportportal.base.core.plugin.PluginBox;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IntegrationTypeRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationTypeDetails;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.PluginTypeEnum;
@@ -55,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -67,16 +66,13 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @SuppressWarnings("unchecked")
+@RequiredArgsConstructor
 public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler {
 
   private static final String ASYNC_MODE = "async";
 
   //Required field for user authorization in plugin
   private static final String PROJECT_ID = "projectId";
-  private static final String PROJECT_NAME = "projectName";
-  private static final String PUBLIC_COMMAND_PREFIX = "public_";
-  private static final String ACCESS_TYPE_KEY = "accessType";
-  private static final String ACCESS_TYPE_PUBLIC = "public";
 
   private final IntegrationRepository integrationRepository;
   private final IntegrationTypeRepository integrationTypeRepository;
@@ -87,65 +83,6 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
   private final ProjectRepository projectRepository;
   private final ProjectExtractor projectExtractor;
   private final OrganizationUserRepository organizationUserRepository;
-
-  public ExecuteIntegrationHandlerImpl(IntegrationRepository integrationRepository,
-      IntegrationTypeRepository integrationTypeRepository, BuiltinCommandResolver builtinCommandResolver,
-      PluginBox pluginBox, ProjectRepository projectRepository, ProjectExtractor projectExtractor,
-      OrganizationUserRepository organizationUserRepository) {
-    this.integrationRepository = integrationRepository;
-    this.integrationTypeRepository = integrationTypeRepository;
-    this.builtinCommandResolver = builtinCommandResolver;
-    this.pluginBox = pluginBox;
-    this.projectRepository = projectRepository;
-    this.projectExtractor = projectExtractor;
-    this.organizationUserRepository = organizationUserRepository;
-  }
-
-  @Override
-  public Object executeCommand(MembershipDetails membershipDetails, String pluginName,
-      String command, Map<String, Object> executionParams) {
-    ReportPortalExtensionPoint pluginInstance = pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Plugin for '{}' isn't installed", pluginName).get()
-        ));
-    executionParams.put(PROJECT_ID, membershipDetails.getProjectId());
-    executionParams.put(PROJECT_NAME, membershipDetails.getProjectKey());
-    var pluginCommand = ofNullable(pluginInstance.getCommonCommand(command))
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Command '{}' is not found in plugin {}.", command, pluginName).get()
-        ));
-    return pluginCommand.executeCommand(executionParams);
-  }
-
-  @Override
-  public Object executePublicCommand(String pluginName, String command,
-      Map<String, Object> executionParams) {
-    BusinessRule.expect(command, c -> c.startsWith(PUBLIC_COMMAND_PREFIX))
-        .verify(ACCESS_DENIED, formattedSupplier("Command '{}' is not public.", command).get());
-    // Anonymous callers may only reach plugins that declare the public access type, the same
-    // criterion the public plugin listing uses.
-    boolean publicPlugin = integrationTypeRepository.findByName(pluginName)
-        .map(IntegrationType::getDetails)
-        .map(IntegrationTypeDetails::getDetails)
-        .map(details -> details.get(ACCESS_TYPE_KEY))
-        .map(ACCESS_TYPE_PUBLIC::equals)
-        .orElse(false);
-    if (!publicPlugin) {
-      throw new ReportPortalException(ACCESS_DENIED,
-          formattedSupplier("Plugin '{}' is not public.", pluginName).get());
-    }
-    ReportPortalExtensionPoint pluginInstance = pluginBox.getInstance(pluginName,
-            ReportPortalExtensionPoint.class)
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Plugin for '{}' isn't installed", pluginName).get()
-        ));
-    return ofNullable(pluginInstance.getCommonCommand(command))
-        .map(it -> it.executeCommand(executionParams))
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Public command '{}' is not found in plugin {}.", command,
-                pluginName).get()
-        ));
-  }
 
   @Override
   public Object executeCommand(MembershipDetails membershipDetails, Long integrationId,
@@ -184,22 +121,6 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
   }
 
   @Override
-  public Object executeCommand(String pluginName, String command, PluginCommandRQ pluginCommandRq) {
-    ReportPortalExtensionPoint pluginInstance = pluginBox.getInstance(pluginName, ReportPortalExtensionPoint.class)
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Plugin for '{}' isn't installed", pluginName).get()
-        ));
-
-    var pluginCommand = ofNullable(pluginInstance.getCommonCommand(command))
-        .orElseThrow(() -> new ReportPortalException(BAD_REQUEST_ERROR,
-            formattedSupplier("Command '{}' is not found in plugin {}.", command, pluginName).get()
-        ));
-    enrichArgumentsFromContext(pluginCommandRq);
-    return pluginCommand.executeCommand(pluginCommandRq);
-  }
-
-
-  @Override
   public Object executeExtensionCommand(String pluginName, String command, PluginCommandRQ pluginCommandRq) {
     Long requestedProjectId = resolveRequestedProjectId(pluginCommandRq);
     Long requestedOrgId = ofNullable(pluginCommandRq.getContext()).map(PluginCommandContext::getOrgId).orElse(null);
@@ -236,9 +157,9 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
 
   /**
    * Resolves the integration and checks the caller's access to it. To a caller who is not an administrator "no such
-   * integration" and "no access to it" are reported identically (ACCESS_DENIED with one message), so that command
-   * calls cannot be used to probe which integration ids, or which projects' integrations, exist. Administrators see
-   * the precise error.
+   * integration" and "no access to it" are reported identically (ACCESS_DENIED with one message), so that command calls
+   * cannot be used to probe which integration ids, or which projects' integrations, exist. Administrators see the
+   * precise error.
    */
   private Integration resolveAndAuthorize(ExtensionCommand<?> command, String pluginName,
       PluginCommandContext context, Long requestedProjectId, Long requestedOrgId) {
@@ -309,10 +230,10 @@ public class ExecuteIntegrationHandlerImpl implements ExecuteIntegrationHandler 
   /**
    * Enforces the caller's access to the scope the command acts on, independently of the plugin's own checks. The scope
    * is derived from the integration (the project or organization it belongs to); the requested project/organization
-   * must agree with it. Global integrations and common commands are scoped by the requested project/organization.
-   * A command with no scope at all (a common command without {@code project_id}/{@code org_id}, or a global
-   * integration addressed only by its id) names no tenant whose roles could be checked, so only an administrator may
-   * run it. The required role is the one declared by the command ({@link AbstractExtensionCommand}), otherwise
+   * must agree with it. Global integrations and common commands are scoped by the requested project/organization. A
+   * command with no scope at all (a common command without {@code project_id}/{@code org_id}, or a global integration
+   * addressed only by its id) names no tenant whose roles could be checked, so only an administrator may run it. The
+   * required role is the one declared by the command ({@link AbstractExtensionCommand}), otherwise
    * {@link ProjectRole#EDITOR} on a project and {@link OrganizationRole#MEMBER} on an organization. Organization
    * managers pass project checks within their organization; administrators bypass role checks.
    */

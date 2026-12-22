@@ -20,7 +20,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.Integr
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.IntegrationGroupEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationType;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
@@ -41,8 +40,7 @@ public interface IntegrationRepository extends ReportPortalRepository<Integratio
     IntegrationRepositoryCustom {
 
   /**
-   * Check whether a global integration (no project, no organization) with the given name and type
-   * already exists.
+   * Check whether a global integration (no project, no organization) with the given name and type already exists.
    *
    * @param name   {@code Integration#getName()}
    * @param typeId {@code IntegrationType#getId()}
@@ -89,14 +87,6 @@ public interface IntegrationRepository extends ReportPortalRepository<Integratio
       Long integrationTypeId);
 
   /**
-   * @param id                {@code Integration#getId()}
-   * @param integrationTypeId {@code Integration#getType()}#{@code IntegrationType#getId()}
-   * @return {@link Optional} with {@link Integration}
-   */
-  Optional<Integration> findByIdAndTypeIdAndProjectIdIsNullAndOrganizationIdIsNull(Long id,
-      Long integrationTypeId);
-
-  /**
    * Retrieve given project's integrations
    *
    * @param projectId ID of project
@@ -135,35 +125,13 @@ public interface IntegrationRepository extends ReportPortalRepository<Integratio
       @Param("typeId") Long typeId);
 
   /**
-   * Retrieve all {@link Integration} with {@code Integration#getProject()} == null by integration
-   * type
+   * Retrieve all {@link Integration} with {@code Integration#getProject()} == null by integration type
    *
    * @param integrationType {@code Integration#getType()}
    * @return @return The {@link List} of the {@link Integration}
    */
   @Query(value = "SELECT i FROM Integration i WHERE i.project IS NULL AND i.organizationId IS NULL AND i.type = :integrationType order by i.creationDate desc")
   List<Integration> findAllGlobalByType(@Param("integrationType") IntegrationType integrationType);
-
-  /**
-   * Retrieve all {@link Integration} with {@code Integration#getProject()} by integration group
-   *
-   * @param integrationGroup {@code IntegrationType#getIntegrationGroup()}
-   * @return @return The {@link List} of the {@link Integration}
-   */
-  @Query(value = "SELECT i FROM Integration i JOIN i.type t WHERE i.project = :project AND t.integrationGroup = :integrationGroup order by i.creationDate desc")
-  List<Integration> findAllProjectByGroup(@Param("project") Project project,
-      @Param("integrationGroup") IntegrationGroupEnum integrationGroup);
-
-  /**
-   * Retrieve all {@link Integration} with {@code Integration#getProject()} == null by integration
-   * group
-   *
-   * @param integrationGroup {@code IntegrationType#getIntegrationGroup()}
-   * @return @return The {@link List} of the {@link Integration}
-   */
-  @Query(value = "SELECT i FROM Integration i JOIN i.type t WHERE i.project IS NULL AND i.organizationId IS NULL AND t.integrationGroup = :integrationGroup order by i.creationDate desc")
-  List<Integration> findAllGlobalByGroup(
-      @Param("integrationGroup") IntegrationGroupEnum integrationGroup);
 
   /**
    * Retrieve all {@link Integration} with {@code Integration#getProject()} == null
@@ -201,28 +169,6 @@ public interface IntegrationRepository extends ReportPortalRepository<Integratio
           + " WHERE params->'params'->>'url' = :url AND i.params->'params'->>'project' = :btsProject AND i.project_id IS NULL AND i.organization_id IS NULL LIMIT 1", nativeQuery = true)
   Optional<Integration> findGlobalBtsByUrlAndLinkedProject(@Param("url") String url,
       @Param("btsProject") String btsProject);
-
-  /**
-   * Update {@code Integration#isEnabled()} by integration ID
-   *
-   * @param enabled       Enabled state flag
-   * @param integrationId {@code Integration#getId()}
-   */
-  @Modifying
-  @Query(value = "UPDATE integration SET enabled = :enabled WHERE id = :integrationId", nativeQuery = true)
-  void updateEnabledStateById(@Param("enabled") boolean enabled,
-      @Param("integrationId") Long integrationId);
-
-  /**
-   * Update {@code Integration#isEnabled()} of all integrations by integration type id
-   *
-   * @param enabled           Enabled state flag
-   * @param integrationTypeId {@code IntegrationType#getId()}
-   */
-  @Modifying
-  @Query(value = "UPDATE integration SET enabled = :enabled WHERE type = :integrationTypeId", nativeQuery = true)
-  void updateEnabledStateByIntegrationTypeId(@Param("enabled") boolean enabled,
-      @Param("integrationTypeId") Long integrationTypeId);
 
   @Query(value = "SELECT i.* FROM integration i LEFT OUTER JOIN integration_type it ON i.type = it.id WHERE it.name IN (:types) order by i.creation_date desc", nativeQuery = true)
   List<Integration> findAllByTypeIn(@Param("types") String... types);
@@ -287,13 +233,11 @@ public interface IntegrationRepository extends ReportPortalRepository<Integratio
   Optional<Integration> findByIdAndOrganizationId(@Param("id") Long id, @Param("orgId") Long orgId);
 
   /**
-   * Finds all integrations belonging to the specified organization and matching the given
-   * integration type.
+   * Finds all integrations belonging to the specified organization and matching the given integration type.
    *
    * @param orgId  the ID of the organization
    * @param typeId the ID of the integration type
-   * @return a list of {@link Integration} entities matching both the organization and type; empty
-   * if none found
+   * @return a list of {@link Integration} entities matching both the organization and type; empty if none found
    */
   @Query("SELECT i FROM Integration i WHERE i.organizationId = :orgId AND i.type.id = :typeId")
   List<Integration> findAllByOrganizationIdAndTypeId(@Param("orgId") Long orgId,
@@ -354,5 +298,4 @@ public interface IntegrationRepository extends ReportPortalRepository<Integratio
       LIMIT 1
       """)
   Optional<Integration> findFirstEnabledGlobalByTypeIdIn(@Param("typeIds") List<Long> typeIds);
-
 }

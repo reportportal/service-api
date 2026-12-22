@@ -16,18 +16,14 @@
 
 package com.epam.reportportal.base.core.project;
 
-import com.epam.reportportal.base.core.jasper.ReportFormat;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.project.ProjectResource;
 import com.epam.reportportal.base.model.user.UserResource;
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
-import java.util.Map;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -82,29 +78,4 @@ public interface GetProjectHandler {
    */
   List<String> getUserNames(MembershipDetails membershipDetails, String value);
 
-  /**
-   * Get all project names
-   *
-   * @return All project names
-   */
-  List<String> getAllProjectNames();
-
-  /**
-   * Get all project names, which contain provided term
-   *
-   * @param term project term
-   * @return {@link List} of the {@link Project#name}
-   */
-  List<String> getAllProjectNamesByTerm(String term);
-
-  /**
-   * Export Projects info according to the {@link ReportFormat} type
-   *
-   * @param reportFormat {@link ReportFormat}
-   * @param filter       {@link Queryable}
-   * @param outputStream {@link HttpServletResponse#getOutputStream()}
-   */
-  void exportProjects(ReportFormat reportFormat, Queryable filter, HttpServletResponse outputStream);
-
-  Map<String, Boolean> getAnalyzerIndexingStatus();
 }

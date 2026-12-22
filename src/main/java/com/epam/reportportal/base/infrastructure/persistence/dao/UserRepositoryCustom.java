@@ -18,11 +18,9 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserExportProjection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -33,8 +31,6 @@ import org.springframework.data.domain.Pageable;
  * @author Pavel Bortnik
  */
 public interface UserRepositoryCustom extends FilterableRepository<User> {
-
-  Optional<User> findRawById(Long id);
 
   /**
    * Finds entities list according provided filter
@@ -47,8 +43,8 @@ public interface UserRepositoryCustom extends FilterableRepository<User> {
   Page<User> findByFilterExcluding(Queryable filter, Pageable pageable, String... exclude);
 
   /**
-   * Finds flat user rows for the users export report: one row per user with the organizations count,
-   * without loading project and organization memberships.
+   * Finds flat user rows for the users export report: one row per user with the organizations count, without loading
+   * project and organization memberships.
    *
    * @param filter   Filter - Query representation
    * @param pageable Page Representation, may be {@code null} to export all matching users
@@ -58,16 +54,6 @@ public interface UserRepositoryCustom extends FilterableRepository<User> {
 
   Page<User> findProjectUsersByFilterExcluding(String projectKey, Queryable filter,
       Pageable pageable, String... exclude);
-
-  Map<String, ProjectRole> findUsernamesWithProjectRolesByProjectId(Long projectId);
-
-  /**
-   * Finds details about user and his project by login.
-   *
-   * @param login Login to find
-   * @return User details
-   */
-  Optional<ReportPortalUser> findUserDetails(String login);
 
   Optional<ReportPortalUser> findReportPortalUser(String login);
 

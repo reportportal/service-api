@@ -16,9 +16,6 @@
 
 package com.epam.reportportal.base.ws.controller;
 
-import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
-
-import com.epam.reportportal.base.core.integration.ExecuteIntegrationHandler;
 import com.epam.reportportal.base.core.integration.plugin.GetPluginHandler;
 import com.epam.reportportal.base.core.integration.plugin.binary.PluginFilesProvider;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.BinaryData;
@@ -28,12 +25,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
-import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,22 +40,13 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping(value = "/v1/plugin/public")
+@RequiredArgsConstructor
 @Tag(name = "Plugin Public", description = "Plugins Public API collection")
 public class PluginPublicController {
 
   private final PluginFilesProvider pluginPublicFilesProvider;
   private final BinaryDataResponseWriter binaryDataResponseWriter;
-  private final ExecuteIntegrationHandler executeIntegrationHandler;
   private final GetPluginHandler getPluginHandler;
-
-  public PluginPublicController(PluginFilesProvider pluginPublicFilesProvider,
-      BinaryDataResponseWriter binaryDataResponseWriter,
-      ExecuteIntegrationHandler executeIntegrationHandler, GetPluginHandler getPluginHandler) {
-    this.pluginPublicFilesProvider = pluginPublicFilesProvider;
-    this.binaryDataResponseWriter = binaryDataResponseWriter;
-    this.executeIntegrationHandler = executeIntegrationHandler;
-    this.getPluginHandler = getPluginHandler;
-  }
 
   @GetMapping(value = "/{pluginName}/file/{name}")
   @ResponseStatus(HttpStatus.OK)
@@ -69,14 +55,6 @@ public class PluginPublicController {
       @PathVariable(value = "name") String fileName, HttpServletResponse response) {
     final BinaryData binaryData = pluginPublicFilesProvider.load(pluginName, fileName);
     binaryDataResponseWriter.write(binaryData, response);
-  }
-
-  @PutMapping(value = "/{pluginName}/{command}", consumes = {APPLICATION_JSON_VALUE})
-  @ResponseStatus(HttpStatus.OK)
-  @Operation(summary = "Execute public command without authentication")
-  public Object executePublicPluginCommand(@PathVariable("pluginName") String pluginName,
-      @PathVariable("command") String command, @RequestBody Map<String, Object> executionParams) {
-    return executeIntegrationHandler.executePublicCommand(pluginName, command, executionParams);
   }
 
   @GetMapping

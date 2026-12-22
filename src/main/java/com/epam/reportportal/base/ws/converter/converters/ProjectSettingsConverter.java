@@ -18,12 +18,9 @@ package com.epam.reportportal.base.ws.converter.converters;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectIssueType;
-import com.epam.reportportal.base.model.project.ProjectInfoResource;
 import com.epam.reportportal.base.model.project.config.IssueSubTypeResource;
 import com.epam.reportportal.base.model.project.config.ProjectSettingsResource;
-import com.google.common.base.Preconditions;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -36,22 +33,6 @@ import java.util.stream.Collectors;
  */
 public final class ProjectSettingsConverter {
 
-  public static final Function<ProjectInfo, ProjectInfoResource> TO_PROJECT_INFO_RESOURCE =
-      project -> {
-        Preconditions.checkNotNull(project);
-        ProjectInfoResource resource = new ProjectInfoResource();
-        resource.setUsersQuantity(project.getUsersQuantity());
-        resource.setLaunchesQuantity(project.getLaunchesQuantity());
-        resource.setProjectId(project.getId());
-        resource.setProjectName(project.getName());
-        resource.setProjectKey(project.getKey());
-        resource.setProjectSlug(project.getSlug());
-        resource.setCreationDate(project.getCreationDate());
-        resource.setLastRun(project.getLastRun());
-        resource.setEntryType(project.getProjectType());
-        resource.setOrganizationId(project.getOrganizationId());
-        return resource;
-      };
   public static final Function<IssueType, IssueSubTypeResource> TO_SUBTYPE_RESOURCE = issueType -> {
     IssueSubTypeResource issueSubTypeResource = new IssueSubTypeResource();
     issueSubTypeResource.setId(issueType.getId());

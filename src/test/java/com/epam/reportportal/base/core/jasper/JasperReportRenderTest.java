@@ -20,12 +20,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.epam.reportportal.base.core.jasper.constants.LaunchReportConstants;
 import com.epam.reportportal.base.core.jasper.constants.OrganizationReportConstants;
-import com.epam.reportportal.base.core.jasper.constants.ProjectReportConstants;
 import com.epam.reportportal.base.core.jasper.constants.UserReportConstants;
 import com.epam.reportportal.base.core.jasper.impl.AbstractJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.impl.LaunchJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.impl.OrganizationJasperReportHandler;
-import com.epam.reportportal.base.core.jasper.impl.ProjectJasperReportHandler;
 import com.epam.reportportal.base.core.jasper.impl.UserJasperReportHandler;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
@@ -63,7 +61,6 @@ class JasperReportRenderTest {
   private static final String ITEM_NAME = "login test";
 
   private static UserJasperReportHandler userHandler;
-  private static ProjectJasperReportHandler projectHandler;
   private static OrganizationJasperReportHandler organizationHandler;
   private static LaunchJasperReportHandler launchHandler;
 
@@ -71,7 +68,6 @@ class JasperReportRenderTest {
   static void compileTemplates() throws Exception {
     JasperReportRender render = new JasperReportRender(new DefaultResourceLoader());
     userHandler = new UserJasperReportHandler(render);
-    projectHandler = new ProjectJasperReportHandler(render);
     organizationHandler = new OrganizationJasperReportHandler(render);
     launchHandler = new LaunchJasperReportHandler(render);
   }
@@ -93,27 +89,6 @@ class JasperReportRenderTest {
     assertThat(csv).contains(
         UserReportConstants.FULL_NAME, UserReportConstants.EMAIL, UserReportConstants.ORGS_COUNT,
         "Jane Doe", "INTERNAL", "jane@example.com", "2026-01-01T00:00:00Z", "3"
-    );
-  }
-
-  @ParameterizedTest
-  @EnumSource(value = ReportFormat.class, names = {"CSV", "TEXT_CSV"})
-  void shouldExportProjectsWithContent(ReportFormat format) {
-    Map<String, Object> row = new HashMap<>();
-    row.put(ProjectReportConstants.PROJECT_NAME, "demo_project");
-    row.put(ProjectReportConstants.PROJECT_TYPE, "INTERNAL");
-    row.put(ProjectReportConstants.ORGANIZATION, "epam_org");
-    row.put(ProjectReportConstants.MEMBERS, 2);
-    row.put(ProjectReportConstants.LAUNCHES, 37);
-    row.put(ProjectReportConstants.LAST_LAUNCH_DATE, "2026-01-01T00:00:00Z");
-
-    JasperPrint print = projectHandler.getJasperPrint(null, new JRBeanCollectionDataSource(List.of(row)));
-    assertHasPages(print);
-
-    String csv = exportText(projectHandler, format, print);
-    assertThat(csv).contains(
-        ProjectReportConstants.PROJECT_NAME, ProjectReportConstants.ORGANIZATION,
-        "demo_project", "INTERNAL", "epam_org", "37", "2026-01-01T00:00:00Z"
     );
   }
 

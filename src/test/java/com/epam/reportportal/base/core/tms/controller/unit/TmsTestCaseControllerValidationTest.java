@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.tms.controller.TestCaseController;
+import com.epam.reportportal.base.core.tms.pipeline.AutoReadyOnScoresRecorded;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
 import com.epam.reportportal.base.exception.handler.GlobalExceptionHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -51,6 +52,7 @@ class TmsTestCaseControllerValidationTest {
 
   private final TmsTestCaseService tmsTestCaseService = mock(TmsTestCaseService.class);
   private final ProjectExtractor projectExtractor = mock(ProjectExtractor.class);
+  private final AutoReadyOnScoresRecorded autoReadyOnScoresRecorded = mock(AutoReadyOnScoresRecorded.class);
 
   private MockMvc mockMvc;
 
@@ -63,7 +65,7 @@ class TmsTestCaseControllerValidationTest {
         .withActive(true)
         .withAuthorities(Collections.emptyList())
         .build();
-    mockMvc = standaloneJsonSetup(new TestCaseController(tmsTestCaseService, projectExtractor))
+    mockMvc = standaloneJsonSetup(new TestCaseController(tmsTestCaseService, autoReadyOnScoresRecorded, projectExtractor))
         .setControllerAdvice(new GlobalExceptionHandler())
         .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
           @Override

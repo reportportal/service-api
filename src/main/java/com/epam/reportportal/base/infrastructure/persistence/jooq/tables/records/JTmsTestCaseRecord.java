@@ -216,6 +216,34 @@ public class JTmsTestCaseRecord extends UpdatableRecordImpl<JTmsTestCaseRecord> 
         return (Long) get(13);
     }
 
+    /**
+     * Setter for <code>public.tms_test_case.origin</code>.
+     */
+    public void setOrigin(String value) {
+        set(14, value);
+    }
+
+    /**
+     * Getter for <code>public.tms_test_case.origin</code>.
+     */
+    public String getOrigin() {
+        return (String) get(14);
+    }
+
+    /**
+     * Setter for <code>public.tms_test_case.status</code>.
+     */
+    public void setStatus(String value) {
+        set(15, value);
+    }
+
+    /**
+     * Getter for <code>public.tms_test_case.status</code>.
+     */
+    public String getStatus() {
+        return (String) get(15);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -239,7 +267,7 @@ public class JTmsTestCaseRecord extends UpdatableRecordImpl<JTmsTestCaseRecord> 
     /**
      * Create a detached, initialised JTmsTestCaseRecord
      */
-    public JTmsTestCaseRecord(Long id, Instant createdAt, Instant updatedAt, Instant sourceUpdatedAt, String name, String description, String priority, Object searchVector, String externalId, String displayId, Long projectId, Long testFolderId, Long datasetId, Long position) {
+    public JTmsTestCaseRecord(Long id, Instant createdAt, Instant updatedAt, Instant sourceUpdatedAt, String name, String description, String priority, Object searchVector, String externalId, String displayId, Long projectId, Long testFolderId, Long datasetId, Long position, String origin, String status) {
         super(JTmsTestCase.TMS_TEST_CASE);
 
         setId(id);
@@ -256,6 +284,8 @@ public class JTmsTestCaseRecord extends UpdatableRecordImpl<JTmsTestCaseRecord> 
         setTestFolderId(testFolderId);
         setDatasetId(datasetId);
         setPosition(position);
+        setOrigin(origin);
+        setStatus(status);
         resetTouchedOnNotNull();
     }
 }

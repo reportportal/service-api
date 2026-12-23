@@ -20,6 +20,7 @@ import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static com.epam.reportportal.base.util.TestProjectExtractor.extractProjectDetails;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +47,7 @@ import com.epam.reportportal.base.model.Size;
 import com.epam.reportportal.base.model.dashboard.AddWidgetRq;
 import com.epam.reportportal.base.model.dashboard.DashboardResource;
 import com.epam.reportportal.base.model.dashboard.UpdateDashboardRQ;
+import com.epam.reportportal.base.util.OwnedEntityUtils;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +61,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Lock rule for dashboards and widgets: a locked entity can be changed only by its owner, an organization MANAGER or
- * an instance ADMINISTRATOR.
+ * an instance ADMINISTRATOR, and only they can lock or unlock a dashboard.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -104,7 +106,7 @@ class DashboardLockHandlersTest {
         () -> updateHandler.toggleDashboardLock(details(editor), DASHBOARD_ID, false, editor));
 
     assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
-    assertLockedMessage(ex, "Dashboard");
+    assertTrue(ex.getMessage().contains(OwnedEntityUtils.LOCK_TOGGLE_MESSAGE), ex.getMessage());
     verify(dashboardRepository, never()).unlockDashboard(any());
   }
 
@@ -118,13 +120,25 @@ class DashboardLockHandlersTest {
   }
 
   @Test
-  void lockUnlockedDashboardShouldStillBeAllowedForAnyEditor() {
+  void lockUnlockedDashboardShouldFailForNonOwnerEditor() {
     dashboard(DASHBOARD_ID, false);
     ReportPortalUser editor = editor();
 
-    updateHandler.toggleDashboardLock(details(editor), DASHBOARD_ID, true, editor);
+    ReportPortalException ex = assertThrows(ReportPortalException.class,
+        () -> updateHandler.toggleDashboardLock(details(editor), DASHBOARD_ID, true, editor));
 
-    verify(dashboardRepository).lockDashboard(DASHBOARD_ID);
+    assertEquals(ErrorType.ACCESS_DENIED, ex.getErrorType());
+    assertTrue(ex.getMessage().contains(OwnedEntityUtils.LOCK_TOGGLE_MESSAGE), ex.getMessage());
+    verify(dashboardRepository, never()).lockDashboard(any());
+  }
+
+  @Test
+  void lockUnlockedDashboardShouldSucceedForOwnerManagerAndAdministrator() {
+    for (ReportPortalUser user : List.of(owner(), manager(), admin())) {
+      dashboard(DASHBOARD_ID, false);
+      updateHandler.toggleDashboardLock(details(user), DASHBOARD_ID, true, user);
+    }
+    verify(dashboardRepository, org.mockito.Mockito.times(3)).lockDashboard(DASHBOARD_ID);
   }
 
   @Test

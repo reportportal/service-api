@@ -31,11 +31,11 @@ import java.util.Objects;
 public class PatternTemplateTestItemKey implements Serializable {
 
   @ManyToOne(fetch = FetchType.EAGER)
-  @JoinColumn(name = "pattern_id")
+  @JoinColumn(name = "pattern_id", nullable = false)
   private PatternTemplate patternTemplate;
 
   @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "item_id")
+  @JoinColumn(name = "item_id", nullable = false)
   private TestItem testItem;
 
   public PatternTemplateTestItemKey() {

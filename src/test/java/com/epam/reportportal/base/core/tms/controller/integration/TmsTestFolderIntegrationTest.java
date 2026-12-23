@@ -43,9 +43,12 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import javax.sql.DataSource;
 import java.sql.SQLException;
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -1444,22 +1447,38 @@ class TmsTestFolderIntegrationTest extends BaseMvcTest {
     DuplicateTmsTestFolderRS response = mapper.readValue(responseContent,
         DuplicateTmsTestFolderRS.class);
 
-    // Assert - verify subfolders have "-copy" suffix
-    List<Long> duplicatedFolderIds = tmsTestFolderRepository.findAllFolderIdsInHierarchy(1L,
-        response.getId());
-    List<TmsTestFolder> duplicatedFolders = tmsTestFolderRepository.findAllById(
-        duplicatedFolderIds);
+    // Assert - the copy has the same subfolder tree with the same names as the source
+    var duplicatedSubfolderPaths = findSubfolderPathsInHierarchy(response.getId());
+    var sourceSubfolderPaths = findSubfolderPathsInHierarchy(sourceFolderId);
 
-    // Get subfolders (all except root)
-    var subfolders = duplicatedFolders.stream()
-        .filter(f -> !f.getId().equals(response.getId()))
+    assertFalse(sourceSubfolderPaths.isEmpty());
+    assertEquals(sourceSubfolderPaths, duplicatedSubfolderPaths);
+  }
+
+  /**
+   * Returns the path of each subfolder relative to the root folder (e.g. "Sub/Nested"), sorted.
+   */
+  private List<String> findSubfolderPathsInHierarchy(Long rootFolderId) {
+    var folderIds = tmsTestFolderRepository.findAllFolderIdsInHierarchy(1L, rootFolderId);
+    var foldersById = tmsTestFolderRepository.findAllById(folderIds).stream()
+        .collect(Collectors.toMap(TmsTestFolder::getId, Function.identity()));
+
+    return foldersById.values().stream()
+        .filter(f -> !f.getId().equals(rootFolderId))
+        .map(f -> pathFromRoot(f, rootFolderId, foldersById))
+        .sorted()
         .toList();
+  }
 
-    // All subfolders should have names ending with "-copy" or "-copy-N"
-    for (TmsTestFolder subfolder : subfolders) {
-      assertTrue(subfolder.getName().contains("-copy"),
-          "Subfolder name should contain '-copy': " + subfolder.getName());
+  private String pathFromRoot(TmsTestFolder folder, Long rootFolderId,
+      Map<Long, TmsTestFolder> foldersById) {
+    var names = new ArrayDeque<String>();
+    var current = folder;
+    while (!current.getId().equals(rootFolderId)) {
+      names.addFirst(current.getName());
+      current = foldersById.get(current.getParentTestFolder().getId());
     }
+    return String.join("/", names);
   }
 
   @Test

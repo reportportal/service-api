@@ -34,6 +34,14 @@ public interface UserBinaryDataService {
 
   void saveUserPhoto(User user, InputStream inputStream, String contentType);
 
+  /**
+   * Loads the custom photo uploaded for the user.
+   *
+   * @param user          {@link User}
+   * @param loadThumbnail true to load the thumbnail instead of the full-size photo
+   * @return {@link BinaryData}
+   * @throws com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException if the user has no photo
+   */
   BinaryData loadUserPhoto(User user, boolean loadThumbnail);
 
   public void deleteUserPhoto(User user);

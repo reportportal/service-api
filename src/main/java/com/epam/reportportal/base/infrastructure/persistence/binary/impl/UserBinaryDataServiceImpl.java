@@ -43,9 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
-import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.StreamUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -59,7 +57,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class UserBinaryDataServiceImpl implements UserBinaryDataService {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(UserBinaryDataServiceImpl.class);
-  private static final String DEFAULT_USER_PHOTO = "image/defaultAvatar.png";
 
   private final DataStoreService dataStoreService;
 
@@ -119,27 +116,19 @@ public class UserBinaryDataServiceImpl implements UserBinaryDataService {
 
   @Override
   public BinaryData loadUserPhoto(User user, boolean loadThumbnail) {
-    Optional<String> fileId =
-        ofNullable(loadThumbnail ? user.getAttachmentThumbnail() : user.getAttachment());
-    InputStream data;
-    String contentType;
-    try {
-      if (fileId.isPresent()) {
-        contentType = (String) user.getMetadata().getMetadata().get(ATTACHMENT_CONTENT_TYPE);
-        // avatars are small, buffer them to know the length without an extra storage request
-        try (InputStream photo = dataStoreService.load(fileId.get()).orElseThrow(
-            () -> new ReportPortalException(ErrorType.UNABLE_TO_LOAD_BINARY_DATA, fileId.get()))) {
-          data = new ByteArrayInputStream(photo.readAllBytes());
-        }
-      } else {
-        data = new ClassPathResource(DEFAULT_USER_PHOTO).getInputStream();
-        contentType = MimeTypeUtils.IMAGE_JPEG_VALUE;
-      }
-      return new BinaryData(contentType, (long) data.available(), data);
+    // the thumbnail may be missing if its creation failed on upload, use the full-size photo then
+    String fileId = ofNullable(loadThumbnail ? user.getAttachmentThumbnail() : null)
+        .or(() -> ofNullable(user.getAttachment()))
+        .orElseThrow(() -> new ReportPortalException(ErrorType.NOT_FOUND, "Avatar of user " + user.getId()));
+    // avatars are small, buffer them to know the length without an extra storage request
+    try (InputStream photo = dataStoreService.load(fileId)
+        .orElseThrow(() -> new ReportPortalException(ErrorType.UNABLE_TO_LOAD_BINARY_DATA, fileId))) {
+      String contentType = (String) user.getMetadata().getMetadata().get(ATTACHMENT_CONTENT_TYPE);
+      byte[] data = photo.readAllBytes();
+      return new BinaryData(contentType, (long) data.length, new ByteArrayInputStream(data));
     } catch (IOException e) {
       LOGGER.error("Unable to load user photo", e);
-      throw new ReportPortalException(
-          ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, "Unable to load user photo");
+      throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, "Unable to load user photo");
     }
   }
 

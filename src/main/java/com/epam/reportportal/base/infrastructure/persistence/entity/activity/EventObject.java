@@ -38,7 +38,8 @@ public enum EventObject {
   INVITATION_LINK("Invitation link"),
   TMS_TEST_CASE("tmsTestCase"),
   LOG_TYPE("logType"),
-  NOTIFICATION_RULE("Notification_rule");
+  NOTIFICATION_RULE("Notification_rule"),
+  API_KEY("apiKey");
 
   private final String value;
 

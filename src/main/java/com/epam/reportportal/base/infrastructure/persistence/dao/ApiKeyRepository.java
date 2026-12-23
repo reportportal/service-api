@@ -19,6 +19,7 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.ApiKey;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.NonNull;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -49,9 +50,9 @@ public interface ApiKeyRepository
   /**
    * @param id     id of the Api key
    * @param userId {@link User#id}
-   * @return if exists 'true' else 'false'
+   * @return the Api key if it belongs to the user
    */
-  boolean existsByIdAndUserId(Long id, Long userId);
+  Optional<ApiKey> findByIdAndUserId(Long id, Long userId);
 
   /**
    * @param userId {@link User#id}

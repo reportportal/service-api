@@ -46,6 +46,7 @@ import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jooq.Field;
@@ -749,7 +750,7 @@ public enum Condition {
    * @return Casted value
    */
   public Object[] castArray(CriteriaHolder criteriaHolder, String value, ErrorType errorType) {
-    String[] values = value.split(VALUES_SEPARATOR);
+    String[] values = splitValues(value);
     Object[] castedValues = new Object[values.length];
     if (!String.class.equals(criteriaHolder.getDataType()) && !String[].class.equals(
         criteriaHolder.getDataType())) {
@@ -760,5 +761,13 @@ public enum Condition {
       castedValues = values;
     }
     return castedValues;
+  }
+
+  private static final Pattern UNESCAPED_COMMA = Pattern.compile("(?<!\\\\),");
+
+  static String[] splitValues(String value) {
+    return Arrays.stream(UNESCAPED_COMMA.split(value, -1))
+        .map(part -> part.replace("\\,", ","))
+        .toArray(String[]::new);
   }
 }

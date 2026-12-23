@@ -50,7 +50,7 @@ public class ApiKeyRepositoryTest extends BaseMvcTest {
 
     ApiKey saved = apiKeyRepository.save(apiKey);
 
-    assertTrue(apiKeyRepository.existsByIdAndUserId(saved.getId(), 1L));
+    assertTrue(apiKeyRepository.findByIdAndUserId(saved.getId(), 1L).isPresent());
     assertNotNull(saved.getId());
   }
 

@@ -51,7 +51,7 @@ class LaunchEventsTest {
     activity.setObjectId(2L);
     activity.setOrganizationId(1L);
     activity.setCreatedAt(Instant.now());
-    activity.setObjectName("name");
+    activity.setObjectName("name #5");
     activity.setDetails(new ActivityDetails());
     return activity;
   }
@@ -72,6 +72,7 @@ class LaunchEventsTest {
     Launch launch = new Launch();
     launch.setId(2L);
     launch.setName(name);
+    launch.setNumber(5L);
     launch.setProjectId(3L);
     launch.setMode(LaunchModeEnum.DEFAULT);
     LaunchFinishedEvent event = new LaunchFinishedEvent(launch, 1L, "user", 1L);
@@ -85,6 +86,7 @@ class LaunchEventsTest {
     LaunchActivityResource launch = new LaunchActivityResource();
     launch.setId(2L);
     launch.setName(name);
+    launch.setNumber(5L);
     launch.setProjectId(3L);
     return launch;
   }

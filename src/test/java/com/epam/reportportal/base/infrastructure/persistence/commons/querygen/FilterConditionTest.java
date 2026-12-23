@@ -2,14 +2,16 @@ package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_START_TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_RETENTION_POLICY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_PATTERN_TEMPLATE_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TEST_CASE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsMilestoneCriteriaConstant.CRITERIA_TMS_MILESTONE_COMPLETED;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestCaseCriteriaConstant.CRITERIA_TMS_TEST_CASE_DISPLAY_ID;
-import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
-import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.tms.TmsTestPlanCriteriaConstant.CRITERIA_TMS_TEST_PLAN_NAME_OR_MILESTONE_NAME;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MILESTONE;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -310,5 +312,35 @@ class FilterConditionTest {
         CRITERIA_START_TIME);
 
     assertFalse(filterCondition.toCondition(FilterTarget.LAUNCH_TARGET).isEmpty());
+  }
+
+  @Test
+  void splitValuesUnescapesOnlyCommas() {
+    assertArrayEquals(new String[]{"a", "b"}, Condition.splitValues("a,b"));
+    assertArrayEquals(
+        new String[]{"The quick, brown fox jumps over a lazy dog. DJs flock b"},
+        Condition.splitValues("The quick\\, brown fox jumps over a lazy dog. DJs flock b"));
+    assertArrayEquals(new String[]{"a,b", "c"}, Condition.splitValues("a\\,b,c"));
+    // backslash itself is not special: only "\," is an escaped comma
+    assertArrayEquals(new String[]{"a\\,b"}, Condition.splitValues("a\\\\,b"));
+    assertArrayEquals(new String[]{"a\\\\,b"}, Condition.splitValues("a\\\\\\,b"));
+    assertArrayEquals(new String[]{"a\\nb"}, Condition.splitValues("a\\nb"));
+    assertArrayEquals(new String[]{"a\\"}, Condition.splitValues("a\\"));
+  }
+
+  @Test
+  void anyPatternNameWithEscapedCommaCastsToSingleValue() {
+    CriteriaHolder criteriaHolder = FilterTarget.TEST_ITEM_TARGET
+        .getCriteriaByFilter(CRITERIA_PATTERN_TEMPLATE_NAME)
+        .orElseThrow();
+
+    Object[] casted = (Object[]) Condition.ANY.castValue(
+        criteriaHolder,
+        "The quick\\, brown fox jumps over a lazy dog. DJs flock b,other",
+        ErrorType.INCORRECT_FILTER_PARAMETERS);
+
+    assertArrayEquals(
+        new Object[]{"The quick, brown fox jumps over a lazy dog. DJs flock b", "other"},
+        casted);
   }
 }

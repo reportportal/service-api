@@ -907,7 +907,12 @@ public class WidgetContentRepositoryImpl implements WidgetContentRepository {
 
   @Override
   public List<ActivityResource> activityStatistics(Filter filter, Sort sort, int limit) {
-    return dsl.fetch(QueryBuilder.newBuilder(filter).with(sort).with(limit).wrap().build())
+    return dsl.fetch(QueryBuilder.newBuilder(filter)
+        .with(sort)
+        .with(limit)
+        .wrap()
+        .withWrapperSort(sort)
+        .build())
         .map(ACTIVITY_MAPPER);
   }
 

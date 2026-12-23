@@ -284,4 +284,15 @@ public class ActivityDetailsUtil {
         ? null
         : event.getUserId();
   }
+
+  /**
+   * Builds the launch object name shown in activities, e.g. {@code "Regression #12"}.
+   *
+   * @param name   The launch name
+   * @param number The launch number
+   * @return Launch name with its number
+   */
+  public static String getLaunchObjectName(String name, Long number) {
+    return name + " #" + number;
+  }
 }

@@ -24,6 +24,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoItem;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
 import com.epam.reportportal.base.demodata.world.model.DemoManifest;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
+import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,6 +54,8 @@ class DemoWorldReaderTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String FIRST_LAUNCH = "packs/start/launches/001-api-tests-N11-b243.json";
+  private static final String SETTINGS = "packs/start/settings.json";
+  private static final String TMS = "packs/start/tms.json";
 
   @TempDir
   Path dir;
@@ -280,6 +283,82 @@ class DemoWorldReaderTest {
     assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.contains("appears twice in the pack"));
   }
 
+  @Test
+  void validSubtypeRetryAndScreenshot() throws IOException {
+    copyShipped();
+    editJson(SETTINGS, settings -> ((ArrayNode) settings.get("defectTypes")).add(JSON.createObjectNode()
+        .put("group", "system_issue").put("longName", "Environment Down").put("shortName", "ENV")
+        .put("color", "#1565c0")));
+    editManifest(m -> ((ObjectNode) m.get("counts").get("packs").get("start")).put("defect subtypes", 1));
+    editLaunch(launch -> {
+      ArrayNode items = (ArrayNode) launch.get("items");
+      ((ObjectNode) items.get(1)).set("issue", JSON.createObjectNode().put("type", "subtype:Environment Down")
+          .put("comment", "").set("tickets", JSON.createArrayNode()));
+      for (int k = 2; k < items.size(); k++) {
+        if (items.get(k).get("parent").equals(items.get(k - 1).get("parent"))) {
+          ((ObjectNode) items.get(k)).put("retry", true).put("retryOf", items.get(k - 1).get("ref").asString());
+          break;
+        }
+      }
+    });
+    String attachment = shipped().manifest().files().keySet().stream().filter(f -> f.startsWith("attachments/"))
+        .findFirst().orElseThrow();
+    editJson(TMS, tms -> ((ObjectNode) firstRun(tms).get("results").get(0)).put("screenshot", attachment));
+    assertThat(DemoWorldValidator.validate(copy())).isEmpty();
+    DemoLaunchFile launch = copy().launch(FIRST_LAUNCH);
+    assertThat(launch.items().get(1).issue().subtypeName()).isEqualTo("Environment Down");
+    assertThat(launch.items()).anyMatch(i -> i.retry() && i.retryOf() != null);
+  }
+
+  @Test
+  void runPinnedToADayIsValid() throws IOException {
+    copyShipped();
+    editJson(TMS, tms -> firstRun(tms).putNull("startOffsetMs").put("startDayOffset", -18).put("startHoursUtc", 10));
+    assertThat(DemoWorldValidator.validate(copy())).isEmpty();
+    DemoTms.Run run = copy().pack("start").tms().runs().getFirst();
+    assertThat(run.startDayOffset()).isEqualTo(-18);
+    assertThat(run.startHoursUtc()).isEqualTo(10d);
+  }
+
+  @Test
+  void runWithBothStartForms() throws IOException {
+    copyShipped();
+    editJson(TMS, tms -> firstRun(tms).put("startDayOffset", -18).put("startHoursUtc", 10));
+    assertThat(DemoWorldValidator.validate(copy()))
+        .singleElement().asString().endsWith("needs either startOffsetMs or startDayOffset with startHoursUtc");
+  }
+
+  @Test
+  void runWithoutStart() throws IOException {
+    copyShipped();
+    editJson(TMS, tms -> firstRun(tms).putNull("startOffsetMs"));
+    assertThat(DemoWorldValidator.validate(copy()))
+        .singleElement().asString().endsWith("needs either startOffsetMs or startDayOffset with startHoursUtc");
+  }
+
+  @Test
+  void missingPackFileIsAProblemNotAnException() throws IOException {
+    copyShipped();
+    Files.delete(dir.resolve(TMS));
+    assertThat(DemoWorldValidator.validate(copy())).contains(TMS + ": listed in the manifest but missing")
+        .anyMatch(p -> p.startsWith("pack start: Unable to read demo world file"));
+  }
+
+  @Test
+  void missingCalendarIsAProblemNotAnException() throws IOException {
+    copyShipped();
+    Files.delete(dir.resolve("calendar.json"));
+    assertThat(DemoWorldValidator.validate(copy())).contains("calendar.json: listed in the manifest but missing")
+        .anyMatch(p -> p.startsWith("unreadable world:"));
+  }
+
+  @Test
+  void malformedLaunchIsAProblemNotAnException() throws IOException {
+    copyShipped();
+    editLaunch(launch -> launch.remove("items"));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.startsWith(FIRST_LAUNCH + ": "));
+  }
+
   // ------------------------------------------------------------------ helpers
 
   private void copyShipped() throws IOException {
@@ -307,17 +386,28 @@ class DemoWorldReaderTest {
    * under test can fail.
    */
   private void editLaunch(Consumer<ObjectNode> edit) throws IOException {
-    Path path = dir.resolve(FIRST_LAUNCH);
+    editJson(FIRST_LAUNCH, edit);
+  }
+
+  /**
+   * Edits a JSON file of the copy and updates its sha256 and the total size in the manifest.
+   */
+  private void editJson(String file, Consumer<ObjectNode> edit) throws IOException {
+    Path path = dir.resolve(file);
     long before = Files.size(path);
-    JsonNode launch = JSON.readTree(Files.readString(path));
-    edit.accept((ObjectNode) launch);
-    Files.writeString(path, JSON.writeValueAsString(launch));
+    JsonNode json = JSON.readTree(Files.readString(path));
+    edit.accept((ObjectNode) json);
+    Files.writeString(path, JSON.writeValueAsString(json));
     String sha = sha256(Files.readAllBytes(path));
     long delta = Files.size(path) - before;
     editManifest(m -> {
-      ((ObjectNode) m.get("files")).put(FIRST_LAUNCH, sha);
+      ((ObjectNode) m.get("files")).put(file, sha);
       m.put("bytes", m.get("bytes").asLong() + delta);
     });
+  }
+
+  private ObjectNode firstRun(ObjectNode tms) {
+    return (ObjectNode) tms.get("runs").get(0);
   }
 
   private static String sha256(byte[] data) {

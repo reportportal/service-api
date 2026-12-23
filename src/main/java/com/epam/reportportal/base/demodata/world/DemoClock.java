@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.demodata.world;
 
 import com.epam.reportportal.base.demodata.world.model.DemoCalendar;
+import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -29,10 +30,14 @@ import java.time.temporal.ChronoUnit;
  *   <li>night k (1..nights) starts at {@code T0 - anchorBackSeconds - (nights - k)} days;</li>
  *   <li>day zero is 00:00 UTC of the day on which the last night starts, that is of
  *   {@code T0 - anchorBackSeconds} (the day before T0's when T0 is in the first {@code anchorBackSeconds} of its
- *   day); milestone day offsets count whole days from it.</li>
+ *   day); milestone day offsets count whole days from it;</li>
+ *   <li>a TMS run pinned to a calendar day starts at day zero + {@code startDayOffset} days +
+ *   {@code startHoursUtc} hours.</li>
  * </ul>
  */
 public final class DemoClock {
+
+  private static final double MILLIS_PER_HOUR = 3_600_000d;
 
   private final Instant t0;
   private final long anchorBackSeconds;
@@ -97,5 +102,30 @@ public final class DemoClock {
    */
   public Instant day(int dayOffset) {
     return dayZero().plus(dayOffset, ChronoUnit.DAYS);
+  }
+
+  /**
+   * @param dayOffset days from day zero
+   * @param hoursUtc  hours after 00:00 UTC of that day, may be fractional; rounded to the millisecond
+   * @return the instant
+   */
+  public Instant dayAt(int dayOffset, double hoursUtc) {
+    return day(dayOffset).plusMillis(Math.round(hoursUtc * MILLIS_PER_HOUR));
+  }
+
+  /**
+   * Start of a TMS run, in either form of the export.
+   *
+   * @param run the run
+   * @return {@code T0 + startOffsetMs} for a run on a night, {@code dayAt(startDayOffset, startHoursUtc)} for a run
+   *     pinned to a day
+   * @throws IllegalArgumentException when the run has no start form or both
+   */
+  public Instant runStart(DemoTms.Run run) {
+    if (!run.hasOneStartForm()) {
+      throw new IllegalArgumentException("Run " + run.ref() + " needs either startOffsetMs or startDayOffset with "
+          + "startHoursUtc");
+    }
+    return run.startOffsetMs() != null ? at(run.startOffsetMs()) : dayAt(run.startDayOffset(), run.startHoursUtc());
   }
 }

@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
+import com.epam.reportportal.base.demodata.world.model.DemoTms;
+import java.util.List;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
@@ -27,7 +29,8 @@ import org.springframework.core.io.DefaultResourceLoader;
 /**
  * The rules of FORMAT.md ("Time"). Expected instants were computed with the demo kit
  * (demo-kit/demo-seed/demo_world.py, 2026-12-23): {@code day_iso(t0, n)} for day offsets and
- * {@code night_start(t0, k)} for nights, with anchorBackSeconds = 2700 and 15 nights.
+ * {@code night_start(t0, k)} for nights, with anchorBackSeconds = 2700 and 15 nights; pinned TMS runs with the
+ * kit's {@code LaunchSpec.start}: {@code day0(t0) + days * 86400 + hours * 3600}.
  */
 class DemoClockTest {
 
@@ -110,5 +113,37 @@ class DemoClockTest {
       DemoLaunchFile launch = reader.launch(path);
       assertThat(clock.at(launch.startOffsetMs())).as(path).isEqualTo(clock.nightStart(night));
     }
+  }
+
+  private static DemoTms.Run run(Long startOffsetMs, Integer startDayOffset, Double startHoursUtc) {
+    return new DemoTms.Run("run:r", "r", "plan:p", "manual", "b", startOffsetMs, startDayOffset, startHoursUtc,
+        List.of(), List.of(), List.of());
+  }
+
+  @Test
+  void runOnANightStartsAtItsOffset() {
+    DemoClock clock = clock(1_800_000_000L);
+    assertThat(clock.runStart(run(-81_900_000L, null, null)))
+        .isEqualTo(Instant.ofEpochMilli(1_800_000_000_000L - 81_900_000L));
+  }
+
+  @Test
+  void runPinnedToADayStartsAtDayZeroPlusDaysAndHours() {
+    DemoClock offline = clock(1_800_000_000L);
+    assertThat(offline.runStart(run(null, -18, 10d))).isEqualTo(Instant.parse("2026-12-28T10:00:00Z"));
+    assertThat(offline.runStart(run(null, -18, 9.5))).isEqualTo(Instant.parse("2026-12-28T09:30:00Z"));
+    assertThat(offline.runStart(run(null, 2, 0.25))).isEqualTo(Instant.parse("2027-01-17T00:15:00Z"));
+    // T0 at 00:44:59: day zero is the previous day, the pinned start moves with it, not with T0's time of day
+    DemoClock early = clock(1_799_973_899L);
+    assertThat(early.runStart(run(null, -18, 10d))).isEqualTo(Instant.parse("2026-12-27T10:00:00Z"));
+    assertThat(early.runStart(run(null, 2, 0.25))).isEqualTo(Instant.parse("2027-01-16T00:15:00Z"));
+  }
+
+  @Test
+  void runNeedsExactlyOneStartForm() {
+    DemoClock clock = clock(1_800_000_000L);
+    assertThatThrownBy(() -> clock.runStart(run(null, null, null))).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> clock.runStart(run(0L, -18, 10d))).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> clock.runStart(run(null, -18, null))).isInstanceOf(IllegalArgumentException.class);
   }
 }

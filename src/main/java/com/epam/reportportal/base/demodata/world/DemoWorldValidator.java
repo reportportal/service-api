@@ -56,9 +56,11 @@ import org.springframework.core.io.Resource;
  *   <li>each launch has exactly one {@code build} attribute and (name, build) is unique in its pack, since the marker
  *   uuid is derived from them;</li>
  *   <li>no item starts before its parent (or, for a root item, before its launch) and nothing ends before it
- *   starts.</li>
+ *   starts;</li>
+ *   <li>each TMS run has exactly one start form.</li>
  * </ul>
- * Launch files are read one at a time.
+ * Launch files are read one at a time. The validator never throws: an unreadable or malformed file is reported as a
+ * problem.
  */
 public final class DemoWorldValidator {
 
@@ -84,18 +86,33 @@ public final class DemoWorldValidator {
     try {
       manifest = reader.manifest();
     } catch (RuntimeException e) {
-      problems.add(e.getMessage());
+      problems.add(describe(e));
+      return problems;
+    }
+    if (manifest.files() == null) {
+      problems.add("manifest lists no files");
       return problems;
     }
     Map<String, Long> sizes = checkFiles(reader, manifest, problems);
+    try {
+      checkWorld(reader, manifest, sizes, problems);
+    } catch (RuntimeException e) {
+      problems.add("unreadable world: " + describe(e));
+    }
+    return problems;
+  }
+
+  private static void checkWorld(DemoWorldReader reader, DemoManifest manifest, Map<String, Long> sizes,
+      List<String> problems) {
     Set<String> files = manifest.files().keySet();
     DemoOrg org = reader.org();
     List<DemoTicket> tickets = reader.tickets();
+    reader.calendar();
     Set<String> ticketKeys = tickets.stream().map(DemoTicket::key).collect(Collectors.toSet());
     DemoManifest.Counts counts = manifest.counts();
     if (counts == null) {
       problems.add("manifest has no counts");
-      return problems;
+      return;
     }
     compare(problems, "people", counts.people(), org.people().size());
     compare(problems, "projects", counts.projects(), org.projects().size());
@@ -109,15 +126,22 @@ public final class DemoWorldValidator {
         .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
     Map<String, Map<String, Long>> packCounts = counts.packs() == null ? Map.of() : counts.packs();
     for (String name : reader.packs()) {
-      DemoPack pack = reader.pack(name);
-      Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, problems);
-      Map<String, Long> claimed = packCounts.getOrDefault(name, Map.of());
-      actual.forEach((key, value) -> compare(problems, name + " " + key, claimed.get(key), value));
+      try {
+        DemoPack pack = reader.pack(name);
+        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, problems);
+        Map<String, Long> claimed = packCounts.getOrDefault(name, Map.of());
+        actual.forEach((key, value) -> compare(problems, name + " " + key, claimed.get(key), value));
+      } catch (RuntimeException e) {
+        problems.add("pack " + name + ": " + describe(e));
+      }
     }
     if (!packCounts.keySet().equals(Set.copyOf(reader.packs()))) {
       problems.add("manifest packs " + reader.packs() + " differ from the counted packs " + packCounts.keySet());
     }
-    return problems;
+  }
+
+  private static String describe(RuntimeException e) {
+    return e.getMessage() != null ? e.getMessage() : e.toString();
   }
 
   private static Map<String, Long> checkFiles(DemoWorldReader reader, DemoManifest manifest, List<String> problems) {
@@ -165,20 +189,18 @@ public final class DemoWorldValidator {
     LaunchContext context = new LaunchContext(pack.name(), files, tickets, subtypes, caseKeys, problems);
     Set<String> identities = new HashSet<>();
     for (String path : pack.launchFiles()) {
-      DemoLaunchFile launch;
       try {
-        launch = reader.launch(path);
+        DemoLaunchFile launch = reader.launch(path);
+        String build = launch.build();
+        if (build == null) {
+          problems.add(path + ": needs exactly one build attribute");
+        } else if (!identities.add(launch.name() + "|" + build)) {
+          problems.add(path + ": launch '" + launch.name() + "' build " + build + " appears twice in the pack");
+        }
+        checkLaunch(path, launch, context, counts);
       } catch (RuntimeException e) {
-        problems.add(e.getMessage());
-        continue;
+        problems.add(path + ": " + describe(e));
       }
-      String build = launch.build();
-      if (build == null) {
-        problems.add(path + ": needs exactly one build attribute");
-      } else if (!identities.add(launch.name() + "|" + build)) {
-        problems.add(path + ": launch '" + launch.name() + "' build " + build + " appears twice in the pack");
-      }
-      checkLaunch(path, launch, context, counts);
     }
     counts.put("launches", (long) pack.launchFiles().size());
     checkTms(pack.name(), tms, files, tickets, problems, counts);
@@ -295,6 +317,9 @@ public final class DemoWorldValidator {
     }
     for (DemoTms.Run r : tms.runs()) {
       ref(problems, where, r.ref(), "plan", r.plan(), plans);
+      if (!r.hasOneStartForm()) {
+        problems.add(where + " " + r.ref() + ": needs either startOffsetMs or startDayOffset with startHoursUtc");
+      }
       r.cases().forEach(c -> ref(problems, where, r.ref(), "case", c, cases));
       Set<String> inRun = Set.copyOf(r.cases());
       for (DemoTms.Result result : r.results()) {

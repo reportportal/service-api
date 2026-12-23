@@ -107,21 +107,37 @@ public record DemoTms(List<DemoAttribute> attributes, List<Folder> folders, List
   }
 
   /**
-   * A run of a plan.
+   * A run of a plan. Its start comes in one of two forms: a run on a night has {@code startOffsetMs}; a run pinned to
+   * a calendar day has {@code startOffsetMs = null} and {@code startDayOffset} + {@code startHoursUtc} (start = day
+   * zero + days + hours). See {@link com.epam.reportportal.base.demodata.world.DemoClock#runStart(Run)}.
    *
-   * @param ref           {@code run:<name>}
-   * @param name          name
-   * @param plan          plan ref
-   * @param kind          {@code manual} or {@code sync}
-   * @param build         build
-   * @param startOffsetMs start time, milliseconds from T0
-   * @param attributes    attributes
-   * @param cases         case refs in the run
-   * @param results       results; cases without a result stay to run
+   * @param ref            {@code run:<name>}
+   * @param name           name
+   * @param plan           plan ref
+   * @param kind           {@code manual} or {@code sync}
+   * @param build          build
+   * @param startOffsetMs  start time, milliseconds from T0, for a run on a night; otherwise {@code null}
+   * @param startDayOffset start day, days from day zero, for a run pinned to a day; otherwise {@code null}
+   * @param startHoursUtc  hours after 00:00 UTC of that day (may be fractional), for a pinned run; otherwise
+   *                       {@code null}
+   * @param attributes     attributes
+   * @param cases          case refs in the run
+   * @param results        results; cases without a result stay to run
    */
-  public record Run(String ref, String name, String plan, String kind, String build, long startOffsetMs,
-                    List<DemoAttribute> attributes, List<String> cases, List<Result> results) {
+  public record Run(String ref, String name, String plan, String kind, String build, Long startOffsetMs,
+                    Integer startDayOffset, Double startHoursUtc, List<DemoAttribute> attributes,
+                    List<String> cases, List<Result> results) {
 
+    /**
+     * @return {@code true} when exactly one start form is set: {@code startOffsetMs} alone, or
+     *     {@code startDayOffset} and {@code startHoursUtc} together
+     */
+    public boolean hasOneStartForm() {
+      boolean night = startOffsetMs != null;
+      boolean day = startDayOffset != null && startHoursUtc != null;
+      boolean partialDay = (startDayOffset != null) != (startHoursUtc != null);
+      return !partialDay && night != day;
+    }
   }
 
   /**

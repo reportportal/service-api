@@ -16,6 +16,8 @@
 
 package com.epam.reportportal.base.ws.rabbit.activity.converter;
 
+import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getLaunchObjectName;
+
 import com.epam.reportportal.base.core.events.domain.LaunchDeletedEvent;
 import com.epam.reportportal.base.infrastructure.persistence.builder.ActivityBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Activity;
@@ -41,7 +43,7 @@ public class LaunchDeletedEventConverter implements EventToActivityConverter<Lau
         .addEventName(ActivityAction.DELETE_LAUNCH.getValue())
         .addPriority(EventPriority.MEDIUM)
         .addObjectId(event.getBefore().getId())
-        .addObjectName(event.getBefore().getName())
+        .addObjectName(getLaunchObjectName(event.getBefore().getName(), event.getBefore().getNumber()))
         .addObjectType(EventObject.LAUNCH)
         .addProjectId(event.getBefore().getProjectId())
         .addOrganizationId(event.getOrganizationId())

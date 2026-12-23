@@ -16,6 +16,8 @@
 
 package com.epam.reportportal.base.ws.rabbit.activity.converter;
 
+import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getLaunchObjectName;
+
 import com.epam.reportportal.base.core.events.domain.LaunchImportanceChangedEvent;
 import com.epam.reportportal.base.infrastructure.persistence.builder.ActivityBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Activity;
@@ -44,7 +46,8 @@ public class LaunchImportanceChangedEventConverter implements
             : ActivityAction.UNMARK_LAUNCH_AS_IMPORTANT.getValue())
         .addPriority(event.isImportant() ? EventPriority.MEDIUM : EventPriority.HIGH)
         .addObjectId(event.getLaunchActivityResource().getId())
-        .addObjectName(event.getLaunchActivityResource().getName())
+        .addObjectName(getLaunchObjectName(event.getLaunchActivityResource().getName(),
+            event.getLaunchActivityResource().getNumber()))
         .addObjectType(EventObject.LAUNCH)
         .addProjectId(event.getLaunchActivityResource().getProjectId())
         .addOrganizationId(event.getOrganizationId())

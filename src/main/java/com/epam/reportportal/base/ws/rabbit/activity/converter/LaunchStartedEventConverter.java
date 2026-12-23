@@ -16,6 +16,8 @@
 
 package com.epam.reportportal.base.ws.rabbit.activity.converter;
 
+import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getLaunchObjectName;
+
 import com.epam.reportportal.base.core.events.domain.LaunchStartedEvent;
 import com.epam.reportportal.base.infrastructure.persistence.builder.ActivityBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Activity;
@@ -41,7 +43,8 @@ public class LaunchStartedEventConverter implements EventToActivityConverter<Lau
         .addEventName(ActivityAction.START_LAUNCH.getValue())
         .addPriority(EventPriority.LOW)
         .addObjectId(event.getLaunchActivityResource().getId())
-        .addObjectName(event.getLaunchActivityResource().getName())
+        .addObjectName(getLaunchObjectName(event.getLaunchActivityResource().getName(),
+            event.getLaunchActivityResource().getNumber()))
         .addObjectType(EventObject.LAUNCH)
         .addProjectId(event.getLaunchActivityResource().getProjectId())
         .addOrganizationId(event.getOrganizationId())

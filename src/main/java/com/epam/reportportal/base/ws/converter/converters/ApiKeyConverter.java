@@ -18,6 +18,7 @@ package com.epam.reportportal.base.ws.converter.converters;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.ApiKey;
 import com.epam.reportportal.base.model.ApiKeyRS;
+import com.epam.reportportal.base.model.activity.ApiKeyActivityResource;
 import java.time.ZoneOffset;
 import java.util.function.Function;
 
@@ -31,6 +32,14 @@ public class ApiKeyConverter {
   private ApiKeyConverter() {
     //static only
   }
+
+  public static final Function<ApiKey, ApiKeyActivityResource> TO_ACTIVITY_RESOURCE = apiKey -> {
+    ApiKeyActivityResource resource = new ApiKeyActivityResource();
+    resource.setId(apiKey.getId());
+    resource.setName(apiKey.getName());
+    resource.setUserId(apiKey.getUserId());
+    return resource;
+  };
 
   public static final Function<ApiKey, ApiKeyRS> TO_RESOURCE = apiKey -> {
     ApiKeyRS resource = new ApiKeyRS();

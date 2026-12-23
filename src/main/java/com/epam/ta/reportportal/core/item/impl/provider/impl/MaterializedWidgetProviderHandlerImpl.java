@@ -20,6 +20,7 @@ import com.epam.ta.reportportal.commons.ReportPortalUser;
 import com.epam.ta.reportportal.commons.querygen.Queryable;
 import com.epam.reportportal.rules.commons.validation.BusinessRule;
 import com.epam.ta.reportportal.core.item.impl.provider.DataProviderHandler;
+import com.epam.ta.reportportal.core.widget.content.materialized.generator.MaterializedViewNameGenerator;
 import com.epam.ta.reportportal.core.widget.util.WidgetOptionUtil;
 import com.epam.ta.reportportal.dao.WidgetRepository;
 import com.epam.ta.reportportal.entity.item.TestItem;
@@ -58,6 +59,9 @@ public class MaterializedWidgetProviderHandlerImpl implements DataProviderHandle
 	@Autowired
 	private WidgetRepository widgetRepository;
 
+	@Autowired
+	private MaterializedViewNameGenerator materializedViewNameGenerator;
+
 	@Override
 	public Page<TestItem> getTestItems(Queryable filter, Pageable pageable, ReportPortalUser.ProjectDetails projectDetails,
 			ReportPortalUser user, Map<String, String> providerParams) {
@@ -86,7 +90,12 @@ public class MaterializedWidgetProviderHandlerImpl implements DataProviderHandle
 		validateState(widget.getWidgetOptions());
 		WidgetType widgetType = WidgetType.findByName(widget.getWidgetType())
 				.orElseThrow(() -> new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR));
-		providerParams.put(VIEW_NAME, widget.getWidgetOptions().getOptions().get(VIEW_NAME).toString());
+		// The view name is resolved from the widget itself; a stored value that does not belong to
+		// this widget is rejected, and any client-supplied 'viewName' request parameter is overwritten.
+		String viewName = materializedViewNameGenerator.resolveStored(widget)
+				.orElseThrow(() -> new ReportPortalException(ErrorType.UNABLE_LOAD_WIDGET_CONTENT,
+						"Widget view name not provided"));
+		providerParams.put(VIEW_NAME, viewName);
 		return widgetType;
 	}
 

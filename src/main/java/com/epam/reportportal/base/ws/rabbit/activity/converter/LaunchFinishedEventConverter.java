@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.ws.rabbit.activity.converter;
 
+import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getLaunchObjectName;
 import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getSubjectId;
 import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getSubjectName;
 import static com.epam.reportportal.base.ws.rabbit.activity.util.ActivityDetailsUtil.getSubjectType;
@@ -44,7 +45,7 @@ public class LaunchFinishedEventConverter implements EventToActivityConverter<La
         .addEventName(ActivityAction.FINISH_LAUNCH.getValue())
         .addPriority(EventPriority.LOW)
         .addObjectId(event.getId())
-        .addObjectName(event.getName())
+        .addObjectName(getLaunchObjectName(event.getName(), event.getNumber()))
         .addObjectType(EventObject.LAUNCH)
         .addProjectId(event.getProjectId())
         .addOrganizationId(event.getOrganizationId())

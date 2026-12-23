@@ -55,7 +55,8 @@ public class LaunchConverter {
     LaunchActivityResource resource = new LaunchActivityResource();
     resource.setId(launch.getId());
     resource.setProjectId(launch.getProjectId());
-    resource.setName(launch.getName() + " #" + launch.getNumber());
+    resource.setName(launch.getName());
+    resource.setNumber(launch.getNumber());
     return resource;
   };
   public Function<LaunchResource, LaunchResourceOld> TO_RESOURCE_OLD = resource -> {

@@ -58,6 +58,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
@@ -474,6 +475,23 @@ class UserControllerTest extends BaseMvcTest {
 
     mockMvc.perform(delete("/users/2/avatar").with(token(oAuthHelper.getDefaultToken())))
         .andExpect(status().isNoContent());
+
+    mockMvc.perform(get("/users/2/avatar?thumbnail=false")
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isNotFound());
+
+    mockMvc.perform(get("/users/2/avatar?thumbnail=true")
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isNotFound());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"image/png", "image/*"})
+  void missingUserPhotoWithImageAcceptHeader(String accept) throws Exception {
+    mockMvc.perform(get("/users/2/avatar")
+            .header("Accept", accept)
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isNotFound());
   }
 
   @ParameterizedTest

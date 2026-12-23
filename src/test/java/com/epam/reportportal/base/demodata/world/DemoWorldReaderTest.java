@@ -1,0 +1,330 @@
+/*
+ * Copyright 2026 EPAM Systems
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.epam.reportportal.base.demodata.world;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
+import com.epam.reportportal.base.demodata.world.model.DemoItem;
+import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
+import com.epam.reportportal.base.demodata.world.model.DemoManifest;
+import com.epam.reportportal.base.demodata.world.model.DemoPack;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Reads and validates the world shipped in {@code classpath:demo/world/}, and checks that each validation rule
+ * catches a broken copy of it (read through a {@code file:} location, like the override property).
+ */
+class DemoWorldReaderTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String FIRST_LAUNCH = "packs/start/launches/001-api-tests-N11-b243.json";
+
+  @TempDir
+  Path dir;
+
+  private static DemoWorldReader shipped() {
+    return new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+  }
+
+  private DemoWorldReader copy() {
+    return new DemoWorldReader(new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
+  }
+
+  // ------------------------------------------------------------------ the shipped world
+
+  @Test
+  void shippedWorldIsValid() {
+    assertThat(DemoWorldValidator.validate(shipped())).isEmpty();
+  }
+
+  @Test
+  void shippedWorldIsTheStartPackInFormat2() {
+    DemoWorldReader reader = shipped();
+    DemoManifest manifest = reader.manifest();
+    assertThat(manifest.format()).isEqualTo("rp-demo-export/2");
+    assertThat(reader.packs()).containsExactly("start");
+    assertThat(reader.org().projects()).extracting("slug").containsExactly("getting-started");
+    assertThat(reader.org().markers().launchUuidPrefix()).isEqualTo(DemoUuids.PREFIX + "-");
+    DemoPack pack = reader.pack("start");
+    Map<String, Long> counts = manifest.counts().packs().get("start");
+    assertThat(pack.launchFiles()).hasSize(counts.get("launches").intValue()).isSorted();
+    assertThat(reader.launches(pack).mapToLong(l -> l.items().size()).sum()).isEqualTo(counts.get("items"));
+    assertThat(pack.tms().cases()).hasSize(counts.get("cases").intValue());
+    assertThat(pack.dashboards().dashboards()).hasSize(counts.get("dashboards").intValue());
+    assertThat(reader.calendar().nightStart().anchorBackSeconds()).isEqualTo(2700);
+  }
+
+  @Test
+  void launchFileIsTyped() {
+    DemoLaunchFile launch = shipped().launch(FIRST_LAUNCH);
+    assertThat(launch.build()).isEqualTo("5.14.0-b243");
+    assertThat(launch.attributes()).allSatisfy(a -> assertThat(a.system()).isNotNull());
+    DemoItem test = launch.items().stream().filter(i -> "STEP".equals(i.type()) && i.hasStats()).findFirst()
+        .orElseThrow();
+    assertThat(test.attributes()).extracting(DemoAttribute::key).contains("tms_id");
+    String tmsId = test.attributes().stream().filter(a -> "tms_id".equals(a.key())).findFirst().orElseThrow().value();
+    assertThat(DemoCasePlaceholders.keys(tmsId)).hasSize(1);
+    assertThat(test.status()).isIn("passed", "failed", "skipped");
+  }
+
+  @Test
+  void launchesAreReadOneAtATime() {
+    AtomicInteger launchReads = new AtomicInteger();
+    ResourceLoader counting = new DefaultResourceLoader() {
+      @Override
+      public Resource getResource(String location) {
+        if (location.contains("/launches/")) {
+          launchReads.incrementAndGet();
+        }
+        return super.getResource(location);
+      }
+    };
+    DemoWorldReader reader = new DemoWorldReader(counting, DemoWorldReader.DEFAULT_LOCATION);
+    DemoPack pack = reader.pack("start");
+    assertThat(launchReads).hasValue(0);
+    assertThat(reader.launches(pack).findFirst()).isPresent();
+    assertThat(launchReads).hasValue(1);
+  }
+
+  @Test
+  void attachmentResolves() throws IOException {
+    DemoWorldReader reader = shipped();
+    String attachment = reader.manifest().files().keySet().stream().filter(f -> f.startsWith("attachments/"))
+        .findFirst().orElseThrow();
+    try (InputStream in = reader.resource(attachment).getInputStream()) {
+      assertThat(in.readAllBytes()).isNotEmpty();
+    }
+  }
+
+  @Test
+  void unknownPackIsRejected() {
+    assertThatThrownBy(() -> shipped().pack("hero")).isInstanceOf(ReportPortalException.class);
+  }
+
+  // ------------------------------------------------------------------ broken copies
+
+  @Test
+  void validCopyThroughFileLocation() throws IOException {
+    copyShipped();
+    assertThat(DemoWorldValidator.validate(copy())).isEmpty();
+  }
+
+  @Test
+  void attributeWithoutSystemFlagParses() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ArrayNode) launch.get("attributes")).forEach(a -> ((ObjectNode) a).remove("system")));
+    assertThat(DemoWorldValidator.validate(copy())).isEmpty();
+    DemoAttribute attribute = copy().launch(FIRST_LAUNCH).attributes().getFirst();
+    assertThat(attribute.system()).isNull();
+    assertThat(attribute.isSystem()).isFalse();
+  }
+
+  @Test
+  void unsupportedFormat() throws IOException {
+    copyShipped();
+    editManifest(m -> m.put("format", "rp-demo-export/1"));
+    assertThatThrownBy(() -> copy().manifest()).isInstanceOf(ReportPortalException.class)
+        .hasMessageContaining("rp-demo-export/1");
+    assertThat(DemoWorldValidator.validate(copy())).singleElement().asString().contains("Unsupported");
+  }
+
+  @Test
+  void shaMismatch() throws IOException {
+    copyShipped();
+    Files.writeString(dir.resolve("tickets.json"), " ", java.nio.file.StandardOpenOption.APPEND);
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.startsWith("tickets.json: sha256"))
+        .anyMatch(p -> p.startsWith("files total"));
+  }
+
+  @Test
+  void missingFile() throws IOException {
+    copyShipped();
+    String attachment = shipped().manifest().files().keySet().stream().filter(f -> f.startsWith("attachments/"))
+        .findFirst().orElseThrow();
+    Files.delete(dir.resolve(attachment));
+    assertThat(DemoWorldValidator.validate(copy())).contains(attachment + ": listed in the manifest but missing");
+  }
+
+  @Test
+  void countMismatch() throws IOException {
+    copyShipped();
+    editManifest(m -> {
+      ObjectNode start = (ObjectNode) m.get("counts").get("packs").get("start");
+      start.put("items", start.get("items").asLong() + 1);
+    });
+    assertThat(DemoWorldValidator.validate(copy())).singleElement().asString().startsWith("count 'start items'");
+  }
+
+  @Test
+  void parentMustBeAnEarlierItem() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      ArrayNode items = (ArrayNode) launch.get("items");
+      ((ObjectNode) items.get(1)).put("parent", "i2");
+      ((ObjectNode) items.get(3)).put("parent", "i9999");
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("i1: parent i2 is not an earlier item"))
+        .anyMatch(p -> p.endsWith("i3: parent i9999 is not an earlier item"));
+  }
+
+  @Test
+  void retryOfMustResolve() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      ObjectNode item = (ObjectNode) launch.get("items").get(2);
+      item.put("retry", true);
+      item.put("retryOf", "i9999");
+    });
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("retryOf i9999 is not an earlier item"));
+  }
+
+  @Test
+  void unknownSubtype() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1)).set("issue",
+        JSON.createObjectNode().put("type", "subtype:No Such Type").put("comment", "")
+            .set("tickets", JSON.createArrayNode())));
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("unknown defect type subtype:No Such Type"));
+  }
+
+  @Test
+  void unknownTicket() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1)).set("issue",
+        JSON.createObjectNode().put("type", "pb001").put("comment", "")
+            .set("tickets", JSON.createArrayNode().add("BUG-0"))));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("unknown ticket BUG-0"));
+  }
+
+  @Test
+  void danglingAttachment() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1).get("logs").get(0))
+        .put("attachment", "attachments/0000000000000000-none.png"));
+    // the count of attachments changes too
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("attachment attachments/0000000000000000-none.png is not in the manifest"));
+  }
+
+  @Test
+  void childBeforeParent() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      ObjectNode suite = (ObjectNode) launch.get("items").get(0);
+      ObjectNode child = (ObjectNode) launch.get("items").get(1);
+      child.put("startOffsetMs", suite.get("startOffsetMs").asLong() - 1);
+    });
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i1: starts 1 ms before its parent"));
+  }
+
+  @Test
+  void rootBeforeLaunch() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(0))
+        .put("startOffsetMs", launch.get("startOffsetMs").asLong() - 5));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i0: starts 5 ms before its parent"));
+  }
+
+  @Test
+  void unknownCasePlaceholder() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch).put("description", "Gate: ${case:NOPE-1}"));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("${case:NOPE-1} has no TMS case"));
+  }
+
+  @Test
+  void duplicateBuildInPack() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ArrayNode) launch.get("attributes")).forEach(a -> {
+      if ("build".equals(a.get("key").asString())) {
+        ((ObjectNode) a).put("value", "5.14.0-b244");
+      }
+    }));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.contains("appears twice in the pack"));
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  private void copyShipped() throws IOException {
+    DemoWorldReader reader = shipped();
+    List<String> paths = new java.util.ArrayList<>(reader.manifest().files().keySet());
+    paths.add(DemoWorldReader.MANIFEST);
+    for (String path : paths) {
+      Path target = dir.resolve(path);
+      Files.createDirectories(target.getParent());
+      try (InputStream in = reader.resource(path).getInputStream()) {
+        Files.write(target, in.readAllBytes());
+      }
+    }
+  }
+
+  private void editManifest(Consumer<ObjectNode> edit) throws IOException {
+    Path path = dir.resolve(DemoWorldReader.MANIFEST);
+    ObjectNode manifest = (ObjectNode) JSON.readTree(Files.readString(path));
+    edit.accept(manifest);
+    Files.writeString(path, JSON.writeValueAsString(manifest));
+  }
+
+  /**
+   * Edits the first launch file and updates its sha256 and the total size in the manifest, so that only the rule
+   * under test can fail.
+   */
+  private void editLaunch(Consumer<ObjectNode> edit) throws IOException {
+    Path path = dir.resolve(FIRST_LAUNCH);
+    long before = Files.size(path);
+    JsonNode launch = JSON.readTree(Files.readString(path));
+    edit.accept((ObjectNode) launch);
+    Files.writeString(path, JSON.writeValueAsString(launch));
+    String sha = sha256(Files.readAllBytes(path));
+    long delta = Files.size(path) - before;
+    editManifest(m -> {
+      ((ObjectNode) m.get("files")).put(FIRST_LAUNCH, sha);
+      m.put("bytes", m.get("bytes").asLong() + delta);
+    });
+  }
+
+  private static String sha256(byte[] data) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+}

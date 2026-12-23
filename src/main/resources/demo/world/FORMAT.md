@@ -49,7 +49,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | `packs/<pack>/settings.json` | project attributes, defect sub-types, pattern rules |
 | `packs/<pack>/dashboards.json` | filters (conditions, orders, description) and dashboards (widgets with type, filters by name, fields, options, layout), blueprints already expanded |
 | `packs/<pack>/launches/NNN-<stream>-<label>.json` | one launch: name, mode, description, attributes, start/end offsets, `items` in creation order: ref, parent, type, name, description, attributes, hasStats (false = nested step), retry, retryOf, codeRef, testCaseId, status, start/end offsets, issue, logs (level, offsetMs, message, attachment) |
-| `packs/<pack>/tms.json` | attribute dictionary, folders, cases (externalId, folder, priority, attributes, preconditions, estimate, steps), milestones, plans (milestone, attributes, cases), runs (plan, kind manual or sync, build, start offset, attributes, cases, results with status, comment, ticket, screenshot) |
+| `packs/<pack>/tms.json` | attribute dictionary, folders, cases (externalId, folder, priority, attributes, preconditions, estimate, steps), milestones, plans (milestone, attributes, cases), runs (plan, kind manual or sync, build, start: `startOffsetMs` from T0 for runs on a night, or `startDayOffset` + `startHoursUtc` for runs pinned to a calendar day such as the 5.13.0 sign-off; attributes, cases, results with status, comment, ticket, screenshot) |
 | `attachments/` | the files |
 | `FORMAT.md` | this document |
 

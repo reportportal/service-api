@@ -1414,6 +1414,8 @@
      "ticket": null
     }
    ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
    "startOffsetMs": -81900000
   },
   {
@@ -1500,6 +1502,8 @@
      "ticket": null
     }
    ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
    "startOffsetMs": -56700000
   },
   {
@@ -1706,6 +1710,8 @@
      "ticket": null
     }
    ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
    "startOffsetMs": -1620000
   }
  ]

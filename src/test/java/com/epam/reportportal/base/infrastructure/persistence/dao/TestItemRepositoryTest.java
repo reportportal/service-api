@@ -1075,6 +1075,18 @@ class TestItemRepositoryTest extends BaseMvcTest {
   }
 
   @Test
+  void deleteAllByItemIdWithMatchedPatternsTest() {
+    List<Long> ids = List.of(3L, 4L, 5L);
+    List<TestItem> items = testItemRepository.findAllById(ids);
+    assertEquals(3, items.size());
+    items.forEach(it -> assertFalse(it.getPatternTemplateTestItems().isEmpty()));
+
+    testItemRepository.deleteAllByItemIdIn(ids);
+
+    assertEquals(0, testItemRepository.findAllById(ids).size());
+  }
+
+  @Test
   void saveItemWith700CharsParam() {
     String longParam = "pQJlVldHAf4vmEhm9PemBRGjHUCHixdkCfaSpzsPJKWUS29W0wygKgVjiuvu9xe3G4mBcUjjNeOUBqe1ZvM5A9GXYp15NcoVJDrgSBaIJoBdeZId2EEkxGKh0GrL7WMkCAZ36QlzA4JQg52sQgv2S9gdxCc0RteMuau1lxLdzvP8GqRldpvhsYHEBzKhhnes4KcmkLP20zV6nIIj7hdxGRZEPsqKI8vZWcX23P6FQxKtJN3OPVG8wxNekaCAD9e4aOV7XQhHgMk7mx3QCFK4u4KjQv5QF7BKUB4isQM1pMX0gysu6tj5Ss0eWI8Mg6JVb88bm61ByS08indxu7hqefBcLwL3CX6zTAEmeNn2c0BxI06RUFBwZxoa6durIomVhie4JwarzA5dB3qQ9H4UEH6lWqKO95FDH7yYH5CoMDdMCMXwoBnd8Fu61t9KIKrTk06IW1zSaPAPFq00bq2J2cEZk3ybaraMqaNepHX3huw4u7sYxCAXVZnb4COMkXwsFQ5V7ptCiuG4k7ZVgRg1vtQ7WmqbArL86tjGkUSh0f49wkcg2N6eYdBcGC1QNZZoGDQWJzIwydfnoRmGi4Utzt05erQeHa5XpKC05Iii6ZrT6Ib4sZ0QdhCUy8SEuKFxOzcGv7CRenv44Nhv0SdPjEuZ5BEKgAPkIuBknokoOgXAtdL7BFtMwu0IzH7U";
     TestItem item = new TestItem();

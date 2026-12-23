@@ -20,11 +20,15 @@ import static com.epam.reportportal.base.infrastructure.rules.commons.validation
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.BAD_REQUEST_ERROR;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 
+import com.epam.reportportal.base.core.events.domain.ApiKeyCreatedEvent;
+import com.epam.reportportal.base.core.events.domain.ApiKeyDeletedEvent;
 import com.epam.reportportal.base.core.user.ApiKeyHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ApiKeyRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.ApiKey;
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppliers;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.ApiKeyRS;
 import com.epam.reportportal.base.model.ApiKeysRS;
 import com.epam.reportportal.base.reporting.OperationCompletionRS;
@@ -37,9 +41,10 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.ArrayUtils;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class ApiKeyHandlerImpl implements ApiKeyHandler {
 
   private static final String DELIMITER = "_";
@@ -58,18 +64,14 @@ public class ApiKeyHandlerImpl implements ApiKeyHandler {
   private static final String REPLACE_PATTERN = "-";
 
   private static final int KEY_MIN_LENGTH = 1;
-
   private static final int KEY_MAX_LENGTH = 40;
 
   private final ApiKeyRepository apiKeyRepository;
-
-  @Autowired
-  public ApiKeyHandlerImpl(ApiKeyRepository apiKeyRepository) {
-    this.apiKeyRepository = apiKeyRepository;
-  }
+  private final ApplicationEventPublisher eventPublisher;
 
   @Override
-  public ApiKeyRS createApiKey(String name, Long userId) {
+  public ApiKeyRS createApiKey(String name, ReportPortalUser user) {
+    Long userId = user.getUserId();
     name = name.trim();
     validateKeyName(name, userId);
 
@@ -83,16 +85,22 @@ public class ApiKeyHandlerImpl implements ApiKeyHandler {
     apiKey.setHash(hashedApiToken);
 
     apiKeyRepository.save(apiKey);
+    eventPublisher.publishEvent(
+        new ApiKeyCreatedEvent(ApiKeyConverter.TO_ACTIVITY_RESOURCE.apply(apiKey), userId, user.getUsername(),
+            apiKey.getCreatedAt()));
+
     ApiKeyRS apiKeyRS = ApiKeyConverter.TO_RESOURCE.apply(apiKey);
     apiKeyRS.setApiKey(apiToken);
     return apiKeyRS;
   }
 
   @Override
-  public OperationCompletionRS deleteApiKey(Long id, Long userId) {
-    expect(apiKeyRepository.existsByIdAndUserId(id, userId), Predicates.equalTo(true))
-        .verify(NOT_FOUND, "Api key");
+  public OperationCompletionRS deleteApiKey(Long id, Long userId, ReportPortalUser user) {
+    ApiKey apiKey = apiKeyRepository.findByIdAndUserId(id, userId)
+        .orElseThrow(() -> new ReportPortalException(NOT_FOUND, "Api key"));
+    var deletedKey = ApiKeyConverter.TO_ACTIVITY_RESOURCE.apply(apiKey);
     apiKeyRepository.deleteById(id);
+    eventPublisher.publishEvent(new ApiKeyDeletedEvent(deletedKey, user.getUserId(), user.getUsername()));
     return new OperationCompletionRS("Api key with ID = '" + id + "' was successfully deleted.");
   }
 

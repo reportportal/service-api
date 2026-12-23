@@ -211,15 +211,16 @@ public class UserController {
   @Operation(summary = "Create new Api Key for current user")
   public ApiKeyRS createApiKey(@RequestBody @Validated ApiKeyRQ apiKeyRQ,
       @AuthenticationPrincipal ReportPortalUser currentUser, @PathVariable Long userId) {
-    return apiKeyHandler.createApiKey(apiKeyRQ.getName(), currentUser.getUserId());
+    return apiKeyHandler.createApiKey(apiKeyRQ.getName(), currentUser);
   }
 
   @DeleteMapping(value = "/{userId}/api-keys/{keyId}")
   @ResponseStatus(OK)
   @Operation(summary = "Delete specified Api Key")
   @PreAuthorize(ALLOWED_TO_OWNER)
-  public OperationCompletionRS deleteApiKey(@PathVariable Long keyId, @PathVariable Long userId) {
-    return apiKeyHandler.deleteApiKey(keyId, userId);
+  public OperationCompletionRS deleteApiKey(@PathVariable Long keyId, @PathVariable Long userId,
+      @AuthenticationPrincipal ReportPortalUser currentUser) {
+    return apiKeyHandler.deleteApiKey(keyId, userId, currentUser);
   }
 
   @GetMapping(value = "/api-keys")

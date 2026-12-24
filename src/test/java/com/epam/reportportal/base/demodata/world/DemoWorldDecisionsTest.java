@@ -50,7 +50,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,7 +138,7 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
   @Test
   void decisionsAreWrittenOnceAfterThePatternAnalysis() {
     AppliedSettings applied = settingsWriter.apply(pack.settings(), user, membership);
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), applied, user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, UnaryOperator.identity(), applied, user, membership);
     entityManager.flush();
 
     List<DemoLaunchFile> files = reader.launches(pack).toList();
@@ -201,7 +201,7 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
         List.of());
     DemoLaunchFile file = new DemoLaunchFile("launch:test/s/1", "s", "Synthetic", "DEFAULT", null, null,
         List.of(new DemoAttribute("build", "b1", false)), 0, 6_000, List.of(suite, step));
-    launchService.writeLaunch(file, clock, Function.identity(), applied, Map.of(ticket.key(), ticket), user,
+    launchService.writeLaunch(file, clock, UnaryOperator.identity(), applied, Map.of(ticket.key(), ticket), user,
         membership, new ArrayList<>());
     entityManager.flush();
 

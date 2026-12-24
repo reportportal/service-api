@@ -66,7 +66,7 @@ public class DemoWorldReader {
   /**
    * Name of the index file.
    */
-  public static final String MANIFEST = "manifest.json";
+  public static final String MANIFEST_FILE = "manifest.json";
 
   private static final JsonMapper MAPPER = JsonMapper.builder()
       .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -74,7 +74,7 @@ public class DemoWorldReader {
 
   private final ResourceLoader resourceLoader;
   private final String location;
-  private volatile DemoManifest manifest;
+  private volatile DemoManifest cachedManifest;
 
   /**
    * @param resourceLoader resolves the location and the files under it
@@ -101,15 +101,15 @@ public class DemoWorldReader {
    * @throws ReportPortalException when the manifest is missing, unreadable or of an unsupported format
    */
   public DemoManifest manifest() {
-    DemoManifest result = manifest;
+    DemoManifest result = cachedManifest;
     if (result == null) {
-      result = read(MANIFEST, DemoManifest.class);
-      if (!SUPPORTED_FORMATS.contains(result.format())) {
+      result = read(MANIFEST_FILE, DemoManifest.class);
+      if (result.format() == null || !SUPPORTED_FORMATS.contains(result.format())) {
         throw new ReportPortalException(
             "Unsupported demo world format '" + result.format() + "' at " + location + ", expected one of "
                 + SUPPORTED_FORMATS);
       }
-      manifest = result;
+      cachedManifest = result;
     }
     return result;
   }

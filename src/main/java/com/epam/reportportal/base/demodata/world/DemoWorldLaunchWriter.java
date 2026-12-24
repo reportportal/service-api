@@ -43,7 +43,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -84,7 +84,7 @@ public class DemoWorldLaunchWriter {
    * @return the written launch with the uuids of its items
    */
   @Transactional
-  public WrittenLaunch write(DemoLaunchFile file, DemoClock clock, Function<String, String> caseIds,
+  public WrittenLaunch write(DemoLaunchFile file, DemoClock clock, UnaryOperator<String> caseIds,
       ReportPortalUser user, MembershipDetails membership) {
     Launch launch = startLaunch(file, clock, caseIds, user, membership);
     Map<String, String> uuids = new HashMap<>();
@@ -131,7 +131,7 @@ public class DemoWorldLaunchWriter {
     return DemoUuids.launchUuid(membership.getProjectKey(), file.name(), file.build());
   }
 
-  private Launch startLaunch(DemoLaunchFile file, DemoClock clock, Function<String, String> caseIds,
+  private Launch startLaunch(DemoLaunchFile file, DemoClock clock, UnaryOperator<String> caseIds,
       ReportPortalUser user, MembershipDetails membership) {
     StartLaunchRQ rq = new StartLaunchRQ();
     rq.setName(file.name());
@@ -158,7 +158,7 @@ public class DemoWorldLaunchWriter {
   }
 
   private static StartTestItemRQ startItemRq(DemoItem item, String launchUuid, DemoClock clock,
-      Function<String, String> caseIds, Map<String, String> uuids) {
+      UnaryOperator<String> caseIds, Map<String, String> uuids) {
     StartTestItemRQ rq = new StartTestItemRQ();
     rq.setLaunchUuid(launchUuid);
     rq.setName(DemoCasePlaceholders.replace(item.name(), caseIds));
@@ -197,7 +197,7 @@ public class DemoWorldLaunchWriter {
     return rq;
   }
 
-  private static Set<ItemAttributesRQ> attributes(List<DemoAttribute> attributes, Function<String, String> caseIds) {
+  private static Set<ItemAttributesRQ> attributes(List<DemoAttribute> attributes, UnaryOperator<String> caseIds) {
     if (attributes == null) {
       return new LinkedHashSet<>();
     }

@@ -33,7 +33,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -62,7 +62,7 @@ class DemoWorldLogWriterTest {
 
   @Test
   void savesInBatches() {
-    DemoWorldLogWriter.Batch batch = writer.batch(launch(), clock, Function.identity());
+    DemoWorldLogWriter.Batch batch = writer.batch(launch(), clock, UnaryOperator.identity());
     List<DemoLogEntry> entries = IntStream.range(0, DemoWorldLogWriter.BATCH_SIZE + 1)
         .mapToObj(i -> new DemoLogEntry("info", -i, "m" + i, null)).toList();
     batch.add(new TestItem(), entries);

@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -78,7 +79,7 @@ public class DemoWorldLaunchService {
    * @throws ReportPortalException 409 when a launch of the pack already exists in the project; any failure of a
    *                               launch is rethrown after the launches written by this call are deleted
    */
-  public List<Long> writeLaunches(DemoPack pack, DemoClock clock, Function<String, String> caseIds,
+  public List<Long> writeLaunches(DemoPack pack, DemoClock clock, UnaryOperator<String> caseIds,
       AppliedSettings settings, ReportPortalUser user, MembershipDetails membership) {
     checkNotWritten(pack, membership);
     Map<String, DemoTicket> tickets = reader.tickets().stream()
@@ -98,7 +99,7 @@ public class DemoWorldLaunchService {
    * Writes one launch file: launch, analysis, decisions, index. The launch id is added to {@code ids} as soon as the
    * launch is committed, so that a later failure can remove it.
    */
-  void writeLaunch(DemoLaunchFile file, DemoClock clock, Function<String, String> caseIds,
+  void writeLaunch(DemoLaunchFile file, DemoClock clock, UnaryOperator<String> caseIds,
       AppliedSettings settings, Map<String, DemoTicket> tickets, ReportPortalUser user, MembershipDetails membership,
       List<Long> ids) {
     WrittenLaunch written = writer.write(file, clock, caseIds, user, membership);

@@ -38,7 +38,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -70,7 +70,7 @@ public class DemoWorldDecisionWriter {
    */
   @Transactional
   public int write(DemoLaunchFile file, WrittenLaunch written, AppliedSettings settings,
-      Map<String, DemoTicket> tickets, Function<String, String> caseIds, ReportPortalUser user,
+      Map<String, DemoTicket> tickets, UnaryOperator<String> caseIds, ReportPortalUser user,
       MembershipDetails membership) {
     Set<String> earlierTries = file.items().stream().map(DemoItem::retryOf).filter(r -> r != null)
         .collect(Collectors.toSet());
@@ -98,7 +98,7 @@ public class DemoWorldDecisionWriter {
   }
 
   private static Issue issue(DemoIssue demo, AppliedSettings settings, Map<String, DemoTicket> tickets,
-      Function<String, String> caseIds) {
+      UnaryOperator<String> caseIds) {
     Issue issue = new Issue();
     issue.setIssueType(settings.locator(demo.type()));
     issue.setComment(DemoCasePlaceholders.replace(demo.comment(), caseIds));

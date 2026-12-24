@@ -55,7 +55,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -125,7 +125,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   @Test
   void writesTheStartPackBackdatedWithMarkers() {
     Launch foreign = foreignLaunch();
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), settings, user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, UnaryOperator.identity(), settings, user, membership);
     entityManager.flush();
     entityManager.clear();
 
@@ -170,11 +170,11 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
   @Test
   void secondWriteIsRefusedUntilDeleted() {
-    launchService.writeLaunches(pack, clock, Function.identity(), settings, user, membership);
+    launchService.writeLaunches(pack, clock, UnaryOperator.identity(), settings, user, membership);
     entityManager.flush();
     long before = launchCount();
     assertThatThrownBy(() -> launchService.writeLaunches(pack, clock,
-        Function.identity(), settings, user, membership))
+        UnaryOperator.identity(), settings, user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
     assertThat(launchCount()).isEqualTo(before);
@@ -208,7 +208,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
     DemoLaunchFile file = new DemoLaunchFile("launch:test/s/1", "s", "Synthetic", "DEBUG", null, "d",
         List.of(build, system), 0, 10_000, items);
 
-    Long id = writer.write(file, clock, Function.identity(), user, membership).id();
+    Long id = writer.write(file, clock, UnaryOperator.identity(), user, membership).id();
     entityManager.flush();
     entityManager.clear();
 
@@ -242,7 +242,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   @Test
   void writesLogsAndAttachedFiles() throws Exception {
     Instant generatedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), settings, user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, UnaryOperator.identity(), settings, user, membership);
     entityManager.flush();
 
     Map<String, Long> counts = reader.manifest().counts().packs().get("start");
@@ -261,7 +261,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
         assertThat(row.get("log_level")).as(where).isEqualTo(LogLevel.toLevel(entry.level()).orElseThrow().toInt());
         assertThat(((Timestamp) row.get("log_time")).toInstant()).as(where).isEqualTo(clock.at(entry.offsetMs()));
         assertThat(row.get("log_message")).as(where)
-            .isEqualTo(DemoCasePlaceholders.replace(entry.message(), Function.identity()));
+            .isEqualTo(DemoCasePlaceholders.replace(entry.message(), UnaryOperator.identity()));
         if (entry.attachment() == null) {
           assertThat(row.get("file_id")).as(where).isNull();
           continue;

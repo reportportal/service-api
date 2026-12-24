@@ -24,7 +24,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLev
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,7 +31,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -92,7 +91,7 @@ public class DemoWorldLogWriter {
    * @param caseIds   case key to the text that replaces its {@code ${case:KEY}} placeholder
    * @return a batch
    */
-  public Batch batch(Launch launch, DemoClock demoClock, Function<String, String> caseIds) {
+  public Batch batch(Launch launch, DemoClock demoClock, UnaryOperator<String> caseIds) {
     return new Batch(launch, demoClock, caseIds);
   }
 
@@ -103,11 +102,11 @@ public class DemoWorldLogWriter {
 
     private final Launch launch;
     private final DemoClock demoClock;
-    private final Function<String, String> caseIds;
+    private final UnaryOperator<String> caseIds;
     private final List<Log> logs = new ArrayList<>();
     private final List<String> attachments = new ArrayList<>();
 
-    private Batch(Launch launch, DemoClock demoClock, Function<String, String> caseIds) {
+    private Batch(Launch launch, DemoClock demoClock, UnaryOperator<String> caseIds) {
       this.launch = launch;
       this.demoClock = demoClock;
       this.caseIds = caseIds;
@@ -160,8 +159,7 @@ public class DemoWorldLogWriter {
       try (InputStream in = reader.resource(path).getInputStream()) {
         data = in.readAllBytes();
       } catch (IOException e) {
-        throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
-            "Unable to read demo attachment " + path);
+        throw new ReportPortalException("Unable to read demo attachment " + path, e);
       }
       String contentType = MediaTypeFactory.getMediaType(name).orElse(MediaType.APPLICATION_OCTET_STREAM).toString();
       attachmentBinaryDataService.saveFileAndAttachToLog(new MockMultipartFile(name, name, contentType, data),

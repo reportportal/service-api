@@ -235,7 +235,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   @Test
   void writesLogsAndAttachedFiles() throws Exception {
     Instant generatedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, UnaryOperator.identity(), user, membership);
     entityManager.flush();
 
     Map<String, Long> counts = reader.manifest().counts().packs().get("start");
@@ -254,7 +254,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
         assertThat(row.get("log_level")).as(where).isEqualTo(LogLevel.toLevel(entry.level()).orElseThrow().toInt());
         assertThat(((Timestamp) row.get("log_time")).toInstant()).as(where).isEqualTo(clock.at(entry.offsetMs()));
         assertThat(row.get("log_message")).as(where)
-            .isEqualTo(DemoCasePlaceholders.replace(entry.message(), Function.identity()));
+            .isEqualTo(DemoCasePlaceholders.replace(entry.message(), UnaryOperator.identity()));
         if (entry.attachment() == null) {
           assertThat(row.get("file_id")).as(where).isNull();
           continue;

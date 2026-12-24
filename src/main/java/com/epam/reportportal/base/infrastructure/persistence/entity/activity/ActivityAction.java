@@ -159,7 +159,10 @@ public enum ActivityAction {
 
   CREATE_LOG_TYPE("createLogType"),
   UPDATE_LOG_TYPE("updateLogType"),
-  DELETE_LOG_TYPE("deleteLogType");
+  DELETE_LOG_TYPE("deleteLogType"),
+
+  CREATE_API_KEY("createApiKey"),
+  DELETE_API_KEY("deleteApiKey");
 
   private final String value;
 

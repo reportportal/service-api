@@ -65,6 +65,8 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
   private static final String BASE = SUPERADMIN_PROJECT_BASE_URL;
   private static final String LOCKED_DASHBOARD_MESSAGE =
       "You do not have enough permissions. Dashboard is locked. Only its owner, an organization manager or an administrator can change it.";
+  private static final String LOCK_TOGGLE_MESSAGE =
+      "You do not have enough permissions. Only the owner, an organization manager or an administrator can lock or unlock it.";
   private static final String LOCKED_WIDGET_MESSAGE =
       "You do not have enough permissions. Widget is on a locked dashboard. Only that dashboard's owner, an organization manager or an administrator can change it.";
 
@@ -122,7 +124,7 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
   @Test
   void unlockLockedDashboardIsForbiddenForNonOwnerEditor() throws Exception {
     patchLock(13, false, editor()).andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.message").value(LOCKED_DASHBOARD_MESSAGE));
+        .andExpect(jsonPath("$.message").value(LOCK_TOGGLE_MESSAGE));
     assertTrue(dashboardRepository.findById(13L).orElseThrow().getLocked());
   }
 
@@ -139,13 +141,28 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
   @Test
   void unlockLockedDashboardIsAllowedForManagerAndAdministrator() throws Exception {
     patchLock(13, false, manager()).andExpect(status().isOk());
+    assertDashboardLocked(13, false);
     patchLock(13, true, admin()).andExpect(status().isOk());
+    assertDashboardLocked(13, true);
     patchLock(13, false, admin()).andExpect(status().isOk());
+    assertDashboardLocked(13, false);
   }
 
   @Test
-  void lockUnlockedDashboardIsStillAllowedForNonOwnerEditor() throws Exception {
-    patchLock(16, true, editor()).andExpect(status().isOk());
+  void lockUnlockedDashboardIsForbiddenForNonOwnerEditor() throws Exception {
+    patchLock(16, true, editor()).andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value(LOCK_TOGGLE_MESSAGE));
+    assertFalse(dashboardRepository.findById(16L).orElseThrow().getLocked());
+  }
+
+  @Test
+  void lockUnlockedDashboardIsAllowedForManagerAndAdministrator() throws Exception {
+    patchLock(16, true, manager()).andExpect(status().isOk());
+    assertDashboardLocked(16, true);
+    patchLock(16, false, manager()).andExpect(status().isOk());
+    assertDashboardLocked(16, false);
+    patchLock(16, true, admin()).andExpect(status().isOk());
+    assertDashboardLocked(16, true);
   }
 
   // ---- dashboard: delete / widgets on it ----
@@ -285,6 +302,12 @@ class DashboardWidgetLockControllerTest extends BaseMvcTest {
     rq.setDescription("updated");
     return mockMvc.perform(put(BASE + "/dashboard/" + id).with(token(token)).contentType(APPLICATION_JSON)
         .content(objectMapper.writeValueAsBytes(rq)));
+  }
+
+  private void assertDashboardLocked(long id, boolean locked) {
+    entityManager.flush();
+    entityManager.clear();
+    assertEquals(locked, dashboardRepository.findById(id).orElseThrow().getLocked());
   }
 
   private ResultActions patchLock(long id, boolean locked, String token) throws Exception {

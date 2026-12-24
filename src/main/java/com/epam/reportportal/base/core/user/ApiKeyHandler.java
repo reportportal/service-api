@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.core.user;
 
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.model.ApiKeyRQ;
 import com.epam.reportportal.base.model.ApiKeyRS;
 import com.epam.reportportal.base.model.ApiKeysRS;
@@ -32,19 +33,20 @@ public interface ApiKeyHandler {
    * Generate api key for user.
    *
    * @param keyName name of Api Key
-   * @param userId  User id
+   * @param user    acting user, who becomes the owner of the key
    * @return generated api key.
    */
-  ApiKeyRS createApiKey(String keyName, Long userId);
+  ApiKeyRS createApiKey(String keyName, ReportPortalUser user);
 
   /**
    * Delete users ApiKey by id.
    *
    * @param id     Api Key id
-   * @param userId user id
+   * @param userId id of the key owner
+   * @param user   acting user
    * @return {@link OperationCompletionRS}
    */
-  OperationCompletionRS deleteApiKey(Long id, Long userId);
+  OperationCompletionRS deleteApiKey(Long id, Long userId, ReportPortalUser user);
 
   /**
    * Return all users ApiKeys.

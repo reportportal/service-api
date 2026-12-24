@@ -35,6 +35,7 @@ public class LaunchFinishedEvent extends AbstractEvent<Void> {
 
   private Long id;
   private String name;
+  private Long number;
   private LaunchModeEnum mode;
   private String baseUrl;
   private String orgSlug;
@@ -49,6 +50,7 @@ public class LaunchFinishedEvent extends AbstractEvent<Void> {
     super();
     this.id = launch.getId();
     this.name = launch.getName();
+    this.number = launch.getNumber();
     this.mode = launch.getMode();
     this.projectId = launch.getProjectId();
     this.organizationId = orgId;
@@ -80,6 +82,7 @@ public class LaunchFinishedEvent extends AbstractEvent<Void> {
     super(userId, userLogin);
     this.id = launch.getId();
     this.name = launch.getName();
+    this.number = launch.getNumber();
     this.mode = launch.getMode();
     this.projectId = launch.getProjectId();
     this.organizationId = orgId;

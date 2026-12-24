@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.core.dashboard.impl;
 
+import static com.epam.reportportal.base.util.OwnedEntityUtils.validateCanToggleLock;
 import static com.epam.reportportal.base.util.OwnedEntityUtils.validateOwnedEntityLocked;
 import static com.epam.reportportal.base.util.OwnedEntityUtils.isHeldByOtherLockedDashboard;
 import static com.epam.reportportal.base.util.OwnedEntityUtils.validateWidgetLocked;
@@ -234,10 +235,9 @@ public class UpdateDashboardHandlerImpl implements UpdateDashboardHandler {
             dashboardId,
             projectDetails.getProjectName()
         ));
-    // Locking or unlocking an already locked dashboard is reserved for its owner, org managers and administrators.
-    validateOwnedEntityLocked(currentDashboard, projectDetails, user);
-
     if (!Objects.equals(currentDashboard.getLocked(), isLocked)) {
+      // Locking and unlocking are reserved for the owner, org managers and administrators
+      validateCanToggleLock(currentDashboard, projectDetails, user);
       this.toggleDashboardLock(dashboardId, isLocked);
       var currentDashboardActivity = TO_ACTIVITY_RESOURCE.apply(currentDashboard);
 

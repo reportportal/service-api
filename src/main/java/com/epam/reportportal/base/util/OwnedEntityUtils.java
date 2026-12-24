@@ -43,6 +43,8 @@ public final class OwnedEntityUtils {
   public static final String DASHBOARD_LOCKED_MESSAGE = "Dashboard is locked. " + LOCK_BYPASS_HINT;
   public static final String WIDGET_LOCKED_MESSAGE = "Widget is on a locked dashboard. Only that dashboard's owner, an organization manager or an administrator can change it.";
   public static final String ENTITY_LOCKED_MESSAGE = "Entity is locked. " + LOCK_BYPASS_HINT;
+  public static final String LOCK_TOGGLE_MESSAGE =
+      "Only the owner, an organization manager or an administrator can lock or unlock it.";
 
   private OwnedEntityUtils() {
     //static only
@@ -63,6 +65,20 @@ public final class OwnedEntityUtils {
       return;
     }
     throw new ReportPortalException(ErrorType.ACCESS_DENIED, resolveLockMessage(entity));
+  }
+
+  /**
+   * Ensures the user may lock or unlock the given entity: only its owner, an organization MANAGER of the project's
+   * organization or an instance ADMINISTRATOR, whether the entity is locked now or not. So nobody can lock an entity
+   * that they then could not unlock.
+   *
+   * @throws ReportPortalException if the user lacks these privileges
+   */
+  public static void validateCanToggleLock(OwnedEntity entity, MembershipDetails projectDetails,
+      ReportPortalUser user) {
+    if (!canBypassLock(entity, projectDetails, user)) {
+      throw new ReportPortalException(ErrorType.ACCESS_DENIED, LOCK_TOGGLE_MESSAGE);
+    }
   }
 
   /**

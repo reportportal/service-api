@@ -36,4 +36,7 @@ public class LaunchActivityResource {
   @JsonProperty(value = "name", required = true)
   private String name;
 
+  @JsonProperty(value = "number")
+  private Long number;
+
 }

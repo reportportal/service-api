@@ -29,6 +29,7 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -92,6 +93,7 @@ public class GlobalExceptionHandler {
     var rs = reportPortalExceptionResolver.resolveError(exception);
     return ResponseEntity
         .status(rs.httpStatus())
+        .contentType(MediaType.APPLICATION_JSON)
         .body(rs.errorRs());
   }
 

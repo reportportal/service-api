@@ -1769,12 +1769,10 @@ class TmsTestFolderServiceImplTest {
 
     var duplicatedSubFolder1 = new TmsTestFolder();
     duplicatedSubFolder1.setId(101L);
-    duplicatedSubFolder1.setName("Sub Folder 1-copy");
     duplicatedSubFolder1.setSubFolders(new ArrayList<>());
 
     var duplicatedSubFolder2 = new TmsTestFolder();
     duplicatedSubFolder2.setId(102L);
-    duplicatedSubFolder2.setName("Sub Folder 2-copy");
     duplicatedSubFolder2.setSubFolders(new ArrayList<>());
 
     var expectedResponse = DuplicateTmsTestFolderRS.builder()
@@ -1806,8 +1804,6 @@ class TmsTestFolderServiceImplTest {
         .thenReturn(duplicatedSubFolder1);
     when(tmsTestFolderMapper.duplicateTestFolder(eq(sourceSubFolder2), eq(duplicatedRootFolder)))
         .thenReturn(duplicatedSubFolder2);
-    when(tmsTestFolderRepository.existsByNameAndTestFolder(eq(projectId), anyString(), eq(100L)))
-        .thenReturn(false);
 
     // Capture saved folders to verify indexes
     var savedFolders = new ArrayList<TmsTestFolder>();
@@ -1823,9 +1819,9 @@ class TmsTestFolderServiceImplTest {
 
           if ("Duplicated Folder".equals(folder.getName())) {
             return duplicatedRootFolder;
-          } else if ("Sub Folder 1-copy".equals(folder.getName())) {
+          } else if ("Sub Folder 1".equals(folder.getName())) {
             return duplicatedSubFolder1;
-          } else if ("Sub Folder 2-copy".equals(folder.getName())) {
+          } else if ("Sub Folder 2".equals(folder.getName())) {
             return duplicatedSubFolder2;
           }
           return folder;
@@ -1849,20 +1845,143 @@ class TmsTestFolderServiceImplTest {
 
     // Verify subfolders keep their source order with dense indexes
     var subFolder1Saved = savedFolders.stream()
-        .filter(f -> "Sub Folder 1-copy".equals(f.getName()))
+        .filter(f -> "Sub Folder 1".equals(f.getName()))
         .findFirst()
         .orElse(null);
     var subFolder2Saved = savedFolders.stream()
-        .filter(f -> "Sub Folder 2-copy".equals(f.getName()))
+        .filter(f -> "Sub Folder 2".equals(f.getName()))
         .findFirst()
         .orElse(null);
 
-    assertNotNull(subFolder1Saved, "Sub Folder 1-copy should have been saved");
-    assertNotNull(subFolder2Saved, "Sub Folder 2-copy should have been saved");
+    assertNotNull(subFolder1Saved, "Sub Folder 1 should have been saved");
+    assertNotNull(subFolder2Saved, "Sub Folder 2 should have been saved");
     assertEquals(0, subFolder1Saved.getIndex(), "Sub Folder 1 (source index 2) should get index 0");
     assertEquals(1, subFolder2Saved.getIndex(), "Sub Folder 2 (source index 5) should get index 1");
 
     verify(tmsTestFolderRepository, times(3)).save(any(TmsTestFolder.class));
+  }
+
+  @Test
+  void testDuplicateFolder_NestedSubfoldersKeepOriginalNames() {
+    // Arrange
+    var longName = "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefgh";
+    var duplicateRQ = TmsTestFolderRQ.builder()
+        .name("Folder A (1)")
+        .build();
+
+    rootFolder.setSubFolders(new ArrayList<>());
+
+    var sourceSubFolder = new TmsTestFolder();
+    sourceSubFolder.setId(11L);
+    sourceSubFolder.setName(longName);
+    sourceSubFolder.setParentTestFolder(rootFolder);
+    sourceSubFolder.setSubFolders(new ArrayList<>());
+    sourceSubFolder.setIndex(0);
+
+    var sourceNestedFolder = new TmsTestFolder();
+    sourceNestedFolder.setId(12L);
+    sourceNestedFolder.setName("Nested Folder");
+    sourceNestedFolder.setParentTestFolder(sourceSubFolder);
+    sourceNestedFolder.setSubFolders(new ArrayList<>());
+    sourceNestedFolder.setIndex(0);
+
+    var duplicatedRootFolder = new TmsTestFolder();
+    duplicatedRootFolder.setId(100L);
+    var duplicatedSubFolder = new TmsTestFolder();
+    duplicatedSubFolder.setId(101L);
+    var duplicatedNestedFolder = new TmsTestFolder();
+    duplicatedNestedFolder.setId(102L);
+
+    var folderIds = Arrays.asList(rootFolderId, 11L, 12L);
+    when(tmsTestFolderRepository.findAllFolderIdsInHierarchy(projectId, rootFolderId))
+        .thenReturn(folderIds);
+    when(tmsTestFolderRepository.findAllById(folderIds))
+        .thenReturn(Arrays.asList(rootFolder, sourceSubFolder, sourceNestedFolder));
+
+    when(tmsTestFolderMapper.duplicateTestFolder(eq(rootFolder), eq(null)))
+        .thenReturn(duplicatedRootFolder);
+    when(tmsTestFolderRepository.findByIdAndProjectId(100L, projectId))
+        .thenReturn(Optional.of(duplicatedRootFolder));
+    when(tmsTestFolderMapper.duplicateTestFolder(eq(sourceSubFolder), eq(duplicatedRootFolder)))
+        .thenReturn(duplicatedSubFolder);
+    when(tmsTestFolderRepository.findByIdAndProjectId(101L, projectId))
+        .thenReturn(Optional.of(duplicatedSubFolder));
+    when(tmsTestFolderMapper.duplicateTestFolder(eq(sourceNestedFolder), eq(duplicatedSubFolder)))
+        .thenReturn(duplicatedNestedFolder);
+    when(tmsTestFolderRepository.save(any(TmsTestFolder.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(tmsTestFolderRepository.findTestCaseIdsByFolderId(anyLong()))
+        .thenReturn(Collections.emptyList());
+
+    // Act
+    sut.duplicateFolder(membershipDetails, user, rootFolderId, duplicateRQ);
+
+    // Assert - only the top-level copy gets the requested name
+    assertEquals("Folder A (1)", duplicatedRootFolder.getName());
+    assertEquals(longName, duplicatedSubFolder.getName());
+    assertEquals(48, duplicatedSubFolder.getName().length());
+    assertEquals("Nested Folder", duplicatedNestedFolder.getName());
+    assertEquals(List.of(duplicatedSubFolder), duplicatedRootFolder.getSubFolders());
+    assertEquals(List.of(duplicatedNestedFolder), duplicatedSubFolder.getSubFolders());
+  }
+
+  @Test
+  void testDuplicateFolder_SiblingsWithTheSameNameKeepTheExactName() {
+    // Arrange
+    var duplicateRQ = TmsTestFolderRQ.builder()
+        .name("Folder A (1)")
+        .build();
+
+    rootFolder.setSubFolders(new ArrayList<>());
+
+    var sourceSibling1 = new TmsTestFolder();
+    sourceSibling1.setId(11L);
+    sourceSibling1.setName("Same");
+    sourceSibling1.setParentTestFolder(rootFolder);
+    sourceSibling1.setSubFolders(new ArrayList<>());
+    sourceSibling1.setIndex(0);
+
+    var sourceSibling2 = new TmsTestFolder();
+    sourceSibling2.setId(12L);
+    sourceSibling2.setName("Same");
+    sourceSibling2.setParentTestFolder(rootFolder);
+    sourceSibling2.setSubFolders(new ArrayList<>());
+    sourceSibling2.setIndex(1);
+
+    var duplicatedRootFolder = new TmsTestFolder();
+    duplicatedRootFolder.setId(100L);
+    var duplicatedSibling1 = new TmsTestFolder();
+    duplicatedSibling1.setId(101L);
+    var duplicatedSibling2 = new TmsTestFolder();
+    duplicatedSibling2.setId(102L);
+
+    var folderIds = Arrays.asList(rootFolderId, 11L, 12L);
+    when(tmsTestFolderRepository.findAllFolderIdsInHierarchy(projectId, rootFolderId))
+        .thenReturn(folderIds);
+    when(tmsTestFolderRepository.findAllById(folderIds))
+        .thenReturn(Arrays.asList(rootFolder, sourceSibling1, sourceSibling2));
+
+    when(tmsTestFolderMapper.duplicateTestFolder(eq(rootFolder), eq(null)))
+        .thenReturn(duplicatedRootFolder);
+    when(tmsTestFolderRepository.findByIdAndProjectId(100L, projectId))
+        .thenReturn(Optional.of(duplicatedRootFolder));
+    when(tmsTestFolderMapper.duplicateTestFolder(eq(sourceSibling1), eq(duplicatedRootFolder)))
+        .thenReturn(duplicatedSibling1);
+    when(tmsTestFolderMapper.duplicateTestFolder(eq(sourceSibling2), eq(duplicatedRootFolder)))
+        .thenReturn(duplicatedSibling2);
+    when(tmsTestFolderRepository.save(any(TmsTestFolder.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(tmsTestFolderRepository.findTestCaseIdsByFolderId(anyLong()))
+        .thenReturn(Collections.emptyList());
+
+    // Act
+    sut.duplicateFolder(membershipDetails, user, rootFolderId, duplicateRQ);
+
+    // Assert - the copies are not renamed to "Same" and "Same-1"
+    assertEquals("Same", duplicatedSibling1.getName());
+    assertEquals("Same", duplicatedSibling2.getName());
+    verify(tmsTestFolderRepository, never())
+        .existsByNameAndTestFolder(eq(projectId), anyString(), eq(100L));
   }
 
   @Test
@@ -3292,8 +3411,8 @@ class TmsTestFolderServiceImplTest {
     sut.duplicateFolder(membershipDetails, user, 3L,
         TmsTestFolderRQ.builder().name("Copy").build());
 
-    assertEquals(0, savedIndexes.get("F8-copy"));
-    assertEquals(0, savedIndexes.get("F9-copy"), "skipped child 3 must not leave index 0 empty");
+    assertEquals(0, savedIndexes.get("F8"));
+    assertEquals(0, savedIndexes.get("F9"), "skipped child 3 must not leave index 0 empty");
     assertEquals(3, savedIndexes.size());
   }
 }

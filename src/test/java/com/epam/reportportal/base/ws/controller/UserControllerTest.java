@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.ws.controller;
 
+import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JStaleMaterializedView.STALE_MATERIALIZED_VIEW;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +42,8 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.WidgetRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.OrganizationType;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
+import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.widget.Widget;
 import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetType;
@@ -58,6 +61,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
@@ -273,7 +277,8 @@ class UserControllerTest extends BaseMvcTest {
 
   @Test
   void getUserPositiveUsingApiToken() throws Exception {
-    var apikeyRs = apiKeyHandler.createApiKey("test", 1L);
+    var apikeyRs = apiKeyHandler.createApiKey("test",
+        getRpUser("superadmin", UserRole.ADMINISTRATOR, OrganizationRole.MEMBER, ProjectRole.EDITOR, 1L));
 
     mockMvc.perform(get(USERS_URL + DEFAULT_USERNAME).with(
             token(apikeyRs.getApiKey())))
@@ -474,6 +479,23 @@ class UserControllerTest extends BaseMvcTest {
 
     mockMvc.perform(delete("/users/2/avatar").with(token(oAuthHelper.getDefaultToken())))
         .andExpect(status().isNoContent());
+
+    mockMvc.perform(get("/users/2/avatar?thumbnail=false")
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isNotFound());
+
+    mockMvc.perform(get("/users/2/avatar?thumbnail=true")
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isNotFound());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"image/png", "image/*"})
+  void missingUserPhotoWithImageAcceptHeader(String accept) throws Exception {
+    mockMvc.perform(get("/users/2/avatar")
+            .header("Accept", accept)
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isNotFound());
   }
 
   @ParameterizedTest

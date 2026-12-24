@@ -16,10 +16,13 @@
 
 package com.epam.reportportal.base.demodata.world;
 
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.PATTERN_TEMPLATE_TEST_ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MILESTONE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_FOLDER;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN_TEST_CASE;
 
 import com.epam.reportportal.base.core.dashboard.DeleteDashboardHandler;
@@ -27,7 +30,10 @@ import com.epam.reportportal.base.core.filter.DeleteUserFilterHandler;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.core.project.settings.DeleteProjectSettingsHandler;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
+import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
+import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
+import com.epam.reportportal.base.core.tms.service.TmsTestPlanService;
 import com.epam.reportportal.base.core.tms.service.TmsTestFolderService;
 import com.epam.reportportal.base.demodata.world.model.DemoDashboards;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
@@ -75,6 +81,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   filter that a widget outside the pack still uses is kept;</li>
  *   <li>pattern rules with a pack name, type and value that match no item any more;</li>
  *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more;</li>
+ *   <li>TMS runs (manual launches with a pack run name and the marker uuid prefix), then marked pack plans that no
+ *   other run uses, then pack milestones that hold no plan any more;</li>
  *   <li>TMS library cases with a pack external id that no test plan and no execution uses, then the marked
  *   top-level pack folders that are empty.</li>
  * </ol>
@@ -105,6 +113,9 @@ public class DemoWorldDeleteService {
   private final ProjectRepository projectRepository;
   private final DeleteProjectSettingsHandler deleteSettingsHandler;
   private final TmsTestCaseService caseService;
+  private final TmsManualLaunchService manualLaunchService;
+  private final TmsTestPlanService planService;
+  private final TmsMilestoneService milestoneService;
   private final TmsTestFolderService folderService;
   private final DSLContext dsl;
 
@@ -125,10 +136,13 @@ public class DemoWorldDeleteService {
     int filters = deleteFilters(pack.dashboards(), marker, user, membership, kept);
     int patterns = deletePatterns(pack.settings(), user, membership, kept);
     int subtypes = deleteSubtypes(pack.settings(), user, membership, kept);
+    int runs = deleteRuns(pack.tms(), user, membership);
+    int plans = deletePlans(pack.tms(), membership, kept);
+    int milestones = deleteMilestones(pack.tms(), membership, kept);
     int cases = deleteCases(pack.tms(), user, membership, kept);
     int folders = deleteFolders(pack.tms(), user, membership, kept);
-    DeleteResult result = new DeleteResult(launches, dashboards, filters, patterns, subtypes, cases, folders,
-        List.copyOf(kept));
+    DeleteResult result = new DeleteResult(launches, dashboards, filters, patterns, subtypes,
+        new TmsCounts(runs, plans, milestones, cases, folders), List.copyOf(kept));
     LOGGER.info("Demo pack '{}' deleted from project '{}': {}", pack.name(), membership.getProjectKey(), result);
     return result;
   }
@@ -234,6 +248,65 @@ public class DemoWorldDeleteService {
   }
 
   /**
+   * Runs of the pack: manual launches with a pack run name and the marker uuid prefix (their uuid also holds T0).
+   */
+  private int deleteRuns(DemoTms tms, ReportPortalUser user, MembershipDetails membership) {
+    List<String> names = tms.runs().stream().map(DemoTms.Run::name).toList();
+    List<Long> ids = dsl.select(LAUNCH.ID).from(LAUNCH)
+        .where(LAUNCH.PROJECT_ID.eq(membership.getProjectId()).and(LAUNCH.NAME.in(names))
+            .and(LAUNCH.UUID.startsWith(DemoUuids.PREFIX + "-")).and(LAUNCH.TEST_PLAN_ID.isNotNull()))
+        .fetch(LAUNCH.ID);
+    ids.forEach(id -> manualLaunchService.delete(membership, id, user));
+    launchRepository.flush();
+    return ids.size();
+  }
+
+  /**
+   * Plans with a pack name and the plan marker; a plan that a run outside the pack still uses is kept.
+   */
+  private int deletePlans(DemoTms tms, MembershipDetails membership, List<String> kept) {
+    String marker = reader.org().markers().planDescriptionPrefix();
+    List<String> names = tms.plans().stream().map(DemoTms.Plan::name).toList();
+    int deleted = 0;
+    for (var plan : dsl.select(TMS_TEST_PLAN.ID, TMS_TEST_PLAN.NAME, TMS_TEST_PLAN.DESCRIPTION).from(TMS_TEST_PLAN)
+        .where(TMS_TEST_PLAN.PROJECT_ID.eq(membership.getProjectId()).and(TMS_TEST_PLAN.NAME.in(names)))
+        .fetch()) {
+      if (plan.value3() == null || !plan.value3().startsWith(marker)) {
+        continue;
+      }
+      if (dsl.fetchExists(LAUNCH, LAUNCH.TEST_PLAN_ID.eq(plan.value1()))) {
+        kept.add("TMS plan '" + plan.value2() + "': has runs outside the pack");
+        continue;
+      }
+      planService.delete(membership.getProjectId(), plan.value1());
+      deleted++;
+    }
+    launchRepository.flush();
+    return deleted;
+  }
+
+  /**
+   * Milestones with a pack name that hold no plan any more (a milestone has no description to carry a marker, so a
+   * milestone with a plan outside the pack is kept).
+   */
+  private int deleteMilestones(DemoTms tms, MembershipDetails membership, List<String> kept) {
+    List<String> names = tms.milestones().stream().map(DemoTms.Milestone::name).toList();
+    int deleted = 0;
+    for (var milestone : dsl.select(TMS_MILESTONE.ID, TMS_MILESTONE.NAME).from(TMS_MILESTONE)
+        .where(TMS_MILESTONE.PROJECT_ID.eq(membership.getProjectId()).and(TMS_MILESTONE.NAME.in(names)))
+        .fetch()) {
+      if (dsl.fetchExists(TMS_TEST_PLAN, TMS_TEST_PLAN.MILESTONE_ID.eq(milestone.value1()))) {
+        kept.add("TMS milestone '" + milestone.value2() + "': holds plans outside the pack");
+        continue;
+      }
+      milestoneService.delete(membership.getProjectId(), milestone.value1());
+      deleted++;
+    }
+    launchRepository.flush();
+    return deleted;
+  }
+
+  /**
    * Library cases of the pack, by external id; a case that a test plan or an execution outside the pack still uses is
    * kept.
    */
@@ -297,18 +370,36 @@ public class DemoWorldDeleteService {
    * @param filters    filters deleted
    * @param patterns   pattern rules deleted
    * @param subtypes   defect sub-types deleted
-   * @param cases      TMS library cases deleted
-   * @param folders    TMS library folders deleted
+   * @param tms        TMS objects deleted
    * @param kept       pack objects kept because something outside the pack still uses them
    */
-  public record DeleteResult(int launches, int dashboards, int filters, int patterns, int subtypes, int cases,
-                             int folders, List<String> kept) {
+  public record DeleteResult(int launches, int dashboards, int filters, int patterns, int subtypes, TmsCounts tms,
+                             List<String> kept) {
 
     /**
      * @return {@code true} when nothing was deleted
      */
     public boolean isEmpty() {
-      return launches + dashboards + filters + patterns + subtypes + cases + folders == 0;
+      return launches + dashboards + filters + patterns + subtypes + tms.total() == 0;
+    }
+  }
+
+  /**
+   * TMS objects a deletion removed.
+   *
+   * @param runs       runs (manual launches)
+   * @param plans      test plans
+   * @param milestones milestones
+   * @param cases      library cases
+   * @param folders    library folders
+   */
+  public record TmsCounts(int runs, int plans, int milestones, int cases, int folders) {
+
+    /**
+     * @return the sum of all counts
+     */
+    public int total() {
+      return runs + plans + milestones + cases + folders;
     }
   }
 }

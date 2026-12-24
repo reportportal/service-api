@@ -1,0 +1,93 @@
+/*
+ * Copyright 2026 EPAM Systems
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.epam.reportportal.base.demodata;
+
+import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
+import static org.springframework.http.HttpStatus.ACCEPTED;
+import static org.springframework.http.HttpStatus.OK;
+
+import com.epam.reportportal.base.demodata.world.DemoJobStatus;
+import com.epam.reportportal.base.demodata.world.DemoWorldOrgService;
+import com.epam.reportportal.base.demodata.world.DemoWorldOrgService.WorldDeleteResult;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The demo world of an organization: its people and projects with their demo data. Administrators only, since it
+ * creates users.
+ */
+@RestController
+@RequestMapping("/v1/demo/world")
+@PreAuthorize(IS_ADMIN)
+@Tag(name = "Demo Data", description = "Demo data API collection")
+@RequiredArgsConstructor
+class DemoWorldController {
+
+  private final DemoWorldOrgService worldService;
+
+  @PostMapping
+  @ResponseStatus(ACCEPTED)
+  @Operation(summary = "Generate the demo world of an organization",
+      description = "Creates the demo people (no password, no e-mail) and projects in an existing organization, the "
+          + "default one unless an id is given, and writes each project's demo data. Runs as a job: follow it with "
+          + "GET /v1/demo/jobs/{id}.",
+      responses = {
+          @ApiResponse(responseCode = "202", description = "The job is queued"),
+          @ApiResponse(responseCode = "409", description = "Error code 40913 (DEMO_DATA_CONFLICT): the demo world, a "
+              + "demo person's e-mail or a demo project exists already, or a world job is running. The message is a "
+              + "sentence for the user.", content = @Content(schema = @Schema(implementation = ErrorRS.class))),
+          @ApiResponse(responseCode = "503", description = "Error code 50301 (DEMO_DATA_BUSY): too many demo data jobs "
+              + "are waiting.", content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
+  public DemoJobStatus generate(
+      @Parameter(description = "Organization id; the default organization when omitted")
+      @RequestParam(value = "orgId", required = false) Long orgId,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return worldService.generate(orgId, user);
+  }
+
+  @DeleteMapping
+  @ResponseStatus(OK)
+  @Operation(summary = "Delete the demo world of an organization",
+      description = "Checks everything first; then deletes the demo data of the generated projects, those projects, "
+          + "and the demo people that own nothing outside them. Demo people that do are kept and listed.",
+      responses = {
+          @ApiResponse(responseCode = "200", description = "The demo world was deleted"),
+          @ApiResponse(responseCode = "409", description = "Error code 40913 (DEMO_DATA_CONFLICT): a generated "
+              + "project holds objects that are not demo data; nothing was deleted.",
+              content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
+  public WorldDeleteResult delete(
+      @Parameter(description = "Organization id; the default organization when omitted")
+      @RequestParam(value = "orgId", required = false) Long orgId,
+      @AuthenticationPrincipal ReportPortalUser user) {
+    return worldService.delete(orgId, user);
+  }
+}

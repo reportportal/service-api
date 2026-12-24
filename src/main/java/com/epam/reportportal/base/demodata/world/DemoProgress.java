@@ -43,4 +43,12 @@ public interface DemoProgress {
    */
   default void launch(int done, int total) {
   }
+
+  /**
+   * Something the user should know about the result, e.g. a pack that is not bundled.
+   *
+   * @param note a sentence
+   */
+  default void note(String note) {
+  }
 }

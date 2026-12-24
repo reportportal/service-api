@@ -98,7 +98,22 @@ public class DemoWorldGenerator {
    */
   public Generated generate(boolean createDashboard, ReportPortalUser user, MembershipDetails membership,
       DemoProgress progress) {
-    DemoPack pack = reader.pack(START_PACK);
+    return generate(START_PACK, createDashboard, user, membership, progress);
+  }
+
+  /**
+   * Writes one pack of the world into a project.
+   *
+   * @param packName        the pack, one of {@link DemoWorldReader#packs()}
+   * @param createDashboard {@code false} to skip the filters and dashboards
+   * @param user            the user the data is made by and owned by
+   * @param membership      the target project
+   * @param progress        told about each step and each launch
+   * @return what was written
+   */
+  public Generated generate(String packName, boolean createDashboard, ReportPortalUser user,
+      MembershipDetails membership, DemoProgress progress) {
+    DemoPack pack = reader.pack(packName);
     checkBeforeWriting(pack, createDashboard, user, membership);
     DemoClock demoClock = DemoClock.of(clock.instant(), reader.calendar());
     try {
@@ -131,7 +146,17 @@ public class DemoWorldGenerator {
    * @return what was deleted and what was kept
    */
   public DeleteResult delete(ReportPortalUser user, MembershipDetails membership) {
-    return deleteService.delete(reader.pack(START_PACK), user, membership);
+    return delete(START_PACK, user, membership);
+  }
+
+  /**
+   * @param packName   the pack
+   * @param user       the user the deletion is made by
+   * @param membership the project
+   * @return what was deleted and what was kept
+   */
+  public DeleteResult delete(String packName, ReportPortalUser user, MembershipDetails membership) {
+    return deleteService.delete(reader.pack(packName), user, membership);
   }
 
   private void checkBeforeWriting(DemoPack pack, boolean createDashboard, ReportPortalUser user,

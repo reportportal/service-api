@@ -39,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -115,25 +116,38 @@ public class DemoWorldJobs {
    *                               {@link ErrorType#DEMO_DATA_BUSY} (503) when the queue is full
    */
   public DemoJobStatus submit(String kind, MembershipDetails membership, Work work) {
-    long projectId = membership.getProjectId();
+    return submit(kind, membership.getProjectId(), membership.getProjectKey(), work);
+  }
+
+  /**
+   * @param kind       what the job writes
+   * @param lockKey    what the job locks: a project id, or a negative organization id for a world job
+   * @param projectKey the project shown in the status, or {@code null} for a world job (visible to administrators
+   *                   only)
+   * @param work       the work; it runs with the security context of the caller
+   * @return the queued job
+   */
+  public DemoJobStatus submit(String kind, long lockKey, String projectKey, Work work) {
+    long projectId = lockKey;
     UUID id = UUID.randomUUID();
+    String what = projectKey == null ? "The demo world is already being generated"
+        : "Demo data is already being generated in this project";
     if (activeByProject.putIfAbsent(projectId, id) != null) {
-      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT,
-          "Demo data is already being generated in this project. Wait until it is done.");
+      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, what + ". Wait until it is done.");
     }
     DemoProjectLock.Held lock;
     try {
       lock = projectLock.tryLock(projectId).orElseThrow(() -> new ReportPortalException(
           ErrorType.DEMO_DATA_CONFLICT,
-          "Demo data is already being generated in this project on another server. Wait until it is done."));
+          what + " on another server. Wait until it is done."));
     } catch (RuntimeException e) {
       activeByProject.remove(projectId, id);
       throw e;
     }
-    Job job = new Job(id, kind, membership.getProjectKey(), clock.instant());
+    Job job = new Job(id, kind, projectKey, clock.instant());
     jobs.put(id, job);
     try {
-      executor.execute(() -> run(job, work, lock, projectId));
+      executor.execute(new DelegatingSecurityContextRunnable(() -> run(job, work, lock, projectId)));
     } catch (TaskRejectedException e) {
       jobs.remove(id);
       activeByProject.remove(projectId, id);
@@ -225,6 +239,7 @@ public class DemoWorldJobs {
     private final String projectKey;
     private final Instant submittedAt;
     private final List<String> steps = new ArrayList<>();
+    private final List<String> notes = new ArrayList<>();
     private State state = State.QUEUED;
     private String step;
     private int launchesDone;
@@ -256,6 +271,11 @@ public class DemoWorldJobs {
       launchesTotal = total;
     }
 
+    @Override
+    public synchronized void note(String note) {
+      notes.add(note);
+    }
+
     synchronized void done(Map<String, Long> written, Instant at) {
       state = State.DONE;
       counts = Map.copyOf(written);
@@ -271,7 +291,7 @@ public class DemoWorldJobs {
 
     synchronized DemoJobStatus status() {
       return new DemoJobStatus(id, kind, projectKey, state, step, List.copyOf(steps), launchesDone, launchesTotal,
-          counts, message, submittedAt, finishedAt);
+          counts, List.copyOf(notes), message, submittedAt, finishedAt);
     }
   }
 }

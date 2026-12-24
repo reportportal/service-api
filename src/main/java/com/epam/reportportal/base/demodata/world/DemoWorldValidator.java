@@ -16,7 +16,6 @@
 
 package com.epam.reportportal.base.demodata.world;
 
-import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
 import com.epam.reportportal.base.demodata.world.model.DemoDashboards;
 import com.epam.reportportal.base.demodata.world.model.DemoIssue;
 import com.epam.reportportal.base.demodata.world.model.DemoItem;
@@ -42,7 +41,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.springframework.core.io.Resource;
 
@@ -71,6 +69,7 @@ public final class DemoWorldValidator {
       "NOT_ISSUE");
 
   private static final String ATTACHMENTS = "attachments/";
+  private static final String CASE_REF_PREFIX = "case:";
   private static final int BUFFER = 8192;
 
   private DemoWorldValidator() {
@@ -124,11 +123,19 @@ public final class DemoWorldValidator {
     Set<String> slugs = org.projects().stream().map(DemoOrg.Project::slug).collect(Collectors.toSet());
     org.people().forEach(p -> p.projects().keySet().stream().filter(s -> !slugs.contains(s))
         .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
+    org.projects().stream().filter(p -> !reader.packs().contains(p.pack()))
+        .forEach(p -> problems.add("org.json project " + p.slug() + ": unknown pack " + p.pack()));
+    checkRequiredFiles(reader.packs(), files, problems);
+    String casePrefix = org.markers() == null ? null : org.markers().caseExternalIdPrefix();
+    if (casePrefix == null || casePrefix.isBlank()) {
+      problems.add("org.json: no caseExternalIdPrefix marker");
+      casePrefix = "";
+    }
     Map<String, Map<String, Long>> packCounts = counts.packs() == null ? Map.of() : counts.packs();
     for (String name : reader.packs()) {
       try {
         DemoPack pack = reader.pack(name);
-        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, problems);
+        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, casePrefix, problems);
         Map<String, Long> claimed = packCounts.getOrDefault(name, Map.of());
         actual.forEach((key, value) -> compare(problems, name + " " + key, claimed.get(key), value));
       } catch (RuntimeException e) {
@@ -138,6 +145,17 @@ public final class DemoWorldValidator {
     if (!packCounts.keySet().equals(Set.copyOf(reader.packs()))) {
       problems.add("manifest packs " + reader.packs() + " differ from the counted packs " + packCounts.keySet());
     }
+  }
+
+  /**
+   * The files the reader always opens must be listed in the manifest, so that their checksums are checked.
+   */
+  private static void checkRequiredFiles(List<String> packs, Set<String> files, List<String> problems) {
+    List<String> required = new ArrayList<>(List.of("org.json", "calendar.json", "tickets.json"));
+    packs.forEach(p -> List.of("settings.json", "dashboards.json", "tms.json")
+        .forEach(f -> required.add("packs/" + p + "/" + f)));
+    required.stream().filter(f -> !files.contains(f))
+        .forEach(f -> problems.add(f + ": not listed in the manifest"));
   }
 
   private static String describe(RuntimeException e) {
@@ -178,7 +196,7 @@ public final class DemoWorldValidator {
   }
 
   private static Map<String, Long> checkPack(DemoWorldReader reader, DemoPack pack, Set<String> files,
-      Set<String> tickets, List<String> problems) {
+      Set<String> tickets, String casePrefix, List<String> problems) {
     Map<String, Long> counts = new LinkedHashMap<>();
     List.of("launches", "items", "tests", "nested steps", "logs", "attachments").forEach(k -> counts.put(k, 0L));
     DemoTms tms = pack.tms();
@@ -203,7 +221,7 @@ public final class DemoWorldValidator {
       }
     }
     counts.put("launches", (long) pack.launchFiles().size());
-    checkTms(pack.name(), tms, files, tickets, problems, counts);
+    checkTms(pack.name(), tms, files, tickets, casePrefix, problems, counts);
     checkDashboards(pack.name(), pack.dashboards(), problems, counts);
     counts.put("patterns", (long) pack.settings().patterns().size());
     counts.put("defect subtypes", (long) subtypes.size());
@@ -216,70 +234,97 @@ public final class DemoWorldValidator {
   }
 
   private static void checkLaunch(String path, DemoLaunchFile launch, LaunchContext ctx, Map<String, Long> counts) {
-    List<String> problems = ctx.problems();
-    Consumer<String> placeholders = text -> DemoCasePlaceholders.keys(text).stream()
-        .filter(k -> !ctx.caseKeys().contains(k))
-        .forEach(k -> problems.add(path + ": placeholder ${case:" + k + "} has no TMS case"));
-    placeholders.accept(launch.description());
-    launch.attributes().forEach(a -> placeholders.accept(a.value()));
+    placeholders(path, launch.description(), ctx);
+    launch.attributes().forEach(a -> placeholders(path, a.value(), ctx));
     if (launch.endOffsetMs() < launch.startOffsetMs()) {
-      problems.add(path + ": launch ends before it starts");
+      ctx.problems().add(path + ": launch ends before it starts");
     }
     Map<String, DemoItem> seen = new HashMap<>();
     for (DemoItem item : launch.items()) {
-      String where = path + " " + item.ref();
-      if (seen.containsKey(item.ref())) {
-        problems.add(where + ": duplicate ref");
-      }
-      long parentStart = launch.startOffsetMs();
-      if (item.parent() != null) {
-        DemoItem parent = seen.get(item.parent());
-        if (parent == null) {
-          problems.add(where + ": parent " + item.parent() + " is not an earlier item");
-        } else {
-          parentStart = parent.startOffsetMs();
-        }
-      }
-      if (item.startOffsetMs() < parentStart) {
-        problems.add(where + ": starts " + (parentStart - item.startOffsetMs()) + " ms before its parent");
-      }
-      if (item.endOffsetMs() < item.startOffsetMs()) {
-        problems.add(where + ": ends before it starts");
-      }
-      if (item.retryOf() != null) {
-        DemoItem original = seen.get(item.retryOf());
-        if (original == null) {
-          problems.add(where + ": retryOf " + item.retryOf() + " is not an earlier item");
-        } else if (!Objects.equals(original.parent(), item.parent())) {
-          problems.add(where + ": retryOf " + item.retryOf() + " has another parent");
-        }
-        if (!item.retry()) {
-          problems.add(where + ": retryOf without retry");
-        }
-      }
-      checkIssue(where, item.issue(), ctx);
-      placeholders.accept(item.name());
-      placeholders.accept(item.description());
-      item.attributes().stream().map(DemoAttribute::value).forEach(placeholders);
-      for (DemoLogEntry log : item.logs()) {
-        placeholders.accept(log.message());
-        if (log.attachment() != null) {
-          increment(counts, "attachments");
-          if (!ctx.files().contains(log.attachment())) {
-            problems.add(where + ": attachment " + log.attachment() + " is not in the manifest");
-          }
-        }
-      }
-      increment(counts, "items");
-      add(counts, "logs", item.logs().size());
-      if ("STEP".equals(item.type()) && item.hasStats()) {
-        increment(counts, "tests");
-      }
-      if (!item.hasStats()) {
-        increment(counts, "nested steps");
-      }
+      checkItem(path + " " + item.ref(), launch, item, seen, ctx, counts);
       seen.put(item.ref(), item);
     }
+  }
+
+  private static void checkItem(String where, DemoLaunchFile launch, DemoItem item, Map<String, DemoItem> seen,
+      LaunchContext ctx, Map<String, Long> counts) {
+    if (seen.containsKey(item.ref())) {
+      ctx.problems().add(where + ": duplicate ref");
+    }
+    checkTree(where, launch, item, seen, ctx.problems());
+    checkRetry(where, item, seen, ctx.problems());
+    checkIssue(where, item.issue(), ctx);
+    placeholders(where, item.name(), ctx);
+    placeholders(where, item.description(), ctx);
+    item.attributes().forEach(a -> placeholders(where, a.value(), ctx));
+    checkLogs(where, item, ctx, counts);
+    countItem(item, counts);
+  }
+
+  /**
+   * The parent is an earlier item, no item starts before its parent (a root item before its launch), and nothing ends
+   * before it starts.
+   */
+  private static void checkTree(String where, DemoLaunchFile launch, DemoItem item, Map<String, DemoItem> seen,
+      List<String> problems) {
+    long parentStart = launch.startOffsetMs();
+    if (item.parent() != null) {
+      DemoItem parent = seen.get(item.parent());
+      if (parent == null) {
+        problems.add(where + ": parent " + item.parent() + " is not an earlier item");
+      } else {
+        parentStart = parent.startOffsetMs();
+      }
+    }
+    if (item.startOffsetMs() < parentStart) {
+      problems.add(where + ": starts " + (parentStart - item.startOffsetMs()) + " ms before its parent");
+    }
+    if (item.endOffsetMs() < item.startOffsetMs()) {
+      problems.add(where + ": ends before it starts");
+    }
+  }
+
+  private static void checkRetry(String where, DemoItem item, Map<String, DemoItem> seen, List<String> problems) {
+    if (item.retryOf() == null) {
+      return;
+    }
+    DemoItem original = seen.get(item.retryOf());
+    if (original == null) {
+      problems.add(where + ": retryOf " + item.retryOf() + " is not an earlier item");
+    } else if (!Objects.equals(original.parent(), item.parent())) {
+      problems.add(where + ": retryOf " + item.retryOf() + " has another parent");
+    }
+    if (!item.retry()) {
+      problems.add(where + ": retryOf without retry");
+    }
+  }
+
+  private static void checkLogs(String where, DemoItem item, LaunchContext ctx, Map<String, Long> counts) {
+    for (DemoLogEntry log : item.logs()) {
+      placeholders(where, log.message(), ctx);
+      if (log.attachment() != null) {
+        increment(counts, "attachments");
+        if (!ctx.files().contains(log.attachment())) {
+          ctx.problems().add(where + ": attachment " + log.attachment() + " is not in the manifest");
+        }
+      }
+    }
+  }
+
+  private static void countItem(DemoItem item, Map<String, Long> counts) {
+    increment(counts, "items");
+    add(counts, "logs", item.logs().size());
+    if ("STEP".equals(item.type()) && item.hasStats()) {
+      increment(counts, "tests");
+    }
+    if (!item.hasStats()) {
+      increment(counts, "nested steps");
+    }
+  }
+
+  private static void placeholders(String where, String text, LaunchContext ctx) {
+    DemoCasePlaceholders.keys(text).stream().filter(k -> !ctx.caseKeys().contains(k))
+        .forEach(k -> ctx.problems().add(where + ": placeholder ${case:" + k + "} has no TMS case"));
   }
 
   private static void checkIssue(String where, DemoIssue issue, LaunchContext ctx) {
@@ -294,43 +339,22 @@ public final class DemoWorldValidator {
       issue.tickets().stream().filter(t -> !ctx.tickets().contains(t))
           .forEach(t -> ctx.problems().add(where + ": unknown ticket " + t));
     }
-    DemoCasePlaceholders.keys(issue.comment()).stream().filter(k -> !ctx.caseKeys().contains(k))
-        .forEach(k -> ctx.problems().add(where + ": placeholder ${case:" + k + "} has no TMS case"));
+    placeholders(where, issue.comment(), ctx);
   }
 
-  private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets,
+  private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets, String casePrefix,
       List<String> problems, Map<String, Long> counts) {
     String where = "packs/" + pack + "/tms.json";
-    Set<String> folders = tms.folders().stream().map(DemoTms.Folder::ref).collect(Collectors.toSet());
     Set<String> cases = tms.cases().stream().map(DemoTms.Case::ref).collect(Collectors.toSet());
+    checkCases(where, tms, casePrefix, problems);
     Set<String> milestones = tms.milestones().stream().map(DemoTms.Milestone::ref).collect(Collectors.toSet());
-    Set<String> plans = tms.plans().stream().map(DemoTms.Plan::ref).collect(Collectors.toSet());
-    for (DemoTms.Case c : tms.cases()) {
-      ref(problems, where, c.ref(), "folder", c.folder(), folders);
-      if (!c.ref().startsWith("case:") || !c.externalId().endsWith(":" + c.ref().substring("case:".length()))) {
-        problems.add(where + " " + c.ref() + ": external id " + c.externalId() + " does not match the ref");
-      }
-    }
     for (DemoTms.Plan p : tms.plans()) {
       ref(problems, where, p.ref(), "milestone", p.milestone(), milestones);
       p.cases().forEach(c -> ref(problems, where, p.ref(), "case", c, cases));
     }
+    Set<String> plans = tms.plans().stream().map(DemoTms.Plan::ref).collect(Collectors.toSet());
     for (DemoTms.Run r : tms.runs()) {
-      ref(problems, where, r.ref(), "plan", r.plan(), plans);
-      if (!r.hasOneStartForm()) {
-        problems.add(where + " " + r.ref() + ": needs either startOffsetMs or startDayOffset with startHoursUtc");
-      }
-      r.cases().forEach(c -> ref(problems, where, r.ref(), "case", c, cases));
-      Set<String> inRun = Set.copyOf(r.cases());
-      for (DemoTms.Result result : r.results()) {
-        ref(problems, where, r.ref(), "result case", result.testCase(), inRun);
-        if (result.ticket() != null && !tickets.contains(result.ticket())) {
-          problems.add(where + " " + r.ref() + ": unknown ticket " + result.ticket());
-        }
-        if (result.screenshot() != null && !files.contains(result.screenshot())) {
-          problems.add(where + " " + r.ref() + ": screenshot " + result.screenshot() + " is not in the manifest");
-        }
-      }
+      checkRun(where, r, plans, cases, files, tickets, problems);
     }
     counts.put("folders", (long) tms.folders().size());
     counts.put("cases", (long) tms.cases().size());
@@ -340,6 +364,42 @@ public final class DemoWorldValidator {
     counts.put("runs", (long) tms.runs().size());
     // the kit counts an execution per case of a run, results exist only for cases that were run
     counts.put("executions", tms.runs().stream().mapToLong(r -> r.cases().size()).sum());
+  }
+
+  /**
+   * Each case is in a known folder, and its external id is the case marker prefix followed by the key of its ref
+   * ({@code case:RP-1001} -> {@code demo:RP-1001}).
+   */
+  private static void checkCases(String where, DemoTms tms, String casePrefix, List<String> problems) {
+    Set<String> folders = tms.folders().stream().map(DemoTms.Folder::ref).collect(Collectors.toSet());
+    for (DemoTms.Case c : tms.cases()) {
+      ref(problems, where, c.ref(), "folder", c.folder(), folders);
+      boolean matches = c.ref().startsWith(CASE_REF_PREFIX)
+          && (casePrefix + c.ref().substring(CASE_REF_PREFIX.length())).equals(c.externalId());
+      if (!matches) {
+        problems.add(where + " " + c.ref() + ": external id " + c.externalId() + " is not " + casePrefix
+            + " followed by the key of the ref");
+      }
+    }
+  }
+
+  private static void checkRun(String where, DemoTms.Run r, Set<String> plans, Set<String> cases, Set<String> files,
+      Set<String> tickets, List<String> problems) {
+    ref(problems, where, r.ref(), "plan", r.plan(), plans);
+    if (!r.hasOneStartForm()) {
+      problems.add(where + " " + r.ref() + ": needs either startOffsetMs or startDayOffset with startHoursUtc");
+    }
+    r.cases().forEach(c -> ref(problems, where, r.ref(), "case", c, cases));
+    Set<String> inRun = Set.copyOf(r.cases());
+    for (DemoTms.Result result : r.results()) {
+      ref(problems, where, r.ref(), "result case", result.testCase(), inRun);
+      if (result.ticket() != null && !tickets.contains(result.ticket())) {
+        problems.add(where + " " + r.ref() + ": unknown ticket " + result.ticket());
+      }
+      if (result.screenshot() != null && !files.contains(result.screenshot())) {
+        problems.add(where + " " + r.ref() + ": screenshot " + result.screenshot() + " is not in the manifest");
+      }
+    }
   }
 
   private static void checkDashboards(String pack, DemoDashboards dashboards, List<String> problems,

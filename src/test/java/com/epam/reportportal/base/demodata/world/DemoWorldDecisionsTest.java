@@ -50,7 +50,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,7 +138,7 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
   @Test
   void decisionsAreWrittenOnceAfterThePatternAnalysis() {
     AppliedSettings applied = settingsWriter.apply(pack.settings(), user, membership);
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), applied, user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, UnaryOperator.identity(), applied, user, membership);
     entityManager.flush();
 
     List<DemoLaunchFile> files = reader.launches(pack).toList();
@@ -201,8 +201,8 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
         List.of());
     DemoLaunchFile file = new DemoLaunchFile("launch:test/s/1", "s", "Synthetic", "DEFAULT", null, null,
         List.of(new DemoAttribute("build", "b1", false)), 0, 6_000, List.of(suite, step));
-    launchService.writeLaunch(file, clock, Function.identity(), applied, Map.of(ticket.key(), ticket), user,
-        membership, new ArrayList<>());
+    launchService.writeLaunch(file, new DemoWorldLaunchService.PackRun(clock, UnaryOperator.identity(), applied,
+        Map.of(ticket.key(), ticket), user, membership), new ArrayList<>());
     entityManager.flush();
 
     Map<String, Object> row = jdbc.queryForMap("SELECT t.locator, i.issue_description, tk.ticket_id, tk.url, "
@@ -245,6 +245,18 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
           Long::sum);
     }
     return result;
+  }
+
+  @Test
+  void trackerFieldsOfTheRegistryWinOverTheDerivedOnes() {
+    DemoTicket derived = new DemoTicket("AUTO-1260", "t", "https://jira.example.com/browse/AUTO-1260", List.of(),
+        "N1", null, List.of(), null, null);
+    assertThat(DemoWorldDecisionWriter.link(derived).getBtsUrl()).isEqualTo("https://jira.example.com");
+    assertThat(DemoWorldDecisionWriter.link(derived).getBtsProject()).isEqualTo("AUTO");
+    DemoTicket exported = new DemoTicket("AUTO-1260", "t", "https://jira.example.com/browse/AUTO-1260", List.of(),
+        "N1", null, List.of(), "https://jira.example.com/", "BUG");
+    assertThat(DemoWorldDecisionWriter.link(exported).getBtsUrl()).isEqualTo("https://jira.example.com/");
+    assertThat(DemoWorldDecisionWriter.link(exported).getBtsProject()).isEqualTo("BUG");
   }
 
   private String attribute(ProjectAttributeEnum attribute) {

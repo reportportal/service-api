@@ -48,7 +48,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.springframework.core.io.Resource;
 
@@ -124,6 +123,8 @@ public final class DemoWorldValidator {
   private static final int MAX_TICKET_URL_LENGTH = 256;
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
+  private static final String CASE_REF_PREFIX = "case:";
+  private static final String ATTRIBUTE = ": attribute ";
   private static final int BUFFER = 8192;
 
   private DemoWorldValidator() {
@@ -162,14 +163,7 @@ public final class DemoWorldValidator {
     List<DemoTicket> tickets = reader.tickets();
     reader.calendar();
     Set<String> ticketKeys = tickets.stream().map(DemoTicket::key).collect(Collectors.toSet());
-    for (DemoTicket ticket : tickets) {
-      // ticket.ticket_id is VARCHAR(64), url VARCHAR(256)
-      length(problems, "tickets.json " + ticket.key(), "key", ticket.key(), 1, MAX_TICKET_KEY_LENGTH);
-      length(problems, "tickets.json " + ticket.key(), "url", ticket.url(), 1, MAX_TICKET_URL_LENGTH);
-      if (ticket.url() != null && !ticket.url().matches("https?://[^/]+(/.*)?")) {
-        problems.add("tickets.json " + ticket.key() + ": url is not an http(s) URL");
-      }
-    }
+    checkTickets(tickets, problems);
     DemoManifest.Counts counts = manifest.counts();
     if (counts == null) {
       problems.add("manifest has no counts");
@@ -185,6 +179,14 @@ public final class DemoWorldValidator {
     Set<String> slugs = org.projects().stream().map(DemoOrg.Project::slug).collect(Collectors.toSet());
     org.people().forEach(p -> p.projects().keySet().stream().filter(s -> !slugs.contains(s))
         .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
+    org.projects().stream().filter(p -> !reader.packs().contains(p.pack()))
+        .forEach(p -> problems.add("org.json project " + p.slug() + ": unknown pack " + p.pack()));
+    checkRequiredFiles(reader.packs(), files, problems);
+    String casePrefix = org.markers() == null ? null : org.markers().caseExternalIdPrefix();
+    if (casePrefix == null || casePrefix.isBlank()) {
+      problems.add("org.json: no caseExternalIdPrefix marker");
+      casePrefix = "";
+    }
     Map<String, Map<String, Long>> packCounts = counts.packs() == null ? Map.of() : counts.packs();
     String marker = org.markers() == null ? null : org.markers().dashboardsAndFilters();
     if (marker == null || marker.isBlank()) {
@@ -194,7 +196,7 @@ public final class DemoWorldValidator {
     for (String name : reader.packs()) {
       try {
         DemoPack pack = reader.pack(name);
-        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, marker, problems);
+        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, casePrefix, marker, problems);
         Map<String, Long> claimed = packCounts.getOrDefault(name, Map.of());
         actual.forEach((key, value) -> compare(problems, name + " " + key, claimed.get(key), value));
       } catch (RuntimeException e) {
@@ -204,6 +206,42 @@ public final class DemoWorldValidator {
     if (!packCounts.keySet().equals(Set.copyOf(reader.packs()))) {
       problems.add("manifest packs " + reader.packs() + " differ from the counted packs " + packCounts.keySet());
     }
+  }
+
+  /**
+   * Ticket columns: {@code ticket_id} VARCHAR(64); {@code url}, {@code bts_url}, {@code bts_project} VARCHAR(256). The
+   * tracker fields are optional until the kit exports them.
+   */
+  private static void checkTickets(List<DemoTicket> tickets, List<String> problems) {
+    for (DemoTicket ticket : tickets) {
+      String where = "tickets.json " + ticket.key();
+      length(problems, where, "key", ticket.key(), 1, MAX_TICKET_KEY_LENGTH);
+      length(problems, where, "url", ticket.url(), 1, MAX_TICKET_URL_LENGTH);
+      if (ticket.url() != null && !ticket.url().matches("https?://[^/]+(/.*)?")) {
+        problems.add(where + ": url is not an http(s) URL");
+      }
+      if (ticket.btsUrl() != null) {
+        length(problems, where, "btsUrl", ticket.btsUrl(), 1, MAX_TICKET_URL_LENGTH);
+      }
+      if (ticket.btsProject() != null) {
+        length(problems, where, "btsProject", ticket.btsProject(), 1, MAX_TICKET_URL_LENGTH);
+      }
+    }
+  }
+
+  /**
+   * The files the reader always opens must be listed in the manifest, so that their checksums are checked.
+   */
+  private static void checkRequiredFiles(List<String> packs, Set<String> files, List<String> problems) {
+    List<String> required = new ArrayList<>(List.of("org.json", "calendar.json", "tickets.json"));
+    packs.forEach(p -> List.of("settings.json", "dashboards.json", "tms.json")
+        .forEach(f -> required.add(packFile(p, f))));
+    required.stream().filter(f -> !files.contains(f))
+        .forEach(f -> problems.add(f + ": not listed in the manifest"));
+  }
+
+  private static String packFile(String pack, String file) {
+    return "packs/" + pack + "/" + file;
   }
 
   private static String describe(RuntimeException e) {
@@ -244,7 +282,7 @@ public final class DemoWorldValidator {
   }
 
   private static Map<String, Long> checkPack(DemoWorldReader reader, DemoPack pack, Set<String> files,
-      Set<String> tickets, String marker, List<String> problems) {
+      Set<String> tickets, String casePrefix, String marker, List<String> problems) {
     Map<String, Long> counts = new LinkedHashMap<>();
     List.of("launches", "items", "tests", "nested steps", "logs", "attachments").forEach(k -> counts.put(k, 0L));
     DemoTms tms = pack.tms();
@@ -269,7 +307,7 @@ public final class DemoWorldValidator {
       }
     }
     counts.put("launches", (long) pack.launchFiles().size());
-    checkTms(pack.name(), tms, files, tickets, problems, counts);
+    checkTms(pack.name(), tms, files, tickets, casePrefix, problems, counts);
     checkDashboards(pack.name(), pack.dashboards(), pack.settings(), marker, problems, counts);
     checkSettings(pack.name(), pack.settings(), problems);
     counts.put("patterns", (long) pack.settings().patterns().size());
@@ -283,92 +321,133 @@ public final class DemoWorldValidator {
   }
 
   private static void checkLaunch(String path, DemoLaunchFile launch, LaunchContext ctx, Map<String, Long> counts) {
-    List<String> problems = ctx.problems();
-    Consumer<String> placeholders = text -> DemoCasePlaceholders.keys(text).stream()
-        .filter(k -> !ctx.caseKeys().contains(k))
-        .forEach(k -> problems.add(path + ": placeholder ${case:" + k + "} has no TMS case"));
-    placeholders.accept(launch.description());
-    launch.attributes().forEach(a -> placeholders.accept(a.value()));
-    text(problems, path, "launch name", launch.name(), ValidationConstraints.MAX_NAME_LENGTH, true);
-    text(problems, path, "launch description", launch.description(),
+    placeholders(path, launch.description(), ctx);
+    launch.attributes().forEach(a -> placeholders(path, a.value(), ctx));
+    text(ctx.problems(), path, "launch name", launch.name(), ValidationConstraints.MAX_NAME_LENGTH, true);
+    text(ctx.problems(), path, "launch description", launch.description(),
         ValidationConstraints.MAX_LAUNCH_DESCRIPTION_LENGTH, false);
-    attributes(problems, path, launch.attributes());
+    attributes(ctx.problems(), path, launch.attributes());
     if (launch.endOffsetMs() < launch.startOffsetMs()) {
-      problems.add(path + ": launch ends before it starts");
+      ctx.problems().add(path + ": launch ends before it starts");
     }
     if (!LAUNCH_MODES.contains(launch.mode())) {
-      problems.add(path + ": unknown launch mode " + launch.mode());
+      ctx.problems().add(path + ": unknown launch mode " + launch.mode());
     }
     Map<String, DemoItem> seen = new HashMap<>();
     for (DemoItem item : launch.items()) {
-      String where = path + " " + item.ref();
-      if (seen.containsKey(item.ref())) {
-        problems.add(where + ": duplicate ref");
-      }
-      long parentStart = launch.startOffsetMs();
-      if (item.parent() != null) {
-        DemoItem parent = seen.get(item.parent());
-        if (parent == null) {
-          problems.add(where + ": parent " + item.parent() + " is not an earlier item");
-        } else {
-          parentStart = parent.startOffsetMs();
-        }
-      }
-      if (item.startOffsetMs() < parentStart) {
-        problems.add(where + ": starts " + (parentStart - item.startOffsetMs()) + " ms before its parent");
-      }
-      if (item.endOffsetMs() < item.startOffsetMs()) {
-        problems.add(where + ": ends before it starts");
-      }
-      if (item.retryOf() != null) {
-        DemoItem original = seen.get(item.retryOf());
-        if (original == null) {
-          problems.add(where + ": retryOf " + item.retryOf() + " is not an earlier item");
-        } else if (!Objects.equals(original.parent(), item.parent())) {
-          problems.add(where + ": retryOf " + item.retryOf() + " has another parent");
-        }
-        if (!item.retry()) {
-          problems.add(where + ": retryOf without retry");
-        }
-      }
-      if (item.status() != null && StatusEnum.fromValue(item.status()).isEmpty()) {
-        problems.add(where + ": unknown status " + item.status());
-      }
-      item.attributes().stream().map(DemoAttribute::key).filter(IMMEDIATE_ANALYSIS::contains)
-          .forEach(k -> problems.add(where + ": attribute " + k + " would start an analysis on finish"));
-      text(problems, where, "name", item.name(), ValidationConstraints.MAX_TEST_ITEM_NAME_LENGTH, true);
-      text(problems, where, "description", item.description(), MAX_ITEM_DESCRIPTION_LENGTH, false);
-      if (item.testCaseId() != null && item.testCaseId().length() > MAX_TEST_CASE_ID_LENGTH) {
-        problems.add(where + ": testCaseId longer than " + MAX_TEST_CASE_ID_LENGTH);
-      }
-      attributes(problems, where, item.attributes());
-      if (item.issue() != null) {
-        text(problems, where, "issue comment", item.issue().comment(), ValidationConstraints.MAX_DESCRIPTION_LENGTH,
-            false);
-      }
-      checkIssue(where, item.issue(), ctx);
-      placeholders.accept(item.name());
-      placeholders.accept(item.description());
-      item.attributes().stream().map(DemoAttribute::value).forEach(placeholders);
-      for (DemoLogEntry log : item.logs()) {
-        placeholders.accept(log.message());
-        if (log.attachment() != null) {
-          increment(counts, "attachments");
-          if (!ctx.files().contains(log.attachment())) {
-            problems.add(where + ": attachment " + log.attachment() + " is not in the manifest");
-          }
-        }
-      }
-      increment(counts, "items");
-      add(counts, "logs", item.logs().size());
-      if ("STEP".equals(item.type()) && item.hasStats()) {
-        increment(counts, "tests");
-      }
-      if (!item.hasStats()) {
-        increment(counts, "nested steps");
-      }
+      checkItem(path + " " + item.ref(), launch, item, seen, ctx, counts);
       seen.put(item.ref(), item);
     }
+  }
+
+  private static void checkItem(String where, DemoLaunchFile launch, DemoItem item, Map<String, DemoItem> seen,
+      LaunchContext ctx, Map<String, Long> counts) {
+    if (seen.containsKey(item.ref())) {
+      ctx.problems().add(where + ": duplicate ref");
+    }
+    checkTree(where, launch, item, seen, ctx.problems());
+    checkRetry(where, item, seen, ctx.problems());
+    checkStatus(where, item, ctx.problems());
+    checkTexts(where, item, ctx.problems());
+    checkIssue(where, item.issue(), ctx);
+    placeholders(where, item.name(), ctx);
+    placeholders(where, item.description(), ctx);
+    item.attributes().forEach(a -> placeholders(where, a.value(), ctx));
+    checkLogs(where, item, ctx, counts);
+    countItem(item, counts);
+  }
+
+  /**
+   * The parent is an earlier item, no item starts before its parent (a root item before its launch), and nothing ends
+   * before it starts.
+   */
+  private static void checkTree(String where, DemoLaunchFile launch, DemoItem item, Map<String, DemoItem> seen,
+      List<String> problems) {
+    long parentStart = launch.startOffsetMs();
+    if (item.parent() != null) {
+      DemoItem parent = seen.get(item.parent());
+      if (parent == null) {
+        problems.add(where + ": parent " + item.parent() + " is not an earlier item");
+      } else {
+        parentStart = parent.startOffsetMs();
+      }
+    }
+    if (item.startOffsetMs() < parentStart) {
+      problems.add(where + ": starts " + (parentStart - item.startOffsetMs()) + " ms before its parent");
+    }
+    if (item.endOffsetMs() < item.startOffsetMs()) {
+      problems.add(where + ": ends before it starts");
+    }
+  }
+
+  private static void checkRetry(String where, DemoItem item, Map<String, DemoItem> seen, List<String> problems) {
+    if (item.retryOf() == null) {
+      return;
+    }
+    DemoItem original = seen.get(item.retryOf());
+    if (original == null) {
+      problems.add(where + ": retryOf " + item.retryOf() + " is not an earlier item");
+    } else if (!Objects.equals(original.parent(), item.parent())) {
+      problems.add(where + ": retryOf " + item.retryOf() + " has another parent");
+    }
+    if (!item.retry()) {
+      problems.add(where + ": retryOf without retry");
+    }
+  }
+
+  /**
+   * The status is known, and the item does not ask for an analysis on finish.
+   */
+  private static void checkStatus(String where, DemoItem item, List<String> problems) {
+    if (item.status() != null && StatusEnum.fromValue(item.status()).isEmpty()) {
+      problems.add(where + ": unknown status " + item.status());
+    }
+    item.attributes().stream().map(DemoAttribute::key).filter(IMMEDIATE_ANALYSIS::contains)
+        .forEach(k -> problems.add(where + ATTRIBUTE + k + " would start an analysis on finish"));
+  }
+
+  /**
+   * Item texts the server would trim or cut.
+   */
+  private static void checkTexts(String where, DemoItem item, List<String> problems) {
+    text(problems, where, "name", item.name(), ValidationConstraints.MAX_TEST_ITEM_NAME_LENGTH, true);
+    text(problems, where, "description", item.description(), MAX_ITEM_DESCRIPTION_LENGTH, false);
+    if (item.testCaseId() != null && item.testCaseId().length() > MAX_TEST_CASE_ID_LENGTH) {
+      problems.add(where + ": testCaseId longer than " + MAX_TEST_CASE_ID_LENGTH);
+    }
+    attributes(problems, where, item.attributes());
+    if (item.issue() != null) {
+      text(problems, where, "issue comment", item.issue().comment(), ValidationConstraints.MAX_DESCRIPTION_LENGTH,
+          false);
+    }
+  }
+
+  private static void checkLogs(String where, DemoItem item, LaunchContext ctx, Map<String, Long> counts) {
+    for (DemoLogEntry log : item.logs()) {
+      placeholders(where, log.message(), ctx);
+      if (log.attachment() != null) {
+        increment(counts, "attachments");
+        if (!ctx.files().contains(log.attachment())) {
+          ctx.problems().add(where + ": attachment " + log.attachment() + " is not in the manifest");
+        }
+      }
+    }
+  }
+
+  private static void countItem(DemoItem item, Map<String, Long> counts) {
+    increment(counts, "items");
+    add(counts, "logs", item.logs().size());
+    if ("STEP".equals(item.type()) && item.hasStats()) {
+      increment(counts, "tests");
+    }
+    if (!item.hasStats()) {
+      increment(counts, "nested steps");
+    }
+  }
+
+  private static void placeholders(String where, String text, LaunchContext ctx) {
+    DemoCasePlaceholders.keys(text).stream().filter(k -> !ctx.caseKeys().contains(k))
+        .forEach(k -> ctx.problems().add(where + ": placeholder ${case:" + k + "} has no TMS case"));
   }
 
   private static void checkIssue(String where, DemoIssue issue, LaunchContext ctx) {
@@ -383,8 +462,7 @@ public final class DemoWorldValidator {
       issue.tickets().stream().filter(t -> !ctx.tickets().contains(t))
           .forEach(t -> ctx.problems().add(where + ": unknown ticket " + t));
     }
-    DemoCasePlaceholders.keys(issue.comment()).stream().filter(k -> !ctx.caseKeys().contains(k))
-        .forEach(k -> ctx.problems().add(where + ": placeholder ${case:" + k + "} has no TMS case"));
+    placeholders(where, issue.comment(), ctx);
   }
 
   /**
@@ -392,7 +470,12 @@ public final class DemoWorldValidator {
    * checked here.
    */
   private static void checkSettings(String pack, DemoPackSettings settings, List<String> problems) {
-    String where = "packs/" + pack + "/settings.json";
+    String where = packFile(pack, "settings.json");
+    checkSubtypes(where, settings, problems);
+    checkPatterns(where, settings, problems);
+  }
+
+  private static void checkSubtypes(String where, DemoPackSettings settings, List<String> problems) {
     Set<String> names = new HashSet<>();
     for (DemoPackSettings.DefectType type : settings.defectTypes()) {
       String what = where + " sub-type " + type.longName();
@@ -411,6 +494,9 @@ public final class DemoWorldValidator {
         problems.add(what + ": color " + type.color() + " is not a hex color");
       }
     }
+  }
+
+  private static void checkPatterns(String where, DemoPackSettings settings, List<String> problems) {
     Set<String> patterns = new HashSet<>();
     for (DemoPackSettings.Pattern pattern : settings.patterns()) {
       String what = where + " pattern " + pattern.name();
@@ -447,39 +533,19 @@ public final class DemoWorldValidator {
     }
   }
 
-  private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets,
+  private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets, String casePrefix,
       List<String> problems, Map<String, Long> counts) {
-    String where = "packs/" + pack + "/tms.json";
-    Set<String> folders = tms.folders().stream().map(DemoTms.Folder::ref).collect(Collectors.toSet());
+    String where = packFile(pack, "tms.json");
     Set<String> cases = tms.cases().stream().map(DemoTms.Case::ref).collect(Collectors.toSet());
+    checkCases(where, tms, casePrefix, problems);
     Set<String> milestones = tms.milestones().stream().map(DemoTms.Milestone::ref).collect(Collectors.toSet());
-    Set<String> plans = tms.plans().stream().map(DemoTms.Plan::ref).collect(Collectors.toSet());
-    for (DemoTms.Case c : tms.cases()) {
-      ref(problems, where, c.ref(), "folder", c.folder(), folders);
-      if (!c.ref().startsWith("case:") || !c.externalId().endsWith(":" + c.ref().substring("case:".length()))) {
-        problems.add(where + " " + c.ref() + ": external id " + c.externalId() + " does not match the ref");
-      }
-    }
     for (DemoTms.Plan p : tms.plans()) {
       ref(problems, where, p.ref(), "milestone", p.milestone(), milestones);
       p.cases().forEach(c -> ref(problems, where, p.ref(), "case", c, cases));
     }
+    Set<String> plans = tms.plans().stream().map(DemoTms.Plan::ref).collect(Collectors.toSet());
     for (DemoTms.Run r : tms.runs()) {
-      ref(problems, where, r.ref(), "plan", r.plan(), plans);
-      if (!r.hasOneStartForm()) {
-        problems.add(where + " " + r.ref() + ": needs either startOffsetMs or startDayOffset with startHoursUtc");
-      }
-      r.cases().forEach(c -> ref(problems, where, r.ref(), "case", c, cases));
-      Set<String> inRun = Set.copyOf(r.cases());
-      for (DemoTms.Result result : r.results()) {
-        ref(problems, where, r.ref(), "result case", result.testCase(), inRun);
-        if (result.ticket() != null && !tickets.contains(result.ticket())) {
-          problems.add(where + " " + r.ref() + ": unknown ticket " + result.ticket());
-        }
-        if (result.screenshot() != null && !files.contains(result.screenshot())) {
-          problems.add(where + " " + r.ref() + ": screenshot " + result.screenshot() + " is not in the manifest");
-        }
-      }
+      checkRun(where, r, plans, cases, files, tickets, problems);
     }
     counts.put("folders", (long) tms.folders().size());
     counts.put("cases", (long) tms.cases().size());
@@ -491,9 +557,73 @@ public final class DemoWorldValidator {
     counts.put("executions", tms.runs().stream().mapToLong(r -> r.cases().size()).sum());
   }
 
+  /**
+   * Each case is in a known folder, and its external id is the case marker prefix followed by the key of its ref
+   * ({@code case:RP-1001} -> {@code demo:RP-1001}).
+   */
+  private static void checkCases(String where, DemoTms tms, String casePrefix, List<String> problems) {
+    Set<String> folders = tms.folders().stream().map(DemoTms.Folder::ref).collect(Collectors.toSet());
+    for (DemoTms.Case c : tms.cases()) {
+      ref(problems, where, c.ref(), "folder", c.folder(), folders);
+      boolean matches = c.ref().startsWith(CASE_REF_PREFIX)
+          && (casePrefix + c.ref().substring(CASE_REF_PREFIX.length())).equals(c.externalId());
+      if (!matches) {
+        problems.add(where + " " + c.ref() + ": external id " + c.externalId() + " is not " + casePrefix
+            + " followed by the key of the ref");
+      }
+    }
+  }
+
+  private static void checkRun(String where, DemoTms.Run r, Set<String> plans, Set<String> cases, Set<String> files,
+      Set<String> tickets, List<String> problems) {
+    ref(problems, where, r.ref(), "plan", r.plan(), plans);
+    if (!r.hasOneStartForm()) {
+      problems.add(where + " " + r.ref() + ": needs either startOffsetMs or startDayOffset with startHoursUtc");
+    }
+    r.cases().forEach(c -> ref(problems, where, r.ref(), "case", c, cases));
+    Set<String> inRun = Set.copyOf(r.cases());
+    for (DemoTms.Result result : r.results()) {
+      ref(problems, where, r.ref(), "result case", result.testCase(), inRun);
+      if (result.ticket() != null && !tickets.contains(result.ticket())) {
+        problems.add(where + " " + r.ref() + ": unknown ticket " + result.ticket());
+      }
+      if (result.screenshot() != null && !files.contains(result.screenshot())) {
+        problems.add(where + " " + r.ref() + ": screenshot " + result.screenshot() + " is not in the manifest");
+      }
+    }
+  }
+
   private static void checkDashboards(String pack, DemoDashboards dashboards, DemoPackSettings settings,
       String marker, List<String> problems, Map<String, Long> counts) {
-    String where = "packs/" + pack + "/dashboards.json";
+    String where = packFile(pack, "dashboards.json");
+    Set<String> filters = checkFilters(where, dashboards, marker, problems);
+    Map<String, Map<String, String>> subtypes = new HashMap<>();
+    settings.defectTypes().forEach(t -> subtypes.computeIfAbsent(t.group().toLowerCase(Locale.ROOT),
+        g -> new HashMap<>()).put(t.longName(), "subtype:" + t.longName()));
+    Set<String> dashboardNames = new HashSet<>();
+    for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
+      String what = where + " dashboard " + dashboard.name();
+      if (!dashboardNames.add(dashboard.name())) {
+        problems.add(what + ": name used twice");
+      }
+      named(problems, what, dashboard.name(), MAX_DASHBOARD_NAME_LENGTH);
+      entityDescription(problems, what, DemoWorldDashboardWriter.withMarker(dashboard.description(), marker));
+      Set<String> widgetNames = new HashSet<>();
+      for (DemoDashboards.Widget widget : dashboard.widgets()) {
+        String owner = dashboard.name() + "/" + widget.name();
+        if (!widgetNames.add(widget.name())) {
+          problems.add(where + " widget " + owner + ": name used twice on the dashboard");
+        }
+        checkWidget(where, owner, widget, filters, subtypes, problems);
+      }
+    }
+    counts.put("filters", (long) dashboards.filters().size());
+    counts.put("dashboards", (long) dashboards.dashboards().size());
+    counts.put("widgets", dashboards.dashboards().stream().mapToLong(d -> d.widgets().size()).sum());
+  }
+
+  private static Set<String> checkFilters(String where, DemoDashboards dashboards, String marker,
+      List<String> problems) {
     Set<String> filters = new HashSet<>();
     for (DemoDashboards.Filter filter : dashboards.filters()) {
       String what = where + " filter " + filter.name();
@@ -510,45 +640,28 @@ public final class DemoWorldValidator {
         problems.add(what + ": needs at least one order");
       }
     }
-    Map<String, Map<String, String>> subtypes = new HashMap<>();
-    settings.defectTypes().forEach(t -> subtypes.computeIfAbsent(t.group().toLowerCase(Locale.ROOT),
-        g -> new HashMap<>()).put(t.longName(), "subtype:" + t.longName()));
-    Set<String> dashboardNames = new HashSet<>();
-    for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
-      String what = where + " dashboard " + dashboard.name();
-      if (!dashboardNames.add(dashboard.name())) {
-        problems.add(what + ": name used twice");
-      }
-      named(problems, what, dashboard.name(), MAX_DASHBOARD_NAME_LENGTH);
-      entityDescription(problems, what, DemoWorldDashboardWriter.withMarker(dashboard.description(), marker));
-      Set<String> widgetNames = new HashSet<>();
-      for (DemoDashboards.Widget widget : dashboard.widgets()) {
-        String owner = dashboard.name() + "/" + widget.name();
-        String widgetWhere = where + " widget " + owner;
-        if (!widgetNames.add(widget.name())) {
-          problems.add(widgetWhere + ": name used twice on the dashboard");
-        }
-        named(problems, widgetWhere, widget.name(), MAX_WIDGET_NAME_LENGTH);
-        if (widget.description() != null) {
-          entityDescription(problems, widgetWhere, widget.description());
-        }
-        if (WidgetType.findByName(widget.type()).isEmpty()) {
-          problems.add(widgetWhere + ": unknown widget type " + widget.type());
-        }
-        try {
-          DemoWidgetFields.resolve(widget.fields(), subtypes);
-        } catch (IllegalArgumentException e) {
-          problems.add(widgetWhere + ": " + e.getMessage());
-        }
-        if (widget.layout() == null) {
-          problems.add(widgetWhere + ": no layout");
-        }
-        widget.filters().forEach(f -> ref(problems, where, owner, "filter", f, filters));
-      }
+    return filters;
+  }
+
+  private static void checkWidget(String where, String owner, DemoDashboards.Widget widget, Set<String> filters,
+      Map<String, Map<String, String>> subtypes, List<String> problems) {
+    String widgetWhere = where + " widget " + owner;
+    named(problems, widgetWhere, widget.name(), MAX_WIDGET_NAME_LENGTH);
+    if (widget.description() != null) {
+      entityDescription(problems, widgetWhere, widget.description());
     }
-    counts.put("filters", (long) dashboards.filters().size());
-    counts.put("dashboards", (long) dashboards.dashboards().size());
-    counts.put("widgets", dashboards.dashboards().stream().mapToLong(d -> d.widgets().size()).sum());
+    if (WidgetType.findByName(widget.type()).isEmpty()) {
+      problems.add(widgetWhere + ": unknown widget type " + widget.type());
+    }
+    try {
+      DemoWidgetFields.resolve(widget.fields(), subtypes);
+    } catch (IllegalArgumentException e) {
+      problems.add(widgetWhere + ": " + e.getMessage());
+    }
+    if (widget.layout() == null) {
+      problems.add(widgetWhere + ": no layout");
+    }
+    widget.filters().forEach(f -> ref(problems, where, owner, "filter", f, filters));
   }
 
   /**
@@ -584,9 +697,9 @@ public final class DemoWorldValidator {
     }
     for (DemoAttribute a : attributes) {
       if (a.value() == null || a.value().isBlank()) {
-        problems.add(where + ": attribute " + a.key() + " has no value");
+        problems.add(where + ATTRIBUTE + a.key() + " has no value");
       } else if (a.value().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {
-        problems.add(where + ": attribute " + a.key() + " value is longer than "
+        problems.add(where + ATTRIBUTE + a.key() + " value is longer than "
             + AttributeConverter.MAX_ATTRIBUTE_LENGTH);
       }
       if (a.key() != null && a.key().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {

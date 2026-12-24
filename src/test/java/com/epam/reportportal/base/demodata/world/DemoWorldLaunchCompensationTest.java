@@ -50,7 +50,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,14 +144,14 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
     List<String> uuids = broken.launches(pack).map(f -> DemoWorldLaunchWriter.launchUuid(f, membership)).toList();
 
     AppliedSettings settings = new AppliedSettings(Map.of(), false);
-    assertThatThrownBy(() -> service.writeLaunches(pack, clock, Function.identity(), settings, user, membership))
+    assertThatThrownBy(() -> service.writeLaunches(pack, clock, UnaryOperator.identity(), settings, user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.CHILD_START_TIME_EARLIER_THAN_PARENT));
 
     assertThat(uuids).allSatisfy(uuid -> assertThat(launchRepository.findByUuid(uuid)).isEmpty());
     assertThat(demoLaunchCount()).isZero();
 
-    List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, Function.identity(), settings, user,
+    List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, UnaryOperator.identity(), settings, user,
         membership);
     assertThat(ids).hasSize(uuids.size());
     assertThat(demoLaunchCount()).isEqualTo(uuids.size());
@@ -172,7 +172,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
     ReflectionTestUtils.setField(target, "analyzerService", analyzers);
     ReflectionTestUtils.setField(target, "logIndexer", indexer);
     try {
-      List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, Function.identity(),
+      List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, UnaryOperator.identity(),
           new AppliedSettings(Map.of(), true), user, membership);
       ArgumentCaptor<Launch> launches = ArgumentCaptor.forClass(Launch.class);
       ArgumentCaptor<AnalyzerConfig> configs = ArgumentCaptor.forClass(AnalyzerConfig.class);
@@ -200,7 +200,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
    */
   private DemoWorldReader brokenCopy() throws IOException {
     List<String> paths = new ArrayList<>(shipped.manifest().files().keySet());
-    paths.add(DemoWorldReader.MANIFEST);
+    paths.add(DemoWorldReader.MANIFEST_FILE);
     for (String path : paths) {
       Path target = dir.resolve(path);
       Files.createDirectories(target.getParent());

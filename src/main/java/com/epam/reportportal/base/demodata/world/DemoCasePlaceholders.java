@@ -18,7 +18,7 @@ package com.epam.reportportal.base.demodata.world;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -61,7 +61,7 @@ public final class DemoCasePlaceholders {
    *                  itself when there is no library
    * @return the text without placeholders, or {@code null} for {@code null}
    */
-  public static String replace(String text, Function<String, String> displayId) {
+  public static String replace(String text, UnaryOperator<String> displayId) {
     if (text == null || !text.contains("${case:")) {
       return text;
     }

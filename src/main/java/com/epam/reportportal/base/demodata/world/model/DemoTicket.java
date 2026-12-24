@@ -27,9 +27,11 @@ import java.util.List;
  * @param tests  test keys the ticket is about
  * @param opened night the ticket was opened
  * @param fixed  night the ticket was fixed, or {@code null}
- * @param prs    pull requests of the fix
+ * @param prs        pull requests of the fix
+ * @param btsUrl     URL of the tracker, or {@code null} in exports that do not carry it yet
+ * @param btsProject project of the tracker, or {@code null} in exports that do not carry it yet
  */
 public record DemoTicket(String key, String title, String url, List<String> tests, String opened, String fixed,
-                         List<String> prs) {
+                         List<String> prs, String btsUrl, String btsProject) {
 
 }

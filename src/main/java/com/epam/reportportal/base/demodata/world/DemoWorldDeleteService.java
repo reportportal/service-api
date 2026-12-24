@@ -72,7 +72,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>launches whose uuid is one of the pack's marker uuids ({@link DemoUuids#launchUuid}), through
  *   {@link DeleteLaunchHandler}, which also queues their attachments for deletion;</li>
  *   <li>dashboards and filters with a pack name that carry the {@code managed-by} marker, through their handlers; a
- *   filter that a widget outside the pack still uses is kept;</li>
+ *   filter that a widget outside the demo data still uses is kept;</li>
  *   <li>pattern rules with a pack name, type and value that match no item any more;</li>
  *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more;</li>
  *   <li>TMS library cases with a pack external id that no test plan and no execution uses, then the marked
@@ -165,7 +165,7 @@ public class DemoWorldDeleteService {
       }
       Long id = existing.get().getId();
       if (widgets.stream().anyMatch(w -> w.getFilters().stream().anyMatch(f -> f.getId().equals(id)))) {
-        kept.add("filter '" + filter.name() + "': used by a widget outside the pack");
+        kept.add("filter '" + filter.name() + "': used by a widget outside the demo data");
         continue;
       }
       deleteFilterHandler.deleteFilter(id, membership, user);
@@ -190,7 +190,7 @@ public class DemoWorldDeleteService {
       }
       Long id = existing.get().getId();
       if (dsl.fetchExists(PATTERN_TEMPLATE_TEST_ITEM, PATTERN_TEMPLATE_TEST_ITEM.PATTERN_ID.eq(id))) {
-        kept.add("pattern rule '" + pattern.name() + "': matches items outside the pack");
+        kept.add("pattern rule '" + pattern.name() + "': matches items outside the demo data");
         continue;
       }
       deleteSettingsHandler.deletePatternTemplate(membership.getProjectKey(), user, id);
@@ -222,9 +222,9 @@ public class DemoWorldDeleteService {
       IssueType type = existing.get();
       String field = "statistics$defects$" + defectType.group().toLowerCase(Locale.ROOT) + "$" + type.getLocator();
       if (!issueEntityRepository.findAllByIssueTypeId(type.getId()).isEmpty()) {
-        kept.add("defect sub-type '" + defectType.longName() + "': used by items outside the pack");
+        kept.add("defect sub-type '" + defectType.longName() + "': used by items outside the demo data");
       } else if (widgets.stream().anyMatch(w -> w.getContentFields().contains(field))) {
-        kept.add("defect sub-type '" + defectType.longName() + "': shown by a widget outside the pack");
+        kept.add("defect sub-type '" + defectType.longName() + "': shown by a widget outside the demo data");
       } else {
         deleteSettingsHandler.deleteProjectIssueSubType(membership.getProjectKey(), user, type.getId());
         deleted++;
@@ -245,9 +245,9 @@ public class DemoWorldDeleteService {
         .fetch()) {
       Long id = testCase.value1();
       if (dsl.fetchExists(TMS_TEST_PLAN_TEST_CASE, TMS_TEST_PLAN_TEST_CASE.TEST_CASE_ID.eq(id))) {
-        kept.add("TMS case '" + testCase.value2() + "': in a test plan outside the pack");
+        kept.add("TMS case '" + testCase.value2() + "': in a test plan outside the demo data");
       } else if (dsl.fetchExists(TMS_TEST_CASE_EXECUTION, TMS_TEST_CASE_EXECUTION.TEST_CASE_ID.eq(id))) {
-        kept.add("TMS case '" + testCase.value2() + "': executed outside the pack");
+        kept.add("TMS case '" + testCase.value2() + "': executed outside the demo data");
       } else {
         deletable.add(id);
       }
@@ -276,7 +276,7 @@ public class DemoWorldDeleteService {
       }
       if (dsl.fetchExists(TMS_TEST_CASE, TMS_TEST_CASE.TEST_FOLDER_ID.eq(id))
           || dsl.fetchExists(TMS_TEST_FOLDER, TMS_TEST_FOLDER.PARENT_ID.eq(id))) {
-        kept.add("TMS folder '" + folder.value2() + "': still holds cases or folders outside the pack");
+        kept.add("TMS folder '" + folder.value2() + "': still holds cases or folders outside the demo data");
         continue;
       }
       folderService.delete(membership, user, id);
@@ -299,7 +299,7 @@ public class DemoWorldDeleteService {
    * @param subtypes   defect sub-types deleted
    * @param cases      TMS library cases deleted
    * @param folders    TMS library folders deleted
-   * @param kept       pack objects kept because something outside the pack still uses them
+   * @param kept       objects kept because something outside the demo data still uses them, as sentences shown to users
    */
   public record DeleteResult(int launches, int dashboards, int filters, int patterns, int subtypes, int cases,
                              int folders, List<String> kept) {

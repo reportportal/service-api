@@ -45,7 +45,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | `manifest.json` | format, `packs` (all three, or the one of `--pack`), counts per pack, total bytes, file -> sha256 |
 | `org.json` | teams, projects (slug, name, pack, created by the generator or existing), people (no password; org and project roles), markers |
 | `calendar.json` | night rule (`N(k) = T0 - anchorBackSeconds - (15-k) days`), all milestones with day offsets |
-| `tickets.json` | the ticket registry: key, title, url, tests, opened, fixed, PRs |
+| `tickets.json` | the ticket registry: key, title, url, `btsUrl`, `btsProject` (the key prefix: BUG, AUTO, INFRA; the same values on every link the kit writes, items and TMS executions alike), tests, opened, fixed, PRs |
 | `packs/<pack>/settings.json` | project attributes, defect sub-types, pattern rules |
 | `packs/<pack>/dashboards.json` | filters (conditions, orders, description) and dashboards (widgets with type, filters by name, fields, options, layout), blueprints already expanded |
 | `packs/<pack>/launches/NNN-<stream>-<label>.json` | one launch: name, mode, description, attributes, start/end offsets, `items` in creation order: ref, parent, type, name, description, attributes, hasStats (false = nested step), retry, retryOf, codeRef, testCaseId, status, start/end offsets, issue, logs (level, offsetMs, message, attachment) |
@@ -59,6 +59,29 @@ per-project button should give), `team` -> `auto-analyzer`.
 A single-pack export (`--pack start`) holds only that pack's project, the people with a role in
 it (roles of other projects dropped), its milestones, the tickets and the files it references:
 the start pack is 17 files, about 0.4 MB.
+
+## Server limits (checked by `export_world.py validate`, `check` and `plan --check`)
+
+The Java generator writes past the request validation, where builders trim or cut text without
+an error; the export never relies on that. Every value must already satisfy:
+
+| Object | Limit |
+|---|---|
+| Launch name | no leading/trailing whitespace, 1..256 |
+| Launch description | no leading/trailing whitespace, at most 2048 |
+| Item name | no leading/trailing whitespace, 1..1024 |
+| Item description | no leading/trailing whitespace, at most 2048 |
+| Test case id | at most 1024 |
+| Attribute key and value (launch, item) | at most 512 each; value required |
+| Issue comment | no leading/trailing whitespace, at most 65536 |
+| Ticket | key at most 64, url at most 256 and http(s), btsUrl and btsProject present |
+| Defect sub-type | long name 3..55, short name 1..4, hex color, group not NOT_ISSUE, long names unique |
+| Pattern rule | type STRING or REGEX, value required, names unique (case-insensitive) |
+| Filter | name 3..128, description plus the marker line at most 1500, 1..20 conditions, at least one order |
+| Dashboard | name 3..128, description plus the marker line at most 1500, names unique |
+| Widget | name 3..128, unique on its dashboard, description at most 1500, known type, fields resolve against the pack's sub-types |
+
+`${case:KEY}` placeholders are measured as written (the display id that replaces them is shorter).
 
 ## Writing order (what the import in `export_world.py import` does, and the Java side must do)
 
@@ -86,7 +109,8 @@ names in the tree (siblings with the same name numbered in start order).
 Must match: the set of launches; per launch mode, description, non-system attributes, start/end
 offsets from T0 to the ms, executions and defects per type; per item type, status (test steps;
 suite status is computed by the server), hasStats, codeRef, testCaseId, non-system attributes,
-start/end offsets, defect type (built-in group or `subtype:<long name>`), comment, tickets,
+start/end offsets, defect type (built-in group or `subtype:<long name>`), comment, tickets
+with their btsProject,
 retries (status and start); per item every log (level, offset, sha256 of the message, sha256 of
 the attachment); no decision with `autoAnalyzed=true`; defect sub-types, pattern rules, filter
 names, dashboards with widget names and types. Between two exports also system attributes.
@@ -114,7 +138,7 @@ filter and one dashboard written through repositories, no TMS, marker = value-on
 | Times as T0 offsets | no (`Instant.now()`) | `StartLaunchRQ`/`StartTestItemRQ`/`FinishTestItemRQ` with explicit times; `LogFull.logTime` from the offset; children never before parents |
 | Item tree with nested steps (`hasStats=false`), retries, codeRef/testCaseId, attributes | only suite types DEFAULT/RETRY/NESTED | a generic item writer driven by `parent`, `hasStats`, `retry`, `retryOf` |
 | Logs per item with level, message, attachment | random lines, random attachments | write the listed logs (`logRepository.saveAll` is fine) and attach the listed files (`saveFileAndAttachToLog`); attachments with `creationDate = now` (the 14-day screenshot retention would purge backdated ones) |
-| Defect decisions with sub-types, comments, tickets | groups only, random comment | create sub-types first (`CreateProjectSettingsHandler`), map `subtype:<name>`; link tickets (issue link service); keep auto-analysis off on demo launches or apply decisions after it |
+| Defect decisions with sub-types, comments, tickets | groups only, random comment | create sub-types first (`CreateProjectSettingsHandler`), map `subtype:<name>`; write tickets with `btsUrl`/`btsProject` from `tickets.json` through the defect update (`UpdateTestItemHandler.defineTestItemsIssues` -> `ExternalTicketHandler.updateLinking`, which matches ticket id AND project). Do not use the link path (`linkExternalTickets`, `PUT /item/issue/link`): it reuses any stored ticket with the same id and ignores the project sent, so an older row with another project wins (seen on the stand 2026-12-24). Keep auto-analysis off on demo launches or apply decisions after it |
 | Pattern rules, project attributes | none | `CreatePatternTemplateHandler`, project attribute update |
 | Filters, dashboards, widgets with layout | 1 filter + 1 dashboard, hardcoded layout | a dashboards-as-code loader through the filter/widget/dashboard handlers |
 | TMS folders, cases, steps, milestones, plans, runs, results | none | calls into `TmsTestFolderService`, `TmsTestCaseService`, `TmsMilestoneService`, `TmsTestPlanService`, `TmsManualLaunchService`, execution service. **Execution and item times must be written directly**: over REST the finish time of an execution is always now (`TmsTestCaseExecutionRQ` has no time field; `TmsTestCaseExecutionServiceImpl` sets `Instant.now()`), so the Java side writes them in-process, not through the REST endpoints |

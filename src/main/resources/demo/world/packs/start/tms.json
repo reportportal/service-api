@@ -1268,6 +1268,7 @@
     "case:RP-1019",
     "case:RP-1020"
    ],
+   "description": "Nightly automated results of build `5.14.0-b246` recorded in the plan *Getting Started - Sprint 26*: the same outcomes the nightly launches show. Demo data.",
    "kind": "sync",
    "name": "Getting Started - Sprint 26 - nightly b246 results",
    "plan": "plan:Getting Started - Sprint 26",
@@ -1461,6 +1462,7 @@
     "case:MT-29",
     "case:MT-35"
    ],
+   "description": "Manual run of *Getting Started - Sprint 26* on build `5.14.0-b246`. Demo data.",
    "kind": "manual",
    "name": "Getting Started - Sprint 26 - run 1",
    "plan": "plan:Getting Started - Sprint 26",
@@ -1564,6 +1566,7 @@
     "case:RP-1019",
     "case:RP-1020"
    ],
+   "description": "Nightly automated results of build `5.14.0-b247` recorded in the plan *Getting Started - Sprint 26*: the same outcomes the nightly launches show. Demo data.",
    "kind": "sync",
    "name": "Getting Started - Sprint 26 - nightly b247 results",
    "plan": "plan:Getting Started - Sprint 26",

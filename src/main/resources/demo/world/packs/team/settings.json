@@ -1,0 +1,26 @@
+{
+ "defectTypes": [],
+ "patterns": [
+  {
+   "enabled": true,
+   "name": "Env: Connection refused",
+   "type": "STRING",
+   "value": "Connection refused"
+  },
+  {
+   "enabled": true,
+   "name": "Sync: Job did not finish",
+   "type": "STRING",
+   "value": "did not finish within"
+  },
+  {
+   "enabled": true,
+   "name": "Data: Duplicate key",
+   "type": "STRING",
+   "value": "duplicate key value"
+  }
+ ],
+ "projectAttributes": {
+  "analyzer.isAutoPatternAnalyzerEnabled": "true"
+ }
+}

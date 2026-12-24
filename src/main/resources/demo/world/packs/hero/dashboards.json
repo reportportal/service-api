@@ -1,0 +1,1368 @@
+{
+ "dashboards": [
+  {
+   "description": "Tier 1, leadership view of the ReportPortal product line. Official numbers only: nightly runs on the main branch (filter nightly-main-all); PR and manual runs never count. Pass rate = passed / total after retries, skipped counts as not passed. Triaged = any defect type other than To Investigate. Owner: QA director. Review: weekly.",
+   "name": "Product Quality Overview",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Passed, failed and skipped test cases per day, all nightly streams.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped"
+     ],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 60,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 0,
+      "y": 0
+     },
+     "name": "Is quality trending up?",
+     "options": {
+      "timeline": "day",
+      "viewMode": "area-spline",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Sum over the latest launch of each stream.",
+     "fields": [
+      "@executions",
+      "defects.product_bug.default",
+      "defects.product_bug.@Release Blocker",
+      "defects.automation_bug.default",
+      "defects.automation_bug.@Test Outdated",
+      "defects.automation_bug.@Timing / Sync",
+      "defects.automation_bug.@Test Data",
+      "defects.system_issue.default",
+      "defects.system_issue.@Environment Down",
+      "defects.system_issue.@CI / Infrastructure",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 8,
+      "y": 0
+     },
+     "name": "Where do we stand after the last run of every stream?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "One row per stream: latest launch, passing rate and what is still To Investigate.",
+     "fields": [
+      "startTime",
+      "status",
+      "@executions",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "stream-api-regression",
+      "stream-api-smoke",
+      "stream-e2e",
+      "stream-web-e2e",
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 12,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Which stream needs attention today?",
+     "options": {
+      "customColumns": {
+       "Build": "build",
+       "Env": "env",
+       "Team": "team"
+      },
+      "group": false,
+      "latest": true,
+      "strategy": "filter"
+     },
+     "type": "productStatus"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Failures per day by defect group: product, automation, system, not yet investigated.",
+     "fields": [
+      "defects.product_bug.total",
+      "defects.automation_bug.total",
+      "defects.system_issue.total",
+      "defects.to_investigate.total"
+     ],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 60,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 0,
+      "y": 12
+     },
+     "name": "Why are tests failing?",
+     "options": {
+      "timeline": "day",
+      "viewMode": "bar",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Share of failures that have a defect type versus To Investigate, per launch.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 60,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 6,
+      "y": 12
+     },
+     "name": "Is triage keeping up?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per product area in the latest launch of each stream. Click a tile to drill into priority.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 18
+     },
+     "name": "Which product areas are below the bar?",
+     "options": {
+      "attributeKeys": [
+       "feature",
+       "priority"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Duration of the latest launch of each stream.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 18
+     },
+     "name": "How long does each nightly run take?",
+     "options": {
+      "latest": true
+     },
+     "type": "launchesDurationChart"
+    }
+   ]
+  },
+  {
+   "description": "Tier 1, go/no-go for release 5.14.0 (filter release-5.14.0-nightly). Gates on the latest build: zero Release Blockers, zero To Investigate, blocker and critical tests at 95% or above. Pass rate = passed / total after retries, skipped counts as not passed. Owner: release manager. Temporary: remove after the release.",
+   "name": "Release Readiness - 5.14.0",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Latest launch of each stream. The defect ring must show no release blockers and no To Investigate.",
+     "fields": [
+      "@executions",
+      "defects.product_bug.@Release Blocker",
+      "defects.product_bug.default",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "release-5.14.0-nightly"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 0
+     },
+     "name": "Can we ship the latest build?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "One row per stream with its latest build and passing rate.",
+     "fields": [
+      "startTime",
+      "status",
+      "@executions",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "stream-api-regression",
+      "stream-api-smoke",
+      "stream-e2e",
+      "stream-web-e2e",
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 0
+     },
+     "name": "Is every stream at the gate?",
+     "options": {
+      "customColumns": {
+       "Build": "build",
+       "Env": "env",
+       "Team": "team"
+      },
+      "group": false,
+      "latest": true,
+      "strategy": "filter"
+     },
+     "type": "productStatus"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Results summed per build across all streams. Snapshot widget: refresh it after new runs.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped",
+      "defects.product_bug.total",
+      "defects.automation_bug.total",
+      "defects.system_issue.total",
+      "defects.to_investigate.total"
+     ],
+     "filters": [
+      "release-5.14.0-nightly"
+     ],
+     "itemsCount": 600,
+     "layout": {
+      "h": 7,
+      "w": 12,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Is each build better than the previous one?",
+     "options": {
+      "attributes": [
+       "build"
+      ]
+     },
+     "type": "cumulative"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per test priority on the latest launches. Click a tile to see the product areas behind it.",
+     "fields": [],
+     "filters": [
+      "release-5.14.0-nightly"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 13
+     },
+     "name": "Do blocker and critical tests pass?",
+     "options": {
+      "attributeKeys": [
+       "priority",
+       "feature"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 95
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "To Investigate share per launch. It must reach zero before sign-off.",
+     "fields": [],
+     "filters": [
+      "release-5.14.0-nightly"
+     ],
+     "itemsCount": 60,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 13
+     },
+     "name": "Is anything still not investigated?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": true,
+     "description": "Tickets linked to failures in the latest launches. Empty until failures carry ticket links.",
+     "fields": [],
+     "filters": [
+      "release-5.14.0-nightly"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 12,
+      "x": 0,
+      "y": 20
+     },
+     "name": "Which known issues ship with this release?",
+     "options": {
+      "latest": true
+     },
+     "type": "uniqueBugTable"
+    }
+   ]
+  },
+  {
+   "description": "Tier 2, team core-api. Nightly main-branch runs of API Regression - Reporting and API Smoke - Post Deploy. Pass rate = passed / total after retries, skipped counts as not passed. Flaky = status changed between consecutive nightly runs. Owner: core-api team lead. Review: daily stand-up.",
+   "name": "Team - core-api - Nightly",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Latest launch of each stream of the team.",
+     "fields": [
+      "@executions",
+      "defects.product_bug.default",
+      "defects.product_bug.@Release Blocker",
+      "defects.automation_bug.default",
+      "defects.automation_bug.@Test Outdated",
+      "defects.automation_bug.@Timing / Sync",
+      "defects.automation_bug.@Test Data",
+      "defects.system_issue.default",
+      "defects.system_issue.@Environment Down",
+      "defects.system_issue.@CI / Infrastructure",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "nightly-main-team-core-api"
+     ],
+     "itemsCount": 2,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 0
+     },
+     "name": "How did last night go?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passed, failed and skipped per run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped"
+     ],
+     "filters": [
+      "stream-api-regression"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 0
+     },
+     "name": "Is the primary stream getting better?",
+     "options": {
+      "timeline": "launch",
+      "viewMode": "bar",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per product area in the latest launches. Click a tile to drill into priority.",
+     "fields": [],
+     "filters": [
+      "nightly-main-team-core-api"
+     ],
+     "itemsCount": 2,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Which areas are below the bar?",
+     "options": {
+      "attributeKeys": [
+       "feature",
+       "priority"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Investigated versus To Investigate per run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-api-regression"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 6
+     },
+     "name": "Are we triaging every failure?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Chronic offenders over the last runs of the primary stream.",
+     "fields": [
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-api-regression"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 13
+     },
+     "name": "Which tests fail most often?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "API Regression - Reporting"
+     },
+     "type": "topTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Tests whose status flips between consecutive runs. Candidates for quarantine.",
+     "fields": [],
+     "filters": [
+      "stream-api-regression"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 13
+     },
+     "name": "Which tests are flaky?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "API Regression - Reporting"
+     },
+     "type": "flakyTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Duration of each run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-api-regression"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 0,
+      "y": 20
+     },
+     "name": "Are the runs getting slower?",
+     "options": {
+      "latest": false
+     },
+     "type": "launchesDurationChart"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Slowest test cases of the latest run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-api-regression"
+     ],
+     "itemsCount": 20,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 6,
+      "y": 20
+     },
+     "name": "Which tests take the longest?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "API Regression - Reporting",
+      "viewMode": "bar"
+     },
+     "type": "mostTimeConsuming"
+    }
+   ]
+  },
+  {
+   "description": "Tier 2, team core-ui. Nightly main-branch runs of E2E - Launches and Dashboards (Selenium), Web E2E - Playwright and UI Regression - Project Settings. Pass rate = passed / total after retries, skipped counts as not passed. Flaky = status changed between consecutive nightly runs. Owner: core-ui team lead. Review: daily stand-up.",
+   "name": "Team - core-ui - Nightly",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Latest launch of each stream of the team.",
+     "fields": [
+      "@executions",
+      "defects.product_bug.default",
+      "defects.product_bug.@Release Blocker",
+      "defects.automation_bug.default",
+      "defects.automation_bug.@Test Outdated",
+      "defects.automation_bug.@Timing / Sync",
+      "defects.automation_bug.@Test Data",
+      "defects.system_issue.default",
+      "defects.system_issue.@Environment Down",
+      "defects.system_issue.@CI / Infrastructure",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "nightly-main-team-core-ui"
+     ],
+     "itemsCount": 3,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 0
+     },
+     "name": "How did last night go?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passed, failed and skipped per run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped"
+     ],
+     "filters": [
+      "stream-e2e"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 0
+     },
+     "name": "Is the primary stream getting better?",
+     "options": {
+      "timeline": "launch",
+      "viewMode": "bar",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per product area in the latest launches. Click a tile to drill into priority.",
+     "fields": [],
+     "filters": [
+      "nightly-main-team-core-ui"
+     ],
+     "itemsCount": 3,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Which areas are below the bar?",
+     "options": {
+      "attributeKeys": [
+       "feature",
+       "priority"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Investigated versus To Investigate per run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-e2e"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 6
+     },
+     "name": "Are we triaging every failure?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Chronic offenders over the last runs of the primary stream.",
+     "fields": [
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-e2e"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 13
+     },
+     "name": "Which tests fail most often?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "E2E - Launches and Dashboards"
+     },
+     "type": "topTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Tests whose status flips between consecutive runs. Candidates for quarantine.",
+     "fields": [],
+     "filters": [
+      "stream-e2e"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 13
+     },
+     "name": "Which tests are flaky?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "E2E - Launches and Dashboards"
+     },
+     "type": "flakyTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Duration of each run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-e2e"
+     ],
+     "itemsCount": 15,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 0,
+      "y": 20
+     },
+     "name": "Are the runs getting slower?",
+     "options": {
+      "latest": false
+     },
+     "type": "launchesDurationChart"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Slowest test cases of the latest run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-e2e"
+     ],
+     "itemsCount": 20,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 6,
+      "y": 20
+     },
+     "name": "Which tests take the longest?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "E2E - Launches and Dashboards",
+      "viewMode": "bar"
+     },
+     "type": "mostTimeConsuming"
+    }
+   ]
+  },
+  {
+   "description": "Tier 2, stream view of UI Regression - Project Settings (runs every second night). The deep-dive stream: nested steps, screenshots, retries. Pass rate = passed / total after retries, skipped counts as not passed. Owner: core-ui team lead. Review: after each run.",
+   "name": "Team - core-ui - UI Regression",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Latest launch of each stream of the team.",
+     "fields": [
+      "@executions",
+      "defects.product_bug.default",
+      "defects.product_bug.@Release Blocker",
+      "defects.automation_bug.default",
+      "defects.automation_bug.@Test Outdated",
+      "defects.automation_bug.@Timing / Sync",
+      "defects.automation_bug.@Test Data",
+      "defects.system_issue.default",
+      "defects.system_issue.@Environment Down",
+      "defects.system_issue.@CI / Infrastructure",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 1,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 0
+     },
+     "name": "How did last night go?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passed, failed and skipped per run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped"
+     ],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 0
+     },
+     "name": "Is the primary stream getting better?",
+     "options": {
+      "timeline": "launch",
+      "viewMode": "bar",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per product area in the latest launches. Click a tile to drill into priority.",
+     "fields": [],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 1,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Which areas are below the bar?",
+     "options": {
+      "attributeKeys": [
+       "feature",
+       "priority"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Investigated versus To Investigate per run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 6
+     },
+     "name": "Are we triaging every failure?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Chronic offenders over the last runs of the primary stream.",
+     "fields": [
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 13
+     },
+     "name": "Which tests fail most often?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "UI Regression - Project Settings"
+     },
+     "type": "topTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Tests whose status flips between consecutive runs. Candidates for quarantine.",
+     "fields": [],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 13
+     },
+     "name": "Which tests are flaky?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "UI Regression - Project Settings"
+     },
+     "type": "flakyTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Duration of each run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 0,
+      "y": 20
+     },
+     "name": "Are the runs getting slower?",
+     "options": {
+      "latest": false
+     },
+     "type": "launchesDurationChart"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Slowest test cases of the latest run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-ui-regression"
+     ],
+     "itemsCount": 20,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 6,
+      "y": 20
+     },
+     "name": "Which tests take the longest?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "UI Regression - Project Settings",
+      "viewMode": "bar"
+     },
+     "type": "mostTimeConsuming"
+    }
+   ]
+  },
+  {
+   "description": "Tier 3, triage board for the engineer on duty. Goal: zero To Investigate on last night's runs before stand-up. Triaged = defect type + comment, plus a ticket link for every product bug. Owner: QA lead. Used by: the weekly on-duty engineer.",
+   "name": "Triage - On Duty",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Newest red runs first. Open a row to start triage.",
+     "fields": [
+      "name",
+      "number",
+      "status",
+      "startTime",
+      "attributes",
+      "@executions",
+      "defects.product_bug.default",
+      "defects.product_bug.@Release Blocker",
+      "defects.automation_bug.default",
+      "defects.automation_bug.@Test Outdated",
+      "defects.automation_bug.@Timing / Sync",
+      "defects.automation_bug.@Test Data",
+      "defects.system_issue.default",
+      "defects.system_issue.@Environment Down",
+      "defects.system_issue.@CI / Infrastructure",
+      "defects.to_investigate.default"
+     ],
+     "filters": [
+      "triage-red-nightly"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 6,
+      "w": 12,
+      "x": 0,
+      "y": 0
+     },
+     "name": "Which nightly runs are red right now?",
+     "options": {},
+     "type": "launchesTable"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Latest launch of each stream. The To Investigate number must be zero before stand-up.",
+     "fields": [
+      "executions.total",
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped",
+      "defects.to_investigate.*"
+     ],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 6
+     },
+     "name": "How much is still To Investigate?",
+     "options": {
+      "latest": true,
+      "viewMode": "panel"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Pattern-rule matches per stream on the latest launches. A tall bar means bulk-classify it.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 6
+     },
+     "name": "Which known noise hit last night?",
+     "options": {
+      "attributeKey": "suite",
+      "latest": true
+     },
+     "type": "topPatternTemplates"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per priority on the latest launches. Start with blocker and critical.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 12
+     },
+     "name": "Where is the damage?",
+     "options": {
+      "attributeKeys": [
+       "priority",
+       "feature"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Share of failures with a defect type, per launch.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 60,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 12
+     },
+     "name": "Is the To Investigate share going down?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": true,
+     "description": "Tickets linked to failed tests in the latest launches. Empty until failures carry ticket links.",
+     "fields": [],
+     "filters": [
+      "nightly-main-all"
+     ],
+     "itemsCount": 5,
+     "layout": {
+      "h": 6,
+      "w": 12,
+      "x": 0,
+      "y": 19
+     },
+     "name": "Which tickets are behind the failures?",
+     "options": {
+      "latest": true
+     },
+     "type": "uniqueBugTable"
+    },
+    {
+     "allowEmpty": true,
+     "description": "Recent triage actions, for the hand-over between on-duty engineers.",
+     "fields": [
+      "name",
+      "user",
+      "lastModified",
+      "actionType",
+      "objectType",
+      "projectRef",
+      "loggedObjectRef",
+      "history"
+     ],
+     "filters": [],
+     "itemsCount": 20,
+     "layout": {
+      "h": 6,
+      "w": 12,
+      "x": 0,
+      "y": 25
+     },
+     "name": "Who triaged what?",
+     "options": {
+      "actionType": [
+       "postIssue",
+       "linkIssue",
+       "unlinkIssue",
+       "updateItem",
+       "analyzeItem"
+      ],
+      "user": ""
+     },
+     "type": "activityStream"
+    }
+   ]
+  }
+ ],
+ "filters": [
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main"
+    }
+   ],
+   "description": "Official population: **nightly** runs on the `main` branch, all streams (`trigger:nightly`, `branch:main`). PR and manual runs never count: see [the attribute contract](https://git.hawkins-lab.dev/rp/demo-kit/blob/main/design/DESIGN.md).",
+   "name": "nightly-main-all",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,team:core-api"
+    }
+   ],
+   "description": "Nightly `main`-branch runs owned by team **core-api** (`team:core-api`).",
+   "name": "nightly-main-team-core-api",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,team:core-ui"
+    }
+   ],
+   "description": "Nightly `main`-branch runs owned by team **core-ui** (`team:core-ui`).",
+   "name": "nightly-main-team-core-ui",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,suite:api-regression"
+    }
+   ],
+   "description": "Stream **API Regression - Reporting**: `suite:api-regression`, nightly on `main`.",
+   "name": "stream-api-regression",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,suite:api-smoke"
+    }
+   ],
+   "description": "Stream **API Smoke - Post Deploy**: `suite:api-smoke`, nightly on `main`.",
+   "name": "stream-api-smoke",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,suite:e2e"
+    }
+   ],
+   "description": "Stream **E2E - Launches and Dashboards**: `suite:e2e`, nightly on `main`.",
+   "name": "stream-e2e",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,suite:web-e2e"
+    }
+   ],
+   "description": "Stream **Web E2E - Playwright**: `suite:web-e2e`, nightly on `main`.",
+   "name": "stream-web-e2e",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,suite:ui-regression"
+    }
+   ],
+   "description": "Stream **UI Regression - Project Settings**: `suite:ui-regression`, nightly on `main`.",
+   "name": "stream-ui-regression",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,version:5.14.0"
+    }
+   ],
+   "description": "Release candidate population: **nightly** runs of version `5.14.0`. Gates in [DESIGN.md](https://git.hawkins-lab.dev/rp/demo-kit/blob/main/design/DESIGN.md).",
+   "name": "release-5.14.0-nightly",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main"
+    },
+    {
+     "condition": "gt",
+     "filteringField": "statistics$executions$failed",
+     "value": "0"
+    }
+   ],
+   "description": "Nightly `main`-branch runs with at least one **failed** test: the on-duty triage queue.",
+   "name": "triage-red-nightly",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  }
+ ]
+}

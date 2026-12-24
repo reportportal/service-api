@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite tests="3" failures="1">
+  <testcase name="login" time="1.2"/>
+  <testcase name="logout" time="0.4"/>
+  <testcase name="profile" time="0.9"><failure/></testcase>
+</testsuite>

@@ -1,0 +1,239 @@
+{
+ "dashboards": [
+  {
+   "description": "Tier 2, team analyzer. Nightly main-branch runs of Analyzer API - pytest and Analyzer ML - pytest. Pass rate = passed / total, skipped counts as not passed. Flaky = status changed between consecutive nightly runs. Owner: analyzer team lead. Review: daily stand-up.",
+   "name": "Team - analyzer - Nightly",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Latest launch of each stream of the team.",
+     "fields": [
+      "@executions",
+      "@defect_totals"
+     ],
+     "filters": [
+      "nightly-main-team-analyzer"
+     ],
+     "itemsCount": 2,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 0
+     },
+     "name": "How did last night go?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passed, failed and skipped per run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped"
+     ],
+     "filters": [
+      "stream-analyzer-api"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 0
+     },
+     "name": "Is the primary stream getting better?",
+     "options": {
+      "timeline": "launch",
+      "viewMode": "bar",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per product area in the latest launches. Click a tile to drill into priority.",
+     "fields": [],
+     "filters": [
+      "nightly-main-team-analyzer"
+     ],
+     "itemsCount": 2,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Which areas are below the bar?",
+     "options": {
+      "attributeKeys": [
+       "feature",
+       "priority"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Investigated versus To Investigate per run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-analyzer-api"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 6
+     },
+     "name": "Are we triaging every failure?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Chronic offenders over the last runs of the primary stream.",
+     "fields": [
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-analyzer-api"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 13
+     },
+     "name": "Which tests fail most often?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "Analyzer API - pytest"
+     },
+     "type": "topTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Tests whose status flips between consecutive runs. Candidates for quarantine.",
+     "fields": [],
+     "filters": [
+      "stream-analyzer-api"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 13
+     },
+     "name": "Which tests are flaky?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "Analyzer API - pytest"
+     },
+     "type": "flakyTestCases"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Duration of each run of the primary stream.",
+     "fields": [],
+     "filters": [
+      "stream-analyzer-api"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 0,
+      "y": 20
+     },
+     "name": "Are the runs getting slower?",
+     "options": {
+      "latest": false
+     },
+     "type": "launchesDurationChart"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Slowest test cases of the latest run of the primary stream.",
+     "fields": [
+      "executions.passed",
+      "executions.failed"
+     ],
+     "filters": [
+      "stream-analyzer-api"
+     ],
+     "itemsCount": 20,
+     "layout": {
+      "h": 6,
+      "w": 6,
+      "x": 6,
+      "y": 20
+     },
+     "name": "Which tests take the longest?",
+     "options": {
+      "includeMethods": false,
+      "launchNameFilter": "Analyzer API - pytest",
+      "viewMode": "bar"
+     },
+     "type": "mostTimeConsuming"
+    }
+   ]
+  }
+ ],
+ "filters": [
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,team:analyzer"
+    }
+   ],
+   "description": "Nightly `main`-branch runs of team **analyzer** (`team:analyzer`).",
+   "name": "nightly-main-team-analyzer",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  },
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main,suite:analyzer-api"
+    }
+   ],
+   "description": "Stream **Analyzer API - pytest**: `suite:analyzer-api`, nightly on `main`.",
+   "name": "stream-analyzer-api",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  }
+ ]
+}

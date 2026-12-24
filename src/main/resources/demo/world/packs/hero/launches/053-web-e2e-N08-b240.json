@@ -1,0 +1,3766 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "5.14.0-b240"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "5.14.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "web-e2e"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "chromium"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "core-ui"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**Web E2E - Playwright** - nightly on `main`, build `5.14.0-b240`\n\n[CI job #240](https://ci.hawkins-lab.dev/job/web-e2e/240/) - [changes](https://git.hawkins-lab.dev/rp/service-api/compare/b239...b240) - [Staging env](https://staging.hawkins-lab.dev)\n\nScope: 24 cases, team `core-ui`\n\n| Framework | Platform | Workers |\n|:-:|:-:|:-:|\n| playwright | chromium | 4 |\n\nMerged since `b239`:\n- service-auto-analyzer\n  - [#1124](https://git.hawkins-lab.dev/rp/service-auto-analyzer/pull/1124) Skip items without error logs\n- service-api\n  - [#1125](https://git.hawkins-lab.dev/rp/service-api/pull/1125) Filters: reject empty conditions\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/web-e2e/240/ with `agent-js-playwright 5.1.11`",
+ "endOffsetMs": -606925570,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**launches.spec.ts** - Playwright specs of *Launches*, team `core-ui`, 5 tests by priority:\n\n| blocker | critical | major | minor |\n|:-:|:-:|:-:|:-:|\n| 1 | 1 | 1 | 2 |\n\nCode: [`tests/launches.spec.ts`](https://git.hawkins-lab.dev/rp/web-e2e/blob/main/tests/launches.spec.ts). Run locally:\n\n```bash\nnpx playwright test tests/launches.spec.ts --project=chromium\n```\n\n> Fixtures create their data through the API and remove it after the test; traces are kept on failure.",
+   "endOffsetMs": -607396260,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "launches.spec.ts",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607499000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4001}"
+    }
+   ],
+   "codeRef": "tests/launches.spec.ts/launches grid/shows the latest run first",
+   "description": "Test case `${case:RP-4001}` - Launches\n\nPlaywright test in `tests/launches.spec.ts`, project *chromium*.\n\n1. report two launches\n2. open the launches page\n3. the newest launch is the first row\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('launches grid', () => {\n  test('shows the latest run first', async ({ page }) => {\n    await test.step('report two launches', async () => { /* ... */ });\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('the newest launch is the first row', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607477220,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607498128
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607478311
+    }
+   ],
+   "name": "launches grid › shows the latest run first",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607499000,
+   "status": "passed",
+   "testCaseId": "tests/launches.spec.ts/launches grid/shows the latest run first",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607492779,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launches` created launch `2847` in 1121 ms\n\n```ts\nconst launch = await launches.create({ name: 'pw-a0a571' });\nexpect(launch.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607495474
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/launch` answered `201`\n\n```json\n{\n  \"id\": 2847,\n  \"name\": \"pw-a0a571\"\n}\n```",
+     "offsetMs": -607494127
+    }
+   ],
+   "name": "report two launches",
+   "parent": "i1",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607496821,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607484690,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607490082
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all ready in 585 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607487386
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i1",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607492777,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607479837,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"launch-row\" class=\"launch-row\" data-state=\"ready\">\n  <span class=\"launch-row__title\">pw-a0a571</span>\n</div>\n```",
+     "offsetMs": -607483071
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the newest launch is the first row\n- [x] no console errors",
+     "offsetMs": -607481454
+    }
+   ],
+   "name": "the newest launch is the first row",
+   "parent": "i1",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607484688,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4002}"
+    }
+   ],
+   "codeRef": "tests/launches.spec.ts/launches grid/filters by an attribute chip",
+   "description": "Test case `${case:RP-4002}` - Launches\n\nPlaywright test in `tests/launches.spec.ts`, project *chromium*.\n\n1. open the launches page\n2. click the build attribute chip\n3. every row has the same build\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('launches grid', () => {\n  test('filters by an attribute chip', async ({ page }) => {\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('click the build attribute chip', async () => { /* ... */ });\n    await test.step('every row has the same build', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607463100,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `launches.spec.ts:35` on project **chromium**, worker *3*\n\n```bash\nnpx playwright test tests/launches.spec.ts:35 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607476271
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607463789
+    }
+   ],
+   "name": "launches grid › filters by an attribute chip",
+   "parent": "i0",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607476820,
+   "status": "passed",
+   "testCaseId": "tests/launches.spec.ts/launches grid/filters by an attribute chip",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607470897,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607473931
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all ready in 619 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607472414
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i5",
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607475448,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607467482,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('attribute-chip').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607469758
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 219 ms: click the build attribute chip",
+     "offsetMs": -607468620
+    }
+   ],
+   "name": "click the build attribute chip",
+   "parent": "i5",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607470895,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607464750,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"launch-row\" class=\"launch-row\" data-state=\"ready\">\n  <span class=\"launch-row__title\">pw-814d6b</span>\n</div>\n```",
+     "offsetMs": -607466570
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] every row has the same build\n- [x] no console errors",
+     "offsetMs": -607465660
+    }
+   ],
+   "name": "every row has the same build",
+   "parent": "i5",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607467480,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4003}"
+    }
+   ],
+   "codeRef": "tests/launches.spec.ts/launches grid/opens a failed step from the launch",
+   "description": "Test case `${case:RP-4003}` - Launches\n\nPlaywright test in `tests/launches.spec.ts`, project *chromium*.\n\n1. report a launch with one failed step\n2. open the launch\n3. drill down to the failed step\n4. the log view shows the error\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('launches grid', () => {\n  test('opens a failed step from the launch', async ({ page }) => {\n    await test.step('report a launch with one failed step', async () => { /* ... */ });\n    await test.step('open the launch', async () => { /* ... */ });\n    await test.step('drill down to the failed step', async () => { /* ... */ });\n    await test.step('the log view shows the error', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607452800,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `launches.spec.ts:61` on project **chromium**, worker *3*\n\n```bash\nnpx playwright test tests/launches.spec.ts:61 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607462111
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607453287
+    }
+   ],
+   "name": "launches grid › opens a failed step from the launch",
+   "parent": "i0",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607462500,
+   "status": "passed",
+   "testCaseId": "tests/launches.spec.ts/launches grid/opens a failed step from the launch",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607460204,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launches` created launch `2794` in 1003 ms\n\n```ts\nconst launch = await launches.create({ name: 'pw-273a60' });\nexpect(launch.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607461088
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/launch` answered `201`\n\n```json\n{\n  \"id\": 2794,\n  \"name\": \"pw-273a60\"\n}\n```",
+     "offsetMs": -607460646
+    }
+   ],
+   "name": "report a launch with one failed step",
+   "parent": "i9",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607461529,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607457550,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607459318
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 132 | 398 |",
+     "offsetMs": -607458434
+    }
+   ],
+   "name": "open the launch",
+   "parent": "i9",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607460202,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607455559,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('failed-step').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607456885
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1052 ms: drill down to the failed step",
+     "offsetMs": -607456222
+    }
+   ],
+   "name": "drill down to the failed step",
+   "parent": "i9",
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607457548,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607453967,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/launch\", \"status\": 200, \"ms\": 653}\n```",
+     "offsetMs": -607455027
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the log view shows the error",
+     "offsetMs": -607454497
+    }
+   ],
+   "name": "the log view shows the error",
+   "parent": "i9",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607455557,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4004}"
+    }
+   ],
+   "codeRef": "tests/launches.spec.ts/launch actions/marks a launch as important",
+   "description": "Test case `${case:RP-4004}` - Launches\n\nPlaywright test in `tests/launches.spec.ts`, project *chromium*.\n\n1. report a launch\n2. open the launches page\n3. mark the launch as important\n4. the important badge is shown\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('launch actions', () => {\n  test('marks a launch as important', async ({ page }) => {\n    await test.step('report a launch', async () => { /* ... */ });\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('mark the launch as important', async () => { /* ... */ });\n    await test.step('the important badge is shown', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607422660,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607450922
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607424134
+    }
+   ],
+   "name": "launch actions › marks a launch as important",
+   "parent": "i0",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607452100,
+   "status": "passed",
+   "testCaseId": "tests/launches.spec.ts/launch actions/marks a launch as important",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607445129,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launches` created launch `1604` in 254 ms\n\n```ts\nconst launch = await launches.create({ name: 'pw-e29d5e' });\nexpect(launch.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607447813
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/launch` answered `201`\n\n```json\n{\n  \"id\": 1604,\n  \"name\": \"pw-e29d5e\"\n}\n```",
+     "offsetMs": -607446471
+    }
+   ],
+   "name": "report a launch",
+   "parent": "i14",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607449155,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607437072,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607442442
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 468 | 1406 |",
+     "offsetMs": -607439757
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i14",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607445127,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607431030,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('launch-important').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607435057
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 308 ms: mark the launch as important",
+     "offsetMs": -607433044
+    }
+   ],
+   "name": "mark the launch as important",
+   "parent": "i14",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607437070,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607426196,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/launch\", \"status\": 200, \"ms\": 1088}\n```",
+     "offsetMs": -607429418
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the important badge is shown",
+     "offsetMs": -607427807
+    }
+   ],
+   "name": "the important badge is shown",
+   "parent": "i14",
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607431028,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4005}"
+    }
+   ],
+   "codeRef": "tests/launches.spec.ts/launch actions/compares two launches",
+   "description": "Test case `${case:RP-4005}` - Launches\n\nPlaywright test in `tests/launches.spec.ts`, project *chromium*.\n\n1. open the launches page\n2. select two launches and compare\n3. the compare chart has two series\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('launch actions', () => {\n  test('compares two launches', async ({ page }) => {\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('select two launches and compare', async () => { /* ... */ });\n    await test.step('the compare chart has two series', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607397560,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607421271
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607398797
+    }
+   ],
+   "name": "launch actions › compares two launches",
+   "parent": "i0",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607422260,
+   "status": "passed",
+   "testCaseId": "tests/launches.spec.ts/launch actions/compares two launches",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607411593,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607417057
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all ready in 413 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607414325
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i19",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607419789,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607405445,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('launches-compare').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607409543
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 393 ms: select two launches and compare",
+     "offsetMs": -607407494
+    }
+   ],
+   "name": "select two launches and compare",
+   "parent": "i19",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607411591,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607400527,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"launch-row\" class=\"launch-row\" data-state=\"ready\">\n  <span class=\"launch-row__title\">pw-44ea55</span>\n</div>\n```",
+     "offsetMs": -607403805
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the compare chart has two series\n- [x] no console errors",
+     "offsetMs": -607402166
+    }
+   ],
+   "name": "the compare chart has two series",
+   "parent": "i19",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607405443,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**dashboards.spec.ts** - Playwright specs of *Dashboards*, team `core-ui`, 5 tests by priority:\n\n| blocker | major | minor |\n|:-:|:-:|:-:|\n| 1 | 3 | 1 |\n\nCode: [`tests/dashboards.spec.ts`](https://git.hawkins-lab.dev/rp/web-e2e/blob/main/tests/dashboards.spec.ts). Run locally:\n\n```bash\nnpx playwright test tests/dashboards.spec.ts --project=chromium\n```\n\n> Fixtures create their data through the API and remove it after the test; traces are kept on failure.",
+   "endOffsetMs": -607252740,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "dashboards.spec.ts",
+   "parent": null,
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607395260,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4006}"
+    }
+   ],
+   "codeRef": "tests/dashboards.spec.ts/dashboards/creates a dashboard",
+   "description": "Test case `${case:RP-4006}` - Dashboards\n\nPlaywright test in `tests/dashboards.spec.ts`, project *chromium*.\n\n1. sign in through the API\n2. open the dashboards page\n3. create dashboard e2e-board\n4. the dashboard is listed\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('dashboards', () => {\n  test('creates a dashboard', async ({ page }) => {\n    await test.step('sign in through the API', async () => { /* ... */ });\n    await test.step('open the dashboards page', async () => { /* ... */ });\n    await test.step('create dashboard e2e-board', async () => { /* ... */ });\n    await test.step('the dashboard is listed', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607360280,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `dashboards.spec.ts:74` on project **chromium**, worker *1*\n\n```bash\nnpx playwright test tests/dashboards.spec.ts:74 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607393860
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607362031
+    }
+   ],
+   "name": "dashboards › creates a dashboard",
+   "parent": "i23",
+   "ref": "i24",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607395260,
+   "status": "passed",
+   "testCaseId": "tests/dashboards.spec.ts/dashboards/creates a dashboard",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607386977,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Storage state prepared through the API in 190 ms\n\n```ts\nconst token = await api.login('rp-ui-member');\nawait context.addCookies([sessionCookie(token)]);\n```",
+     "offsetMs": -607390167
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /uat/sso/oauth/token` answered `200`\n\n```json\n{\n  \"access_token\": \"****\",\n  \"token_type\": \"bearer\",\n  \"expires_in\": 3599\n}\n```",
+     "offsetMs": -607388572
+    }
+   ],
+   "name": "sign in through the API",
+   "parent": "i24",
+   "ref": "i25",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607391761,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607377404,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -607383785
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: dashboard ready in 779 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607380595
+    }
+   ],
+   "name": "open the dashboards page",
+   "parent": "i24",
+   "ref": "i26",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607386975,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607370224,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('dashboard-e2eboard').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607375010
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 268 ms: create dashboard e2e-board",
+     "offsetMs": -607372617
+    }
+   ],
+   "name": "create dashboard e2e-board",
+   "parent": "i24",
+   "ref": "i27",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607377402,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607364480,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"dashboard-card\" class=\"dashboard-card\" data-state=\"ready\">\n  <span class=\"dashboard-card__title\">pw-75024f</span>\n</div>\n```",
+     "offsetMs": -607368308
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the dashboard is listed\n- [x] no console errors",
+     "offsetMs": -607366394
+    }
+   ],
+   "name": "the dashboard is listed",
+   "parent": "i24",
+   "ref": "i28",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607370222,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4007}"
+    }
+   ],
+   "codeRef": "tests/dashboards.spec.ts/dashboards/renames a dashboard",
+   "description": "Test case `${case:RP-4007}` - Dashboards\n\nPlaywright test in `tests/dashboards.spec.ts`, project *chromium*.\n\n1. create a dashboard\n2. open the dashboards page\n3. rename it\n4. the card shows the new name\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('dashboards', () => {\n  test('renames a dashboard', async ({ page }) => {\n    await test.step('create a dashboard', async () => { /* ... */ });\n    await test.step('open the dashboards page', async () => { /* ... */ });\n    await test.step('rename it', async () => { /* ... */ });\n    await test.step('the card shows the new name', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607331160,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `dashboards.spec.ts:68` on project **chromium**, worker *1*\n\n```bash\nnpx playwright test tests/dashboards.spec.ts:68 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607358635
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607332593
+    }
+   ],
+   "name": "dashboards › renames a dashboard",
+   "parent": "i23",
+   "ref": "i29",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607359780,
+   "status": "passed",
+   "testCaseId": "tests/dashboards.spec.ts/dashboards/renames a dashboard",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607353003,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `dashboards` created dashboard `549` in 565 ms\n\n```ts\nconst dashboard = await dashboards.create({ name: 'pw-d37544' });\nexpect(dashboard.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607355613
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/dashboard` answered `201`\n\n```json\n{\n  \"id\": 549,\n  \"name\": \"pw-d37544\"\n}\n```",
+     "offsetMs": -607354308
+    }
+   ],
+   "name": "create a dashboard",
+   "parent": "i29",
+   "ref": "i30",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607356917,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607345171,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -607350391
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 137 | 412 |",
+     "offsetMs": -607347781
+    }
+   ],
+   "name": "open the dashboards page",
+   "parent": "i29",
+   "ref": "i31",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607353001,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607339297,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('rename').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607343212
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 459 ms: rename it",
+     "offsetMs": -607341255
+    }
+   ],
+   "name": "rename it",
+   "parent": "i29",
+   "ref": "i32",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607345169,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607334598,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/dashboard\", \"status\": 200, \"ms\": 64}\n```",
+     "offsetMs": -607337730
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the card shows the new name",
+     "offsetMs": -607336164
+    }
+   ],
+   "name": "the card shows the new name",
+   "parent": "i29",
+   "ref": "i33",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607339295,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4008}"
+    }
+   ],
+   "codeRef": "tests/dashboards.spec.ts/dashboards/duplicates a dashboard",
+   "description": "Test case `${case:RP-4008}` - Dashboards\n\nPlaywright test in `tests/dashboards.spec.ts`, project *chromium*.\n\n1. create a dashboard\n2. open the dashboards page\n3. duplicate it\n4. the copy is listed\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('dashboards', () => {\n  test('duplicates a dashboard', async ({ page }) => {\n    await test.step('create a dashboard', async () => { /* ... */ });\n    await test.step('open the dashboards page', async () => { /* ... */ });\n    await test.step('duplicate it', async () => { /* ... */ });\n    await test.step('the copy is listed', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607294500,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607329309
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607296315
+    }
+   ],
+   "name": "dashboards › duplicates a dashboard",
+   "parent": "i23",
+   "ref": "i34",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607330760,
+   "status": "passed",
+   "testCaseId": "tests/dashboards.spec.ts/dashboards/duplicates a dashboard",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607322174,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `dashboards` created dashboard `592` in 632 ms\n\n```ts\nconst dashboard = await dashboards.create({ name: 'pw-253d34' });\nexpect(dashboard.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607325480
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/dashboard` answered `201`\n\n```json\n{\n  \"id\": 592,\n  \"name\": \"pw-253d34\"\n}\n```",
+     "offsetMs": -607323827
+    }
+   ],
+   "name": "create a dashboard",
+   "parent": "i34",
+   "ref": "i35",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607327133,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607312251,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -607318865
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: dashboard ready in 693 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607315558
+    }
+   ],
+   "name": "open the dashboards page",
+   "parent": "i34",
+   "ref": "i36",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607322172,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607304809,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('duplicate').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607309769
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1342 ms: duplicate it",
+     "offsetMs": -607307289
+    }
+   ],
+   "name": "duplicate it",
+   "parent": "i34",
+   "ref": "i37",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607312249,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607298855,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"dashboard-card\" class=\"dashboard-card\" data-state=\"ready\">\n  <span class=\"dashboard-card__title\">pw-253d34</span>\n</div>\n```",
+     "offsetMs": -607302823
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the copy is listed\n- [x] no console errors",
+     "offsetMs": -607300839
+    }
+   ],
+   "name": "the copy is listed",
+   "parent": "i34",
+   "ref": "i38",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607304807,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4009}"
+    }
+   ],
+   "codeRef": "tests/dashboards.spec.ts/layout/drags a widget to the right column",
+   "description": "Test case `${case:RP-4009}` - Dashboards\n\nPlaywright test in `tests/dashboards.spec.ts`, project *chromium*.\n\n1. create a dashboard with two widgets\n2. open the dashboard\n3. drag launch statistics to the right column\n4. the layout is saved\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('layout', () => {\n  test('drags a widget to the right column', async ({ page }) => {\n    await test.step('create a dashboard with two widgets', async () => { /* ... */ });\n    await test.step('open the dashboard', async () => { /* ... */ });\n    await test.step('drag launch statistics to the right column', async () => { /* ... */ });\n    await test.step('the layout is saved', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607275300,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607293347
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607276242
+    }
+   ],
+   "name": "layout › drags a widget to the right column",
+   "parent": "i23",
+   "ref": "i39",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607294100,
+   "status": "passed",
+   "testCaseId": "tests/dashboards.spec.ts/layout/drags a widget to the right column",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607289649,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `dashboards` created dashboard `1888` in 1328 ms\n\n```ts\nconst dashboard = await dashboards.create({ name: 'pw-834a3f' });\nexpect(dashboard.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607291363
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/dashboard` answered `201`\n\n```json\n{\n  \"id\": 1888,\n  \"name\": \"pw-834a3f\"\n}\n```",
+     "offsetMs": -607290506
+    }
+   ],
+   "name": "create a dashboard with two widgets",
+   "parent": "i39",
+   "ref": "i40",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607292219,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607284504,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -607287933
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 85 | 255 |",
+     "offsetMs": -607286219
+    }
+   ],
+   "name": "open the dashboard",
+   "parent": "i39",
+   "ref": "i41",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607289647,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607280646,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('right-column').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607283217
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 462 ms: drag launch statistics to the right column",
+     "offsetMs": -607281932
+    }
+   ],
+   "name": "drag launch statistics to the right column",
+   "parent": "i39",
+   "ref": "i42",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607284502,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607277559,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/dashboard\", \"status\": 200, \"ms\": 1036}\n```",
+     "offsetMs": -607279616
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the layout is saved",
+     "offsetMs": -607278588
+    }
+   ],
+   "name": "the layout is saved",
+   "parent": "i39",
+   "ref": "i43",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607280644,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4010}"
+    }
+   ],
+   "codeRef": "tests/dashboards.spec.ts/layout/keeps the layout after reload",
+   "description": "Test case `${case:RP-4010}` - Dashboards\n\nPlaywright test in `tests/dashboards.spec.ts`, project *chromium*.\n\n1. open the dashboard\n2. resize the widget and reload\n3. the widget keeps its size\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('layout', () => {\n  test('keeps the layout after reload', async ({ page }) => {\n    await test.step('open the dashboard', async () => { /* ... */ });\n    await test.step('resize the widget and reload', async () => { /* ... */ });\n    await test.step('the widget keeps its size', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607254140,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607273781
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607255165
+    }
+   ],
+   "name": "layout › keeps the layout after reload",
+   "parent": "i23",
+   "ref": "i44",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607274600,
+   "status": "passed",
+   "testCaseId": "tests/dashboards.spec.ts/layout/keeps the layout after reload",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607265765,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -607270291
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 59 | 178 |",
+     "offsetMs": -607268028
+    }
+   ],
+   "name": "open the dashboard",
+   "parent": "i44",
+   "ref": "i45",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607272553,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607260673,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('widget-reload').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607264067
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 782 ms: resize the widget and reload",
+     "offsetMs": -607262370
+    }
+   ],
+   "name": "resize the widget and reload",
+   "parent": "i44",
+   "ref": "i46",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607265763,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607256599,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/dashboard\", \"status\": 200, \"ms\": 737}\n```",
+     "offsetMs": -607259314
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the widget keeps its size",
+     "offsetMs": -607257957
+    }
+   ],
+   "name": "the widget keeps its size",
+   "parent": "i44",
+   "ref": "i47",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607260671,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**widgets.spec.ts** - Playwright specs of *Widgets*, team `core-ui`, 4 tests by priority:\n\n| critical | major | minor |\n|:-:|:-:|:-:|\n| 2 | 1 | 1 |\n\nCode: [`tests/widgets.spec.ts`](https://git.hawkins-lab.dev/rp/web-e2e/blob/main/tests/widgets.spec.ts). Run locally:\n\n```bash\nnpx playwright test tests/widgets.spec.ts --project=chromium\n```\n\n> Fixtures create their data through the API and remove it after the test; traces are kept on failure.",
+   "endOffsetMs": -607158940,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "widgets.spec.ts",
+   "parent": null,
+   "ref": "i48",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607251740,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4011}"
+    }
+   ],
+   "codeRef": "tests/widgets.spec.ts/widgets/renders launch statistics",
+   "description": "Test case `${case:RP-4011}` - Widgets\n\nPlaywright test in `tests/widgets.spec.ts`, project *chromium*.\n\n1. create a dashboard with launch statistics\n2. open the dashboard\n3. the legend shows passed, failed and skipped\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('widgets', () => {\n  test('renders launch statistics', async ({ page }) => {\n    await test.step('create a dashboard with launch statistics', async () => { /* ... */ });\n    await test.step('open the dashboard', async () => { /* ... */ });\n    await test.step('the legend shows passed, failed and skipped', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607234940,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607251067
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607235782
+    }
+   ],
+   "name": "widgets › renders launch statistics",
+   "parent": "i48",
+   "ref": "i49",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607251740,
+   "status": "passed",
+   "testCaseId": "tests/widgets.spec.ts/widgets/renders launch statistics",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607246941,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `dashboards` created dashboard `2805` in 125 ms\n\n```ts\nconst dashboard = await dashboards.create({ name: 'pw-7c0f71' });\nexpect(dashboard.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607249020
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/dashboard` answered `201`\n\n```json\n{\n  \"id\": 2805,\n  \"name\": \"pw-7c0f71\"\n}\n```",
+     "offsetMs": -607247981
+    }
+   ],
+   "name": "create a dashboard with launch statistics",
+   "parent": "i49",
+   "ref": "i50",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607250059,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607240701,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/2805",
+     "offsetMs": -607244860
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: dashboard/2805 ready in 422 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607242781
+    }
+   ],
+   "name": "open the dashboard",
+   "parent": "i49",
+   "ref": "i51",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607246939,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607236958,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"widget-card\" class=\"widget-card\" data-state=\"ready\">\n  <span class=\"widget-card__title\">pw-7c0f71</span>\n</div>\n```",
+     "offsetMs": -607239452
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the legend shows passed, failed and skipped\n- [x] no console errors",
+     "offsetMs": -607238205
+    }
+   ],
+   "name": "the legend shows passed, failed and skipped",
+   "parent": "i49",
+   "ref": "i52",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607240699,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4012}"
+    }
+   ],
+   "codeRef": "tests/widgets.spec.ts/widgets/renders overall statistics",
+   "description": "Test case `${case:RP-4012}` - Widgets\n\nPlaywright test in `tests/widgets.spec.ts`, project *chromium*.\n\n1. create a dashboard with overall statistics\n2. open the dashboard\n3. the total matches the API\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('widgets', () => {\n  test('renders overall statistics', async ({ page }) => {\n    await test.step('create a dashboard with overall statistics', async () => { /* ... */ });\n    await test.step('open the dashboard', async () => { /* ... */ });\n    await test.step('the total matches the API', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607202240,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `widgets.spec.ts:66` on project **chromium**, worker *0*\n\n```bash\nnpx playwright test tests/widgets.spec.ts:66 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607233343
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607203862
+    }
+   ],
+   "name": "widgets › renders overall statistics",
+   "parent": "i48",
+   "ref": "i53",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607234640,
+   "status": "passed",
+   "testCaseId": "tests/widgets.spec.ts/widgets/renders overall statistics",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607225384,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `dashboards` created dashboard `556` in 948 ms\n\n```ts\nconst dashboard = await dashboards.create({ name: 'pw-4de76b' });\nexpect(dashboard.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607229394
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/dashboard` answered `201`\n\n```json\n{\n  \"id\": 556,\n  \"name\": \"pw-4de76b\"\n}\n```",
+     "offsetMs": -607227389
+    }
+   ],
+   "name": "create a dashboard with overall statistics",
+   "parent": "i53",
+   "ref": "i54",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607231399,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607213350,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/556",
+     "offsetMs": -607221372
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: dashboard/556 ready in 1149 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607217361
+    }
+   ],
+   "name": "open the dashboard",
+   "parent": "i53",
+   "ref": "i55",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607225382,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607206130,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"widget-card\" class=\"widget-card\" data-state=\"ready\">\n  <span class=\"widget-card__title\">pw-4de76b</span>\n</div>\n```",
+     "offsetMs": -607210942
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the total matches the API\n- [x] no console errors",
+     "offsetMs": -607208536
+    }
+   ],
+   "name": "the total matches the API",
+   "parent": "i53",
+   "ref": "i56",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607213348,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4013}"
+    }
+   ],
+   "codeRef": "tests/widgets.spec.ts/widgets/honours the latest launches option",
+   "description": "Test case `${case:RP-4013}` - Widgets\n\nPlaywright test in `tests/widgets.spec.ts`, project *chromium*.\n\n1. open the dashboard\n2. switch on latest launches\n3. only the newest launch is counted\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('widgets', () => {\n  test('honours the latest launches option', async ({ page }) => {\n    await test.step('open the dashboard', async () => { /* ... */ });\n    await test.step('switch on latest launches', async () => { /* ... */ });\n    await test.step('only the newest launch is counted', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607182540,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `widgets.spec.ts:76` on project **chromium**, worker *0*\n\n```bash\nnpx playwright test tests/widgets.spec.ts:76 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607200779
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607183492
+    }
+   ],
+   "name": "widgets › honours the latest launches option",
+   "parent": "i48",
+   "ref": "i57",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607201540,
+   "status": "passed",
+   "testCaseId": "tests/widgets.spec.ts/widgets/honours the latest launches option",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607193335,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/2496",
+     "offsetMs": -607197538
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 61 | 185 |",
+     "offsetMs": -607195437
+    }
+   ],
+   "name": "open the dashboard",
+   "parent": "i57",
+   "ref": "i58",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607199639,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607188606,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('latest-launches').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607191758
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 637 ms: switch on latest launches",
+     "offsetMs": -607190182
+    }
+   ],
+   "name": "switch on latest launches",
+   "parent": "i57",
+   "ref": "i59",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607193333,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607184823,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/dashboard\", \"status\": 200, \"ms\": 983}\n```",
+     "offsetMs": -607187344
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] only the newest launch is counted",
+     "offsetMs": -607186084
+    }
+   ],
+   "name": "only the newest launch is counted",
+   "parent": "i57",
+   "ref": "i60",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607188604,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4014}"
+    }
+   ],
+   "codeRef": "tests/widgets.spec.ts/widgets/shows the no-data placeholder",
+   "description": "Test case `${case:RP-4014}` - Widgets\n\nPlaywright test in `tests/widgets.spec.ts`, project *chromium*.\n\n1. open the dashboard\n2. the card shows the no-data placeholder\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('widgets', () => {\n  test('shows the no-data placeholder', async ({ page }) => {\n    await test.step('open the dashboard', async () => { /* ... */ });\n    await test.step('the card shows the no-data placeholder', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607160640,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607180991
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: dashboard removed through the API, browser context closed",
+     "offsetMs": -607161702
+    }
+   ],
+   "name": "widgets › shows the no-data placeholder",
+   "parent": "i48",
+   "ref": "i61",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607181840,
+   "status": "passed",
+   "testCaseId": "tests/widgets.spec.ts/widgets/shows the no-data placeholder",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607169386,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/854",
+     "offsetMs": -607176275
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 146 | 440 |",
+     "offsetMs": -607172831
+    }
+   ],
+   "name": "open the dashboard",
+   "parent": "i61",
+   "ref": "i62",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607179719,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607163185,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/dashboard\", \"status\": 200, \"ms\": 984}\n```",
+     "offsetMs": -607167318
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the card shows the no-data placeholder",
+     "offsetMs": -607165252
+    }
+   ],
+   "name": "the card shows the no-data placeholder",
+   "parent": "i61",
+   "ref": "i63",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607169384,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**filters.spec.ts** - Playwright specs of *Filters*, team `core-ui`, 3 tests by priority:\n\n| critical | major | minor |\n|:-:|:-:|:-:|\n| 1 | 1 | 1 |\n\nCode: [`tests/filters.spec.ts`](https://git.hawkins-lab.dev/rp/web-e2e/blob/main/tests/filters.spec.ts). Run locally:\n\n```bash\nnpx playwright test tests/filters.spec.ts --project=chromium\n```\n\n> Fixtures create their data through the API and remove it after the test; traces are kept on failure.",
+   "endOffsetMs": -607104280,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "filters.spec.ts",
+   "parent": null,
+   "ref": "i64",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607157940,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4015}"
+    }
+   ],
+   "codeRef": "tests/filters.spec.ts/saved filters/saves a filter from the grid",
+   "description": "Test case `${case:RP-4015}` - Filters\n\nPlaywright test in `tests/filters.spec.ts`, project *chromium*.\n\n1. report three launches\n2. open the launches page\n3. add a condition and save the filter\n4. the new tab is active\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('saved filters', () => {\n  test('saves a filter from the grid', async ({ page }) => {\n    await test.step('report three launches', async () => { /* ... */ });\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('add a condition and save the filter', async () => { /* ... */ });\n    await test.step('the new tab is active', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607147540,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607157523
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607148062
+    }
+   ],
+   "name": "saved filters › saves a filter from the grid",
+   "parent": "i64",
+   "ref": "i65",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607157940,
+   "status": "passed",
+   "testCaseId": "tests/filters.spec.ts/saved filters/saves a filter from the grid",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607155478,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launches` created launch `210` in 305 ms\n\n```ts\nconst launch = await launches.create({ name: 'pw-884055' });\nexpect(launch.id).toBeGreaterThan(0);\n```",
+     "offsetMs": -607156426
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "`POST /api/v1/quality-hub/launch` answered `201`\n\n```json\n{\n  \"id\": 210,\n  \"name\": \"pw-884055\"\n}\n```",
+     "offsetMs": -607155952
+    }
+   ],
+   "name": "report three launches",
+   "parent": "i65",
+   "ref": "i66",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607156899,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607152632,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607154528
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all ready in 662 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607153580
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i65",
+   "ref": "i67",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607155476,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607150498,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('save-filter').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607151920
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 341 ms: add a condition and save the filter",
+     "offsetMs": -607151209
+    }
+   ],
+   "name": "add a condition and save the filter",
+   "parent": "i65",
+   "ref": "i68",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607152630,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607148791,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"filter-tab\" class=\"filter-tab\" data-state=\"ready\">\n  <span class=\"filter-tab__title\">pw-884055</span>\n</div>\n```",
+     "offsetMs": -607149928
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the new tab is active\n- [x] no console errors",
+     "offsetMs": -607149360
+    }
+   ],
+   "name": "the new tab is active",
+   "parent": "i65",
+   "ref": "i69",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607150496,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4016}"
+    }
+   ],
+   "codeRef": "tests/filters.spec.ts/saved filters/shows the counter on the tab",
+   "description": "Test case `${case:RP-4016}` - Filters\n\nPlaywright test in `tests/filters.spec.ts`, project *chromium*.\n\n1. open the launches page\n2. the tab counter shows 3\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('saved filters', () => {\n  test('shows the counter on the tab', async ({ page }) => {\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('the tab counter shows 3', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607121080,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `filters.spec.ts:59` on project **chromium**, worker *2*\n\n```bash\nnpx playwright test tests/filters.spec.ts:59 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607145809
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607122370
+    }
+   ],
+   "name": "saved filters › shows the counter on the tab",
+   "parent": "i64",
+   "ref": "i70",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607146840,
+   "status": "passed",
+   "testCaseId": "tests/filters.spec.ts/saved filters/shows the counter on the tab",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607131708,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607140078
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all ready in 1419 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607135893
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i70",
+   "ref": "i71",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607144263,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607124174,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"filter-tab\" class=\"filter-tab\" data-state=\"ready\">\n  <span class=\"filter-tab__title\">pw-a9a84f</span>\n</div>\n```",
+     "offsetMs": -607129196
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the tab counter shows 3\n- [x] no console errors",
+     "offsetMs": -607126685
+    }
+   ],
+   "name": "the tab counter shows 3",
+   "parent": "i70",
+   "ref": "i72",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607131706,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4017}"
+    }
+   ],
+   "codeRef": "tests/filters.spec.ts/saved filters/discards unsaved changes",
+   "description": "Test case `${case:RP-4017}` - Filters\n\nPlaywright test in `tests/filters.spec.ts`, project *chromium*.\n\n1. open the saved filter\n2. add a condition and discard it\n3. the saved conditions are back\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('saved filters', () => {\n  test('discards unsaved changes', async ({ page }) => {\n    await test.step('open the saved filter', async () => { /* ... */ });\n    await test.step('add a condition and discard it', async () => { /* ... */ });\n    await test.step('the saved conditions are back', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607105880,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `filters.spec.ts:85` on project **chromium**, worker *2*\n\n```bash\nnpx playwright test tests/filters.spec.ts:85 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607119991
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -607106617
+    }
+   ],
+   "name": "saved filters › discards unsaved changes",
+   "parent": "i64",
+   "ref": "i73",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607120580,
+   "status": "passed",
+   "testCaseId": "tests/filters.spec.ts/saved filters/discards unsaved changes",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607114232,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -607117484
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 202 | 606 |",
+     "offsetMs": -607115858
+    }
+   ],
+   "name": "open the saved filter",
+   "parent": "i73",
+   "ref": "i74",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607119109,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607110573,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('condition-discard').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607113011
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1054 ms: add a condition and discard it",
+     "offsetMs": -607111792
+    }
+   ],
+   "name": "add a condition and discard it",
+   "parent": "i73",
+   "ref": "i75",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607114230,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607107646,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/launch\", \"status\": 200, \"ms\": 1298}\n```",
+     "offsetMs": -607109596
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the saved conditions are back",
+     "offsetMs": -607108621
+    }
+   ],
+   "name": "the saved conditions are back",
+   "parent": "i73",
+   "ref": "i76",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607110571,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**auth.spec.ts** - Playwright specs of *Login*, team `core-ui`, 4 tests by priority:\n\n| blocker | critical | major |\n|:-:|:-:|:-:|\n| 1 | 2 | 1 |\n\nCode: [`tests/auth.spec.ts`](https://git.hawkins-lab.dev/rp/web-e2e/blob/main/tests/auth.spec.ts). Run locally:\n\n```bash\nnpx playwright test tests/auth.spec.ts --project=chromium\n```\n\n> Fixtures create their data through the API and remove it after the test; traces are kept on failure.",
+   "endOffsetMs": -607003940,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "auth.spec.ts",
+   "parent": null,
+   "ref": "i77",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607103280,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4018}"
+    }
+   ],
+   "codeRef": "tests/auth.spec.ts/login/logs in with valid credentials",
+   "description": "Test case `${case:RP-4018}` - Login\n\nPlaywright test in `tests/auth.spec.ts`, project *chromium*.\n\n1. open the login page\n2. sign in as rp-ui-member\n3. the launches page opens\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('login', () => {\n  test('logs in with valid credentials', async ({ page }) => {\n    await test.step('open the login page', async () => { /* ... */ });\n    await test.step('sign in as rp-ui-member', async () => { /* ... */ });\n    await test.step('the launches page opens', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607076780,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607102219
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: user removed through the API, browser context closed",
+     "offsetMs": -607078107
+    }
+   ],
+   "name": "login › logs in with valid credentials",
+   "parent": "i77",
+   "ref": "i78",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607103280,
+   "status": "passed",
+   "testCaseId": "tests/auth.spec.ts/login/logs in with valid credentials",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607091836,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -607097698
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: login ready in 396 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607094767
+    }
+   ],
+   "name": "open the login page",
+   "parent": "i78",
+   "ref": "i79",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607100629,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607085240,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('sign-rpuimember').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607089636
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1065 ms: sign in as rp-ui-member",
+     "offsetMs": -607087438
+    }
+   ],
+   "name": "sign in as rp-ui-member",
+   "parent": "i78",
+   "ref": "i80",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607091834,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607079963,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"login-form\" class=\"login-form\" data-state=\"ready\">\n  <span class=\"login-form__title\">pw-e99734</span>\n</div>\n```",
+     "offsetMs": -607083480
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the launches page opens\n- [x] no console errors",
+     "offsetMs": -607081722
+    }
+   ],
+   "name": "the launches page opens",
+   "parent": "i78",
+   "ref": "i81",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607085238,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4019}"
+    }
+   ],
+   "codeRef": "tests/auth.spec.ts/login/rejects a wrong password",
+   "description": "Test case `${case:RP-4019}` - Login\n\nPlaywright test in `tests/auth.spec.ts`, project *chromium*.\n\n1. open the login page\n2. sign in with a wrong password\n3. the form shows Bad credentials\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('login', () => {\n  test('rejects a wrong password', async ({ page }) => {\n    await test.step('open the login page', async () => { /* ... */ });\n    await test.step('sign in with a wrong password', async () => { /* ... */ });\n    await test.step('the form shows Bad credentials', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607052620,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607075141
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: user removed through the API, browser context closed",
+     "offsetMs": -607053795
+    }
+   ],
+   "name": "login › rejects a wrong password",
+   "parent": "i77",
+   "ref": "i82",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607076080,
+   "status": "passed",
+   "testCaseId": "tests/auth.spec.ts/login/rejects a wrong password",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607065949,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -607071139
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 462 | 1386 |",
+     "offsetMs": -607068544
+    }
+   ],
+   "name": "open the login page",
+   "parent": "i82",
+   "ref": "i83",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607073733,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607060110,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('wrong-password').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607064002
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1377 ms: sign in with a wrong password",
+     "offsetMs": -607062056
+    }
+   ],
+   "name": "sign in with a wrong password",
+   "parent": "i82",
+   "ref": "i84",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607065947,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607055439,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/user\", \"status\": 200, \"ms\": 1269}\n```",
+     "offsetMs": -607058552
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the form shows Bad credentials",
+     "offsetMs": -607056996
+    }
+   ],
+   "name": "the form shows Bad credentials",
+   "parent": "i82",
+   "ref": "i85",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607060108,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4020}"
+    }
+   ],
+   "codeRef": "tests/auth.spec.ts/session/logs out and clears the session",
+   "description": "Test case `${case:RP-4020}` - Login\n\nPlaywright test in `tests/auth.spec.ts`, project *chromium*.\n\n1. open the launches page\n2. log out from the user menu\n3. the session cookie is gone\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('session', () => {\n  test('logs out and clears the session', async ({ page }) => {\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('log out from the user menu', async () => { /* ... */ });\n    await test.step('the session cookie is gone', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607044980,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `auth.spec.ts:53` on project **chromium**, worker *1*\n\n```bash\nnpx playwright test tests/auth.spec.ts:53 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607051834
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: user removed through the API, browser context closed",
+     "offsetMs": -607045339
+    }
+   ],
+   "name": "session › logs out and clears the session",
+   "parent": "i77",
+   "ref": "i86",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607052120,
+   "status": "passed",
+   "testCaseId": "tests/auth.spec.ts/session/logs out and clears the session",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607049038,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -607050616
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: login ready in 357 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -607049827
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i86",
+   "ref": "i87",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607051405,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607047261,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('user-menu').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607048445
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1200 ms: log out from the user menu",
+     "offsetMs": -607047853
+    }
+   ],
+   "name": "log out from the user menu",
+   "parent": "i86",
+   "ref": "i88",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607049036,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607045840,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"login-form\" class=\"login-form\" data-state=\"ready\">\n  <span class=\"login-form__title\">pw-54f77d</span>\n</div>\n```",
+     "offsetMs": -607046786
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the session cookie is gone\n- [x] no console errors",
+     "offsetMs": -607046313
+    }
+   ],
+   "name": "the session cookie is gone",
+   "parent": "i86",
+   "ref": "i89",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607047259,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4021}"
+    }
+   ],
+   "codeRef": "tests/auth.spec.ts/session/switches the project",
+   "description": "Test case `${case:RP-4021}` - Login\n\nPlaywright test in `tests/auth.spec.ts`, project *chromium*.\n\n1. open the launches page\n2. switch to qa-sandbox\n3. the address contains qa-sandbox\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('session', () => {\n  test('switches the project', async ({ page }) => {\n    await test.step('open the launches page', async () => { /* ... */ });\n    await test.step('switch to qa-sandbox', async () => { /* ... */ });\n    await test.step('the address contains qa-sandbox', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -607005440,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `auth.spec.ts:59` on project **chromium**, worker *1*\n\n```bash\nnpx playwright test tests/auth.spec.ts:59 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -607043014
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: user removed through the API, browser context closed",
+     "offsetMs": -607007399
+    }
+   ],
+   "name": "session › switches the project",
+   "parent": "i77",
+   "ref": "i90",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607044580,
+   "status": "passed",
+   "testCaseId": "tests/auth.spec.ts/session/switches the project",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607027676,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -607036336
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 470 | 1410 |",
+     "offsetMs": -607032006
+    }
+   ],
+   "name": "open the launches page",
+   "parent": "i90",
+   "ref": "i91",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607040665,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607017933,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('switch-qasandbox').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -607024427
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 1001 ms: switch to qa-sandbox",
+     "offsetMs": -607021180
+    }
+   ],
+   "name": "switch to qa-sandbox",
+   "parent": "i90",
+   "ref": "i92",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607027674,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -607010139,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/user\", \"status\": 200, \"ms\": 1148}\n```",
+     "offsetMs": -607015334
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the address contains qa-sandbox",
+     "offsetMs": -607012737
+    }
+   ],
+   "name": "the address contains qa-sandbox",
+   "parent": "i90",
+   "ref": "i93",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607017931,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**log-view.spec.ts** - Playwright specs of *Logs*, team `core-ui`, 3 tests by priority:\n\n| major | minor |\n|:-:|:-:|\n| 2 | 1 |\n\nCode: [`tests/log-view.spec.ts`](https://git.hawkins-lab.dev/rp/web-e2e/blob/main/tests/log-view.spec.ts). Run locally:\n\n```bash\nnpx playwright test tests/log-view.spec.ts --project=chromium\n```\n\n> Fixtures create their data through the API and remove it after the test; traces are kept on failure.",
+   "endOffsetMs": -606927570,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "log-view.spec.ts",
+   "parent": null,
+   "ref": "i94",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607002940,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Logs"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4022}"
+    }
+   ],
+   "codeRef": "tests/log-view.spec.ts/log view/renders markdown messages",
+   "description": "Test case `${case:RP-4022}` - Logs\n\nPlaywright test in `tests/log-view.spec.ts`, project *chromium*.\n\n1. open a log with markdown\n2. turn on markdown mode\n3. the fenced code is highlighted\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('log view', () => {\n  test('renders markdown messages', async ({ page }) => {\n    await test.step('open a log with markdown', async () => { /* ... */ });\n    await test.step('turn on markdown mode', async () => { /* ... */ });\n    await test.step('the fenced code is highlighted', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -606976940,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -607001899
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -606978242
+    }
+   ],
+   "name": "log view › renders markdown messages",
+   "parent": "i94",
+   "ref": "i95",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607002940,
+   "status": "passed",
+   "testCaseId": "tests/log-view.spec.ts/log view/renders markdown messages",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606991712,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all/363/log",
+     "offsetMs": -606997464
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation, ms\n\n| response | load |\n|--:|--:|\n| 73 | 221 |",
+     "offsetMs": -606994588
+    }
+   ],
+   "name": "open a log with markdown",
+   "parent": "i95",
+   "ref": "i96",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -607000339,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606985240,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('markdown-mode').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -606989554
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 999 ms: turn on markdown mode",
+     "offsetMs": -606987397
+    }
+   ],
+   "name": "turn on markdown mode",
+   "parent": "i95",
+   "ref": "i97",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606991710,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606980063,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response the page rendered\n\n```json\n{\"url\": \"/api/v1/quality-hub/launch\", \"status\": 200, \"ms\": 1242}\n```",
+     "offsetMs": -606983513
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 1 of 1:\n\n- [x] the fenced code is highlighted",
+     "offsetMs": -606981788
+    }
+   ],
+   "name": "the fenced code is highlighted",
+   "parent": "i95",
+   "ref": "i98",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606985238,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Logs"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4023}"
+    }
+   ],
+   "codeRef": "tests/log-view.spec.ts/log view/shows the attachment preview",
+   "description": "Test case `${case:RP-4023}` - Logs\n\nPlaywright test in `tests/log-view.spec.ts`, project *chromium*.\n\n1. open a log with an image\n2. the thumbnail is shown\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('log view', () => {\n  test('shows the attachment preview', async ({ page }) => {\n    await test.step('open a log with an image', async () => { /* ... */ });\n    await test.step('the thumbnail is shown', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -606966520,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project settings from `playwright.config.ts`\n\n```ts\nuse: {\n  baseURL: 'https://staging.hawkins-lab.dev/ui/',\n  trace: 'retain-on-failure',\n  screenshot: 'only-on-failure',\n  viewport: { width: 1440, height: 900 },\n}\n```",
+     "offsetMs": -606976235
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -606967028
+    }
+   ],
+   "name": "log view › shows the attachment preview",
+   "parent": "i94",
+   "ref": "i99",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606976640,
+   "status": "passed",
+   "testCaseId": "tests/log-view.spec.ts/log view/shows the attachment preview",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606970696,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all/611/log",
+     "offsetMs": -606973984
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all/611/log ready in 548 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -606972340
+    }
+   ],
+   "name": "open a log with an image",
+   "parent": "i99",
+   "ref": "i100",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606975627,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606967737,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"log-message\" class=\"log-message\" data-state=\"ready\">\n  <span class=\"log-message__title\">pw-651f67</span>\n</div>\n```",
+     "offsetMs": -606969709
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] the thumbnail is shown\n- [x] no console errors",
+     "offsetMs": -606968723
+    }
+   ],
+   "name": "the thumbnail is shown",
+   "parent": "i99",
+   "ref": "i101",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606970694,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Logs"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-4024}"
+    }
+   ],
+   "codeRef": "tests/log-view.spec.ts/log view/hides entries below the chosen level",
+   "description": "Test case `${case:RP-4024}` - Logs\n\nPlaywright test in `tests/log-view.spec.ts`, project *chromium*.\n\n1. open a log view\n2. choose the level WARN\n3. DEBUG and INFO entries are hidden\n\n<details><summary>Source</summary>\n\n```ts\ntest.describe('log view', () => {\n  test('hides entries below the chosen level', async ({ page }) => {\n    await test.step('open a log view', async () => { /* ... */ });\n    await test.step('choose the level WARN', async () => { /* ... */ });\n    await test.step('DEBUG and INFO entries are hidden', async () => { /* ... */ });\n  });\n});\n```\n\n</details>",
+   "endOffsetMs": -606929170,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run `log-view.spec.ts:60` on project **chromium**, worker *3*\n\n```bash\nnpx playwright test tests/log-view.spec.ts:60 --project=chromium --trace=retain-on-failure\n```",
+     "offsetMs": -606964737
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture teardown: launch removed through the API, browser context closed",
+     "offsetMs": -606931024
+    }
+   ],
+   "name": "log view › hides entries below the chosen level",
+   "parent": "i94",
+   "ref": "i102",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606966220,
+   "status": "passed",
+   "testCaseId": "tests/log-view.spec.ts/log view/hides entries below the chosen level",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606950219,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all/1205/log",
+     "offsetMs": -606958416
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\n[app] router: launches/all/1205/log ready in 327 ms\n[sw] serving 14 assets from the cache\n```",
+     "offsetMs": -606954318
+    }
+   ],
+   "name": "open a log view",
+   "parent": "i102",
+   "ref": "i103",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606962514,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606940996,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step source\n\n```ts\nawait page.getByTestId('level-warn').click();\nawait expect(page.getByRole('progressbar')).toBeHidden();\n```",
+     "offsetMs": -606947144
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done in 181 ms: choose the level WARN",
+     "offsetMs": -606944070
+    }
+   ],
+   "name": "choose the level WARN",
+   "parent": "i102",
+   "ref": "i104",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606950217,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -606933618,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Matched element\n\n```html\n<div data-testid=\"log-message\" class=\"log-message\" data-state=\"ready\">\n  <span class=\"log-message__title\">pw-a0b859</span>\n</div>\n```",
+     "offsetMs": -606938536
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Expectations, 2 of 2:\n\n- [x] DEBUG and INFO entries are hidden\n- [x] no console errors",
+     "offsetMs": -606936077
+    }
+   ],
+   "name": "DEBUG and INFO entries are hidden",
+   "parent": "i102",
+   "ref": "i105",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606940994,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "Web E2E - Playwright",
+ "ref": "launch:hero/web-e2e/N08 b240",
+ "startOffsetMs": -607500000,
+ "stream": "web-e2e"
+}

@@ -1,0 +1,4 @@
+grid-node-7  chromium 131.0  session ad253d22
+00:41:07  memory 1.94 GiB of 2 GiB
+00:41:12  memory 2.00 GiB of 2 GiB
+00:41:12  container killed by the kernel (OOMKilled), restart 3

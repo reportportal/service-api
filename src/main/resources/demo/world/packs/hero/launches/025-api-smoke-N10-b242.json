@@ -1,0 +1,1424 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "5.14.0-b242"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "5.14.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "api-smoke"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "rest"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "core-api"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**API Smoke - Post Deploy** - nightly on `main`, build `5.14.0-b242`\n\n[CI job #242](https://ci.hawkins-lab.dev/job/api-smoke/242/) - [changes](https://git.hawkins-lab.dev/rp/service-api/compare/b241...b242) - [Staging env](https://staging.hawkins-lab.dev)\n\nScope: 20 cases, team `core-api`\n\n| Framework | Platform | Workers |\n|:-:|:-:|:-:|\n| rest-assured | rest | 4 |\n\nMerged since `b241`:\n- service-ui\n  - [#1130](https://git.hawkins-lab.dev/rp/service-ui/pull/1130) Dashboards: lazy-load widget previews\n  - [#1131](https://git.hawkins-lab.dev/rp/service-ui/pull/1131) Log view: remember the log level filter\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/api-smoke/242/ with `agent-java-junit5 5.4.3`",
+ "endOffsetMs": -434632080,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Health** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical |\n|:-:|:-:|\n| 3 | 2 |\n\nCode: [`HealthTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/HealthTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.HealthTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -434684810,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Health",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434699000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3001}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.apiHealthEndpointReturnsUp",
+   "description": "Test case `${case:RP-3001}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/health`",
+   "endOffsetMs": -434698030,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] API health endpoint returns UP",
+     "offsetMs": -434698860
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Triggered by the Jenkins stage\n\n```groovy\nstage('Smoke') {\n    steps {\n        sh './gradlew :smoke:test -Denv=staging'\n    }\n}\n```",
+     "offsetMs": -434698722
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/health'\n```",
+     "offsetMs": -434698584
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Actuator health\n\n```json\n{\n  \"status\": \"UP\",\n  \"components\": {\n    \"db\": {\n      \"status\": \"UP\"\n    },\n    \"rabbit\": {\n      \"status\": \"UP\"\n    },\n    \"diskSpace\": {\n      \"status\": \"UP\"\n    }\n  }\n}\n```",
+     "offsetMs": -434698446
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Smoke report written by `SmokeReportExtension`\n\n### Post-deploy smoke, `staging`\n| api | ui | analyzer |\n|:-:|:-:|:-:|\n| UP | UP | UP |",
+     "offsetMs": -434698308
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| API health endpoint returns UP | 66 |",
+     "offsetMs": -434698170
+    }
+   ],
+   "name": "API health endpoint returns UP",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434699000,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.apiHealthEndpointReturnsUp",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3002}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.uiIndexPageIsServed",
+   "description": "Test case `${case:RP-3002}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -sI https://<env>.hawkins-lab.dev/ui/`",
+   "endOffsetMs": -434694630,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] UI index page is served",
+     "offsetMs": -434697029
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -sI 'https://staging.hawkins-lab.dev/ui/'\n```",
+     "offsetMs": -434696430
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Head of the served index page\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Report Portal</title>\n  <script defer src=\"app.67620c35.js\"></script>\n</head>\n```",
+     "offsetMs": -434695831
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 75 ms\n- [x] body as expected",
+     "offsetMs": -434695232
+    }
+   ],
+   "name": "UI index page is served",
+   "parent": "i0",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434697630,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.uiIndexPageIsServed",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3003}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.authorizationServiceIsReachable",
+   "description": "Test case `${case:RP-3003}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/uat/actuator/info`",
+   "endOffsetMs": -434693030,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Authorization service is reachable",
+     "offsetMs": -434693829
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/uat/actuator/info'\n```",
+     "offsetMs": -434693630
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Info of the authorization service\n\n```yaml\napp:\n  name: service-authorization\n  java: 21.0.5\ngit:\n  branch: main\n  commit: 7cf3c5f\n```",
+     "offsetMs": -434693431
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Authorization service is reachable | 229 |",
+     "offsetMs": -434693232
+    }
+   ],
+   "name": "Authorization service is reachable",
+   "parent": "i0",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434694030,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.authorizationServiceIsReachable",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3004}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.databaseMigrationVersionMatchesTheBuild",
+   "description": "Test case `${case:RP-3004}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `kubectl -n <env> exec deploy/api -- curl -fsS localhost:8585/info`",
+   "endOffsetMs": -434689050,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Database migration version matches the build",
+     "offsetMs": -434692116
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\nkubectl -n staging exec deploy/api -- curl -fsS 'localhost:8585/info'\n```",
+     "offsetMs": -434691503
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Migration history\n\n```sql\nSELECT version, success FROM schema_migrations\nORDER BY installed_rank DESC LIMIT 1;\n-- 236 | t\n```",
+     "offsetMs": -434690890
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Flyway settings of the deployed build\n\n```properties\nspring.flyway.target=236\n```",
+     "offsetMs": -434690278
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Database migration version matches the build | 94 |",
+     "offsetMs": -434689665
+    }
+   ],
+   "name": "Database migration version matches the build",
+   "parent": "i0",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434692730,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.databaseMigrationVersionMatchesTheBuild",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3005}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.messageBrokerQueuesAreDeclared",
+   "description": "Test case `${case:RP-3005}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `kubectl -n <env> exec rabbitmq-0 -- rabbitmqctl list_queues name messages | grep -v '^amq'`",
+   "endOffsetMs": -434686310,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Message broker queues are declared",
+     "offsetMs": -434687941
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\nkubectl -n staging exec rabbitmq-0 -- rabbitmqctl list_queues name messages | grep -v '^amq'\n```",
+     "offsetMs": -434687534
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Queue definitions of the broker\n\n```ini\n[analyzer]\nexchange = analyzer-default\nqueues = all, index, search\nprefetch = 10\n\n[jobs]\nexchange = jobs\nqueues = clean-attachments\n```",
+     "offsetMs": -434687127
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Message broker queues are declared | 116 |",
+     "offsetMs": -434686720
+    }
+   ],
+   "name": "Message broker queues are declared",
+   "parent": "i0",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434688350,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.messageBrokerQueuesAreDeclared",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Auth** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical | major |\n|:-:|:-:|:-:|\n| 2 | 2 | 1 |\n\nCode: [`AuthTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/AuthTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.AuthTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -434666090,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Auth",
+   "parent": null,
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434683810,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3006}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.obtainTokenWithApiKey",
+   "description": "Test case `${case:RP-3006}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -sS -X POST https://<env>.hawkins-lab.dev/uat/sso/oauth/token -d 'grant_type=password'`",
+   "endOffsetMs": -434679890,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Obtain token with API key",
+     "offsetMs": -434683025
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/uat/sso/oauth/token' -d 'grant_type=password'\n```",
+     "offsetMs": -434682242
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Token answer (token masked)\n\n```json\n{\n  \"access_token\": \"****\",\n  \"token_type\": \"bearer\",\n  \"expires_in\": 3599\n}\n```",
+     "offsetMs": -434681459
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "**UP** on `staging` in 105 ms",
+     "offsetMs": -434680676
+    }
+   ],
+   "name": "Obtain token with API key",
+   "parent": "i6",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434683810,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.obtainTokenWithApiKey",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3007}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.tokenGivesAccessToProjectInfo",
+   "description": "Test case `${case:RP-3007}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/user -H 'Authorization: Bearer ****'`",
+   "endOffsetMs": -434677290,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Token gives access to project info",
+     "offsetMs": -434678889
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/user' -H 'Authorization: Bearer ****'\n```",
+     "offsetMs": -434678490
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Project info of the token owner\n\n```json\n{\n  \"userId\": \"rp-smoke\",\n  \"assignedProjects\": {\n    \"quality-hub\": {\n      \"projectRole\": \"MEMBER\"\n    }\n  }\n}\n```",
+     "offsetMs": -434678091
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 151 ms\n- [x] body as expected",
+     "offsetMs": -434677692
+    }
+   ],
+   "name": "Token gives access to project info",
+   "parent": "i6",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434679290,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.tokenGivesAccessToProjectInfo",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3008}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.invalidTokenReturns401",
+   "description": "Test case `${case:RP-3008}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -s -o /dev/null -w '%{http_code}' https://<env>.hawkins-lab.dev/api/v1/user -H 'Authorization: Bearer x'`",
+   "endOffsetMs": -434675510,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Invalid token returns 401",
+     "offsetMs": -434676373
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -s -o /dev/null -w '%{http_code}' 'https://staging.hawkins-lab.dev/api/v1/user' -H 'Authorization: Bearer x'\n```",
+     "offsetMs": -434676158
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer body\n\n```json\n{\n  \"error\": \"invalid_token\",\n  \"error_description\": \"Cannot convert access token\"\n}\n```",
+     "offsetMs": -434675943
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Answer `401` as expected:\n\n> invalid_token",
+     "offsetMs": -434675728
+    }
+   ],
+   "name": "Invalid token returns 401",
+   "parent": "i6",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434676590,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.invalidTokenReturns401",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3009}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.projectListIsReturnedForThe",
+   "description": "Test case `${case:RP-3009}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/project/list`",
+   "endOffsetMs": -434672290,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Project list is returned for the user",
+     "offsetMs": -434674545
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/project/list'\n```",
+     "offsetMs": -434673982
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Projects of the user\n\n```json\n{\n  \"content\": [\n    {\n      \"projectName\": \"quality-hub\"\n    },\n    {\n      \"projectName\": \"rp-smoke_personal\"\n    }\n  ]\n}\n```",
+     "offsetMs": -434673419
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Project list is returned for the user | 173 |",
+     "offsetMs": -434672856
+    }
+   ],
+   "name": "Project list is returned for the user",
+   "parent": "i6",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434675110,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.projectListIsReturnedForThe",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3010}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.userInfoEndpointReturnsRoles",
+   "description": "Test case `${case:RP-3010}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/users`",
+   "endOffsetMs": -434667690,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] User info endpoint returns roles",
+     "offsetMs": -434670889
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/users'\n```",
+     "offsetMs": -434670090
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Roles of the user\n\n```yaml\nuserId: rp-smoke\nuserRole: USER\nassignedProjects:\n  quality-hub: MEMBER\n```",
+     "offsetMs": -434669291
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 45 ms\n- [x] body as expected",
+     "offsetMs": -434668492
+    }
+   ],
+   "name": "User info endpoint returns roles",
+   "parent": "i6",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434671690,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.userInfoEndpointReturnsRoles",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Launches** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical | major |\n|:-:|:-:|:-:|\n| 2 | 1 | 2 |\n\nCode: [`LaunchesTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/LaunchesTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.LaunchesTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -434650190,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Launches",
+   "parent": null,
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434665090,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3011}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.reportMinimalLaunchEndToEnd",
+   "description": "Test case `${case:RP-3011}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `./gradlew :smoke:reportMinimal -Denv=<env>  # reports 1 launch, 1 item`",
+   "endOffsetMs": -434662930,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Report minimal launch end to end",
+     "offsetMs": -434664657
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\n./gradlew :smoke:reportMinimal -Denv=staging  # reports 1 launch, 1 item\n```",
+     "offsetMs": -434664226
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Minimal launch, as reported\n\n```json\n{\n  \"name\": \"smoke-minimal\",\n  \"items\": 1,\n  \"status\": \"PASSED\"\n}\n```",
+     "offsetMs": -434663795
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "**UP** on `staging` in 131 ms",
+     "offsetMs": -434663364
+    }
+   ],
+   "name": "Report minimal launch end to end",
+   "parent": "i12",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434665090,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.reportMinimalLaunchEndToEnd",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3012}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.reportedLaunchAppearsInTheList",
+   "description": "Test case `${case:RP-3012}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS 'https://<env>.hawkins-lab.dev/api/v1/quality-hub/launch?page.size=1'`",
+   "endOffsetMs": -434658570,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Reported launch appears in the list",
+     "offsetMs": -434661577
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch?page.size=1'\n```",
+     "offsetMs": -434660826
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "First row of the list\n\n```json\n{\n  \"content\": [\n    {\n      \"name\": \"smoke-minimal\",\n      \"number\": 457\n    }\n  ]\n}\n```",
+     "offsetMs": -434660075
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 202 ms\n- [x] body as expected",
+     "offsetMs": -434659324
+    }
+   ],
+   "name": "Reported launch appears in the list",
+   "parent": "i12",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434662330,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.reportedLaunchAppearsInTheList",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3013}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.launchStatisticsAreCalculated",
+   "description": "Test case `${case:RP-3013}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/launch/<id>`",
+   "endOffsetMs": -434656030,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Launch statistics are calculated",
+     "offsetMs": -434657661
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/1464'\n```",
+     "offsetMs": -434657254
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Statistics of the launch\n\n```json\n{\n  \"statistics\": {\n    \"executions\": {\n      \"total\": 3,\n      \"passed\": 2,\n      \"failed\": 1\n    }\n  }\n}\n```",
+     "offsetMs": -434656847
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 32 ms\n- [x] body as expected",
+     "offsetMs": -434656440
+    }
+   ],
+   "name": "Launch statistics are calculated",
+   "parent": "i12",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434658070,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.launchStatisticsAreCalculated",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3014}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.attachmentCanBeDownloaded",
+   "description": "Test case `${case:RP-3014}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS -o Smallpdf.pdf https://<env>.hawkins-lab.dev/api/v1/data/quality-hub/<id>`",
+   "endOffsetMs": -434652940,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Attachment can be downloaded",
+     "offsetMs": -434655171
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS -o Smallpdf.pdf 'https://staging.hawkins-lab.dev/api/v1/data/quality-hub/521'\n```",
+     "offsetMs": -434654614
+    },
+    {
+     "attachment": "attachments/8b0fb7e275baab30-Smallpdf.pdf",
+     "level": "debug",
+     "message": "Checksum of the downloaded file\n\n```sh\n# same checksum as the uploaded file\n$ sha256sum Smallpdf.pdf\n2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae  Smallpdf.pdf\n```",
+     "offsetMs": -434654057
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 223 ms\n- [x] body as expected",
+     "offsetMs": -434653500
+    }
+   ],
+   "name": "Attachment can be downloaded",
+   "parent": "i12",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434655730,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.attachmentCanBeDownloaded",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3015}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.launchCanBeDeleted",
+   "description": "Test case `${case:RP-3015}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -sS -X DELETE https://<env>.hawkins-lab.dev/api/v1/quality-hub/launch/<id>`",
+   "endOffsetMs": -434651690,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Launch can be deleted",
+     "offsetMs": -434652449
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -sS -X DELETE 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/2295'\n```",
+     "offsetMs": -434652260
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer\n\n```json\n{\n  \"message\": \"Launch with ID = '2295' successfully deleted.\"\n}\n```",
+     "offsetMs": -434652071
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Launch can be deleted | 105 |",
+     "offsetMs": -434651882
+    }
+   ],
+   "name": "Launch can be deleted",
+   "parent": "i12",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434652640,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.launchCanBeDeleted",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Reporting** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical | major | minor |\n|:-:|:-:|:-:|:-:|\n| 1 | 2 | 1 | 1 |\n\nCode: [`ReportingTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/ReportingTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.ReportingTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -434634080,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Reporting",
+   "parent": null,
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434649190,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3016}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.savedFilterReturnsLaunches",
+   "description": "Test case `${case:RP-3016}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/filter/1`",
+   "endOffsetMs": -434646010,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Saved filter returns launches",
+     "offsetMs": -434648553
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/filter/1'\n```",
+     "offsetMs": -434647918
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Saved conditions\n\n```json\n{\n  \"name\": \"nightly-main-all\",\n  \"conditions\": [\n    {\n      \"filteringField\": \"compositeAttribute\",\n      \"condition\": \"has\",\n      \"value\": \"trigger:nightly,branch:main\"\n    }\n  ]\n}\n```",
+     "offsetMs": -434647283
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 212 ms\n- [x] body as expected",
+     "offsetMs": -434646648
+    }
+   ],
+   "name": "Saved filter returns launches",
+   "parent": "i18",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434649190,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.savedFilterReturnsLaunches",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3017}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.dashboardListIsReturned",
+   "description": "Test case `${case:RP-3017}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/dashboard`",
+   "endOffsetMs": -434644720,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Dashboard list is returned",
+     "offsetMs": -434645511
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/dashboard'\n```",
+     "offsetMs": -434645314
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Dashboards\n\n```json\n{\n  \"content\": [\n    {\n      \"name\": \"Product Quality Overview\"\n    },\n    {\n      \"name\": \"Triage - On Duty\"\n    }\n  ],\n  \"page\": {\n    \"totalElements\": 6\n  }\n}\n```",
+     "offsetMs": -434645117
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Dashboard list is returned | 166 |",
+     "offsetMs": -434644920
+    }
+   ],
+   "name": "Dashboard list is returned",
+   "parent": "i18",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434645710,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.dashboardListIsReturned",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3018}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.widgetContentIsReturnedForA",
+   "description": "Test case `${case:RP-3018}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/widget/42`",
+   "endOffsetMs": -434641860,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Widget content is returned for a saved filter",
+     "offsetMs": -434643587
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/widget/42'\n```",
+     "offsetMs": -434643156
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Widget content\n\n```json\n{\n  \"widgetType\": \"overallStatistics\",\n  \"content\": {\n    \"result\": [\n      {\n        \"values\": {\n          \"statistics$executions$total\": \"60\"\n        }\n      }\n    ]\n  }\n}\n```",
+     "offsetMs": -434642725
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Widget content is returned for a saved filter | 106 |",
+     "offsetMs": -434642294
+    }
+   ],
+   "name": "Widget content is returned for a saved filter",
+   "parent": "i18",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434644020,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.widgetContentIsReturnedForA",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3019}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.patternAnalysisJobIsScheduled",
+   "description": "Test case `${case:RP-3019}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/settings`",
+   "endOffsetMs": -434637080,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Pattern analysis job is scheduled",
+     "offsetMs": -434640503
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/settings'\n```",
+     "offsetMs": -434639648
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Pattern analysis settings\n\n```properties\nanalyzer.isAutoPatternAnalyzerEnabled=true\npattern.rules.enabled=8\n```",
+     "offsetMs": -434638793
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "**UP** on `staging` in 240 ms",
+     "offsetMs": -434637938
+    }
+   ],
+   "name": "Pattern analysis job is scheduled",
+   "parent": "i18",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434641360,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.patternAnalysisJobIsScheduled",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3020}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.uniqueErrorAnalysisJobIsScheduled",
+   "description": "Test case `${case:RP-3020}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `kubectl -n <env> logs deploy/analyzer --tail=200 | grep 'analyzer.unique'`",
+   "endOffsetMs": -434635380,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Unique error analysis job is scheduled",
+     "offsetMs": -434636179
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\nkubectl -n staging logs deploy/analyzer --tail=200 | grep 'analyzer.unique'\n```",
+     "offsetMs": -434635980
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Consumer that takes the job\n\n```python\n@app.task(queue=\"analyzer.unique\")\ndef unique_errors(launch_id: int) -> None:\n    clusters = find_clusters(launch_id, min_should_match=0.95)\n    save(clusters)\n```",
+     "offsetMs": -434635781
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 74 ms\n- [x] body as expected",
+     "offsetMs": -434635582
+    }
+   ],
+   "name": "Unique error analysis job is scheduled",
+   "parent": "i18",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -434636380,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.uniqueErrorAnalysisJobIsScheduled",
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "API Smoke - Post Deploy",
+ "ref": "launch:hero/api-smoke/N10 b242",
+ "startOffsetMs": -434700000,
+ "stream": "api-smoke"
+}

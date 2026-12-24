@@ -77,19 +77,23 @@ class DemoWorldReaderTest {
   }
 
   @Test
-  void shippedWorldIsTheStartPackInFormat2() {
+  void shippedWorldHasTheThreePacksInFormat2() {
     DemoWorldReader reader = shipped();
     DemoManifest manifest = reader.manifest();
     assertThat(manifest.format()).isEqualTo("rp-demo-export/2");
-    assertThat(reader.packs()).containsExactly("start");
-    assertThat(reader.org().projects()).extracting("slug").containsExactly("getting-started");
+    assertThat(reader.packs()).containsExactly("hero", "start", "team");
+    assertThat(reader.org().projects()).extracting("slug")
+        .containsExactly("quality-hub", "getting-started", "auto-analyzer");
+    assertThat(reader.org().projects()).extracting("pack").containsExactly("hero", "start", "team");
     assertThat(reader.org().markers().launchUuidPrefix()).isEqualTo(DemoUuids.PREFIX + "-");
-    DemoPack pack = reader.pack("start");
-    Map<String, Long> counts = manifest.counts().packs().get("start");
-    assertThat(pack.launchFiles()).hasSize(counts.get("launches").intValue()).isSorted();
-    assertThat(reader.launches(pack).mapToLong(l -> l.items().size()).sum()).isEqualTo(counts.get("items"));
-    assertThat(pack.tms().cases()).hasSize(counts.get("cases").intValue());
-    assertThat(pack.dashboards().dashboards()).hasSize(counts.get("dashboards").intValue());
+    for (String name : reader.packs()) {
+      DemoPack pack = reader.pack(name);
+      Map<String, Long> counts = manifest.counts().packs().get(name);
+      assertThat(pack.launchFiles()).hasSize(counts.get("launches").intValue()).isSorted();
+      assertThat(reader.launches(pack).mapToLong(l -> l.items().size()).sum()).isEqualTo(counts.get("items"));
+      assertThat(pack.tms().cases()).hasSize(counts.get("cases").intValue());
+      assertThat(pack.dashboards().dashboards()).hasSize(counts.get("dashboards").intValue());
+    }
     assertThat(reader.calendar().nightStart().anchorBackSeconds()).isEqualTo(2700);
   }
 
@@ -145,7 +149,7 @@ class DemoWorldReaderTest {
 
   @Test
   void unknownPackIsRejected() {
-    assertThatThrownBy(() -> shipped().pack("hero")).isInstanceOf(ReportPortalException.class);
+    assertThatThrownBy(() -> shipped().pack("not-bundled")).isInstanceOf(ReportPortalException.class);
   }
 
   // ------------------------------------------------------------------ broken copies
@@ -175,10 +179,20 @@ class DemoWorldReaderTest {
   }
 
   @Test
-  void projectPackMustBeInTheExport() throws IOException {
+  void projectNeedsAPack() throws IOException {
     copyShipped();
-    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(0)).put("pack", "missing"));
-    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project getting-started: unknown pack missing");
+    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(1)).put("pack", ""));
+    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project getting-started: no pack");
+  }
+
+  /**
+   * A world may name a pack this server does not bundle; that project stays empty.
+   */
+  @Test
+  void projectPackThatIsNotBundledIsAllowed() throws IOException {
+    copyShipped();
+    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(1)).put("pack", "not-bundled"));
+    assertThat(DemoWorldValidator.validate(copy())).isEmpty();
   }
 
   @Test

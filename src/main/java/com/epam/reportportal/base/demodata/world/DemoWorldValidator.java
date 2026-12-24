@@ -186,8 +186,9 @@ public final class DemoWorldValidator {
     Set<String> slugs = org.projects().stream().map(DemoOrg.Project::slug).collect(Collectors.toSet());
     org.people().forEach(p -> p.projects().keySet().stream().filter(s -> !slugs.contains(s))
         .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
-    org.projects().stream().filter(p -> !reader.packs().contains(p.pack()))
-        .forEach(p -> problems.add("org.json project " + p.slug() + ": unknown pack " + p.pack()));
+    // A pack that is not in the export is allowed: the world then leaves that project empty and says so.
+    org.projects().stream().filter(p -> p.pack() == null || p.pack().isBlank())
+        .forEach(p -> problems.add("org.json project " + p.slug() + ": no pack"));
     checkRequiredFiles(reader.packs(), files, problems);
     String casePrefix = org.markers() == null ? null : org.markers().caseExternalIdPrefix();
     if (casePrefix == null || casePrefix.isBlank()) {

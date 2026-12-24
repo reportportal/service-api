@@ -30,6 +30,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoTicket;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
+import com.epam.reportportal.base.infrastructure.persistence.entity.widget.WidgetType;
 import com.epam.reportportal.base.reporting.ValidationConstraints;
 import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import java.io.IOException;
@@ -66,7 +67,9 @@ import org.springframework.core.io.Resource;
  *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis;</li>
  *   <li>no text relies on the server's silent trimming or cutting: launch name and description, item name,
  *   description and test case id, attribute keys and values, issue comments;</li>
- *   <li>defect sub-types, pattern rules and tickets fit the limits of their request objects and columns.</li>
+ *   <li>defect sub-types, pattern rules and tickets fit the limits of their request objects and columns;</li>
+ *   <li>filters, dashboards and widgets fit the request limits (names, descriptions with the marker, condition
+ *   count), widget types are known and widget fields resolve against the pack's sub-types.</li>
  * </ul>
  * Launch files are read one at a time. The validator never throws: an unreadable or malformed file is reported as a
  * problem.
@@ -105,6 +108,18 @@ public final class DemoWorldValidator {
       com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_SUBTYPE_SHORT_NAME;
   private static final String HEX_COLOR_REGEXP =
       com.epam.reportportal.base.infrastructure.model.ValidationConstraints.HEX_COLOR_REGEXP;
+  private static final int MIN_ENTITY_NAME_LENGTH =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MIN_NAME_LENGTH;
+  private static final int MAX_FILTER_NAME_LENGTH =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_USER_FILTER_NAME_LENGTH;
+  private static final int MAX_DASHBOARD_NAME_LENGTH =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_DASHBOARD_NAME_LENGTH;
+  private static final int MAX_WIDGET_NAME_LENGTH =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_WIDGET_NAME_LENGTH;
+  private static final int MAX_ENTITY_DESCRIPTION =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_ENTITY_DESCRIPTION;
+  private static final int MAX_FILTER_CONDITIONS =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_NUMBER_OF_FILTER_ENTITIES;
   private static final int MAX_TICKET_KEY_LENGTH = 64;
   private static final int MAX_TICKET_URL_LENGTH = 256;
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
@@ -171,10 +186,15 @@ public final class DemoWorldValidator {
     org.people().forEach(p -> p.projects().keySet().stream().filter(s -> !slugs.contains(s))
         .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
     Map<String, Map<String, Long>> packCounts = counts.packs() == null ? Map.of() : counts.packs();
+    String marker = org.markers() == null ? null : org.markers().dashboardsAndFilters();
+    if (marker == null || marker.isBlank()) {
+      problems.add("org.json: no dashboardsAndFilters marker");
+      marker = "";
+    }
     for (String name : reader.packs()) {
       try {
         DemoPack pack = reader.pack(name);
-        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, problems);
+        Map<String, Long> actual = checkPack(reader, pack, files, ticketKeys, marker, problems);
         Map<String, Long> claimed = packCounts.getOrDefault(name, Map.of());
         actual.forEach((key, value) -> compare(problems, name + " " + key, claimed.get(key), value));
       } catch (RuntimeException e) {
@@ -224,7 +244,7 @@ public final class DemoWorldValidator {
   }
 
   private static Map<String, Long> checkPack(DemoWorldReader reader, DemoPack pack, Set<String> files,
-      Set<String> tickets, List<String> problems) {
+      Set<String> tickets, String marker, List<String> problems) {
     Map<String, Long> counts = new LinkedHashMap<>();
     List.of("launches", "items", "tests", "nested steps", "logs", "attachments").forEach(k -> counts.put(k, 0L));
     DemoTms tms = pack.tms();
@@ -250,7 +270,7 @@ public final class DemoWorldValidator {
     }
     counts.put("launches", (long) pack.launchFiles().size());
     checkTms(pack.name(), tms, files, tickets, problems, counts);
-    checkDashboards(pack.name(), pack.dashboards(), problems, counts);
+    checkDashboards(pack.name(), pack.dashboards(), pack.settings(), marker, problems, counts);
     checkSettings(pack.name(), pack.settings(), problems);
     counts.put("patterns", (long) pack.settings().patterns().size());
     counts.put("defect subtypes", (long) subtypes.size());
@@ -406,6 +426,20 @@ public final class DemoWorldValidator {
     }
   }
 
+  private static void named(List<String> problems, String where, String name, int max) {
+    length(problems, where, "name", name, MIN_ENTITY_NAME_LENGTH, max);
+    if (name != null && !name.equals(name.trim())) {
+      problems.add(where + ": name has leading or trailing whitespace");
+    }
+  }
+
+  private static void entityDescription(List<String> problems, String where, String description) {
+    if (description.length() > MAX_ENTITY_DESCRIPTION) {
+      problems.add(where + ": description has " + description.length() + " characters with the marker, the limit is "
+          + MAX_ENTITY_DESCRIPTION);
+    }
+  }
+
   private static void length(List<String> problems, String where, String field, String value, int min, int max) {
     int length = value == null ? 0 : value.length();
     if (length < min || length > max) {
@@ -457,14 +491,59 @@ public final class DemoWorldValidator {
     counts.put("executions", tms.runs().stream().mapToLong(r -> r.cases().size()).sum());
   }
 
-  private static void checkDashboards(String pack, DemoDashboards dashboards, List<String> problems,
-      Map<String, Long> counts) {
+  private static void checkDashboards(String pack, DemoDashboards dashboards, DemoPackSettings settings,
+      String marker, List<String> problems, Map<String, Long> counts) {
     String where = "packs/" + pack + "/dashboards.json";
-    Set<String> filters = dashboards.filters().stream().map(DemoDashboards.Filter::name).collect(Collectors.toSet());
+    Set<String> filters = new HashSet<>();
+    for (DemoDashboards.Filter filter : dashboards.filters()) {
+      String what = where + " filter " + filter.name();
+      if (!filters.add(filter.name())) {
+        problems.add(what + ": name used twice");
+      }
+      named(problems, what, filter.name(), MAX_FILTER_NAME_LENGTH);
+      entityDescription(problems, what, DemoWorldDashboardWriter.withMarker(filter.description(), marker));
+      int conditions = filter.conditions() == null ? 0 : filter.conditions().size();
+      if (conditions < 1 || conditions > MAX_FILTER_CONDITIONS) {
+        problems.add(what + ": needs 1.." + MAX_FILTER_CONDITIONS + " conditions, has " + conditions);
+      }
+      if (filter.orders() == null || filter.orders().isEmpty()) {
+        problems.add(what + ": needs at least one order");
+      }
+    }
+    Map<String, Map<String, String>> subtypes = new HashMap<>();
+    settings.defectTypes().forEach(t -> subtypes.computeIfAbsent(t.group().toLowerCase(Locale.ROOT),
+        g -> new HashMap<>()).put(t.longName(), "subtype:" + t.longName()));
+    Set<String> dashboardNames = new HashSet<>();
     for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
+      String what = where + " dashboard " + dashboard.name();
+      if (!dashboardNames.add(dashboard.name())) {
+        problems.add(what + ": name used twice");
+      }
+      named(problems, what, dashboard.name(), MAX_DASHBOARD_NAME_LENGTH);
+      entityDescription(problems, what, DemoWorldDashboardWriter.withMarker(dashboard.description(), marker));
+      Set<String> widgetNames = new HashSet<>();
       for (DemoDashboards.Widget widget : dashboard.widgets()) {
-        widget.filters().forEach(f -> ref(problems, where, dashboard.name() + "/" + widget.name(), "filter", f,
-            filters));
+        String owner = dashboard.name() + "/" + widget.name();
+        String widgetWhere = where + " widget " + owner;
+        if (!widgetNames.add(widget.name())) {
+          problems.add(widgetWhere + ": name used twice on the dashboard");
+        }
+        named(problems, widgetWhere, widget.name(), MAX_WIDGET_NAME_LENGTH);
+        if (widget.description() != null) {
+          entityDescription(problems, widgetWhere, widget.description());
+        }
+        if (WidgetType.findByName(widget.type()).isEmpty()) {
+          problems.add(widgetWhere + ": unknown widget type " + widget.type());
+        }
+        try {
+          DemoWidgetFields.resolve(widget.fields(), subtypes);
+        } catch (IllegalArgumentException e) {
+          problems.add(widgetWhere + ": " + e.getMessage());
+        }
+        if (widget.layout() == null) {
+          problems.add(widgetWhere + ": no layout");
+        }
+        widget.filters().forEach(f -> ref(problems, where, owner, "filter", f, filters));
       }
     }
     counts.put("filters", (long) dashboards.filters().size());

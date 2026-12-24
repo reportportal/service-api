@@ -199,9 +199,12 @@ public class DemoWorldTmsRunWriter {
   }
 
   /**
-   * The kit's run descriptions; the export does not carry them.
+   * The run's description from the export; older exports do not carry it, then the kit's two texts are used.
    */
   static String description(DemoTms.Run run, String planName) {
+    if (run.description() != null) {
+      return run.description();
+    }
     if ("sync".equals(run.kind())) {
       return "Nightly automated results of build `" + run.build() + "` recorded in the plan *" + planName
           + "*: the same outcomes the nightly launches show. Demo data.";

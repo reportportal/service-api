@@ -17,14 +17,22 @@
 package com.epam.reportportal.base.demodata.world;
 
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.PATTERN_TEMPLATE_TEST_ITEM;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_FOLDER;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN_TEST_CASE;
 
 import com.epam.reportportal.base.core.dashboard.DeleteDashboardHandler;
 import com.epam.reportportal.base.core.filter.DeleteUserFilterHandler;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.core.project.settings.DeleteProjectSettingsHandler;
+import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
+import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
+import com.epam.reportportal.base.core.tms.service.TmsTestFolderService;
 import com.epam.reportportal.base.demodata.world.model.DemoDashboards;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.demodata.world.model.DemoPackSettings;
+import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.DashboardRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
@@ -66,7 +74,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>dashboards and filters with a pack name that carry the {@code managed-by} marker, through their handlers; a
  *   filter that a widget outside the demo data still uses is kept;</li>
  *   <li>pattern rules with a pack name, type and value that match no item any more;</li>
- *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more.</li>
+ *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more;</li>
+ *   <li>TMS library cases with a pack external id that no test plan and no execution uses, then the marked
+ *   top-level pack folders that are empty.</li>
  * </ol>
  * Tickets are shared by all projects; the database deletes a ticket when its last issue link goes
  * ({@code after_ticket_delete} on {@code issue_ticket}), so tickets other launches still link survive.
@@ -94,6 +104,8 @@ public class DemoWorldDeleteService {
   private final IssueEntityRepository issueEntityRepository;
   private final ProjectRepository projectRepository;
   private final DeleteProjectSettingsHandler deleteSettingsHandler;
+  private final TmsTestCaseService caseService;
+  private final TmsTestFolderService folderService;
   private final DSLContext dsl;
 
   /**
@@ -113,7 +125,10 @@ public class DemoWorldDeleteService {
     int filters = deleteFilters(pack.dashboards(), marker, user, membership, kept);
     int patterns = deletePatterns(pack.settings(), user, membership, kept);
     int subtypes = deleteSubtypes(pack.settings(), user, membership, kept);
-    DeleteResult result = new DeleteResult(launches, dashboards, filters, patterns, subtypes, List.copyOf(kept));
+    int cases = deleteCases(pack.tms(), user, membership, kept);
+    int folders = deleteFolders(pack.tms(), user, membership, kept);
+    DeleteResult result = new DeleteResult(launches, dashboards, filters, patterns, subtypes, cases, folders,
+        List.copyOf(kept));
     LOGGER.info("Demo pack '{}' deleted from project '{}': {}", pack.name(), membership.getProjectKey(), result);
     return result;
   }
@@ -218,6 +233,58 @@ public class DemoWorldDeleteService {
     return deleted;
   }
 
+  /**
+   * Library cases of the pack, by external id; a case that a test plan or an execution outside the pack still uses is
+   * kept.
+   */
+  private int deleteCases(DemoTms tms, ReportPortalUser user, MembershipDetails membership, List<String> kept) {
+    List<String> externalIds = tms.cases().stream().map(DemoTms.Case::externalId).toList();
+    List<Long> deletable = new ArrayList<>();
+    for (var testCase : dsl.select(TMS_TEST_CASE.ID, TMS_TEST_CASE.EXTERNAL_ID).from(TMS_TEST_CASE)
+        .where(TMS_TEST_CASE.PROJECT_ID.eq(membership.getProjectId()).and(TMS_TEST_CASE.EXTERNAL_ID.in(externalIds)))
+        .fetch()) {
+      Long id = testCase.value1();
+      if (dsl.fetchExists(TMS_TEST_PLAN_TEST_CASE, TMS_TEST_PLAN_TEST_CASE.TEST_CASE_ID.eq(id))) {
+        kept.add("TMS case '" + testCase.value2() + "': in a test plan outside the demo data");
+      } else if (dsl.fetchExists(TMS_TEST_CASE_EXECUTION, TMS_TEST_CASE_EXECUTION.TEST_CASE_ID.eq(id))) {
+        kept.add("TMS case '" + testCase.value2() + "': executed outside the demo data");
+      } else {
+        deletable.add(id);
+      }
+    }
+    if (!deletable.isEmpty()) {
+      caseService.delete(membership, user, BatchDeleteTestCasesRQ.builder().testCaseIds(deletable).build());
+    }
+    return deletable.size();
+  }
+
+  /**
+   * Top-level folders with a pack name and the folder marker that hold no case and no folder any more.
+   */
+  private int deleteFolders(DemoTms tms, ReportPortalUser user, MembershipDetails membership, List<String> kept) {
+    String marker = reader.org().markers().folderDescriptionPrefix();
+    List<String> names = tms.folders().stream().map(DemoTms.Folder::name).toList();
+    int deleted = 0;
+    for (var folder : dsl.select(TMS_TEST_FOLDER.ID, TMS_TEST_FOLDER.NAME, TMS_TEST_FOLDER.DESCRIPTION)
+        .from(TMS_TEST_FOLDER)
+        .where(TMS_TEST_FOLDER.PROJECT_ID.eq(membership.getProjectId()).and(TMS_TEST_FOLDER.PARENT_ID.isNull())
+            .and(TMS_TEST_FOLDER.NAME.in(names)))
+        .fetch()) {
+      Long id = folder.value1();
+      if (folder.value3() == null || !folder.value3().startsWith(marker)) {
+        continue;
+      }
+      if (dsl.fetchExists(TMS_TEST_CASE, TMS_TEST_CASE.TEST_FOLDER_ID.eq(id))
+          || dsl.fetchExists(TMS_TEST_FOLDER, TMS_TEST_FOLDER.PARENT_ID.eq(id))) {
+        kept.add("TMS folder '" + folder.value2() + "': still holds cases or folders outside the demo data");
+        continue;
+      }
+      folderService.delete(membership, user, id);
+      deleted++;
+    }
+    return deleted;
+  }
+
   private static boolean isMarked(String description, String marker) {
     return description != null && description.contains(marker);
   }
@@ -230,16 +297,18 @@ public class DemoWorldDeleteService {
    * @param filters    filters deleted
    * @param patterns   pattern rules deleted
    * @param subtypes   defect sub-types deleted
+   * @param cases      TMS library cases deleted
+   * @param folders    TMS library folders deleted
    * @param kept       objects kept because something outside the demo data still uses them, as sentences shown to users
    */
-  public record DeleteResult(int launches, int dashboards, int filters, int patterns, int subtypes,
-                             List<String> kept) {
+  public record DeleteResult(int launches, int dashboards, int filters, int patterns, int subtypes, int cases,
+                             int folders, List<String> kept) {
 
     /**
      * @return {@code true} when nothing was deleted
      */
     public boolean isEmpty() {
-      return launches + dashboards + filters + patterns + subtypes == 0;
+      return launches + dashboards + filters + patterns + subtypes + cases + folders == 0;
     }
   }
 }

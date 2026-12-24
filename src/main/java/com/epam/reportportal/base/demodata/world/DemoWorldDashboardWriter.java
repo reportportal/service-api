@@ -66,7 +66,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ol>
  * Nothing is overwritten. A filter of the project, or a dashboard of the user, with one of the pack's names is adopted
  * when it carries the marker: the filter is reused as it is, the dashboard gets the widgets it lacks. Any other name
- * clash fails the call with {@link ErrorType#RESOURCE_ALREADY_EXISTS} (409) before anything is written.
+ * clash fails the call with {@link ErrorType#DEMO_DATA_CONFLICT} (409) before anything is written.
  */
 @Service
 @RequiredArgsConstructor
@@ -154,7 +154,8 @@ public class DemoWorldDashboardWriter {
     for (DemoDashboards.Filter filter : dashboards.filters()) {
       filterRepository.findByNameAndProjectId(filter.name(), membership.getProjectId()).ifPresent(existing -> {
         if (!isMarked(existing.getDescription(), marker)) {
-          throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS, "filter '" + filter.name() + "'");
+          throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, "The project already has a filter named '"
+              + filter.name() + "' that is not part of the demo data. Rename or delete it to generate the demo data.");
         }
         LOGGER.info("Demo dashboards: adopting filter '{}' ({})", filter.name(), existing.getId());
         adopted.put(filter.name(), existing.getId());
@@ -174,8 +175,9 @@ public class DemoWorldDashboardWriter {
       dashboardRepository.findByNameAndOwnerAndProjectId(dashboard.name(), user.getUsername(),
           membership.getProjectId()).ifPresent(existing -> {
             if (!isMarked(existing.getDescription(), marker)) {
-              throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS,
-                  "dashboard '" + dashboard.name() + "'");
+              throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, "You already have a dashboard named '"
+                  + dashboard.name() + "' that is not part of the demo data. Rename or delete it to generate the "
+                  + "demo data.");
             }
             LOGGER.info("Demo dashboards: adopting dashboard '{}' ({})", dashboard.name(), existing.getId());
             adopted.put(dashboard.name(), existing);

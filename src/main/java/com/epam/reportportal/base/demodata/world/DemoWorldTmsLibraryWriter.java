@@ -130,7 +130,8 @@ public class DemoWorldTmsLibraryWriter {
         continue;
       }
       if (existing.value2() == null || !existing.value2().startsWith(marker)) {
-        throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS, "TMS folder '" + folder.name() + "'");
+        throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, "The test library already has a folder named '"
+            + folder.name() + "' that is not part of the demo data. Rename or delete it to generate the demo data.");
       }
       result.put(folder.ref(), existing.value1());
     }

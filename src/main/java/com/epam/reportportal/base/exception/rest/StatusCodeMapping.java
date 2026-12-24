@@ -69,6 +69,7 @@ public class StatusCodeMapping {
       put(ErrorType.PROJECT_ALREADY_EXISTS, HttpStatus.CONFLICT);
       put(ErrorType.USER_ALREADY_EXISTS, HttpStatus.CONFLICT);
       put(ErrorType.USER_ALREADY_ASSIGNED, HttpStatus.CONFLICT);
+      put(ErrorType.DEMO_DATA_CONFLICT, HttpStatus.CONFLICT);
       put(ErrorType.USER_FILTER_ALREADY_EXISTS, HttpStatus.CONFLICT);
       put(ErrorType.ROLE_ALREADY_EXISTS_ERROR, HttpStatus.CONFLICT);
 

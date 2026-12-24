@@ -122,7 +122,7 @@ class DemoClockTest {
 
   private static DemoTms.Run run(Long startOffsetMs, Integer startDayOffset, Double startHoursUtc) {
     return new DemoTms.Run("run:r", "r", "plan:p", "manual", "b", startOffsetMs, startDayOffset, startHoursUtc,
-        List.of(), List.of(), List.of());
+        List.of(), List.of(), List.of(), null);
   }
 
   @Test

@@ -123,10 +123,11 @@ public record DemoTms(List<DemoAttribute> attributes, List<Folder> folders, List
    * @param attributes     attributes
    * @param cases          case refs in the run
    * @param results        results; cases without a result stay to run
+   * @param description    description of the run's launch, or {@code null} in exports that do not carry it yet
    */
   public record Run(String ref, String name, String plan, String kind, String build, Long startOffsetMs,
                     Integer startDayOffset, Double startHoursUtc, List<DemoAttribute> attributes,
-                    List<String> cases, List<Result> results) {
+                    List<String> cases, List<Result> results, String description) {
 
     /**
      * @return {@code true} when exactly one start form is set: {@code startOffsetMs} alone, or

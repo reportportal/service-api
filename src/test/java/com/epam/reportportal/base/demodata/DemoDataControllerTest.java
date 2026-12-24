@@ -110,7 +110,10 @@ class DemoDataControllerTest extends BaseMvcTest {
   void secondGenerateAnswers409() throws Exception {
     generate(editorToken).andExpect(status().isOk());
     long launches = count("SELECT count(*) FROM launch WHERE project_id = ?");
-    generate(editorToken).andExpect(status().isConflict());
+    String body = generate(editorToken).andExpect(status().isConflict()).andReturn().getResponse()
+        .getContentAsString();
+    assertThat(JSON.readTree(body).get("message").asString())
+        .isEqualTo("Demo data is already in the project. Delete it to generate it again.");
     assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?")).isEqualTo(launches);
   }
 

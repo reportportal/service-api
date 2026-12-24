@@ -208,7 +208,7 @@ class DemoWorldTmsLibraryTest extends BaseMvcTest {
     entityManager.flush();
     assertThatThrownBy(() -> libraryWriter.write(pack.tms(), user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
-            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
+            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_CONFLICT));
     assertThat(caseRepository.findByProjectIdAndExternalIdIn(membership.getProjectId(),
         pack.tms().cases().stream().map(DemoTms.Case::externalId).collect(Collectors.toList()))).isEmpty();
   }

@@ -229,7 +229,7 @@ class DemoWorldTmsRunsTest extends BaseMvcTest {
     assertThat(result.tms().plans()).isEqualTo(tms.plans().size());
     assertThat(result.tms().milestones()).isEqualTo(tms.milestones().size());
     assertThat(result.tms().cases()).isEqualTo(tms.cases().size() - 1);
-    assertThat(result.kept()).anyMatch(k -> k.contains("in a test plan outside the pack"));
+    assertThat(result.kept()).anyMatch(k -> k.contains("in a test plan outside the demo data"));
     assertThat(jdbc.queryForObject("SELECT count(*) FROM launch WHERE project_id = ? AND test_plan_id IS NOT NULL",
         Long.class, projectId)).isZero();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM tms_test_plan WHERE id = ?", Long.class, plan)).isOne();

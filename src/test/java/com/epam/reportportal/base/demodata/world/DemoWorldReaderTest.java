@@ -158,6 +158,40 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void missingFormatIsAReportPortalException() throws IOException {
+    copyShipped();
+    editManifest(m -> m.putNull("format"));
+    assertThatThrownBy(() -> copy().manifest()).isInstanceOf(ReportPortalException.class)
+        .hasMessageContaining("Unsupported demo world format 'null'");
+  }
+
+  @Test
+  void projectPackMustBeInTheExport() throws IOException {
+    copyShipped();
+    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(0)).put("pack", "missing"));
+    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project getting-started: unknown pack missing");
+  }
+
+  @Test
+  void filesTheReaderOpensMustBeInTheManifest() throws IOException {
+    copyShipped();
+    long size = Files.size(dir.resolve(TMS));
+    editManifest(m -> {
+      ((ObjectNode) m.get("files")).remove(TMS);
+      m.put("bytes", m.get("bytes").asLong() - size);
+    });
+    assertThat(DemoWorldValidator.validate(copy())).containsExactly(TMS + ": not listed in the manifest");
+  }
+
+  @Test
+  void caseExternalIdMustBeTheMarkerPrefixAndTheKey() throws IOException {
+    copyShipped();
+    editJson(TMS, tms -> ((ObjectNode) tms.get("cases").get(0)).put("externalId", "other:RP-1001"));
+    assertThat(DemoWorldValidator.validate(copy())).singleElement().asString()
+        .endsWith("case:RP-1001: external id other:RP-1001 is not demo: followed by the key of the ref");
+  }
+
+  @Test
   void unsupportedFormat() throws IOException {
     copyShipped();
     editManifest(m -> m.put("format", "rp-demo-export/1"));
@@ -389,7 +423,7 @@ class DemoWorldReaderTest {
   private void copyShipped() throws IOException {
     DemoWorldReader reader = shipped();
     List<String> paths = new java.util.ArrayList<>(reader.manifest().files().keySet());
-    paths.add(DemoWorldReader.MANIFEST);
+    paths.add(DemoWorldReader.MANIFEST_FILE);
     for (String path : paths) {
       Path target = dir.resolve(path);
       Files.createDirectories(target.getParent());
@@ -400,7 +434,7 @@ class DemoWorldReaderTest {
   }
 
   private void editManifest(Consumer<ObjectNode> edit) throws IOException {
-    Path path = dir.resolve(DemoWorldReader.MANIFEST);
+    Path path = dir.resolve(DemoWorldReader.MANIFEST_FILE);
     ObjectNode manifest = (ObjectNode) JSON.readTree(Files.readString(path));
     edit.accept(manifest);
     Files.writeString(path, JSON.writeValueAsString(manifest));

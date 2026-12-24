@@ -22,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
@@ -36,6 +38,7 @@ class DemoClockTest {
 
   private static final long ANCHOR_BACK = 2700;
   private static final int NIGHTS = 15;
+  private static final Pattern NIGHT = Pattern.compile("-N(\\d+)-");
 
   private static DemoClock clock(long epochSecond) {
     return new DemoClock(Instant.ofEpochSecond(epochSecond), ANCHOR_BACK, NIGHTS);
@@ -109,7 +112,9 @@ class DemoClockTest {
     var pack = reader.pack("start");
     // launch files are named NNN-<stream>-N<night>-<build>.json
     for (String path : pack.launchFiles()) {
-      int night = Integer.parseInt(path.replaceAll(".*-N(\\d+)-[^-]+\\.json$", "$1"));
+      Matcher matcher = NIGHT.matcher(path);
+      assertThat(matcher.find()).as(path).isTrue();
+      int night = Integer.parseInt(matcher.group(1));
       DemoLaunchFile launch = reader.launch(path);
       assertThat(clock.at(launch.startOffsetMs())).as(path).isEqualTo(clock.nightStart(night));
     }

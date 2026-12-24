@@ -86,7 +86,7 @@ public final class DemoClock {
     if (night < 1 || night > nights) {
       throw new IllegalArgumentException("Night " + night + " is outside 1.." + nights);
     }
-    return t0.minusSeconds(anchorBackSeconds).minus(nights - night, ChronoUnit.DAYS);
+    return t0.minusSeconds(anchorBackSeconds).minus((long) nights - night, ChronoUnit.DAYS);
   }
 
   /**

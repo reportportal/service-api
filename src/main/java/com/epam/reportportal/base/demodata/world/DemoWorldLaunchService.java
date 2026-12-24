@@ -24,7 +24,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -53,7 +53,7 @@ public class DemoWorldLaunchService {
    * @return ids of the written launches, in file order
    * @throws ReportPortalException 409 when a launch of the pack already exists in the project
    */
-  public List<Long> writeLaunches(DemoPack pack, DemoClock clock, Function<String, String> caseIds,
+  public List<Long> writeLaunches(DemoPack pack, DemoClock clock, UnaryOperator<String> caseIds,
       ReportPortalUser user, MembershipDetails membership) {
     checkNotWritten(pack, membership);
     List<Long> ids = new ArrayList<>();

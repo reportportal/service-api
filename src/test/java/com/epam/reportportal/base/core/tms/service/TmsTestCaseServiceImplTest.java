@@ -846,22 +846,22 @@ class TmsTestCaseServiceImplTest {
 
   @Test
   void delete_ShouldDeleteTestCase() {
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
-        .thenReturn(Optional.of(testCase));
+    when(tmsTestCaseRepository.existsByIdAndProjectId(testCaseId, projectId)).thenReturn(true);
 
     sut.delete(membershipDetails, user, testCaseId);
 
-    verify(tmsTestCaseRepository).findByProjectIdAndId(projectId, testCaseId);
+    verify(tmsTestCaseRepository).existsByIdAndProjectId(testCaseId, projectId);
     verify(tmsTestCaseAttributeService).deleteAllByTestCaseId(testCaseId);
     verify(tmsTestCaseVersionService).deleteAllByTestCaseId(testCaseId);
     verify(tmsTestPlanTestCaseRepository).deleteAllByTestCaseId(testCaseId);
-    verify(tmsTestCaseRepository).delete(any(TmsTestCase.class));
+    verify(tmsTestCaseRepository).deleteAllByTestCaseIds(projectId, List.of(testCaseId));
+    verify(tmsTestCaseRepository, never()).findByProjectIdAndId(any(), any());
+    verify(tmsTestCaseRepository, never()).delete(any(TmsTestCase.class));
   }
 
   @Test
   void delete_WhenTestCaseIsOutsideProject_ShouldNotDelete() {
-    when(tmsTestCaseRepository.findByProjectIdAndId(projectId, testCaseId))
-        .thenReturn(Optional.empty());
+    when(tmsTestCaseRepository.existsByIdAndProjectId(testCaseId, projectId)).thenReturn(false);
 
     var exception = assertThrows(ReportPortalException.class,
         () -> sut.delete(membershipDetails, user, testCaseId));
@@ -870,7 +870,7 @@ class TmsTestCaseServiceImplTest {
     verify(tmsTestCaseAttributeService, never()).deleteAllByTestCaseId(any());
     verify(tmsTestCaseVersionService, never()).deleteAllByTestCaseId(any());
     verify(tmsTestPlanTestCaseRepository, never()).deleteAllByTestCaseId(any());
-    verify(tmsTestCaseRepository, never()).deleteById(any());
+    verify(tmsTestCaseRepository, never()).deleteAllByTestCaseIds(any(), any());
   }
 
   @Test

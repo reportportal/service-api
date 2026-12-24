@@ -18,6 +18,7 @@ package com.epam.reportportal.base.demodata.world;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,5 +51,20 @@ public final class DemoCasePlaceholders {
       }
     }
     return keys;
+  }
+
+  /**
+   * Replaces every placeholder of the text.
+   *
+   * @param text      any text, may be {@code null}
+   * @param displayId case key to the text that replaces its placeholder, e.g. the display id of the case or the key
+   *                  itself when there is no library
+   * @return the text without placeholders, or {@code null} for {@code null}
+   */
+  public static String replace(String text, Function<String, String> displayId) {
+    if (text == null || !text.contains("${case:")) {
+      return text;
+    }
+    return PATTERN.matcher(text).replaceAll(m -> Matcher.quoteReplacement(displayId.apply(m.group(1))));
   }
 }

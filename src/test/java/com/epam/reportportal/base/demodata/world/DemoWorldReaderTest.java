@@ -359,6 +359,31 @@ class DemoWorldReaderTest {
     assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.startsWith(FIRST_LAUNCH + ": "));
   }
 
+  @Test
+  void immediateAnalysisAttributeUnknownStatusAndMode() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      launch.put("mode", "NIGHTLY");
+      ObjectNode item = (ObjectNode) launch.get("items").get(1);
+      item.put("status", "broken");
+      ((ArrayNode) item.get("attributes")).add(JSON.createObjectNode().put("key", "immediateAutoAnalysis")
+          .put("value", "true").put("system", true));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("unknown launch mode NIGHTLY"))
+        .anyMatch(p -> p.endsWith("i1: unknown status broken"))
+        .anyMatch(p -> p.endsWith("i1: attribute immediateAutoAnalysis would start an analysis on finish"));
+  }
+
+  @Test
+  void placeholdersAreReplaced() {
+    assertThat(DemoCasePlaceholders.replace("Test case `${case:RP-1001}` and ${case:MT-23}.", k -> "TC" + k.length()))
+        .isEqualTo("Test case `TC7` and TC5.");
+    assertThat(DemoCasePlaceholders.replace("no placeholder", k -> "x")).isEqualTo("no placeholder");
+    assertThat(DemoCasePlaceholders.replace(null, k -> "x")).isNull();
+    assertThat(DemoCasePlaceholders.replace("${case:A}", k -> "$1\\")).isEqualTo("$1\\");
+  }
+
   // ------------------------------------------------------------------ helpers
 
   private void copyShipped() throws IOException {

@@ -108,22 +108,6 @@ public class ExecutorConfiguration {
     return threadPoolTaskExecutor;
   }
 
-  @Bean(name = "demoDataTaskExecutor")
-  public TaskExecutor demoDataTaskExecutor(
-      @Value("${rp.environment.variable.executor.pool.demo-data.core}") Integer corePoolSize,
-      @Value("${rp.environment.variable.executor.pool.demo-data.max}") Integer maxPoolSize,
-      @Value("${rp.environment.variable.executor.pool.demo-data.queue}") Integer queueCapacity) {
-    ThreadPoolTaskExecutor threadPoolTaskExecutor = new ThreadPoolTaskExecutor();
-    threadPoolTaskExecutor.setCorePoolSize(corePoolSize);
-    threadPoolTaskExecutor.setMaxPoolSize(maxPoolSize);
-    threadPoolTaskExecutor.setQueueCapacity(queueCapacity);
-    threadPoolTaskExecutor.setAllowCoreThreadTimeOut(true);
-    threadPoolTaskExecutor.setAwaitTerminationSeconds(60);
-    threadPoolTaskExecutor.setThreadNamePrefix("demo-data-exec");
-    threadPoolTaskExecutor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
-    return threadPoolTaskExecutor;
-  }
-
   @Bean(name = "widgetViewExecutor")
   public TaskExecutor healthCheckTableExecutor(
       @Value("${rp.environment.variable.executor.pool.widget-view.core}") Integer corePoolSize,

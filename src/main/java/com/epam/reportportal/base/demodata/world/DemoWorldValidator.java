@@ -16,6 +16,8 @@
 
 package com.epam.reportportal.base.demodata.world;
 
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
+import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
 import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
 import com.epam.reportportal.base.demodata.world.model.DemoDashboards;
 import com.epam.reportportal.base.demodata.world.model.DemoIssue;
@@ -39,6 +41,7 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -120,6 +123,10 @@ public final class DemoWorldValidator {
   private static final int MAX_FILTER_CONDITIONS =
       com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_NUMBER_OF_FILTER_ENTITIES;
   private static final int MAX_TICKET_KEY_LENGTH = 64;
+  private static final int MAX_EXECUTION_COMMENT_LENGTH =
+      ValidationConstraints.MAX_TMS_TEST_CASE_EXECUTION_COMMENT_LENGTH;
+  private static final Set<String> RUN_KINDS = Set.of("manual", "sync");
+  private static final Set<String> RESULT_STATUSES = Set.of("PASSED", "FAILED", "SKIPPED");
   private static final int MAX_TICKET_URL_LENGTH = 256;
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
@@ -543,6 +550,10 @@ public final class DemoWorldValidator {
       ref(problems, where, p.ref(), "milestone", p.milestone(), milestones);
       p.cases().forEach(c -> ref(problems, where, p.ref(), "case", c, cases));
     }
+    checkMilestones(where, tms, problems);
+    Map<String, Set<String>> planCases = tms.plans().stream()
+        .collect(Collectors.toMap(DemoTms.Plan::ref, p -> Set.copyOf(p.cases()), (a, b) -> a));
+    tms.runs().forEach(r -> checkRunCases(where, r, planCases, problems));
     Set<String> plans = tms.plans().stream().map(DemoTms.Plan::ref).collect(Collectors.toSet());
     for (DemoTms.Run r : tms.runs()) {
       checkRun(where, r, plans, cases, files, tickets, problems);
@@ -570,6 +581,45 @@ public final class DemoWorldValidator {
       if (!matches) {
         problems.add(where + " " + c.ref() + ": external id " + c.externalId() + " is not " + casePrefix
             + " followed by the key of the ref");
+      }
+    }
+  }
+
+  private static void checkMilestones(String where, DemoTms tms, List<String> problems) {
+    for (DemoTms.Milestone m : tms.milestones()) {
+      if (Arrays.stream(TmsMilestoneType.values()).noneMatch(t -> t.name().equals(m.type()))
+          || Arrays.stream(TmsMilestoneStatus.values()).noneMatch(t -> t.name().equals(m.status()))) {
+        problems.add(where + " " + m.ref() + ": unknown type " + m.type() + " or status " + m.status());
+      }
+      if (m.endDayOffset() < m.startDayOffset()) {
+        problems.add(where + " " + m.ref() + ": ends before it starts");
+      }
+    }
+  }
+
+  /**
+   * A run is a manual or synchronized launch of its plan: its cases are cases of the plan, its results are terminal,
+   * comments fit the execution comment column, and a ticket is linked only to a failed result (the ticket goes on the
+   * defect of the result's item).
+   */
+  private static void checkRunCases(String where, DemoTms.Run r, Map<String, Set<String>> planCases,
+      List<String> problems) {
+    String what = where + " " + r.ref();
+    if (!RUN_KINDS.contains(r.kind())) {
+      problems.add(what + ": unknown kind " + r.kind());
+    }
+    Set<String> inPlan = planCases.getOrDefault(r.plan(), Set.of());
+    r.cases().stream().filter(c -> !inPlan.contains(c))
+        .forEach(c -> problems.add(what + ": case " + c + " is not in the plan"));
+    for (DemoTms.Result result : r.results()) {
+      if (!RESULT_STATUSES.contains(result.status())) {
+        problems.add(what + " " + result.testCase() + ": unknown result status " + result.status());
+      }
+      if (result.comment() != null && result.comment().length() > MAX_EXECUTION_COMMENT_LENGTH) {
+        problems.add(what + " " + result.testCase() + ": comment longer than " + MAX_EXECUTION_COMMENT_LENGTH);
+      }
+      if (result.ticket() != null && !"FAILED".equals(result.status())) {
+        problems.add(what + " " + result.testCase() + ": ticket on a " + result.status() + " result");
       }
     }
   }

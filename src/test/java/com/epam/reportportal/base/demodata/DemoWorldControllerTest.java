@@ -14,112 +14,63 @@
  * limitations under the License.
  */
 
+
 package com.epam.reportportal.base.demodata;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.demodata.world.DemoJobStatus;
+import com.epam.reportportal.base.demodata.world.DemoClock;
 import com.epam.reportportal.base.demodata.world.DemoUuids;
-import com.epam.reportportal.base.demodata.world.DemoWorldJobs;
-import com.epam.reportportal.base.demodata.world.DemoWorldOrgService;
-import com.epam.reportportal.base.demodata.world.DemoWorldReader;
+import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
+import com.epam.reportportal.base.demodata.world.DemoWorldTmsLibraryWriter.TmsLibrary;
+import com.epam.reportportal.base.demodata.world.DemoWorldTmsService;
+import com.epam.reportportal.base.demodata.world.model.DemoTms;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.demodata.world.model.DemoOrg;
-import com.epam.reportportal.base.ws.BaseMvcTest;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
-import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.DefaultResourceLoader;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The demo world endpoints with the bundled world (the start pack's project and people) in the default organization.
- * Runs without the test transaction, because generation is a job on its own thread; everything is removed after each
- * test.
+ * The demo world endpoints with the bundled world in the default organization, without its existing project (Quality
+ * Hub, the hero pack): the world creates the two other projects and writes the start and team packs. The hero pack is
+ * covered by {@link DemoWorldPacksTest}.
  */
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
-class DemoWorldControllerTest extends BaseMvcTest {
-
-  private static final String URL = "/v1/demo/world";
-  private static final JsonMapper JSON = JsonMapper.builder().build();
-
-  @Autowired
-  private DemoWorldJobs jobs;
-
-  @Autowired
-  private JdbcTemplate jdbc;
-
-  private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
-
-  @Autowired
-  private DemoWorldOrgService worldService;
+class DemoWorldControllerTest extends DemoWorldTestSupport {
 
   @TempDir
   Path dir;
 
-  private Long existingProjectId;
-  private String admin;
-  private long orgId;
-  private long maxAttachment;
-  private long maxActivity;
-
-  @BeforeEach
-  void setUp() {
-    admin = oAuthHelper.getSuperadminToken();
-    orgId = jdbc.queryForObject("SELECT id FROM organization WHERE slug = 'my-organization'", Long.class);
-    maxAttachment = maxId("attachment");
-    maxActivity = maxId("activity");
-  }
-
-  @AfterEach
-  void cleanUp() throws Exception {
-    if (existingProjectId != null) {
-      mockMvc.perform(MockMvcRequestBuilders.delete("/organizations/" + orgId + "/projects/" + existingProjectId)
-          .with(token(admin)));
-    }
-    mockMvc.perform(delete(URL).with(token(admin)));
-    jdbc.update("DELETE FROM filter WHERE name = 'hand-made filter'");
-    mockMvc.perform(delete(URL).with(token(admin)));
-    jdbc.update("DELETE FROM attachment WHERE id > ?", maxAttachment);
-    jdbc.update("DELETE FROM attachment_deletion WHERE id > ?", maxAttachment);
-    jdbc.update("DELETE FROM activity WHERE id > ?", maxActivity);
-  }
+  @Autowired
+  private DemoWorldGenerator generator;
 
   @Test
   void generatesPeopleProjectsRolesAndDemoDataWithoutMail() throws Exception {
     DemoJobStatus done = generate();
-    assertThat(done.state()).isEqualTo(DemoJobStatus.State.DONE);
     assertThat(done.steps()).startsWith("projects", "people");
 
     DemoOrg world = reader.org();
+    List<DemoOrg.Project> generated = world.projects().stream().filter(DemoOrg.Project::createdByGenerator).toList();
     assertThat(done.counts()).containsEntry("users", (long) world.people().size())
-        .containsEntry("projects", world.projects().stream().filter(DemoOrg.Project::createdByGenerator).count());
+        .containsEntry("projects", (long) generated.size()).containsEntry("packs", (long) generated.size());
+    assertThat(done.notes()).containsExactly("Project 'Quality Hub' does not exist in the organization; it was "
+        + "skipped.");
     for (DemoOrg.Person person : world.people()) {
       Map<String, Object> user = jdbc.queryForMap("SELECT id, external_id, password, full_name FROM users "
           + "WHERE email = ?", person.email());
@@ -129,15 +80,17 @@ class DemoWorldControllerTest extends BaseMvcTest {
       Long userId = ((Number) user.get("id")).longValue();
       assertThat(jdbc.queryForObject("SELECT organization_role::text FROM organization_user WHERE user_id = ? "
           + "AND organization_id = ?", String.class, userId, orgId)).isEqualTo(person.orgRole());
-      person.projects().forEach((slug, role) -> assertThat(jdbc.queryForObject("SELECT pu.project_role::text "
-          + "FROM project_user pu JOIN project p ON p.id = pu.project_id WHERE pu.user_id = ? AND p.slug = ? "
-          + "AND p.organization_id = ?", String.class, userId, slug, orgId)).isEqualTo(role));
+      person.projects().entrySet().stream().filter(e -> generated.stream().anyMatch(p -> p.slug().equals(e.getKey())))
+          .forEach(e -> assertThat(jdbc.queryForObject("SELECT pu.project_role::text FROM project_user pu "
+              + "JOIN project p ON p.id = pu.project_id WHERE pu.user_id = ? AND p.slug = ? AND p.organization_id = ?",
+              String.class, userId, e.getKey(), orgId)).as(person.email() + " in " + e.getKey())
+              .isEqualTo(e.getValue()));
     }
-    for (DemoOrg.Project project : world.projects()) {
+    for (DemoOrg.Project project : generated) {
       Long projectId = jdbc.queryForObject("SELECT id FROM project WHERE slug = ? AND organization_id = ? "
           + "AND name = ?", Long.class, project.slug(), orgId, project.name());
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM launch WHERE project_id = ? AND uuid LIKE ? "
-              + "AND test_plan_id IS NULL", Long.class, projectId, DemoUuids.PREFIX + "-%"))
+      assertThat(count("SELECT count(*) FROM launch WHERE project_id = ? AND uuid LIKE ? AND test_plan_id IS NULL",
+          projectId, DemoUuids.PREFIX + "-%"))
           .isEqualTo(reader.manifest().counts().packs().get(project.pack()).get("launches"));
     }
     verifyNoInteractions(mailServiceFactory);
@@ -155,16 +108,18 @@ class DemoWorldControllerTest extends BaseMvcTest {
   @Test
   void deleteRemovesTheWorld() throws Exception {
     generate();
-    JsonNode deleted = JSON.readTree(mockMvc.perform(delete(URL).with(token(admin))).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString());
+    DemoJobStatus deleted = deleteWorld();
     DemoOrg world = reader.org();
-    assertThat(deleted.get("users").asInt()).isEqualTo(world.people().size());
-    assertThat(deleted.get("kept")).isEmpty();
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE external_id LIKE ?", Long.class,
+    assertThat(deleted.kind()).isEqualTo("world-delete");
+    assertThat(deleted.steps()).containsExactly("existing projects", "projects", "people");
+    assertThat(deleted.counts()).containsEntry("users", (long) world.people().size())
+        .containsEntry("projects", 2L).containsEntry("existingProjects", 0L).containsEntry("kept", 0L);
+    assertThat(deleted.notes()).isEmpty();
+    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
         world.markers().userExternalIdPrefix() + "%")).isZero();
     for (DemoOrg.Project project : world.projects()) {
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?",
-          Long.class, project.slug(), orgId)).isZero();
+      assertThat(count("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?", project.slug(),
+          orgId)).isZero();
     }
     verifyNoInteractions(mailServiceFactory);
 
@@ -174,86 +129,128 @@ class DemoWorldControllerTest extends BaseMvcTest {
   @Test
   void handMadeObjectBlocksTheDeleteAndNothingIsDeleted() throws Exception {
     generate();
-    DemoOrg.Project project = reader.org().projects().getFirst();
-    Long projectId = jdbc.queryForObject("SELECT id FROM project WHERE slug = ? AND organization_id = ?", Long.class,
-        project.slug(), orgId);
-    Long id = jdbc.queryForObject("INSERT INTO owned_entity (owner, project_id) VALUES ('superadmin', ?) "
-        + "RETURNING id", Long.class, projectId);
-    jdbc.update("INSERT INTO filter (id, name, target, description) VALUES (?, 'hand-made filter', 'Launch', "
-        + "'mine')", id);
-    long launches = jdbc.queryForObject("SELECT count(*) FROM launch WHERE project_id = ?", Long.class, projectId);
+    DemoOrg.Project project = reader.org().projects().stream().filter(DemoOrg.Project::createdByGenerator)
+        .findFirst().orElseThrow();
+    Long projectId = projectId(project.slug());
+    addHandMadeFilter(projectId);
+    long launches = count("SELECT count(*) FROM launch WHERE project_id = ?", projectId);
 
     String body = mockMvc.perform(delete(URL).with(token(admin))).andExpect(status().isConflict()).andReturn()
         .getResponse().getContentAsString();
     assertThat(JSON.readTree(body).get("message").asString()).startsWith("Nothing was deleted: project '"
         + project.name() + "' holds 1 object(s) that are not demo data, e.g. filter 'hand-made filter'");
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM launch WHERE project_id = ?", Long.class, projectId))
-        .isEqualTo(launches);
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE external_id LIKE ?", Long.class,
+    assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isEqualTo(launches);
+    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
         reader.org().markers().userExternalIdPrefix() + "%")).isEqualTo(reader.org().people().size());
   }
 
   /**
-   * A world whose project already exists (like quality-hub for the hero pack): generate writes the demo data into it,
+   * A world whose project already exists (like Quality Hub for the hero pack): generate writes the demo data into it,
    * delete removes the demo data by markers and keeps the project and a hand-made object in it.
    */
   @Test
   void deleteCleansTheDemoDataOfAnExistingProjectAndKeepsTheProject() throws Exception {
-    DemoWorldOrgService target = AopTestUtils.getUltimateTargetObject(worldService);
-    Object classpathReader = ReflectionTestUtils.getField(target, "reader");
-    ReflectionTestUtils.setField(target, "reader", existingProjectWorld());
-    try {
-      DemoOrg.Project spec = reader.org().projects().getFirst();
-      mockMvc.perform(post("/organizations/" + orgId + "/projects").with(token(admin))
-          .contentType(MediaType.APPLICATION_JSON)
-          .content("{\"name\": \"" + spec.name() + "\", \"slug\": \"" + spec.slug() + "\"}"))
-          .andExpect(status().isCreated());
-      Long projectId = jdbc.queryForObject("SELECT id FROM project WHERE slug = ? AND organization_id = ?",
-          Long.class, spec.slug(), orgId);
-      existingProjectId = projectId;
+    DemoOrg.Project spec = reader.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
+        .orElseThrow();
+    withWorld(worldCopy(dir, org -> ((ArrayNode) org.get("projects")).forEach(p -> {
+      if (spec.slug().equals(p.get("slug").asString())) {
+        ((ObjectNode) p).put("createdByGenerator", false);
+      }
+    })), () -> {
+      Long projectId = createProject(spec.name(), spec.slug());
       generate();
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM launch WHERE project_id = ? AND uuid LIKE ?", Long.class,
-          projectId, DemoUuids.PREFIX + "-%")).isPositive();
-      Long ownedId = jdbc.queryForObject("INSERT INTO owned_entity (owner, project_id) VALUES ('superadmin', ?) "
-          + "RETURNING id", Long.class, projectId);
-      jdbc.update("INSERT INTO filter (id, name, target, description) VALUES (?, 'hand-made filter', 'Launch', "
-          + "'mine')", ownedId);
+      assertThat(count("SELECT count(*) FROM launch WHERE project_id = ? AND uuid LIKE ?", projectId,
+          DemoUuids.PREFIX + "-%")).isPositive();
+      addHandMadeFilter(projectId);
 
-      JsonNode deleted = JSON.readTree(mockMvc.perform(delete(URL).with(token(admin))).andExpect(status().isOk())
-          .andReturn().getResponse().getContentAsString());
-      assertThat(deleted.get("projects")).isEmpty();
-      assertThat(deleted.get("existingProjects").get(0).asString()).isEqualTo(spec.name());
-      assertThat(deleted.get("users").asInt()).isEqualTo(reader.org().people().size());
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM project WHERE id = ?", Long.class, projectId)).isOne();
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM launch WHERE project_id = ?", Long.class, projectId))
-          .isZero();
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM tms_test_case WHERE project_id = ?", Long.class,
-          projectId)).isZero();
-      assertThat(jdbc.queryForObject("SELECT count(*) FROM filter WHERE name = 'hand-made filter'", Long.class))
-          .isOne();
-    } finally {
-      ReflectionTestUtils.setField(target, "reader", classpathReader);
-    }
+      DemoJobStatus deleted = deleteWorld();
+      assertThat(deleted.counts()).containsEntry("projects", 1L).containsEntry("existingProjects", 1L)
+          .containsEntry("users", (long) reader.org().people().size());
+      assertThat(deleted.notes()).contains("Project '" + spec.name() + "' keeps its other data; its demo data was "
+          + "deleted.");
+      assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).isOne();
+      assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM filter WHERE name = 'hand-made filter'")).isOne();
+    });
   }
 
   /**
-   * The bundled world with its project marked as existing (not created by the generator).
+   * The team pack fails after the start pack was written into an existing project: the job removes that demo data
+   * too, with the project and the people it created, and the project stays.
    */
-  private DemoWorldReader existingProjectWorld() throws Exception {
-    List<String> paths = new ArrayList<>(reader.manifest().files().keySet());
-    paths.add(DemoWorldReader.MANIFEST_FILE);
-    for (String path : paths) {
-      Path target = dir.resolve(path);
-      Files.createDirectories(target.getParent());
-      try (InputStream in = reader.resource(path).getInputStream()) {
-        Files.write(target, in.readAllBytes());
+  @Test
+  void failedPackRemovesWhatTheWorldWroteIntoExistingProjects() throws Exception {
+    DemoOrg.Project spec = reader.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
+        .orElseThrow();
+    DemoTms team = reader.pack("team").tms();
+    DemoWorldGenerator target = AopTestUtils.getUltimateTargetObject(generator);
+    DemoWorldTmsService real = (DemoWorldTmsService) ReflectionTestUtils.getField(target, "tmsService");
+    DemoWorldTmsService failing = mock(DemoWorldTmsService.class);
+    when(failing.write(any(), any(), any(), any(), any())).thenAnswer(call -> {
+      DemoTms tms = call.getArgument(0);
+      if (team.equals(tms)) {
+        throw new IllegalStateException("TMS is down");
       }
-    }
-    Path org = dir.resolve("org.json");
-    ObjectNode tree = (ObjectNode) JSON.readTree(Files.readString(org));
-    ((ArrayNode) tree.get("projects")).forEach(p -> ((ObjectNode) p).put("createdByGenerator", false));
-    Files.writeString(org, JSON.writeValueAsString(tree));
-    return new DemoWorldReader(new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
+      return real.write(tms, call.<TmsLibrary>getArgument(1), call.<DemoClock>getArgument(2),
+          call.<ReportPortalUser>getArgument(3), call.<MembershipDetails>getArgument(4));
+    });
+    withWorld(worldCopy(dir, org -> ((ArrayNode) org.get("projects")).forEach(p -> {
+      if (spec.slug().equals(p.get("slug").asString())) {
+        ((ObjectNode) p).put("createdByGenerator", false);
+      }
+    })), () -> {
+      Long projectId = createProject(spec.name(), spec.slug());
+      ReflectionTestUtils.setField(target, "tmsService", failing);
+      DemoJobStatus failed;
+      try {
+        failed = generateToTheEnd();
+      } finally {
+        ReflectionTestUtils.setField(target, "tmsService", real);
+      }
+      assertThat(failed.state()).as(failed.message()).isEqualTo(DemoJobStatus.State.ROLLED_BACK);
+      assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).isOne();
+      assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM owned_entity WHERE project_id = ?", projectId)).isZero();
+      for (DemoOrg.Project created : reader.org().projects()) {
+        if (!created.slug().equals(spec.slug())) {
+          assertThat(count("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?", created.slug(),
+              orgId)).as(created.slug()).isZero();
+        }
+      }
+      assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
+          reader.org().markers().userExternalIdPrefix() + "%")).isZero();
+
+      assertThat(generate().state()).isEqualTo(DemoJobStatus.State.DONE);
+    });
+  }
+
+  /**
+   * A project whose pack this server does not bundle is created and stays empty; the job says so.
+   */
+  @Test
+  void projectWhosePackIsNotBundledStaysEmpty() throws Exception {
+    DemoOrg.Project spec = reader.org().projects().stream().filter(p -> "team".equals(p.pack())).findFirst()
+        .orElseThrow();
+    withWorld(worldCopy(dir, org -> ((ArrayNode) org.get("projects")).forEach(p -> {
+      if (spec.slug().equals(p.get("slug").asString())) {
+        ((ObjectNode) p).put("pack", "not-bundled");
+      }
+    })), () -> {
+      DemoJobStatus done = generate();
+      assertThat(done.counts()).containsEntry("projects", 2L).containsEntry("packs", 1L);
+      assertThat(done.notes()).contains("Project '" + spec.name() + "': its demo data is not bundled with this "
+          + "server, so the project stays empty.");
+      Long projectId = projectId(spec.slug());
+      assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM project_user WHERE project_id = ?", projectId)).isPositive();
+
+      DemoJobStatus deleted = deleteWorld();
+      assertThat(deleted.counts()).containsEntry("projects", 2L);
+      assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).isZero();
+    });
   }
 
   @Test
@@ -261,27 +258,7 @@ class DemoWorldControllerTest extends BaseMvcTest {
     String user = oAuthHelper.getDefaultToken();
     mockMvc.perform(post(URL).with(token(user))).andExpect(status().isForbidden());
     mockMvc.perform(delete(URL).with(token(user))).andExpect(status().isForbidden());
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE external_id LIKE ?", Long.class,
+    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
         reader.org().markers().userExternalIdPrefix() + "%")).isZero();
-  }
-
-  private DemoJobStatus generate() throws Exception {
-    ResultActions result = mockMvc.perform(post(URL).with(token(admin))).andExpect(status().isAccepted());
-    UUID id = UUID.fromString(JSON.readTree(result.andReturn().getResponse().getContentAsString()).get("id")
-        .asString());
-    Instant deadline = Instant.now().plus(Duration.ofMinutes(3));
-    while (Instant.now().isBefore(deadline)) {
-      DemoJobStatus status = jobs.get(id).orElseThrow();
-      if (status.state().isFinal()) {
-        assertThat(status.state()).as(status.message()).isEqualTo(DemoJobStatus.State.DONE);
-        return status;
-      }
-      Thread.sleep(200);
-    }
-    throw new AssertionError("World job did not finish");
-  }
-
-  private long maxId(String table) {
-    return jdbc.queryForObject("SELECT coalesce(max(id), 0) FROM " + table, Long.class);
   }
 }

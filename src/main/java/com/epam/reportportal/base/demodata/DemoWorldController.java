@@ -18,11 +18,9 @@ package com.epam.reportportal.base.demodata;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.IS_ADMIN;
 import static org.springframework.http.HttpStatus.ACCEPTED;
-import static org.springframework.http.HttpStatus.OK;
 
 import com.epam.reportportal.base.demodata.world.DemoJobStatus;
 import com.epam.reportportal.base.demodata.world.DemoWorldOrgService;
-import com.epam.reportportal.base.demodata.world.DemoWorldOrgService.WorldDeleteResult;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
 import io.swagger.v3.oas.annotations.Operation;
@@ -75,16 +73,19 @@ class DemoWorldController {
   }
 
   @DeleteMapping
-  @ResponseStatus(OK)
+  @ResponseStatus(ACCEPTED)
   @Operation(summary = "Delete the demo world of an organization",
-      description = "Checks everything first; then deletes the demo data of the generated projects, those projects, "
-          + "and the demo people that own nothing outside them. Demo people that do are kept and listed.",
+      description = "Checks everything first; then deletes the demo data of the existing projects (the projects stay), "
+          + "the generated projects, and the demo people that own nothing outside them. Runs as a job: follow it "
+          + "with GET /v1/demo/jobs/{id}; its notes list what was kept and why.",
       responses = {
-          @ApiResponse(responseCode = "200", description = "The demo world was deleted"),
+          @ApiResponse(responseCode = "202", description = "The job is queued"),
           @ApiResponse(responseCode = "409", description = "Error code 40913 (DEMO_DATA_CONFLICT): a generated "
-              + "project holds objects that are not demo data; nothing was deleted.",
-              content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
-  public WorldDeleteResult delete(
+              + "project holds objects that are not demo data, and nothing was deleted; or a world job is running.",
+              content = @Content(schema = @Schema(implementation = ErrorRS.class))),
+          @ApiResponse(responseCode = "503", description = "Error code 50301 (DEMO_DATA_BUSY): too many demo data jobs "
+              + "are waiting.", content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
+  public DemoJobStatus delete(
       @Parameter(description = "Organization id; the default organization when omitted")
       @RequestParam(value = "orgId", required = false) Long orgId,
       @AuthenticationPrincipal ReportPortalUser user) {

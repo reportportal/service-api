@@ -130,7 +130,7 @@ public class DemoWorldJobs {
   public DemoJobStatus submit(String kind, long lockKey, String projectKey, Work work) {
     long projectId = lockKey;
     UUID id = UUID.randomUUID();
-    String what = projectKey == null ? "The demo world is already being generated"
+    String what = projectKey == null ? "The demo world of this organization is already being generated or deleted"
         : "Demo data is already being generated in this project";
     if (activeByProject.putIfAbsent(projectId, id) != null) {
       throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, what + ". Wait until it is done.");

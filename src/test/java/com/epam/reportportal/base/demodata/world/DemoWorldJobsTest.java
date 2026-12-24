@@ -142,7 +142,7 @@ class DemoWorldJobsTest extends BaseMvcTest {
     DemoJobStatus first = jobs.submit("test", project, blocking());
     assertThatThrownBy(() -> jobs.submit("test", project, progress -> Map.of()))
         .isInstanceOfSatisfying(ReportPortalException.class,
-            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
+            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_CONFLICT));
     latches.forEach(CountDownLatch::countDown);
     assertThat(await(first.id()).state()).isEqualTo(State.DONE);
     assertThat(await(jobs.submit("test", project, progress -> Map.of()).id()).state()).isEqualTo(State.DONE);
@@ -154,7 +154,8 @@ class DemoWorldJobsTest extends BaseMvcTest {
     try (DemoProjectLock.Held other = projectLock.tryLock(990_002L).orElseThrow()) {
       assertThatThrownBy(() -> jobs.submit("test", project, progress -> Map.of()))
           .isInstanceOfSatisfying(ReportPortalException.class,
-              e -> assertThat(e.getMessage()).contains("on another instance"));
+              e -> assertThat(e.getMessage()).isEqualTo("Demo data is already being generated in this project "
+                  + "on another server. Wait until it is done."));
     }
     assertThat(projectLock.tryLock(990_002L)).hasValueSatisfying(DemoProjectLock.Held::close);
   }
@@ -190,7 +191,8 @@ class DemoWorldJobsTest extends BaseMvcTest {
       accepted.add(jobs.submit("test", fakeProject(project), progress -> Map.of()));
     }
     assertThatThrownBy(() -> jobs.submit("test", fakeProject(990_105L), progress -> Map.of()))
-        .isInstanceOf(ReportPortalException.class).hasMessageContaining("Too many demo data jobs");
+        .isInstanceOf(ReportPortalException.class)
+        .hasMessage("Too many demo data requests are waiting. Try again in a few minutes.");
     assertThat(projectLock.tryLock(990_105L)).hasValueSatisfying(DemoProjectLock.Held::close);
     latches.forEach(CountDownLatch::countDown);
     for (DemoJobStatus job : accepted) {

@@ -118,14 +118,14 @@ public class DemoWorldJobs {
     long projectId = membership.getProjectId();
     UUID id = UUID.randomUUID();
     if (activeByProject.putIfAbsent(projectId, id) != null) {
-      throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS,
-          "demo data job in project " + membership.getProjectKey());
+      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT,
+          "Demo data is already being generated in this project. Wait until it is done.");
     }
     DemoProjectLock.Held lock;
     try {
       lock = projectLock.tryLock(projectId).orElseThrow(() -> new ReportPortalException(
-          ErrorType.RESOURCE_ALREADY_EXISTS, "demo data job in project " + membership.getProjectKey()
-          + " on another instance"));
+          ErrorType.DEMO_DATA_CONFLICT,
+          "Demo data is already being generated in this project on another server. Wait until it is done."));
     } catch (RuntimeException e) {
       activeByProject.remove(projectId, id);
       throw e;
@@ -138,8 +138,7 @@ public class DemoWorldJobs {
       jobs.remove(id);
       activeByProject.remove(projectId, id);
       lock.close();
-      throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
-          "Too many demo data jobs are waiting; try again later");
+      throw new ReportPortalException("Too many demo data requests are waiting. Try again in a few minutes.");
     }
     prune();
     return job.status();

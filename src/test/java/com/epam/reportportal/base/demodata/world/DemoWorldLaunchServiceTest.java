@@ -47,7 +47,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,7 +107,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   @Test
   void writesTheStartPackBackdatedWithMarkers() {
     Launch foreign = foreignLaunch();
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, UnaryOperator.identity(), user, membership);
     entityManager.flush();
     entityManager.clear();
 
@@ -151,11 +151,11 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
   @Test
   void secondWriteIsRefusedUntilDeleted() {
-    launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    launchService.writeLaunches(pack, clock, UnaryOperator.identity(), user, membership);
     entityManager.flush();
     long before = launchCount();
     assertThatThrownBy(() -> launchService.writeLaunches(pack, clock,
-        Function.identity(), user, membership))
+        UnaryOperator.identity(), user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
     assertThat(launchCount()).isEqualTo(before);
@@ -189,7 +189,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
     DemoLaunchFile file = new DemoLaunchFile("launch:test/s/1", "s", "Synthetic", "DEBUG", null, "d",
         List.of(build, system), 0, 10_000, items);
 
-    Long id = writer.write(file, clock, Function.identity(), user, membership);
+    Long id = writer.write(file, clock, UnaryOperator.identity(), user, membership);
     entityManager.flush();
     entityManager.clear();
 

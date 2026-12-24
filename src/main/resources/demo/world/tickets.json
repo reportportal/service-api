@@ -1,5 +1,7 @@
 [
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "BUG-302",
   "opened": "N1",
@@ -12,6 +14,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-302"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N5",
   "key": "BUG-305",
   "opened": "N1",
@@ -23,6 +27,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-305"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "BUG-308",
   "opened": "N1",
@@ -34,6 +40,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-308"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N4",
   "key": "BUG-311",
   "opened": "N1",
@@ -45,6 +53,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-311"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N7",
   "key": "BUG-315",
   "opened": "N1",
@@ -56,6 +66,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-315"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N5",
   "key": "BUG-316",
   "opened": "N1",
@@ -67,6 +79,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-316"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N11",
   "key": "BUG-318",
   "opened": "N1",
@@ -78,6 +92,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-318"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N10",
   "key": "BUG-320",
   "opened": "N1",
@@ -89,6 +105,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-320"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N6",
   "key": "BUG-322",
   "opened": "N1",
@@ -100,6 +118,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-322"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N8",
   "key": "BUG-325",
   "opened": "N1",
@@ -111,6 +131,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-325"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N14",
   "key": "BUG-327",
   "opened": "N1",
@@ -122,6 +144,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-327"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N9",
   "key": "BUG-329",
   "opened": "N1",
@@ -133,6 +157,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-329"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N13",
   "key": "BUG-333",
   "opened": "N1",
@@ -144,6 +170,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-333"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N15",
   "key": "BUG-340",
   "opened": "N12",
@@ -167,6 +195,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-340"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "b247",
   "key": "BUG-350",
   "opened": "b239",
@@ -178,6 +208,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-350"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "BUG-351",
   "opened": "b239",
@@ -189,6 +221,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-351"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "BUG-352",
   "opened": "b239",
@@ -200,6 +234,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-352"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "b245",
   "key": "BUG-353",
   "opened": "b239",
@@ -211,6 +247,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-353"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "b245",
   "key": "BUG-354",
   "opened": "b239",
@@ -222,6 +260,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-354"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "b243",
   "key": "BUG-355",
   "opened": "b239",
@@ -233,6 +273,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-355"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "b241",
   "key": "BUG-356",
   "opened": "b239",
@@ -244,6 +286,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-356"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "b241",
   "key": "BUG-357",
   "opened": "b239",
@@ -255,6 +299,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-357"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "BUG-360",
   "opened": "manual",
@@ -266,6 +312,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-360"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N9",
   "key": "BUG-370",
   "opened": "N6",
@@ -277,6 +325,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-370"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1260",
   "opened": "N7",
@@ -288,6 +338,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1260"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1262",
   "opened": "N11",
@@ -299,6 +351,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1262"
  },
  {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "BUG-361",
   "opened": "manual",
@@ -310,6 +364,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/BUG-361"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1207",
   "opened": "N4",
@@ -321,6 +377,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1207"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1209",
   "opened": "N2",
@@ -332,6 +390,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1209"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1211",
   "opened": "N1",
@@ -343,6 +403,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1211"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1215",
   "opened": "N4",
@@ -354,6 +416,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1215"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1216",
   "opened": "N1",
@@ -365,6 +429,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1216"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1218",
   "opened": "N2",
@@ -376,6 +442,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1218"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N11",
   "key": "AUTO-1220",
   "opened": "N9",
@@ -389,6 +457,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1220"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1226",
   "opened": "N2",
@@ -400,6 +470,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1226"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1231",
   "opened": "b239",
@@ -412,6 +484,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1231"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1237",
   "opened": "b241",
@@ -423,6 +497,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1237"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1240",
   "opened": "b239",
@@ -434,6 +510,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1240"
  },
  {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "AUTO-1252",
   "opened": "N1",
@@ -445,6 +523,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/AUTO-1252"
  },
  {
+  "btsProject": "INFRA",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": null,
   "key": "INFRA-4412",
   "opened": "b239",
@@ -456,6 +536,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/INFRA-4412"
  },
  {
+  "btsProject": "INFRA",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N4",
   "key": "INFRA-4498",
   "opened": "N3",
@@ -468,6 +550,8 @@
   "url": "https://jira.hawkins-lab.dev/browse/INFRA-4498"
  },
  {
+  "btsProject": "INFRA",
+  "btsUrl": "https://jira.hawkins-lab.dev",
   "fixed": "N7",
   "key": "INFRA-4521",
   "opened": "N6",

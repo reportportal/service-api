@@ -176,7 +176,11 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
     assertThatThrownBy(() -> launchService.writeLaunches(pack, clock,
         UnaryOperator.identity(), settings, user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
-            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
+            e -> {
+              assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_CONFLICT);
+              assertThat(e.getMessage()).isEqualTo("Demo data is already in the project. Delete it to generate it "
+                  + "again.");
+            });
     assertThat(launchCount()).isEqualTo(before);
   }
 

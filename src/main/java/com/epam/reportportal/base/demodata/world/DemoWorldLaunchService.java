@@ -51,7 +51,7 @@ import org.springframework.stereotype.Service;
  * </ol>
  *
  * <p>A pack is written once per project: when a launch with one of the pack's marker uuids already exists in the
- * project, nothing is written and the call fails with {@link ErrorType#RESOURCE_ALREADY_EXISTS} (409) until the demo
+ * project, nothing is written and the call fails with {@link ErrorType#DEMO_DATA_CONFLICT} (409) until the demo
  * data is deleted. When a launch fails, the launches this call already wrote are deleted again (and the cleanup is
  * logged), so the user can retry.
  */
@@ -129,8 +129,8 @@ public class DemoWorldLaunchService {
         .filter(uuid -> launchRepository.findByUuid(uuid).isPresent())
         .findFirst()
         .ifPresent(uuid -> {
-          throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS,
-              "demo launch " + uuid + " in project " + membership.getProjectKey());
+          throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT,
+              "Demo data is already in the project. Delete it to generate it again.");
         });
   }
 

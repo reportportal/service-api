@@ -64,7 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>launches whose uuid is one of the pack's marker uuids ({@link DemoUuids#launchUuid}), through
  *   {@link DeleteLaunchHandler}, which also queues their attachments for deletion;</li>
  *   <li>dashboards and filters with a pack name that carry the {@code managed-by} marker, through their handlers; a
- *   filter that a widget outside the pack still uses is kept;</li>
+ *   filter that a widget outside the demo data still uses is kept;</li>
  *   <li>pattern rules with a pack name, type and value that match no item any more;</li>
  *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more.</li>
  * </ol>
@@ -150,7 +150,7 @@ public class DemoWorldDeleteService {
       }
       Long id = existing.get().getId();
       if (widgets.stream().anyMatch(w -> w.getFilters().stream().anyMatch(f -> f.getId().equals(id)))) {
-        kept.add("filter '" + filter.name() + "': used by a widget outside the pack");
+        kept.add("filter '" + filter.name() + "': used by a widget outside the demo data");
         continue;
       }
       deleteFilterHandler.deleteFilter(id, membership, user);
@@ -175,7 +175,7 @@ public class DemoWorldDeleteService {
       }
       Long id = existing.get().getId();
       if (dsl.fetchExists(PATTERN_TEMPLATE_TEST_ITEM, PATTERN_TEMPLATE_TEST_ITEM.PATTERN_ID.eq(id))) {
-        kept.add("pattern rule '" + pattern.name() + "': matches items outside the pack");
+        kept.add("pattern rule '" + pattern.name() + "': matches items outside the demo data");
         continue;
       }
       deleteSettingsHandler.deletePatternTemplate(membership.getProjectKey(), user, id);
@@ -207,9 +207,9 @@ public class DemoWorldDeleteService {
       IssueType type = existing.get();
       String field = "statistics$defects$" + defectType.group().toLowerCase(Locale.ROOT) + "$" + type.getLocator();
       if (!issueEntityRepository.findAllByIssueTypeId(type.getId()).isEmpty()) {
-        kept.add("defect sub-type '" + defectType.longName() + "': used by items outside the pack");
+        kept.add("defect sub-type '" + defectType.longName() + "': used by items outside the demo data");
       } else if (widgets.stream().anyMatch(w -> w.getContentFields().contains(field))) {
-        kept.add("defect sub-type '" + defectType.longName() + "': shown by a widget outside the pack");
+        kept.add("defect sub-type '" + defectType.longName() + "': shown by a widget outside the demo data");
       } else {
         deleteSettingsHandler.deleteProjectIssueSubType(membership.getProjectKey(), user, type.getId());
         deleted++;
@@ -230,7 +230,7 @@ public class DemoWorldDeleteService {
    * @param filters    filters deleted
    * @param patterns   pattern rules deleted
    * @param subtypes   defect sub-types deleted
-   * @param kept       pack objects kept because something outside the pack still uses them
+   * @param kept       objects kept because something outside the demo data still uses them, as sentences shown to users
    */
   public record DeleteResult(int launches, int dashboards, int filters, int patterns, int subtypes,
                              List<String> kept) {

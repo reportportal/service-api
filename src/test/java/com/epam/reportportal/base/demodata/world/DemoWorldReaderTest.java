@@ -98,6 +98,20 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void runsKeepTheirDescriptions() throws IOException {
+    DemoTms tms = shipped().pack("start").tms();
+    JsonNode exported;
+    try (InputStream in = shipped().resource("packs/start/tms.json").getInputStream()) {
+      exported = JSON.readTree(in);
+    }
+    assertThat(tms.runs()).isNotEmpty().hasSize(exported.get("runs").size());
+    for (int i = 0; i < tms.runs().size(); i++) {
+      assertThat(tms.runs().get(i).description()).as(tms.runs().get(i).ref())
+          .isNotBlank().isEqualTo(exported.get("runs").get(i).get("description").asString());
+    }
+  }
+
+  @Test
   void ticketsCarryTheirTracker() {
     assertThat(shipped().tickets()).isNotEmpty().allSatisfy(t -> {
       assertThat(t.btsUrl()).startsWith("https://");

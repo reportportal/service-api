@@ -112,7 +112,7 @@ public class DemoWorldJobs {
    * @param work       the work
    * @return the queued job
    * @throws ReportPortalException 409 when a job for the project is queued or running here or on another instance;
-   *                               an error when the queue is full
+   *                               {@link ErrorType#DEMO_DATA_BUSY} (503) when the queue is full
    */
   public DemoJobStatus submit(String kind, MembershipDetails membership, Work work) {
     long projectId = membership.getProjectId();
@@ -138,7 +138,8 @@ public class DemoWorldJobs {
       jobs.remove(id);
       activeByProject.remove(projectId, id);
       lock.close();
-      throw new ReportPortalException("Too many demo data requests are waiting. Try again in a few minutes.");
+      throw new ReportPortalException(ErrorType.DEMO_DATA_BUSY,
+          "Too many demo data requests are waiting. Try again in a few minutes.");
     }
     prune();
     return job.status();

@@ -59,9 +59,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The whole bundled world, hero pack included: Quality Hub exists in the organization, with a hand-made filter, and
- * the world writes all three packs. Everything is checked against the export, the hero write is timed, and the delete
- * brings the organization back to where it was. One generation for all checks, since the hero pack is large.
+ * The whole bundled world, hero pack included: the world creates its three projects and writes their packs.
+ * Everything is checked against the export, the hero write is timed, a hand-made object in a generated project blocks
+ * the delete, and the delete brings the organization back to where it was, with a hand-made object outside the world
+ * kept. One generation for all checks, since the hero pack is large. The existing-project path is covered by
+ * {@link DemoWorldControllerTest}.
  */
 class DemoWorldPacksTest extends DemoWorldTestSupport {
 
@@ -82,11 +84,9 @@ class DemoWorldPacksTest extends DemoWorldTestSupport {
   @Test
   void worldWritesTheThreePacksAndTheDeleteBringsTheOrganizationBack() throws Exception {
     DemoOrg world = reader.org();
-    DemoOrg.Project heroSpec = world.projects().stream().filter(p -> "hero".equals(p.pack())).findFirst()
-        .orElseThrow();
-    assertThat(heroSpec.createdByGenerator()).isFalse();
-    Long heroId = createProject(heroSpec.name(), heroSpec.slug());
-    addHandMadeFilter(heroId);
+    assertThat(world.projects()).allMatch(DemoOrg.Project::createdByGenerator);
+    Long outsideId = jdbc.queryForObject("SELECT id FROM project WHERE key = 'superadmin_personal'", Long.class);
+    addHandMadeFilter(outsideId);
 
     DemoJobStatus done = generateMeasured();
     assertThat(done.counts()).containsEntry("packs", 3L);
@@ -103,26 +103,35 @@ class DemoWorldPacksTest extends DemoWorldTestSupport {
       checkDefectStatistics(pack, projectId);
       checkWidgets(pack, projectId);
     }
+    Long heroId = projectIds.get("hero");
     checkScreenshots(reader.pack("hero"), heroId);
+
+    // a hand-made object in a generated project blocks the delete, and nothing is deleted
+    addHandMadeFilter(heroId);
+    long heroLaunches = count("SELECT count(*) FROM launch WHERE project_id = ?", heroId);
+    mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(URL)
+        .with(token(admin))).andExpect(status().isConflict());
+    assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", heroId)).isEqualTo(heroLaunches);
+    jdbc.update("DELETE FROM filter WHERE name = 'hand-made filter' AND id IN (SELECT id FROM owned_entity "
+        + "WHERE project_id = ?)", heroId);
 
     Instant deleteStart = Instant.now();
     DemoJobStatus deleted = deleteWorld();
     System.out.println("DEMO-WORLD-PERF delete=" + Duration.between(deleteStart, Instant.now()).toMillis() + "ms");
-    assertThat(deleted.counts()).containsEntry("projects", 2L).containsEntry("existingProjects", 1L)
+    assertThat(deleted.counts()).containsEntry("projects", 3L).containsEntry("existingProjects", 0L)
         .containsEntry("users", (long) world.people().size()).containsEntry("kept", 0L);
-    assertThat(packCounts(heroId)).as("Quality Hub after the delete").allSatisfy((k, v) -> assertThat(v).as(k)
-        .isZero());
-    assertThat(count("SELECT count(*) FROM filter f JOIN owned_entity o ON o.id = f.id WHERE o.project_id = ?",
-        heroId)).as("the hand-made filter").isOne();
-    assertThat(count("SELECT count(*) FROM tms_attachment WHERE project_id = ?", heroId)).isZero();
-    assertThat(count("SELECT count(*) FROM attachment WHERE project_id = ?", heroId)).isZero();
     for (Map.Entry<String, Long> project : projectIds.entrySet()) {
-      assertThat(count("SELECT count(*) FROM pg_matviews WHERE matviewname LIKE ?", "widget_" + project.getValue()
-          + "_%")).as(project.getKey() + " materialized views").isZero();
-      if (!"hero".equals(project.getKey())) {
-        assertThat(count("SELECT count(*) FROM project WHERE id = ?", project.getValue())).isZero();
-      }
+      Long projectId = project.getValue();
+      assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).as(project.getKey()).isZero();
+      assertThat(packCounts(projectId)).as(project.getKey() + " after the delete")
+          .allSatisfy((k, v) -> assertThat(v).as(k).isZero());
+      assertThat(count("SELECT count(*) FROM tms_attachment WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM attachment WHERE project_id = ?", projectId)).isZero();
+      assertThat(count("SELECT count(*) FROM pg_matviews WHERE matviewname LIKE ?", "widget_" + projectId + "_%"))
+          .as(project.getKey() + " materialized views").isZero();
     }
+    assertThat(count("SELECT count(*) FROM filter f JOIN owned_entity o ON o.id = f.id WHERE o.project_id = ? "
+        + "AND f.name = 'hand-made filter'", outsideId)).as("the hand-made filter outside the world").isOne();
     assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
         world.markers().userExternalIdPrefix() + "%")).isZero();
   }

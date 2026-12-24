@@ -109,7 +109,7 @@
  ],
  "projects": [
   {
-   "createdByGenerator": false,
+   "createdByGenerator": true,
    "name": "Quality Hub",
    "pack": "hero",
    "slug": "quality-hub"

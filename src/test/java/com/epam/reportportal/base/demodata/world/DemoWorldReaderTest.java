@@ -376,6 +376,35 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void textsTheServerWouldTrimOrCutAreRejected() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      launch.put("name", "API Tests ");
+      launch.put("description", "d".repeat(2049));
+      ObjectNode item = (ObjectNode) launch.get("items").get(1);
+      item.put("name", "n".repeat(1025));
+      item.put("description", " leading space");
+      item.put("testCaseId", "t".repeat(1025));
+      item.set("issue", JSON.createObjectNode().put("type", "pb001").put("comment", "comment ")
+          .set("tickets", JSON.createArrayNode()));
+      ArrayNode attributes = (ArrayNode) item.get("attributes");
+      attributes.add(JSON.createObjectNode().put("key", "long").put("value", "v".repeat(513)).put("system", false));
+      attributes.add(JSON.createObjectNode().put("key", "k".repeat(513)).put("value", "v").put("system", false));
+      attributes.add(JSON.createObjectNode().put("key", "tag").putNull("value").put("system", false));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith(": launch name has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith(": launch description has 2049 characters, the server keeps 2048"))
+        .anyMatch(p -> p.endsWith("i1: name has 1025 characters, the server keeps 1024"))
+        .anyMatch(p -> p.endsWith("i1: description has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith("i1: testCaseId longer than 1024"))
+        .anyMatch(p -> p.endsWith("i1: issue comment has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith("i1: attribute long value is longer than 512"))
+        .anyMatch(p -> p.endsWith("i1: attribute key longer than 512"))
+        .anyMatch(p -> p.endsWith("i1: attribute tag has no value"));
+  }
+
+  @Test
   void placeholdersAreReplaced() {
     assertThat(DemoCasePlaceholders.replace("Test case `${case:RP-1001}` and ${case:MT-23}.", k -> "TC" + k.length()))
         .isEqualTo("Test case `TC7` and TC5.");

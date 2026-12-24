@@ -29,6 +29,8 @@ import com.epam.reportportal.base.demodata.world.model.DemoPackSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoTicket;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
+import com.epam.reportportal.base.reporting.ValidationConstraints;
+import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.DigestInputStream;
@@ -59,7 +61,9 @@ import org.springframework.core.io.Resource;
  *   <li>no item starts before its parent (or, for a root item, before its launch) and nothing ends before it
  *   starts;</li>
  *   <li>each TMS run has exactly one start form;</li>
- *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis.</li>
+ *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis;</li>
+ *   <li>no text relies on the server's silent trimming or cutting: launch name and description, item name,
+ *   description and test case id, attribute keys and values, issue comments.</li>
  * </ul>
  * Launch files are read one at a time. The validator never throws: an unreadable or malformed file is reported as a
  * problem.
@@ -77,6 +81,16 @@ public final class DemoWorldValidator {
    * analysis implicitly.
    */
   public static final Set<String> IMMEDIATE_ANALYSIS = Set.of("immediateAutoAnalysis", "immediatePatternAnalysis");
+
+  /**
+   * Longest item description {@code TestItemBuilder} keeps; it cuts longer ones silently.
+   */
+  public static final int MAX_ITEM_DESCRIPTION_LENGTH = 2048;
+
+  /**
+   * Longest test case id {@code TestCaseIdEntry} keeps; it replaces the rest with a hash.
+   */
+  public static final int MAX_TEST_CASE_ID_LENGTH = 1024;
 
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
@@ -231,6 +245,10 @@ public final class DemoWorldValidator {
         .forEach(k -> problems.add(path + ": placeholder ${case:" + k + "} has no TMS case"));
     placeholders.accept(launch.description());
     launch.attributes().forEach(a -> placeholders.accept(a.value()));
+    text(problems, path, "launch name", launch.name(), ValidationConstraints.MAX_NAME_LENGTH, true);
+    text(problems, path, "launch description", launch.description(),
+        ValidationConstraints.MAX_LAUNCH_DESCRIPTION_LENGTH, false);
+    attributes(problems, path, launch.attributes());
     if (launch.endOffsetMs() < launch.startOffsetMs()) {
       problems.add(path + ": launch ends before it starts");
     }
@@ -274,6 +292,16 @@ public final class DemoWorldValidator {
       }
       item.attributes().stream().map(DemoAttribute::key).filter(IMMEDIATE_ANALYSIS::contains)
           .forEach(k -> problems.add(where + ": attribute " + k + " would start an analysis on finish"));
+      text(problems, where, "name", item.name(), ValidationConstraints.MAX_TEST_ITEM_NAME_LENGTH, true);
+      text(problems, where, "description", item.description(), MAX_ITEM_DESCRIPTION_LENGTH, false);
+      if (item.testCaseId() != null && item.testCaseId().length() > MAX_TEST_CASE_ID_LENGTH) {
+        problems.add(where + ": testCaseId longer than " + MAX_TEST_CASE_ID_LENGTH);
+      }
+      attributes(problems, where, item.attributes());
+      if (item.issue() != null) {
+        text(problems, where, "issue comment", item.issue().comment(), ValidationConstraints.MAX_DESCRIPTION_LENGTH,
+            false);
+      }
       checkIssue(where, item.issue(), ctx);
       placeholders.accept(item.name());
       placeholders.accept(item.description());
@@ -372,6 +400,50 @@ public final class DemoWorldValidator {
     counts.put("filters", (long) dashboards.filters().size());
     counts.put("dashboards", (long) dashboards.dashboards().size());
     counts.put("widgets", dashboards.dashboards().stream().mapToLong(d -> d.widgets().size()).sum());
+  }
+
+  /**
+   * The server trims names, descriptions and issue comments and cuts some of them at a length limit, without an error.
+   * The export must never rely on that: a value that would change is a problem.
+   */
+  private static void text(List<String> problems, String where, String field, String value, int max,
+      boolean required) {
+    if (value == null) {
+      if (required) {
+        problems.add(where + ": " + field + " is missing");
+      }
+      return;
+    }
+    if (required && value.isBlank()) {
+      problems.add(where + ": " + field + " is blank");
+    }
+    if (!value.equals(value.trim())) {
+      problems.add(where + ": " + field + " has leading or trailing whitespace, which the server trims");
+    }
+    if (value.length() > max) {
+      problems.add(where + ": " + field + " has " + value.length() + " characters, the server keeps " + max);
+    }
+  }
+
+  /**
+   * Attribute keys and values longer than {@link AttributeConverter#MAX_ATTRIBUTE_LENGTH} are cut by the converter;
+   * a missing value is refused by the database.
+   */
+  private static void attributes(List<String> problems, String where, List<DemoAttribute> attributes) {
+    if (attributes == null) {
+      return;
+    }
+    for (DemoAttribute a : attributes) {
+      if (a.value() == null || a.value().isBlank()) {
+        problems.add(where + ": attribute " + a.key() + " has no value");
+      } else if (a.value().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {
+        problems.add(where + ": attribute " + a.key() + " value is longer than "
+            + AttributeConverter.MAX_ATTRIBUTE_LENGTH);
+      }
+      if (a.key() != null && a.key().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {
+        problems.add(where + ": attribute key longer than " + AttributeConverter.MAX_ATTRIBUTE_LENGTH);
+      }
+    }
   }
 
   private static void ref(List<String> problems, String where, String owner, String kind, String ref,

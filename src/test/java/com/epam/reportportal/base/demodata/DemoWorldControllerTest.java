@@ -31,6 +31,7 @@ import com.epam.reportportal.base.demodata.world.DemoClock;
 import com.epam.reportportal.base.demodata.world.DemoUuids;
 import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
 import com.epam.reportportal.base.demodata.world.DemoWorldOrgService;
+import com.epam.reportportal.base.demodata.world.DemoWorldReader;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsLibraryWriter.TmsLibrary;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsService;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
@@ -41,19 +42,20 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The demo world endpoints with the bundled world in the default organization, without its existing project (Quality
- * Hub, the hero pack): the world creates the two other projects and writes the start and team packs. The hero pack is
- * covered by {@link DemoWorldPacksTest}.
+ * The demo world endpoints in the default organization, with the bundled world where Quality Hub (the hero pack) is
+ * marked as an existing project and is not there: the world creates the two other projects and writes the start and
+ * team packs, which keeps these tests short. The whole world, hero included, is covered by {@link DemoWorldPacksTest}.
  */
 class DemoWorldControllerTest extends DemoWorldTestSupport {
 
@@ -63,12 +65,26 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
   @Autowired
   private DemoWorldGenerator generator;
 
+  private DemoWorldReader bundled;
+  private DemoWorldReader light;
+
+  @BeforeEach
+  void withoutTheHero() throws Exception {
+    light = worldCopy(dir.resolve("without-hero"), existing("hero"));
+    bundled = useWorld(light);
+  }
+
+  @AfterEach
+  void bundledWorld() {
+    useWorld(bundled);
+  }
+
   @Test
   void generatesPeopleProjectsRolesAndDemoDataWithoutMail() throws Exception {
     DemoJobStatus done = generate();
     assertThat(done.steps()).startsWith("projects", "people");
 
-    DemoOrg world = reader.org();
+    DemoOrg world = light.org();
     List<DemoOrg.Project> generated = world.projects().stream().filter(DemoOrg.Project::createdByGenerator).toList();
     assertThat(done.counts()).containsEntry("users", (long) world.people().size())
         .containsEntry("projects", (long) generated.size()).containsEntry("packs", (long) generated.size());
@@ -112,7 +128,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
   void deleteRemovesTheWorld() throws Exception {
     generate();
     DemoJobStatus deleted = deleteWorld();
-    DemoOrg world = reader.org();
+    DemoOrg world = light.org();
     assertThat(deleted.kind()).isEqualTo("world-delete");
     assertThat(deleted.steps()).containsExactly("existing projects", "projects", "people");
     assertThat(deleted.counts()).containsEntry("users", (long) world.people().size())
@@ -132,7 +148,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
   @Test
   void handMadeObjectBlocksTheDeleteAndNothingIsDeleted() throws Exception {
     generate();
-    DemoOrg.Project project = reader.org().projects().stream().filter(DemoOrg.Project::createdByGenerator)
+    DemoOrg.Project project = light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator)
         .findFirst().orElseThrow();
     Long projectId = projectId(project.slug());
     addHandMadeFilter(projectId);
@@ -144,7 +160,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
         + project.name() + "' holds 1 object(s) that are not demo data, e.g. filter 'hand-made filter'");
     assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isEqualTo(launches);
     assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        reader.org().markers().userExternalIdPrefix() + "%")).isEqualTo(reader.org().people().size());
+        light.org().markers().userExternalIdPrefix() + "%")).isEqualTo(light.org().people().size());
   }
 
   /**
@@ -153,13 +169,9 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
    */
   @Test
   void deleteCleansTheDemoDataOfAnExistingProjectAndKeepsTheProject() throws Exception {
-    DemoOrg.Project spec = reader.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
+    DemoOrg.Project spec = light.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
         .orElseThrow();
-    withWorld(worldCopy(dir, org -> ((ArrayNode) org.get("projects")).forEach(p -> {
-      if (spec.slug().equals(p.get("slug").asString())) {
-        ((ObjectNode) p).put("createdByGenerator", false);
-      }
-    })), () -> {
+    withWorld(worldCopy(dir.resolve("edited"), existing("hero").andThen(existing(spec.pack()))), () -> {
       Long projectId = createProject(spec.name(), spec.slug());
       generate();
       assertThat(count("SELECT count(*) FROM launch WHERE project_id = ? AND uuid LIKE ?", projectId,
@@ -168,7 +180,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
 
       DemoJobStatus deleted = deleteWorld();
       assertThat(deleted.counts()).containsEntry("projects", 1L).containsEntry("existingProjects", 1L)
-          .containsEntry("users", (long) reader.org().people().size());
+          .containsEntry("users", (long) light.org().people().size());
       assertThat(deleted.notes()).contains("Project '" + spec.name() + "' keeps its other data; its demo data was "
           + "deleted.");
       assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).isOne();
@@ -184,7 +196,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
    */
   @Test
   void failedPackRemovesWhatTheWorldWroteIntoExistingProjects() throws Exception {
-    DemoOrg.Project spec = reader.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
+    DemoOrg.Project spec = light.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
         .orElseThrow();
     DemoTms team = reader.pack("team").tms();
     DemoWorldGenerator target = AopTestUtils.getUltimateTargetObject(generator);
@@ -198,11 +210,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
       return real.write(tms, call.<TmsLibrary>getArgument(1), call.<DemoClock>getArgument(2),
           call.<ReportPortalUser>getArgument(3), call.<MembershipDetails>getArgument(4));
     });
-    withWorld(worldCopy(dir, org -> ((ArrayNode) org.get("projects")).forEach(p -> {
-      if (spec.slug().equals(p.get("slug").asString())) {
-        ((ObjectNode) p).put("createdByGenerator", false);
-      }
-    })), () -> {
+    withWorld(worldCopy(dir.resolve("edited"), existing("hero").andThen(existing(spec.pack()))), () -> {
       Long projectId = createProject(spec.name(), spec.slug());
       ReflectionTestUtils.setField(target, "tmsService", failing);
       DemoJobStatus failed;
@@ -216,14 +224,14 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
       assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isZero();
       assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?", projectId)).isZero();
       assertThat(count("SELECT count(*) FROM owned_entity WHERE project_id = ?", projectId)).isZero();
-      for (DemoOrg.Project created : reader.org().projects()) {
+      for (DemoOrg.Project created : light.org().projects()) {
         if (!created.slug().equals(spec.slug())) {
           assertThat(count("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?", created.slug(),
               orgId)).as(created.slug()).isZero();
         }
       }
       assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-          reader.org().markers().userExternalIdPrefix() + "%")).isZero();
+          light.org().markers().userExternalIdPrefix() + "%")).isZero();
 
       assertThat(generate().state()).isEqualTo(DemoJobStatus.State.DONE);
     });
@@ -269,13 +277,13 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
    */
   @Test
   void projectWhosePackIsNotBundledStaysEmpty() throws Exception {
-    DemoOrg.Project spec = reader.org().projects().stream().filter(p -> "team".equals(p.pack())).findFirst()
+    DemoOrg.Project spec = light.org().projects().stream().filter(p -> "team".equals(p.pack())).findFirst()
         .orElseThrow();
-    withWorld(worldCopy(dir, org -> ((ArrayNode) org.get("projects")).forEach(p -> {
+    withWorld(worldCopy(dir.resolve("edited"), existing("hero").andThen(org -> org.get("projects").forEach(p -> {
       if (spec.slug().equals(p.get("slug").asString())) {
         ((ObjectNode) p).put("pack", "not-bundled");
       }
-    })), () -> {
+    }))), () -> {
       DemoJobStatus done = generate();
       assertThat(done.counts()).containsEntry("projects", 2L).containsEntry("packs", 1L);
       assertThat(done.notes()).contains("Project '" + spec.name() + "' stays empty: its demo data 'not-bundled' is "
@@ -297,6 +305,6 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     mockMvc.perform(post(URL).with(token(user))).andExpect(status().isForbidden());
     mockMvc.perform(delete(URL).with(token(user))).andExpect(status().isForbidden());
     assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        reader.org().markers().userExternalIdPrefix() + "%")).isZero();
+        light.org().markers().userExternalIdPrefix() + "%")).isZero();
   }
 }

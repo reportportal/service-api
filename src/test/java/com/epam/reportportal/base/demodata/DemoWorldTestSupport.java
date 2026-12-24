@@ -224,14 +224,35 @@ abstract class DemoWorldTestSupport extends BaseMvcTest {
    * Runs the body with the world service reading another world; the generator keeps the bundled packs.
    */
   void withWorld(DemoWorldReader world, Body body) throws Exception {
-    DemoWorldOrgService target = AopTestUtils.getUltimateTargetObject(worldService);
-    Object bundled = ReflectionTestUtils.getField(target, "reader");
-    ReflectionTestUtils.setField(target, "reader", world);
+    DemoWorldReader before = useWorld(world);
     try {
       body.run();
     } finally {
-      ReflectionTestUtils.setField(target, "reader", bundled);
+      useWorld(before);
     }
+  }
+
+  /**
+   * Makes the world service read another world.
+   *
+   * @return the world it read before
+   */
+  DemoWorldReader useWorld(DemoWorldReader world) {
+    DemoWorldOrgService target = AopTestUtils.getUltimateTargetObject(worldService);
+    DemoWorldReader before = (DemoWorldReader) ReflectionTestUtils.getField(target, "reader");
+    ReflectionTestUtils.setField(target, "reader", world);
+    return before;
+  }
+
+  /**
+   * An {@code org.json} edit: the project of a pack exists already instead of being created by the world.
+   */
+  static Consumer<ObjectNode> existing(String pack) {
+    return org -> org.get("projects").forEach(p -> {
+      if (pack.equals(p.get("pack").asString())) {
+        ((ObjectNode) p).put("createdByGenerator", false);
+      }
+    });
   }
 
   /**

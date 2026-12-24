@@ -157,8 +157,10 @@ class DemoWorldTmsRunsTest extends BaseMvcTest {
     long executions = 0;
     for (DemoTms.Run run : tms.runs()) {
       Long launchId = runs.launchIds().get(run.ref());
-      Map<String, Object> launch = jdbc.queryForMap("SELECT name, uuid, start_time, test_plan_id FROM launch "
-          + "WHERE id = ?", launchId);
+      Map<String, Object> launch = jdbc.queryForMap("SELECT name, uuid, start_time, test_plan_id, description "
+          + "FROM launch WHERE id = ?", launchId);
+      assertThat(run.description()).isNotBlank();
+      assertThat(launch.get("description")).isEqualTo(run.description());
       Instant start = clock.runStart(run);
       assertThat(launch.get("name")).isEqualTo(run.name());
       assertThat(launch.get("uuid")).isEqualTo(DemoWorldTmsRunWriter.runUuid(run, clock, membership));

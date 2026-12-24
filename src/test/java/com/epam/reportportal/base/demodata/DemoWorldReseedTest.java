@@ -31,7 +31,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * The reseed after the nightly flush, on a thread without a user, like the scheduler's. The flush itself is not run:
+ * The reseed after the nightly flush, on a thread without a user, like the scheduler's: the whole world, Quality Hub
+ * with the hero pack included. The flush itself is not run:
  * it wipes every organization, project and user but the preset ones, and the test database is shared.
  */
 class DemoWorldReseedTest extends DemoWorldTestSupport {
@@ -63,11 +64,13 @@ class DemoWorldReseedTest extends DemoWorldTestSupport {
     DemoOrg world = reader.org();
     assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
         world.markers().userExternalIdPrefix() + "%")).isEqualTo(world.people().size());
+    assertThat(done.counts()).containsEntry("projects", (long) world.projects().size())
+        .containsEntry("packs", (long) world.projects().size());
+    assertThat(world.projects()).extracting(DemoOrg.Project::pack).contains("hero");
     for (DemoOrg.Project project : world.projects()) {
-      if (project.createdByGenerator()) {
-        assertThat(count("SELECT count(*) FROM launch l JOIN project p ON p.id = l.project_id WHERE p.slug = ? "
-            + "AND p.organization_id = ?", project.slug(), orgId)).as(project.slug()).isPositive();
-      }
+      assertThat(count("SELECT count(*) FROM launch l JOIN project p ON p.id = l.project_id WHERE p.slug = ? "
+          + "AND p.organization_id = ? AND l.test_plan_id IS NULL", project.slug(), orgId)).as(project.slug())
+          .isEqualTo(reader.manifest().counts().packs().get(project.pack()).get("launches"));
     }
   }
 

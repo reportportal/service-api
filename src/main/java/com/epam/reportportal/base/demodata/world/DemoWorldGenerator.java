@@ -1,0 +1,167 @@
+/*
+ * Copyright 2026 EPAM Systems
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.epam.reportportal.base.demodata.world;
+
+import com.epam.reportportal.base.demodata.world.DemoWorldDashboardWriter.WrittenDashboards;
+import com.epam.reportportal.base.demodata.world.DemoWorldDeleteService.DeleteResult;
+import com.epam.reportportal.base.demodata.world.DemoWorldSettingsWriter.AppliedSettings;
+import com.epam.reportportal.base.demodata.world.DemoWorldTmsLibraryWriter.TmsLibrary;
+import com.epam.reportportal.base.demodata.world.DemoWorldTmsService.TmsRuns;
+import com.epam.reportportal.base.demodata.world.model.DemoPack;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.time.Clock;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/**
+ * Generates the start pack of the demo world into a project, the per-project "Generate demo data" button, and deletes
+ * it again.
+ *
+ * <p>Every pre-check runs before the first write: the world is valid ({@link DemoWorldValidator}, checked once per
+ * instance), no marker launch of the pack exists in the project (409), and no unmarked filter, dashboard or TMS
+ * folder has a pack name (409). Then, in the writing order of FORMAT.md: settings, TMS library, launches with their
+ * defect decisions, dashboards, TMS plans and runs. Dates are offsets from the moment of the call.
+ *
+ * <p>When a step fails, what the call wrote is removed through {@link DemoWorldDeleteService} before the error is
+ * rethrown. What that cannot undo: project attributes the pack set (pattern analysis stays on), files already queued
+ * for deletion, activity events, and a pre-existing sub-type, pattern rule or empty milestone with a pack name and no
+ * other use, which the delete cannot tell from the pack's own.
+ */
+@Service
+@RequiredArgsConstructor
+public class DemoWorldGenerator {
+
+  /**
+   * The pack the per-project button writes.
+   */
+  public static final String START_PACK = "start";
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(DemoWorldGenerator.class);
+
+  private final DemoWorldReader reader;
+  private final DemoWorldSettingsWriter settingsWriter;
+  private final DemoWorldTmsLibraryWriter libraryWriter;
+  private final DemoWorldLaunchService launchService;
+  private final DemoWorldDashboardWriter dashboardWriter;
+  private final DemoWorldTmsService tmsService;
+  private final DemoWorldDeleteService deleteService;
+  private final Clock clock = Clock.systemUTC();
+  @PersistenceContext
+  private EntityManager entityManager;
+  private volatile List<String> problems;
+
+  /**
+   * @param createDashboard {@code false} to skip the filters and dashboards
+   * @param user            the user the data is made by and owned by
+   * @param membership      the target project
+   * @return what was written
+   * @throws ReportPortalException 409 when the pack is already in the project or a name clashes with an unmarked
+   *                               object; the original error of a failed step, after the rollback
+   */
+  public Generated generate(boolean createDashboard, ReportPortalUser user, MembershipDetails membership) {
+    DemoPack pack = reader.pack(START_PACK);
+    checkBeforeWriting(pack, createDashboard, user, membership);
+    DemoClock demoClock = DemoClock.of(clock.instant(), reader.calendar());
+    try {
+      AppliedSettings settings = settingsWriter.apply(pack.settings(), user, membership);
+      TmsLibrary library = libraryWriter.write(pack.tms(), user, membership);
+      List<Long> launchIds = launchService.writeLaunches(pack, demoClock, library.displayIdOf(), settings, user,
+          membership);
+      WrittenDashboards dashboards = createDashboard ? dashboardWriter.write(pack.dashboards(), user, membership)
+          : null;
+      TmsRuns runs = tmsService.write(pack.tms(), library, demoClock, user, membership);
+      Long dashboardId = dashboards == null || pack.dashboards().dashboards().isEmpty() ? null
+          : dashboards.dashboardIds().get(pack.dashboards().dashboards().getFirst().name());
+      return new Generated(launchIds, dashboardId, dashboards, runs);
+    } catch (RuntimeException e) {
+      rollBack(pack, user, membership, e);
+      throw e;
+    }
+  }
+
+  /**
+   * @param user       the user the deletion is made by
+   * @param membership the project
+   * @return what was deleted and what was kept
+   */
+  public DeleteResult delete(ReportPortalUser user, MembershipDetails membership) {
+    return deleteService.delete(reader.pack(START_PACK), user, membership);
+  }
+
+  private void checkBeforeWriting(DemoPack pack, boolean createDashboard, ReportPortalUser user,
+      MembershipDetails membership) {
+    List<String> found = problems;
+    if (found == null) {
+      found = List.copyOf(DemoWorldValidator.validate(reader));
+      problems = found;
+    }
+    if (!found.isEmpty()) {
+      throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR,
+          "The demo world at " + reader.getLocation() + " is invalid: " + String.join("; ", found));
+    }
+    launchService.checkNotWritten(pack, membership);
+    if (createDashboard) {
+      dashboardWriter.checkNames(pack.dashboards(), user, membership);
+    }
+    libraryWriter.checkFolders(pack.tms(), membership.getProjectId());
+  }
+
+  private void rollBack(DemoPack pack, ReportPortalUser user, MembershipDetails membership, RuntimeException cause) {
+    LOGGER.warn("Demo pack '{}' failed in project '{}': {}; removing what was written", pack.name(),
+        membership.getProjectKey(), cause.getMessage());
+    try {
+      detachWrittenEntities();
+      DeleteResult removed = deleteService.delete(pack, user, membership);
+      LOGGER.info("Demo pack '{}' rolled back in project '{}': {}", pack.name(), membership.getProjectKey(), removed);
+    } catch (RuntimeException e) {
+      LOGGER.error("Rollback of demo pack '{}' in project '{}' failed", pack.name(), membership.getProjectKey(), e);
+      cause.addSuppressed(e);
+    }
+  }
+
+  /**
+   * The writers' entities may still be attached to the request's persistence context (open session in view); the
+   * delete must load them afresh.
+   */
+  private void detachWrittenEntities() {
+    if (TransactionSynchronizationManager.isActualTransactionActive()) {
+      entityManager.flush();
+    }
+    entityManager.clear();
+  }
+
+  /**
+   * What a generation wrote.
+   *
+   * @param launchIds   launches, in file order
+   * @param dashboardId the pack's first dashboard, or {@code null} when dashboards were skipped
+   * @param dashboards  filters and dashboards, or {@code null} when skipped
+   * @param runs        TMS calendar and runs
+   */
+  public record Generated(List<Long> launchIds, Long dashboardId, WrittenDashboards dashboards, TmsRuns runs) {
+
+  }
+}

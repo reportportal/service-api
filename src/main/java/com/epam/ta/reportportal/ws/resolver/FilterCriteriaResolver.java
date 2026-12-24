@@ -25,6 +25,7 @@ import com.epam.reportportal.rules.commons.validation.BusinessRule;
 import com.epam.reportportal.rules.commons.validation.Suppliers;
 import com.epam.reportportal.rules.exception.ReportPortalException;
 import com.epam.reportportal.rules.exception.ErrorType;
+import com.epam.ta.reportportal.util.StatisticsCriteriaValidator;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
@@ -93,6 +94,7 @@ public class FilterCriteriaResolver implements HandlerMethodArgumentResolver {
               StringUtils.substringAfter(stringCondition, NOT_FILTER_MARKER) :
               stringCondition);
           String criteria = tokens[2];
+          StatisticsCriteriaValidator.validateFilterCriteria(criteria);
           BusinessRule.expect(parameter.getValue()[0], StringUtils::isNotBlank)
               .verify(ErrorType.BAD_REQUEST_ERROR,
                   Suppliers.formattedSupplier("Filter criteria - '{}' value should be not empty",

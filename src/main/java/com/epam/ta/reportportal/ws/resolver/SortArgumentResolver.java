@@ -24,6 +24,7 @@ import com.epam.ta.reportportal.commons.querygen.CriteriaHolder;
 import com.epam.ta.reportportal.commons.querygen.FilterTarget;
 import com.epam.reportportal.rules.commons.validation.BusinessRule;
 import com.epam.reportportal.rules.exception.ErrorType;
+import com.epam.ta.reportportal.util.StatisticsCriteriaValidator;
 import java.util.Optional;
 import java.util.stream.StreamSupport;
 import org.springframework.core.MethodParameter;
@@ -47,6 +48,8 @@ public class SortArgumentResolver extends SortHandlerMethodArgumentResolver {
      * Resolve sort argument in default way
      */
     Sort defaultSort = super.resolveArgument(parameter, mavContainer, webRequest, binderFactory);
+    defaultSort.forEach(order -> StatisticsCriteriaValidator.validateSortProperty(
+        order.getProperty()));
 
     /*
      * Try to find parameter to be sorted in internal-external mapping

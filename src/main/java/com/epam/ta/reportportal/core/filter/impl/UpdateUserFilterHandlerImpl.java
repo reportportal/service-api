@@ -43,6 +43,7 @@ import com.epam.ta.reportportal.model.activity.UserFilterActivityResource;
 import com.epam.ta.reportportal.model.filter.BulkUpdateFilterRQ;
 import com.epam.ta.reportportal.model.filter.UpdateUserFilterRQ;
 import com.epam.ta.reportportal.util.ProjectExtractor;
+import com.epam.ta.reportportal.util.StatisticsCriteriaValidator;
 import com.epam.ta.reportportal.ws.converter.builders.UserFilterBuilder;
 import com.epam.ta.reportportal.ws.reporting.OperationCompletionRS;
 import com.google.common.annotations.VisibleForTesting;
@@ -165,7 +166,8 @@ public class UpdateUserFilterHandlerImpl implements UpdateUserFilterHandler {
    *
    * @param updateFilerRq Request
    */
-  private void validateFilterRq(UpdateUserFilterRQ updateFilerRq) {
+  @VisibleForTesting
+  void validateFilterRq(UpdateUserFilterRQ updateFilerRq) {
 
     FilterTarget filterTarget = FilterTarget.findByClass(
         ObjectType.getObjectTypeByName(updateFilerRq.getObjectType()).getClassObject());
@@ -178,6 +180,7 @@ public class UpdateUserFilterHandlerImpl implements UpdateUserFilterHandler {
 
     //filter conditions validation
     updateFilerRq.getConditions().forEach(it -> {
+      StatisticsCriteriaValidator.validateFilterCriteria(it.getFilteringField());
       CriteriaHolder criteriaHolder = filterTarget.getCriteriaByFilter(it.getFilteringField())
           .orElseThrow(() -> new ReportPortalException(ErrorType.INCORRECT_FILTER_PARAMETERS,
               Suppliers.formattedSupplier("Filter parameter '{}' is not defined",
@@ -198,12 +201,14 @@ public class UpdateUserFilterHandlerImpl implements UpdateUserFilterHandler {
     });
 
     //order conditions validation
-    updateFilerRq.getOrders().forEach(
-        order -> BusinessRule.expect(filterTarget.getCriteriaByFilter(order.getSortingColumnName()),
-            Optional::isPresent
-        ).verify(ErrorType.INCORRECT_SORTING_PARAMETERS,
-            "Unable to find sort parameter '" + order.getSortingColumnName() + "'"
-        ));
+    updateFilerRq.getOrders().forEach(order -> {
+      StatisticsCriteriaValidator.validateSortProperty(order.getSortingColumnName());
+      BusinessRule.expect(filterTarget.getCriteriaByFilter(order.getSortingColumnName()),
+          Optional::isPresent
+      ).verify(ErrorType.INCORRECT_SORTING_PARAMETERS,
+          "Unable to find sort parameter '" + order.getSortingColumnName() + "'"
+      );
+    });
   }
 
 

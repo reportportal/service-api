@@ -109,6 +109,7 @@ public final class DemoWorldValidator {
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
   private static final String CASE_REF_PREFIX = "case:";
+  private static final String ATTRIBUTE = ": attribute ";
   private static final int BUFFER = 8192;
 
   private DemoWorldValidator() {
@@ -147,14 +148,7 @@ public final class DemoWorldValidator {
     List<DemoTicket> tickets = reader.tickets();
     reader.calendar();
     Set<String> ticketKeys = tickets.stream().map(DemoTicket::key).collect(Collectors.toSet());
-    for (DemoTicket ticket : tickets) {
-      // ticket.ticket_id is VARCHAR(64), url VARCHAR(256)
-      length(problems, "tickets.json " + ticket.key(), "key", ticket.key(), 1, MAX_TICKET_KEY_LENGTH);
-      length(problems, "tickets.json " + ticket.key(), "url", ticket.url(), 1, MAX_TICKET_URL_LENGTH);
-      if (ticket.url() != null && !ticket.url().matches("https?://[^/]+(/.*)?")) {
-        problems.add("tickets.json " + ticket.key() + ": url is not an http(s) URL");
-      }
-    }
+    checkTickets(tickets, problems);
     DemoManifest.Counts counts = manifest.counts();
     if (counts == null) {
       problems.add("manifest has no counts");
@@ -195,14 +189,39 @@ public final class DemoWorldValidator {
   }
 
   /**
+   * Ticket columns: {@code ticket_id} VARCHAR(64); {@code url}, {@code bts_url}, {@code bts_project} VARCHAR(256). The
+   * tracker fields are optional until the kit exports them.
+   */
+  private static void checkTickets(List<DemoTicket> tickets, List<String> problems) {
+    for (DemoTicket ticket : tickets) {
+      String where = "tickets.json " + ticket.key();
+      length(problems, where, "key", ticket.key(), 1, MAX_TICKET_KEY_LENGTH);
+      length(problems, where, "url", ticket.url(), 1, MAX_TICKET_URL_LENGTH);
+      if (ticket.url() != null && !ticket.url().matches("https?://[^/]+(/.*)?")) {
+        problems.add(where + ": url is not an http(s) URL");
+      }
+      if (ticket.btsUrl() != null) {
+        length(problems, where, "btsUrl", ticket.btsUrl(), 1, MAX_TICKET_URL_LENGTH);
+      }
+      if (ticket.btsProject() != null) {
+        length(problems, where, "btsProject", ticket.btsProject(), 1, MAX_TICKET_URL_LENGTH);
+      }
+    }
+  }
+
+  /**
    * The files the reader always opens must be listed in the manifest, so that their checksums are checked.
    */
   private static void checkRequiredFiles(List<String> packs, Set<String> files, List<String> problems) {
     List<String> required = new ArrayList<>(List.of("org.json", "calendar.json", "tickets.json"));
     packs.forEach(p -> List.of("settings.json", "dashboards.json", "tms.json")
-        .forEach(f -> required.add("packs/" + p + "/" + f)));
+        .forEach(f -> required.add(packFile(p, f))));
     required.stream().filter(f -> !files.contains(f))
         .forEach(f -> problems.add(f + ": not listed in the manifest"));
+  }
+
+  private static String packFile(String pack, String file) {
+    return "packs/" + pack + "/" + file;
   }
 
   private static String describe(RuntimeException e) {
@@ -364,7 +383,7 @@ public final class DemoWorldValidator {
       problems.add(where + ": unknown status " + item.status());
     }
     item.attributes().stream().map(DemoAttribute::key).filter(IMMEDIATE_ANALYSIS::contains)
-        .forEach(k -> problems.add(where + ": attribute " + k + " would start an analysis on finish"));
+        .forEach(k -> problems.add(where + ATTRIBUTE + k + " would start an analysis on finish"));
   }
 
   /**
@@ -431,7 +450,7 @@ public final class DemoWorldValidator {
    * checked here.
    */
   private static void checkSettings(String pack, DemoPackSettings settings, List<String> problems) {
-    String where = "packs/" + pack + "/settings.json";
+    String where = packFile(pack, "settings.json");
     checkSubtypes(where, settings, problems);
     checkPatterns(where, settings, problems);
   }
@@ -482,7 +501,7 @@ public final class DemoWorldValidator {
 
   private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets, String casePrefix,
       List<String> problems, Map<String, Long> counts) {
-    String where = "packs/" + pack + "/tms.json";
+    String where = packFile(pack, "tms.json");
     Set<String> cases = tms.cases().stream().map(DemoTms.Case::ref).collect(Collectors.toSet());
     checkCases(where, tms, casePrefix, problems);
     Set<String> milestones = tms.milestones().stream().map(DemoTms.Milestone::ref).collect(Collectors.toSet());
@@ -542,7 +561,7 @@ public final class DemoWorldValidator {
 
   private static void checkDashboards(String pack, DemoDashboards dashboards, List<String> problems,
       Map<String, Long> counts) {
-    String where = "packs/" + pack + "/dashboards.json";
+    String where = packFile(pack, "dashboards.json");
     Set<String> filters = dashboards.filters().stream().map(DemoDashboards.Filter::name).collect(Collectors.toSet());
     for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
       for (DemoDashboards.Widget widget : dashboard.widgets()) {
@@ -588,9 +607,9 @@ public final class DemoWorldValidator {
     }
     for (DemoAttribute a : attributes) {
       if (a.value() == null || a.value().isBlank()) {
-        problems.add(where + ": attribute " + a.key() + " has no value");
+        problems.add(where + ATTRIBUTE + a.key() + " has no value");
       } else if (a.value().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {
-        problems.add(where + ": attribute " + a.key() + " value is longer than "
+        problems.add(where + ATTRIBUTE + a.key() + " value is longer than "
             + AttributeConverter.MAX_ATTRIBUTE_LENGTH);
       }
       if (a.key() != null && a.key().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {

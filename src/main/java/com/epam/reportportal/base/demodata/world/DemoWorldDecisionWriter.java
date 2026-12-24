@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -72,7 +73,7 @@ public class DemoWorldDecisionWriter {
   public int write(DemoLaunchFile file, WrittenLaunch written, AppliedSettings settings,
       Map<String, DemoTicket> tickets, UnaryOperator<String> caseIds, ReportPortalUser user,
       MembershipDetails membership) {
-    Set<String> earlierTries = file.items().stream().map(DemoItem::retryOf).filter(r -> r != null)
+    Set<String> earlierTries = file.items().stream().map(DemoItem::retryOf).filter(Objects::nonNull)
         .collect(Collectors.toSet());
     List<IssueDefinition> definitions = new ArrayList<>();
     for (DemoItem item : file.items()) {
@@ -119,17 +120,26 @@ public class DemoWorldDecisionWriter {
   }
 
   /**
-   * The registry has no tracker fields; like the kit, the tracker URL is the scheme and host of the ticket URL and the
-   * tracker project is the key without its number ({@code BUG-302} -> {@code BUG}).
+   * The tracker fields come from the registry when it has them. Older exports do not; then the tracker URL is the
+   * scheme and host of the ticket URL and the tracker project is the key without its number ({@code BUG-302} ->
+   * {@code BUG}). The fallback goes away once every export carries the fields.
    */
   static Issue.ExternalSystemIssue link(DemoTicket ticket) {
     Issue.ExternalSystemIssue link = new Issue.ExternalSystemIssue();
     link.setTicketId(ticket.key());
     link.setUrl(ticket.url());
-    URI uri = URI.create(ticket.url());
-    link.setBtsUrl(uri.getScheme() + "://" + uri.getAuthority());
-    int dash = ticket.key().lastIndexOf('-');
-    link.setBtsProject(dash > 0 ? ticket.key().substring(0, dash) : ticket.key());
+    if (ticket.btsUrl() != null) {
+      link.setBtsUrl(ticket.btsUrl());
+    } else {
+      URI uri = URI.create(ticket.url());
+      link.setBtsUrl(uri.getScheme() + "://" + uri.getAuthority());
+    }
+    if (ticket.btsProject() != null) {
+      link.setBtsProject(ticket.btsProject());
+    } else {
+      int dash = ticket.key().lastIndexOf('-');
+      link.setBtsProject(dash > 0 ? ticket.key().substring(0, dash) : ticket.key());
+    }
     return link;
   }
 }

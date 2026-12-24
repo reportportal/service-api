@@ -86,8 +86,8 @@ public class DemoWorldLaunchService {
         .collect(Collectors.toMap(DemoTicket::key, Function.identity()));
     List<Long> ids = new ArrayList<>();
     try {
-      reader.launches(pack).forEach(file -> writeLaunch(file, clock, caseIds, settings, tickets, user, membership,
-          ids));
+      PackRun run = new PackRun(clock, caseIds, settings, tickets, user, membership);
+      reader.launches(pack).forEach(file -> writeLaunch(file, run, ids));
     } catch (RuntimeException e) {
       compensate(pack, ids, user, membership, e);
       throw e;
@@ -99,16 +99,29 @@ public class DemoWorldLaunchService {
    * Writes one launch file: launch, analysis, decisions, index. The launch id is added to {@code ids} as soon as the
    * launch is committed, so that a later failure can remove it.
    */
-  void writeLaunch(DemoLaunchFile file, DemoClock clock, UnaryOperator<String> caseIds,
-      AppliedSettings settings, Map<String, DemoTicket> tickets, ReportPortalUser user, MembershipDetails membership,
-      List<Long> ids) {
-    WrittenLaunch written = writer.write(file, clock, caseIds, user, membership);
+  void writeLaunch(DemoLaunchFile file, PackRun run, List<Long> ids) {
+    WrittenLaunch written = writer.write(file, run.clock(), run.caseIds(), run.user(), run.membership());
     ids.add(written.id());
-    if (settings.patternAnalysis()) {
+    if (run.settings().patternAnalysis()) {
       analysis.analysePatterns(written.id());
     }
-    decisionWriter.write(file, written, settings, tickets, caseIds, user, membership);
-    analysis.indexLogs(written.id(), membership.getProjectId());
+    decisionWriter.write(file, written, run.settings(), run.tickets(), run.caseIds(), run.user(), run.membership());
+    analysis.indexLogs(written.id(), run.membership().getProjectId());
+  }
+
+  /**
+   * What every launch of one pack write shares.
+   *
+   * @param clock      T0 of this generation
+   * @param caseIds    case key to the text that replaces its {@code ${case:KEY}} placeholder
+   * @param settings   the pack settings as applied to the project
+   * @param tickets    ticket key to the ticket of the registry
+   * @param user       the owner of the launches
+   * @param membership the target project
+   */
+  record PackRun(DemoClock clock, UnaryOperator<String> caseIds, AppliedSettings settings,
+                 Map<String, DemoTicket> tickets, ReportPortalUser user, MembershipDetails membership) {
+
   }
 
   private void checkNotWritten(DemoPack pack, MembershipDetails membership) {

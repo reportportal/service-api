@@ -30,12 +30,14 @@ import com.epam.reportportal.base.demodata.world.DemoJobStatus;
 import com.epam.reportportal.base.demodata.world.DemoClock;
 import com.epam.reportportal.base.demodata.world.DemoUuids;
 import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
+import com.epam.reportportal.base.demodata.world.DemoWorldOrgService;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsLibraryWriter.TmsLibrary;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsService;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.demodata.world.model.DemoOrg;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +46,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -227,6 +230,41 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
   }
 
   /**
+   * The world jobs run on their own thread, without the transaction and the open session of a request: each project
+   * and user create or delete must still run in a transaction, as behind its endpoint.
+   */
+  @Test
+  void projectAndUserChangesOfTheWorldJobsRunInATransaction() throws Exception {
+    DemoWorldOrgService target = AopTestUtils.getUltimateTargetObject(worldService);
+    Map<String, Boolean> calls = new java.util.concurrent.ConcurrentHashMap<>();
+    List<String> fields = List.of("projectHandler", "createUserHandler", "deleteUserHandler");
+    Map<String, Object> real = new java.util.HashMap<>();
+    for (String field : fields) {
+      Object handler = ReflectionTestUtils.getField(target, field);
+      real.put(field, handler);
+      Class<?> type = target.getClass().getDeclaredField(field).getType();
+      ReflectionTestUtils.setField(target, field, mock(type, call -> {
+        calls.merge(call.getMethod().getName(), TransactionSynchronizationManager.isActualTransactionActive(),
+            Boolean::logicalAnd);
+        try {
+          return call.getMethod().invoke(handler, call.getArguments());
+        } catch (InvocationTargetException e) {
+          throw e.getCause();
+        }
+      }));
+    }
+    try {
+      generate();
+      deleteWorld();
+    } finally {
+      real.forEach((field, handler) -> ReflectionTestUtils.setField(target, field, handler));
+    }
+    assertThat(calls).containsOnlyKeys("createProject", "createUserWithoutNotification", "deleteProject",
+        "deleteUserWithoutNotification").allSatisfy((method, inTransaction) -> assertThat(inTransaction).as(method)
+        .isTrue());
+  }
+
+  /**
    * A project whose pack this server does not bundle is created and stays empty; the job says so.
    */
   @Test
@@ -240,8 +278,8 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     })), () -> {
       DemoJobStatus done = generate();
       assertThat(done.counts()).containsEntry("projects", 2L).containsEntry("packs", 1L);
-      assertThat(done.notes()).contains("Project '" + spec.name() + "': its demo data is not bundled with this "
-          + "server, so the project stays empty.");
+      assertThat(done.notes()).contains("Project '" + spec.name() + "' stays empty: its demo data 'not-bundled' is "
+          + "not bundled with this server.");
       Long projectId = projectId(spec.slug());
       assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isZero();
       assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?", projectId)).isZero();

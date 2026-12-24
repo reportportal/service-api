@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -156,7 +157,7 @@ public class DemoWorldOrgService {
           ProjectBase base = new ProjectBase();
           base.setName(spec.name());
           base.setSlug(spec.slug());
-          createdProjects.add(projectHandler.createProject(org.getId(), base).getId());
+          createdProjects.add(inTransaction(() -> projectHandler.createProject(org.getId(), base)).getId());
         }
         projectRepository.findBySlugAndOrganizationId(spec.slug(), org.getId()).ifPresentOrElse(
             p -> projects.put(spec.slug(), p),
@@ -164,9 +165,9 @@ public class DemoWorldOrgService {
       }
       progress.step("people");
       for (DemoOrg.Person person : world.people()) {
-        Long userId = createUserHandler.createUserWithoutNotification(new NewUserRequest(person.email(),
-            person.fullName(), InstanceRole.USER, NewUserRequest.AccountTypeEnum.INTERNAL, person.externalId(), null,
-            true), admin).getId();
+        NewUserRequest request = new NewUserRequest(person.email(), person.fullName(), InstanceRole.USER,
+            NewUserRequest.AccountTypeEnum.INTERNAL, person.externalId(), null, true);
+        Long userId = inTransaction(() -> createUserHandler.createUserWithoutNotification(request, admin)).getId();
         createdUsers.add(userId);
         organizationUsersHandler.assignUser(org.getId(), assignment(userId, person, projects));
       }
@@ -177,8 +178,8 @@ public class DemoWorldOrgService {
           continue;
         }
         if (!reader.packs().contains(spec.pack())) {
-          progress.note("Project '" + spec.name() + "': its demo data is not bundled with this server, so the "
-              + "project stays empty.");
+          progress.note("Project '" + spec.name() + "' stays empty: its demo data '" + spec.pack()
+              + "' is not bundled with this server.");
           continue;
         }
         generator.generate(spec.pack(), true, admin, projectExtractor.extractProjectDetailsAdmin(project.getKey()),
@@ -414,9 +415,14 @@ public class DemoWorldOrgService {
   }
 
   /**
-   * Deletes a project in one transaction: the project handler loads the project and then reads its lazy parts, which
-   * outside a request (open session in view) needs the transaction around both.
+   * The job thread has neither the request's transaction (the controllers of these handlers are transactional) nor its
+   * open session in view: each create and delete of a project or user runs in its own transaction, as it does behind
+   * its endpoint. The project delete, for one, loads the project and then reads its lazy parts.
    */
+  private <T> T inTransaction(Supplier<T> work) {
+    return new TransactionTemplate(transactionManager).execute(status -> work.get());
+  }
+
   private void deleteProject(Organization org, Long projectId) {
     new TransactionTemplate(transactionManager)
         .executeWithoutResult(status -> projectHandler.deleteProject(org.getId(), projectId));

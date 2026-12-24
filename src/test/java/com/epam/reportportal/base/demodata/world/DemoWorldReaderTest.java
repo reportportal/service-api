@@ -56,6 +56,7 @@ class DemoWorldReaderTest {
   private static final String FIRST_LAUNCH = "packs/start/launches/001-api-tests-N11-b243.json";
   private static final String SETTINGS = "packs/start/settings.json";
   private static final String TMS = "packs/start/tms.json";
+  private static final String DASHBOARDS = "packs/start/dashboards.json";
 
   @TempDir
   Path dir;
@@ -480,6 +481,29 @@ class DemoWorldReaderTest {
         .anyMatch(p -> p.endsWith("sub-type Env: color red is not a hex color"))
         .anyMatch(p -> p.endsWith("sub-type Env: long name used twice"))
         .anyMatch(p -> p.endsWith("pattern Glob: unknown type GLOB"));
+  }
+
+  @Test
+  void dashboardsOutsideTheRequestLimitsAreRejected() throws IOException {
+    copyShipped();
+    editJson(DASHBOARDS, dashboards -> {
+      ObjectNode dashboard = (ObjectNode) dashboards.get("dashboards").get(0);
+      dashboard.put("description", "d".repeat(1490));
+      ObjectNode widget = (ObjectNode) dashboard.get("widgets").get(0);
+      widget.put("type", "pieChart");
+      ((ArrayNode) widget.get("fields")).add("defects.system_issue.@Nope");
+      ((ObjectNode) dashboard.get("widgets").get(1)).put("name", widget.get("name").asString());
+      ObjectNode filter = (ObjectNode) dashboards.get("filters").get(0);
+      filter.put("name", "ab");
+      filter.set("orders", JSON.createArrayNode());
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.contains("description has 1517 characters with the marker, the limit is 1500"))
+        .anyMatch(p -> p.endsWith(": unknown widget type pieChart"))
+        .anyMatch(p -> p.endsWith("Defect sub-type 'Nope' not found in system_issue"))
+        .anyMatch(p -> p.endsWith(": name used twice on the dashboard"))
+        .anyMatch(p -> p.endsWith("filter ab: name must have 3..128 characters, has 2"))
+        .anyMatch(p -> p.endsWith("filter ab: needs at least one order"));
   }
 
   @Test

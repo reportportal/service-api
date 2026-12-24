@@ -78,8 +78,10 @@ public class DemoWorldGenerator {
    * @param user            the user the data is made by and owned by
    * @param membership      the target project
    * @return what was written
-   * @throws ReportPortalException 409 when the pack is already in the project or a name clashes with an unmarked
-   *                               object; the original error of a failed step, after the rollback
+   * @throws ReportPortalException       409 when the pack is already in the project or a name clashes with an
+   *                                     unmarked object
+   * @throws GenerationFailedException a step failed; the cause is the original error, the data was rolled back as
+   *                                     far as possible
    */
   public Generated generate(boolean createDashboard, ReportPortalUser user, MembershipDetails membership) {
     DemoPack pack = reader.pack(START_PACK);
@@ -97,8 +99,8 @@ public class DemoWorldGenerator {
           : dashboards.dashboardIds().get(pack.dashboards().dashboards().getFirst().name());
       return new Generated(launchIds, dashboardId, dashboards, runs);
     } catch (RuntimeException e) {
-      rollBack(pack, user, membership, e);
-      throw e;
+      DeleteResult removed = rollBack(pack, user, membership, e);
+      throw new GenerationFailedException(removed, e);
     }
   }
 
@@ -129,16 +131,57 @@ public class DemoWorldGenerator {
     libraryWriter.checkFolders(pack.tms(), membership.getProjectId());
   }
 
-  private void rollBack(DemoPack pack, ReportPortalUser user, MembershipDetails membership, RuntimeException cause) {
+  /**
+   * @return what the rollback removed, or {@code null} when the rollback itself failed
+   */
+  private DeleteResult rollBack(DemoPack pack, ReportPortalUser user, MembershipDetails membership,
+      RuntimeException cause) {
     LOGGER.warn("Demo pack '{}' failed in project '{}': {}; removing what was written", pack.name(),
-        membership.getProjectKey(), cause.getMessage());
+        membership.getProjectKey(), cause.getMessage(), cause);
     try {
       detachWrittenEntities();
       DeleteResult removed = deleteService.delete(pack, user, membership);
-      LOGGER.info("Demo pack '{}' rolled back in project '{}': {}", pack.name(), membership.getProjectKey(), removed);
+      LOGGER.warn("Demo pack '{}' rolled back in project '{}': removed launches {}, dashboards {}, filters {}, "
+              + "patterns {}, sub-types {}, TMS {}; kept {}", pack.name(), membership.getProjectKey(),
+          removed.launches(), removed.dashboards(), removed.filters(), removed.patterns(), removed.subtypes(),
+          removed.tms(), removed.kept());
+      return removed;
     } catch (RuntimeException e) {
       LOGGER.error("Rollback of demo pack '{}' in project '{}' failed", pack.name(), membership.getProjectKey(), e);
       cause.addSuppressed(e);
+      return null;
+    }
+  }
+
+  /**
+   * A generation that failed after its pre-checks. The server's generic error body carries a short message; the
+   * rollback summary is in the log.
+   */
+  public static class GenerationFailedException extends ReportPortalException {
+
+    private static final String ROLLED_BACK = "Demo data generation failed; the data written by this call was removed";
+    private static final String NOT_ROLLED_BACK =
+        "Demo data generation failed, and removing the data written by this call failed too; delete the demo data";
+
+    private final transient DeleteResult removed;
+
+    GenerationFailedException(DeleteResult removed, Throwable cause) {
+      super(removed != null ? ROLLED_BACK : NOT_ROLLED_BACK, cause);
+      this.removed = removed;
+    }
+
+    /**
+     * @return what the rollback removed, or {@code null} when the rollback failed
+     */
+    public DeleteResult getRemoved() {
+      return removed;
+    }
+
+    /**
+     * @return {@code true} when the data written by the call was removed again
+     */
+    public boolean isRolledBack() {
+      return removed != null;
     }
   }
 

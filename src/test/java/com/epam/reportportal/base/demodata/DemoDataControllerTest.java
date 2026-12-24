@@ -184,7 +184,10 @@ class DemoDataControllerTest extends BaseMvcTest {
     when(failing.write(any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("TMS is down"));
     ReflectionTestUtils.setField(target, "tmsService", failing);
     try {
-      generate(editorToken).andExpect(status().isInternalServerError());
+      String body = generate(editorToken).andExpect(status().isInternalServerError()).andReturn().getResponse()
+          .getContentAsString();
+      assertThat(body).contains("Demo data generation failed; the data written by this call was removed")
+          .doesNotContain("TMS is down");
     } finally {
       ReflectionTestUtils.setField(target, "tmsService", tmsService);
     }

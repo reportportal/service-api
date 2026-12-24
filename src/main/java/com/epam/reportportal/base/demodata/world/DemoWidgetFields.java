@@ -72,40 +72,52 @@ public final class DemoWidgetFields {
         GROUPS.forEach(g -> result.add(DEFECTS + g + "$total"));
       } else if ("@defect_subtypes".equals(field) || field.startsWith("defects.") && field.endsWith(".*")) {
         List<String> groups = field.startsWith("@") ? GROUPS : List.of(group(field, field.split("\\.")[1]));
-        for (String group : groups) {
-          List<String> locators = new ArrayList<>(subtypes.getOrDefault(group, Map.of()).values());
-          locators.sort(null);
-          result.add(DEFECTS + group + "$" + BUILT_IN.get(group));
-          locators.stream().filter(l -> !l.equals(BUILT_IN.get(group)))
-              .forEach(l -> result.add(DEFECTS + group + "$" + l));
-        }
+        groups.forEach(group -> addSubtypes(group, subtypes, result));
       } else if (field.startsWith("executions.")) {
         result.add(EXECUTIONS + field.substring("executions.".length()));
       } else if (field.startsWith("defects.")) {
-        String[] parts = field.split("\\.", 3);
-        if (parts.length != 3) {
-          throw new IllegalArgumentException("Bad defect field '" + field + "'");
-        }
-        String group = group(field, parts[1]);
-        String leaf = parts[2];
-        if ("total".equals(leaf)) {
-          result.add(DEFECTS + group + "$total");
-        } else if ("default".equals(leaf)) {
-          result.add(DEFECTS + group + "$" + BUILT_IN.get(group));
-        } else if (leaf.startsWith("@")) {
-          String locator = subtypes.getOrDefault(group, Map.of()).get(leaf.substring(1));
-          if (locator == null) {
-            throw new IllegalArgumentException("Defect sub-type '" + leaf.substring(1) + "' not found in " + group);
-          }
-          result.add(DEFECTS + group + "$" + locator);
-        } else {
-          result.add(DEFECTS + group + "$" + leaf);
-        }
+        result.add(defectField(field, subtypes));
       } else {
         result.add(field);
       }
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * The built-in sub-type of the group, then the project's other sub-types of it, by locator.
+   */
+  private static void addSubtypes(String group, Map<String, Map<String, String>> subtypes, Set<String> result) {
+    List<String> locators = new ArrayList<>(subtypes.getOrDefault(group, Map.of()).values());
+    locators.sort(null);
+    result.add(DEFECTS + group + "$" + BUILT_IN.get(group));
+    locators.stream().filter(l -> !l.equals(BUILT_IN.get(group))).forEach(l -> result.add(DEFECTS + group + "$" + l));
+  }
+
+  /**
+   * {@code defects.<group>.<total|default|@long name|locator>}.
+   */
+  private static String defectField(String field, Map<String, Map<String, String>> subtypes) {
+    String[] parts = field.split("\\.", 3);
+    if (parts.length != 3) {
+      throw new IllegalArgumentException("Bad defect field '" + field + "'");
+    }
+    String group = group(field, parts[1]);
+    String leaf = parts[2];
+    String locator = switch (leaf) {
+      case "total" -> "total";
+      case "default" -> BUILT_IN.get(group);
+      default -> leaf.startsWith("@") ? subtype(group, leaf.substring(1), subtypes) : leaf;
+    };
+    return DEFECTS + group + "$" + locator;
+  }
+
+  private static String subtype(String group, String longName, Map<String, Map<String, String>> subtypes) {
+    String locator = subtypes.getOrDefault(group, Map.of()).get(longName);
+    if (locator == null) {
+      throw new IllegalArgumentException("Defect sub-type '" + longName + "' not found in " + group);
+    }
+    return locator;
   }
 
   private static String group(String field, String group) {

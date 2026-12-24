@@ -405,6 +405,28 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void settingsOutsideTheRequestLimitsAreRejected() throws IOException {
+    copyShipped();
+    editJson(SETTINGS, settings -> {
+      ArrayNode types = (ArrayNode) settings.get("defectTypes");
+      types.add(JSON.createObjectNode().put("group", "not_issue").put("longName", "Nope").put("shortName", "NOPE")
+          .put("color", "#ffffff"));
+      types.add(JSON.createObjectNode().put("group", "system_issue").put("longName", "Env").put("shortName", "ENVIR")
+          .put("color", "red"));
+      types.add(JSON.createObjectNode().put("group", "system_issue").put("longName", "Env").put("shortName", "ENV")
+          .put("color", "#123456"));
+      ((ArrayNode) settings.get("patterns")).add(JSON.createObjectNode().put("name", "Glob").put("type", "GLOB")
+          .put("value", "x").put("enabled", true));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("sub-type Nope: unknown group not_issue"))
+        .anyMatch(p -> p.endsWith("sub-type Env: short name must have 1..4 characters, has 5"))
+        .anyMatch(p -> p.endsWith("sub-type Env: color red is not a hex color"))
+        .anyMatch(p -> p.endsWith("sub-type Env: long name used twice"))
+        .anyMatch(p -> p.endsWith("pattern Glob: unknown type GLOB"));
+  }
+
+  @Test
   void placeholdersAreReplaced() {
     assertThat(DemoCasePlaceholders.replace("Test case `${case:RP-1001}` and ${case:MT-23}.", k -> "TC" + k.length()))
         .isEqualTo("Test case `TC7` and TC5.");

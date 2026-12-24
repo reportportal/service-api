@@ -20,11 +20,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.epam.reportportal.base.ReportPortalUserUtil;
+import com.epam.reportportal.base.core.analyzer.auto.AnalyzerService;
+import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
+import com.epam.reportportal.base.core.analyzer.pattern.service.LaunchPatternAnalyzer;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
+import com.epam.reportportal.base.demodata.world.DemoWorldSettingsWriter.AppliedSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
@@ -40,6 +45,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +81,21 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
 
   @Autowired
   private DeleteLaunchHandler deleteLaunchHandler;
+
+  @Autowired
+  private DemoWorldDecisionWriter decisionWriter;
+
+  @Autowired
+  private ProjectRepository projectRepository;
+
+  @Autowired
+  private LaunchPatternAnalyzer launchPatternAnalyzer;
+
+  @Autowired
+  private AnalyzerService analyzerService;
+
+  @Autowired
+  private LogIndexer logIndexer;
 
   @Autowired
   private ProjectExtractor projectExtractor;
@@ -117,18 +138,19 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
   void failedLaunchRemovesTheLaunchesWrittenBeforeIt() throws IOException {
     DemoWorldReader broken = brokenCopy();
     DemoPack pack = broken.pack("start");
-    DemoWorldLaunchService service = new DemoWorldLaunchService(broken, writer, launchRepository,
-        deleteLaunchHandler);
+    DemoWorldLaunchService service = new DemoWorldLaunchService(broken, writer, decisionWriter, launchRepository,
+        projectRepository, deleteLaunchHandler, launchPatternAnalyzer, analyzerService, logIndexer);
     List<String> uuids = broken.launches(pack).map(f -> DemoWorldLaunchWriter.launchUuid(f, membership)).toList();
 
-    assertThatThrownBy(() -> service.writeLaunches(pack, clock, Function.identity(), user, membership))
+    AppliedSettings settings = new AppliedSettings(Map.of(), false);
+    assertThatThrownBy(() -> service.writeLaunches(pack, clock, Function.identity(), settings, user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.CHILD_START_TIME_EARLIER_THAN_PARENT));
 
     assertThat(uuids).allSatisfy(uuid -> assertThat(launchRepository.findByUuid(uuid)).isEmpty());
     assertThat(demoLaunchCount()).isZero();
 
-    List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, Function.identity(), user,
+    List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, Function.identity(), settings, user,
         membership);
     assertThat(ids).hasSize(uuids.size());
     assertThat(demoLaunchCount()).isEqualTo(uuids.size());

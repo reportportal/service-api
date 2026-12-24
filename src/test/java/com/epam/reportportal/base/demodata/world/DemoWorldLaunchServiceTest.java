@@ -22,6 +22,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.epam.reportportal.base.ReportPortalUserUtil;
 import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
+import com.epam.reportportal.base.demodata.world.DemoWorldSettingsWriter.AppliedSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
 import com.epam.reportportal.base.demodata.world.model.DemoItem;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
@@ -81,6 +82,9 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   private DemoWorldLaunchWriter writer;
 
   @Autowired
+  private DemoWorldSettingsWriter settingsWriter;
+
+  @Autowired
   private ProjectExtractor projectExtractor;
 
   @Autowired
@@ -106,6 +110,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   private DemoClock clock;
   private MembershipDetails membership;
   private ReportPortalUser user;
+  private AppliedSettings settings;
 
   @BeforeEach
   void setUp() {
@@ -114,12 +119,13 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
     membership = projectExtractor.extractProjectDetailsAdmin(PROJECT_KEY);
     user = ReportPortalUserUtil.getRpUser("superadmin", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER,
         ProjectRole.EDITOR, membership.getProjectId());
+    settings = settingsWriter.apply(pack.settings(), user, membership);
   }
 
   @Test
   void writesTheStartPackBackdatedWithMarkers() {
     Launch foreign = foreignLaunch();
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), settings, user, membership);
     entityManager.flush();
     entityManager.clear();
 
@@ -140,7 +146,8 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
       }
       long fileTests = file.items().stream().filter(i -> "STEP".equals(i.type()) && i.hasStats()).count();
       assertThat(statistic(launch.getId(), "statistics$executions$total")).as(file.ref()).isEqualTo(fileTests);
-      long toInvestigate = file.items().stream().filter(i -> i.hasStats() && "failed".equals(i.status())).count();
+      long toInvestigate = file.items().stream()
+          .filter(i -> i.hasStats() && "failed".equals(i.status()) && i.issue() == null).count();
       assertThat(toInvestigateCount(launch.getId())).as(file.ref()).isEqualTo(toInvestigate);
       items += rows.size();
       tests += fileTests;
@@ -163,11 +170,11 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
   @Test
   void secondWriteIsRefusedUntilDeleted() {
-    launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    launchService.writeLaunches(pack, clock, Function.identity(), settings, user, membership);
     entityManager.flush();
     long before = launchCount();
     assertThatThrownBy(() -> launchService.writeLaunches(pack, clock,
-        Function.identity(), user, membership))
+        Function.identity(), settings, user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
     assertThat(launchCount()).isEqualTo(before);
@@ -175,7 +182,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
   @Test
   void placeholdersAreReplacedThroughTheGivenFunction() {
-    List<Long> ids = launchService.writeLaunches(pack, clock, key -> "TC-" + key, user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, key -> "TC-" + key, settings, user, membership);
     entityManager.flush();
     List<String> tmsIds = jdbc.queryForList("SELECT a.value FROM item_attribute a JOIN test_item ti "
         + "ON ti.item_id = a.item_id WHERE ti.launch_id = ? AND a.key = 'tms_id'", String.class, ids.getFirst());
@@ -201,7 +208,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
     DemoLaunchFile file = new DemoLaunchFile("launch:test/s/1", "s", "Synthetic", "DEBUG", null, "d",
         List.of(build, system), 0, 10_000, items);
 
-    Long id = writer.write(file, clock, Function.identity(), user, membership);
+    Long id = writer.write(file, clock, Function.identity(), user, membership).id();
     entityManager.flush();
     entityManager.clear();
 
@@ -235,7 +242,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   @Test
   void writesLogsAndAttachedFiles() throws Exception {
     Instant generatedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), settings, user, membership);
     entityManager.flush();
 
     Map<String, Long> counts = reader.manifest().counts().packs().get("start");

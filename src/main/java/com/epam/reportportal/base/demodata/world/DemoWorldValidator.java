@@ -29,6 +29,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoPackSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoTicket;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.reporting.ValidationConstraints;
 import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import java.io.IOException;
@@ -42,6 +43,7 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -63,7 +65,8 @@ import org.springframework.core.io.Resource;
  *   <li>each TMS run has exactly one start form;</li>
  *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis;</li>
  *   <li>no text relies on the server's silent trimming or cutting: launch name and description, item name,
- *   description and test case id, attribute keys and values, issue comments.</li>
+ *   description and test case id, attribute keys and values, issue comments;</li>
+ *   <li>defect sub-types, pattern rules and tickets fit the limits of their request objects and columns.</li>
  * </ul>
  * Launch files are read one at a time. The validator never throws: an unreadable or malformed file is reported as a
  * problem.
@@ -92,6 +95,18 @@ public final class DemoWorldValidator {
    */
   public static final int MAX_TEST_CASE_ID_LENGTH = 1024;
 
+  private static final int MIN_SUBTYPE_LONG_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MIN_SUBTYPE_LONG_NAME;
+  private static final int MAX_SUBTYPE_LONG_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_SUBTYPE_LONG_NAME;
+  private static final int MIN_SUBTYPE_SHORT_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MIN_SUBTYPE_SHORT_NAME;
+  private static final int MAX_SUBTYPE_SHORT_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_SUBTYPE_SHORT_NAME;
+  private static final String HEX_COLOR_REGEXP =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.HEX_COLOR_REGEXP;
+  private static final int MAX_TICKET_KEY_LENGTH = 64;
+  private static final int MAX_TICKET_URL_LENGTH = 256;
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
   private static final int BUFFER = 8192;
@@ -132,6 +147,14 @@ public final class DemoWorldValidator {
     List<DemoTicket> tickets = reader.tickets();
     reader.calendar();
     Set<String> ticketKeys = tickets.stream().map(DemoTicket::key).collect(Collectors.toSet());
+    for (DemoTicket ticket : tickets) {
+      // ticket.ticket_id is VARCHAR(64), url VARCHAR(256)
+      length(problems, "tickets.json " + ticket.key(), "key", ticket.key(), 1, MAX_TICKET_KEY_LENGTH);
+      length(problems, "tickets.json " + ticket.key(), "url", ticket.url(), 1, MAX_TICKET_URL_LENGTH);
+      if (ticket.url() != null && !ticket.url().matches("https?://[^/]+(/.*)?")) {
+        problems.add("tickets.json " + ticket.key() + ": url is not an http(s) URL");
+      }
+    }
     DemoManifest.Counts counts = manifest.counts();
     if (counts == null) {
       problems.add("manifest has no counts");
@@ -228,6 +251,7 @@ public final class DemoWorldValidator {
     counts.put("launches", (long) pack.launchFiles().size());
     checkTms(pack.name(), tms, files, tickets, problems, counts);
     checkDashboards(pack.name(), pack.dashboards(), problems, counts);
+    checkSettings(pack.name(), pack.settings(), problems);
     counts.put("patterns", (long) pack.settings().patterns().size());
     counts.put("defect subtypes", (long) subtypes.size());
     return counts;
@@ -341,6 +365,52 @@ public final class DemoWorldValidator {
     }
     DemoCasePlaceholders.keys(issue.comment()).stream().filter(k -> !ctx.caseKeys().contains(k))
         .forEach(k -> ctx.problems().add(where + ": placeholder ${case:" + k + "} has no TMS case"));
+  }
+
+  /**
+   * The generator calls the settings handlers in-process, past the request validation, so the request limits are
+   * checked here.
+   */
+  private static void checkSettings(String pack, DemoPackSettings settings, List<String> problems) {
+    String where = "packs/" + pack + "/settings.json";
+    Set<String> names = new HashSet<>();
+    for (DemoPackSettings.DefectType type : settings.defectTypes()) {
+      String what = where + " sub-type " + type.longName();
+      if (!names.add(type.longName())) {
+        problems.add(what + ": long name used twice");
+      }
+      if (type.group() == null || TestItemIssueGroup.fromValue(type.group()).filter(
+          g -> g != TestItemIssueGroup.NOT_ISSUE_FLAG).isEmpty()) {
+        problems.add(what + ": unknown group " + type.group());
+      }
+      length(problems, what, "long name", type.longName(), MIN_SUBTYPE_LONG_NAME,
+          MAX_SUBTYPE_LONG_NAME);
+      length(problems, what, "short name", type.shortName(), MIN_SUBTYPE_SHORT_NAME,
+          MAX_SUBTYPE_SHORT_NAME);
+      if (type.color() == null || !type.color().matches(HEX_COLOR_REGEXP)) {
+        problems.add(what + ": color " + type.color() + " is not a hex color");
+      }
+    }
+    Set<String> patterns = new HashSet<>();
+    for (DemoPackSettings.Pattern pattern : settings.patterns()) {
+      String what = where + " pattern " + pattern.name();
+      if (pattern.name() == null || !patterns.add(pattern.name().toLowerCase(Locale.ROOT))) {
+        problems.add(what + ": name missing or used twice");
+      }
+      if (!Set.of("STRING", "REGEX").contains(pattern.type())) {
+        problems.add(what + ": unknown type " + pattern.type());
+      }
+      if (pattern.value() == null || pattern.value().isBlank()) {
+        problems.add(what + ": no value");
+      }
+    }
+  }
+
+  private static void length(List<String> problems, String where, String field, String value, int min, int max) {
+    int length = value == null ? 0 : value.length();
+    if (length < min || length > max) {
+      problems.add(where + ": " + field + " must have " + min + ".." + max + " characters, has " + length);
+    }
   }
 
   private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets,

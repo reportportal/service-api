@@ -81,11 +81,11 @@ public class DemoWorldLaunchWriter {
    * @param caseIds    case key to the text that replaces its {@code ${case:KEY}} placeholder
    * @param user       the owner of the launch
    * @param membership the target project, with the projectKey the marker uuid is derived from
-   * @return id of the written launch
+   * @return the written launch with the uuids of its items
    */
   @Transactional
-  public Long write(DemoLaunchFile file, DemoClock clock, Function<String, String> caseIds, ReportPortalUser user,
-      MembershipDetails membership) {
+  public WrittenLaunch write(DemoLaunchFile file, DemoClock clock, Function<String, String> caseIds,
+      ReportPortalUser user, MembershipDetails membership) {
     Launch launch = startLaunch(file, clock, caseIds, user, membership);
     Map<String, String> uuids = new HashMap<>();
     DemoWorldLogWriter.Batch logs = logWriter.batch(launch, clock, caseIds);
@@ -108,7 +108,18 @@ public class DemoWorldLaunchWriter {
           finishItemRq(item, launch.getUuid(), clock));
     }
     finishLaunch(launch, file, clock);
-    return launch.getId();
+    return new WrittenLaunch(launch.getId(), launch.getUuid(), Map.copyOf(uuids));
+  }
+
+  /**
+   * A launch the writer has committed.
+   *
+   * @param id        launch id
+   * @param uuid      launch uuid (the marker uuid)
+   * @param itemUuids item ref of the launch file to the uuid of the written item
+   */
+  public record WrittenLaunch(Long id, String uuid, Map<String, String> itemUuids) {
+
   }
 
   /**

@@ -25,9 +25,12 @@ import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
 import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
 import com.epam.reportportal.base.demodata.world.model.DemoItem;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
+import com.epam.reportportal.base.demodata.world.model.DemoLogEntry;
+import com.epam.reportportal.base.infrastructure.persistence.binary.DataStoreService;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
@@ -42,8 +45,12 @@ import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.epam.reportportal.base.ws.converter.builders.LaunchBuilder;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.io.InputStream;
+import java.security.MessageDigest;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,6 +58,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -58,8 +66,8 @@ import org.springframework.test.context.event.ApplicationEvents;
 /**
  * Writes the shipped start pack into {@code superadmin_personal} and checks it against the export, the parts of
  * {@code export_world.py compare} that this writer covers: launch set, mode, attributes, start/end offsets to the ms,
- * executions; per item type, name, hasStats, codeRef, testCaseId, start/end offsets and step status. Logs and defect
- * decisions come with the next writers.
+ * executions; per item type, name, hasStats, codeRef, testCaseId, start/end offsets and step status; per item every
+ * log (level, offset, message) and the sha256 of its attached file. Defect decisions come with a later writer.
  */
 class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
@@ -86,6 +94,10 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
   @Autowired
   private ApplicationEvents applicationEvents;
+
+  @Autowired
+  @Qualifier("attachmentDataStoreService")
+  private DataStoreService dataStoreService;
 
   private final DemoWorldReader reader =
       new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
@@ -218,6 +230,55 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
       String retryOf, String status, long start, long end) {
     return new DemoItem(ref, parent, type, name, null, List.of(), hasStats, retry, retryOf, null, null, status,
         start, end, null, List.of());
+  }
+
+  @Test
+  void writesLogsAndAttachedFiles() throws Exception {
+    Instant generatedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+    List<Long> ids = launchService.writeLaunches(pack, clock, Function.identity(), user, membership);
+    entityManager.flush();
+
+    Map<String, Long> counts = reader.manifest().counts().packs().get("start");
+    Map<String, String> sha = reader.manifest().files();
+    List<DemoLaunchFile> files = reader.launches(pack).toList();
+    long logs = 0;
+    long attachments = 0;
+    for (int n = 0; n < files.size(); n++) {
+      List<DemoLogEntry> expected = files.get(n).items().stream().flatMap(i -> i.logs().stream()).toList();
+      List<Map<String, Object>> rows = logRows(ids.get(n));
+      assertThat(rows).as(files.get(n).ref()).hasSize(expected.size());
+      for (int i = 0; i < rows.size(); i++) {
+        DemoLogEntry entry = expected.get(i);
+        Map<String, Object> row = rows.get(i);
+        String where = files.get(n).ref() + " log " + i;
+        assertThat(row.get("log_level")).as(where).isEqualTo(LogLevel.toLevel(entry.level()).orElseThrow().toInt());
+        assertThat(((Timestamp) row.get("log_time")).toInstant()).as(where).isEqualTo(clock.at(entry.offsetMs()));
+        assertThat(row.get("log_message")).as(where)
+            .isEqualTo(DemoCasePlaceholders.replace(entry.message(), Function.identity()));
+        if (entry.attachment() == null) {
+          assertThat(row.get("file_id")).as(where).isNull();
+          continue;
+        }
+        attachments++;
+        assertThat(row.get("file_name")).as(where).isEqualTo(DemoWorldLogWriter.fileName(entry.attachment()));
+        assertThat(((Timestamp) row.get("creation_date")).toInstant()).as(where).isAfterOrEqualTo(generatedAt);
+        try (InputStream in = dataStoreService.load((String) row.get("file_id")).orElseThrow()) {
+          assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(in.readAllBytes())))
+              .as(where).isEqualTo(sha.get(entry.attachment()));
+        }
+      }
+      logs += rows.size();
+    }
+    assertThat(logs).isEqualTo(counts.get("logs"));
+    assertThat(attachments).isEqualTo(counts.get("attachments"));
+    assertThat(applicationEvents.stream(LaunchFinishedEvent.class)).isEmpty();
+    verifyNoInteractions(analyzerRabbitTemplate);
+  }
+
+  private List<Map<String, Object>> logRows(Long launchId) {
+    return jdbc.queryForList("SELECT l.log_level, l.log_time, l.log_message, a.file_id, a.file_name, a.creation_date "
+        + "FROM log l JOIN test_item ti ON ti.item_id = l.item_id LEFT JOIN attachment a ON a.id = l.attachment_id "
+        + "WHERE ti.launch_id = ? ORDER BY l.id", launchId);
   }
 
   private void assertLaunch(DemoLaunchFile file, Launch launch) {

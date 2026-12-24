@@ -49,7 +49,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | `packs/<pack>/settings.json` | project attributes, defect sub-types, pattern rules |
 | `packs/<pack>/dashboards.json` | filters (conditions, orders, description) and dashboards (widgets with type, filters by name, fields, options, layout), blueprints already expanded |
 | `packs/<pack>/launches/NNN-<stream>-<label>.json` | one launch: name, mode, description, attributes, start/end offsets, `items` in creation order: ref, parent, type, name, description, attributes, hasStats (false = nested step), retry, retryOf, codeRef, testCaseId, status, start/end offsets, issue, logs (level, offsetMs, message, attachment) |
-| `packs/<pack>/tms.json` | attribute dictionary, folders, cases (externalId, folder, priority, attributes, preconditions, estimate, steps), milestones, plans (milestone, attributes, cases), runs (plan, kind manual or sync, build, start: `startOffsetMs` from T0 for runs on a night, or `startDayOffset` + `startHoursUtc` for runs pinned to a calendar day such as the 5.13.0 sign-off; attributes, cases, results with status, comment, ticket, screenshot) |
+| `packs/<pack>/tms.json` | attribute dictionary, folders, cases (externalId, folder, priority, attributes, preconditions, estimate, steps), milestones, plans (milestone, attributes, cases), runs (plan, kind manual or sync, build, `description` (the text the seeder writes on the run), start: `startOffsetMs` from T0 for runs on a night, or `startDayOffset` + `startHoursUtc` for runs pinned to a calendar day such as the 5.13.0 sign-off; attributes, cases, results with status, comment, ticket, screenshot) |
 | `attachments/` | the files |
 | `FORMAT.md` | this document |
 
@@ -59,6 +59,16 @@ per-project button should give), `team` -> `auto-analyzer`.
 A single-pack export (`--pack start`) holds only that pack's project, the people with a role in
 it (roles of other projects dropped), its milestones, the tickets and the files it references:
 the start pack is 17 files, about 0.4 MB.
+
+## Plan coverage
+
+How the product counts it (`TmsTestPlanStatisticsRepository.getExecutionStatisticsByTestPlanIds`)
+and the kit models it (`tms_model.plan_stats`): `total` = cases in the plan; `covered` = plan cases
+whose latest execution in at least one run (manual launch) of the plan is PASSED or FAILED.
+SKIPPED and TO_RUN do not count, and a case that was executed in a run but is not a plan member
+does not count either. Each run holds one execution per case, so "latest in a run" is that
+execution. Start pack: 25 cases, 24 covered (the manual case G1 is SKIPPED, "BLOCKED: invitation
+mail not delivered"). Hero release 5.14.0: 214 / 217.
 
 ## Server limits (checked by `export_world.py validate`, `check` and `plan --check`)
 

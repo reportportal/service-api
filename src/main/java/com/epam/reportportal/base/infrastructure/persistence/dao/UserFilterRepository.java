@@ -64,4 +64,13 @@ public interface UserFilterRepository extends ReportPortalRepository<UserFilter,
    * @return if exists 'true' else 'false'
    */
   boolean existsByNameAndProjectId(String name, Long projectId);
+
+  /**
+   * Finds the {@link UserFilter} with specified name on a project
+   *
+   * @param name      {@link UserFilter#name}
+   * @param projectId Id of the {@link Project}
+   * @return the filter, if any
+   */
+  Optional<UserFilter> findByNameAndProjectId(String name, Long projectId);
 }

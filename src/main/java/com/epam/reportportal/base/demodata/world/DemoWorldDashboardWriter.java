@@ -25,6 +25,8 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPorta
 import com.epam.reportportal.base.infrastructure.persistence.dao.DashboardRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserFilterRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.dashboard.Dashboard;
+import com.epam.reportportal.base.infrastructure.persistence.entity.dashboard.DashboardWidget;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectIssueType;
@@ -45,7 +47,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,12 +64,15 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>per dashboard: the dashboard (description with the marker), then each widget, created on its filters (by
  *   name) with its fields expanded by {@link DemoWidgetFields}, and placed with its layout.</li>
  * </ol>
- * Nothing is overwritten: when the project already has a filter, or the user a dashboard, with one of the pack's
- * names, nothing is written and the call fails with {@link ErrorType#RESOURCE_ALREADY_EXISTS} (409).
+ * Nothing is overwritten. A filter of the project, or a dashboard of the user, with one of the pack's names is adopted
+ * when it carries the marker: the filter is reused as it is, the dashboard gets the widgets it lacks. Any other name
+ * clash fails the call with {@link ErrorType#RESOURCE_ALREADY_EXISTS} (409) before anything is written.
  */
 @Service
 @RequiredArgsConstructor
 public class DemoWorldDashboardWriter {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(DemoWorldDashboardWriter.class);
 
   private static final String LAUNCH_FILTER = "launch";
 
@@ -84,28 +93,35 @@ public class DemoWorldDashboardWriter {
    */
   @Transactional
   public WrittenDashboards write(DemoDashboards dashboards, ReportPortalUser user, MembershipDetails membership) {
-    checkFree(dashboards, user, membership);
     String marker = reader.org().markers().dashboardsAndFilters();
+    Map<String, Long> adoptedFilters = adoptableFilters(dashboards, marker, membership);
+    Map<String, Dashboard> adoptedDashboards = adoptableDashboards(dashboards, marker, user, membership);
     Map<String, Map<String, String>> subtypes = projectSubtypes(membership.getProjectKey());
 
     Map<String, Long> filterIds = new LinkedHashMap<>();
     for (DemoDashboards.Filter filter : dashboards.filters()) {
-      filterIds.put(filter.name(),
-          filterHandler.createFilter(filterRq(filter, marker), membership.getProjectKey(), user).getId());
+      Long adopted = adoptedFilters.get(filter.name());
+      filterIds.put(filter.name(), adopted != null ? adopted
+          : filterHandler.createFilter(filterRq(filter, marker), membership.getProjectKey(), user).getId());
     }
     Map<String, Long> dashboardIds = new LinkedHashMap<>();
     for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
-      CreateDashboardRQ rq = new CreateDashboardRQ();
-      rq.setName(dashboard.name());
-      rq.setDescription(withMarker(dashboard.description(), marker));
-      Long dashboardId = createDashboardHandler.createDashboard(membership, rq, user).getId();
+      Dashboard adopted = adoptedDashboards.get(dashboard.name());
+      Set<String> placed = adopted == null ? Set.of()
+          : adopted.getWidgets().stream().map(DashboardWidget::getWidgetName).collect(Collectors.toSet());
+      Long dashboardId = adopted != null ? adopted.getId() : createDashboard(dashboard, marker, user, membership);
       dashboardIds.put(dashboard.name(), dashboardId);
       for (DemoDashboards.Widget widget : dashboard.widgets()) {
+        if (placed.contains(widget.name())) {
+          continue;
+        }
         Long widgetId = widgetHandler.createWidget(widgetRq(widget, filterIds, subtypes), membership, user).getId();
         updateDashboardHandler.addWidget(dashboardId, membership, placement(widget, widgetId), user);
       }
     }
-    return new WrittenDashboards(Map.copyOf(filterIds), Map.copyOf(dashboardIds));
+    Set<String> adopted = new LinkedHashSet<>(adoptedFilters.keySet());
+    adopted.addAll(adoptedDashboards.keySet());
+    return new WrittenDashboards(Map.copyOf(filterIds), Map.copyOf(dashboardIds), Set.copyOf(adopted));
   }
 
   /**
@@ -121,18 +137,55 @@ public class DemoWorldDashboardWriter {
     return (text + "\n\n" + marker).strip();
   }
 
-  private void checkFree(DemoDashboards dashboards, ReportPortalUser user, MembershipDetails membership) {
+  private Long createDashboard(DemoDashboards.Dashboard dashboard, String marker, ReportPortalUser user,
+      MembershipDetails membership) {
+    CreateDashboardRQ rq = new CreateDashboardRQ();
+    rq.setName(dashboard.name());
+    rq.setDescription(withMarker(dashboard.description(), marker));
+    return createDashboardHandler.createDashboard(membership, rq, user).getId();
+  }
+
+  /**
+   * Filters of the project with a pack name: one that carries the marker is adopted (its id is reused and it is left
+   * as it is); any other one refuses the whole write before anything is written.
+   */
+  private Map<String, Long> adoptableFilters(DemoDashboards dashboards, String marker, MembershipDetails membership) {
+    Map<String, Long> adopted = new HashMap<>();
     for (DemoDashboards.Filter filter : dashboards.filters()) {
-      if (filterRepository.existsByNameAndProjectId(filter.name(), membership.getProjectId())) {
-        throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS, "filter '" + filter.name() + "'");
-      }
+      filterRepository.findByNameAndProjectId(filter.name(), membership.getProjectId()).ifPresent(existing -> {
+        if (!isMarked(existing.getDescription(), marker)) {
+          throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS, "filter '" + filter.name() + "'");
+        }
+        LOGGER.info("Demo dashboards: adopting filter '{}' ({})", filter.name(), existing.getId());
+        adopted.put(filter.name(), existing.getId());
+      });
     }
+    return adopted;
+  }
+
+  /**
+   * Dashboards of the user with a pack name: one that carries the marker is adopted (widgets it lacks are added, the
+   * others are left as they are); any other one refuses the whole write before anything is written.
+   */
+  private Map<String, Dashboard> adoptableDashboards(DemoDashboards dashboards, String marker, ReportPortalUser user,
+      MembershipDetails membership) {
+    Map<String, Dashboard> adopted = new HashMap<>();
     for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
-      if (dashboardRepository.existsByNameAndOwnerAndProjectId(dashboard.name(), user.getUsername(),
-          membership.getProjectId())) {
-        throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS, "dashboard '" + dashboard.name() + "'");
-      }
+      dashboardRepository.findByNameAndOwnerAndProjectId(dashboard.name(), user.getUsername(),
+          membership.getProjectId()).ifPresent(existing -> {
+            if (!isMarked(existing.getDescription(), marker)) {
+              throw new ReportPortalException(ErrorType.RESOURCE_ALREADY_EXISTS,
+                  "dashboard '" + dashboard.name() + "'");
+            }
+            LOGGER.info("Demo dashboards: adopting dashboard '{}' ({})", dashboard.name(), existing.getId());
+            adopted.put(dashboard.name(), existing);
+          });
     }
+    return adopted;
+  }
+
+  private static boolean isMarked(String description, String marker) {
+    return description != null && description.contains(marker);
   }
 
   private Map<String, Map<String, String>> projectSubtypes(String projectKey) {
@@ -205,8 +258,9 @@ public class DemoWorldDashboardWriter {
    *
    * @param filterIds    filter name to id
    * @param dashboardIds dashboard name to id
+   * @param adopted      names of the marked filters and dashboards that existed already and were reused
    */
-  public record WrittenDashboards(Map<String, Long> filterIds, Map<String, Long> dashboardIds) {
+  public record WrittenDashboards(Map<String, Long> filterIds, Map<String, Long> dashboardIds, Set<String> adopted) {
 
   }
 }

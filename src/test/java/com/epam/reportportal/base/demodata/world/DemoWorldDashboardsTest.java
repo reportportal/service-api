@@ -134,14 +134,40 @@ class DemoWorldDashboardsTest extends BaseMvcTest {
   }
 
   @Test
-  void existingNameIsRefusedBeforeAnythingIsWritten() {
-    dashboardWriter.write(pack.dashboards(), user, membership);
+  void markedObjectsAreAdoptedAndMissingWidgetsAdded() {
+    WrittenDashboards first = dashboardWriter.write(pack.dashboards(), user, membership);
     entityManager.flush();
-    long filters = count("SELECT count(*) FROM owned_entity WHERE project_id = ?");
+    Long dashboardId = first.dashboardIds().values().iterator().next();
+    long widgets = count("SELECT count(*) FROM dashboard_widget dw JOIN owned_entity o ON o.id = dw.dashboard_id "
+        + "WHERE o.project_id = ?");
+    jdbc.update("DELETE FROM dashboard_widget WHERE dashboard_id = ? AND widget_name = ?", dashboardId,
+        pack.dashboards().dashboards().getFirst().widgets().getFirst().name());
+    entityManager.clear();
+
+    WrittenDashboards second = dashboardWriter.write(pack.dashboards(), user, membership);
+    entityManager.flush();
+
+    assertThat(second.filterIds()).isEqualTo(first.filterIds());
+    assertThat(second.dashboardIds()).isEqualTo(first.dashboardIds());
+    assertThat(second.adopted()).containsExactlyInAnyOrderElementsOf(
+        java.util.stream.Stream.concat(first.filterIds().keySet().stream(), first.dashboardIds().keySet().stream())
+            .toList());
+    assertThat(count("SELECT count(*) FROM dashboard_widget dw JOIN owned_entity o ON o.id = dw.dashboard_id "
+        + "WHERE o.project_id = ?")).isEqualTo(widgets);
+  }
+
+  @Test
+  void unmarkedNameClashIsRefusedBeforeAnythingIsWritten() {
+    WrittenDashboards first = dashboardWriter.write(pack.dashboards(), user, membership);
+    entityManager.flush();
+    jdbc.update("UPDATE dashboard SET description = 'hand-made' WHERE id = ?",
+        first.dashboardIds().values().iterator().next());
+    entityManager.clear();
+    long owned = count("SELECT count(*) FROM owned_entity WHERE project_id = ?");
     assertThatThrownBy(() -> dashboardWriter.write(pack.dashboards(), user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
-    assertThat(count("SELECT count(*) FROM owned_entity WHERE project_id = ?")).isEqualTo(filters);
+    assertThat(count("SELECT count(*) FROM owned_entity WHERE project_id = ?")).isEqualTo(owned);
   }
 
   @Test

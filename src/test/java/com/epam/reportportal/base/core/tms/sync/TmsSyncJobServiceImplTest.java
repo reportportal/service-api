@@ -44,6 +44,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsSyncJ
 import com.epam.reportportal.base.infrastructure.persistence.entity.tms.sync.SyncScopeConfig;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -164,6 +165,35 @@ class TmsSyncJobServiceImplTest {
         List.of(List.of("EPMRPP-1"), List.of("EPMRPP-3")),
         batchCaptor.getAllValues().stream()
             .map(batch -> batch.stream().map(RemoteTestCase::getId).toList())
+            .toList()
+    );
+  }
+
+  @Test
+  void executeSync_RepeatedTestCaseUpdatedBetweenPages_ProcessesNewerRevisionAgain() {
+    var integration = new Integration();
+    var folder = givenClaimedJobWithFolder(integration);
+    var firstFetch = Instant.parse("2024-01-15T10:30:00Z");
+    var older = RemoteTestCase.builder().id("EPMRPP-1").name("Older").updatedAt(firstFetch).build();
+    var same = RemoteTestCase.builder().id("EPMRPP-1").name("Same").updatedAt(firstFetch).build();
+    var newer = RemoteTestCase.builder().id("EPMRPP-1").name("Newer")
+        .updatedAt(firstFetch.plusSeconds(60)).build();
+
+    when(connector.fetchTestCases(integration, folder, null, 0, 50))
+        .thenReturn(new FetchTestCasesResult(50, List.of(older), true));
+    when(connector.fetchTestCases(integration, folder, null, 50, 50))
+        .thenReturn(new FetchTestCasesResult(50, List.of(same), true));
+    when(connector.fetchTestCases(integration, folder, null, 100, 50))
+        .thenReturn(new FetchTestCasesResult(1, List.of(newer), false));
+
+    sut.executeSync(JOB_ID);
+
+    verify(tmsTestCaseSyncService, times(2)).processTestCaseBatch(eq(JOB_ID), eq(PROJECT_ID),
+        eq(connector), eq(integration), batchCaptor.capture(), eq(LOCAL_FOLDER_ID));
+    assertEquals(
+        List.of(List.of("Older"), List.of("Newer")),
+        batchCaptor.getAllValues().stream()
+            .map(batch -> batch.stream().map(RemoteTestCase::getName).toList())
             .toList()
     );
   }

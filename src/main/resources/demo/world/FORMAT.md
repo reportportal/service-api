@@ -43,7 +43,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | Path | Content |
 |---|---|
 | `manifest.json` | format, `packs` (all three, or the one of `--pack`), counts per pack, total bytes, file -> sha256 |
-| `org.json` | teams, projects (slug, name, pack, created by the generator or existing), people (no password; org and project roles), markers |
+| `org.json` | teams, projects (slug, name, pack, `createdByGenerator`: true for every project; the generator creates all of them, the hero's Quality Hub included), people (no password; org and project roles), markers |
 | `calendar.json` | night rule (`N(k) = T0 - anchorBackSeconds - (15-k) days`), all milestones with day offsets |
 | `tickets.json` | the ticket registry: key, title, url, `btsUrl`, `btsProject` (the key prefix: BUG, AUTO, INFRA; the same values on every link the kit writes, items and TMS executions alike), tests, opened, fixed, PRs |
 | `packs/<pack>/settings.json` | project attributes, defect sub-types, pattern rules |
@@ -53,7 +53,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | `attachments/` | the files |
 | `FORMAT.md` | this document |
 
-Packs: `hero` -> project `quality-hub` (exists), `start` -> `getting-started` (what the
+Packs: `hero` -> project `quality-hub`, `start` -> `getting-started` (what the
 per-project button should give), `team` -> `auto-analyzer`.
 
 A single-pack export (`--pack start`) holds only that pack's project, the people with a role in
@@ -134,25 +134,6 @@ items, 19,514 logs, attachments downloaded), getting-started and auto-analyzer: 
 stand's quality-hub shows 84 launches: the 73 of the export plus the 11 TMS runs, which are
 launches too and are in `tms.json` (the earlier 76 = 73 + the 3 runs of the older kit).
 
-## Mapping to service-api's current demo generator
+## Consumer
 
-What `DemoDataController` / `DefaultDemoDataFacade` do today (see the research note
-`demo-data-service-api.md`): 5 launch JSON files with suite/test/step structure and statuses,
-one launch name, random text pools, defect groups only, `Instant.now()` for every time, one
-filter and one dashboard written through repositories, no TMS, marker = value-only attribute
-`demo`, no removal.
-
-| Export | Exists in the Java generator | Needed |
-|---|---|---|
-| Launch name, mode, description, attributes per launch | no (one fixed name, random `platform`, `build`) | read them from the launch file in `DemoDataLaunchService.startLaunch` |
-| Times as T0 offsets | no (`Instant.now()`) | `StartLaunchRQ`/`StartTestItemRQ`/`FinishTestItemRQ` with explicit times; `LogFull.logTime` from the offset; children never before parents |
-| Item tree with nested steps (`hasStats=false`), retries, codeRef/testCaseId, attributes | only suite types DEFAULT/RETRY/NESTED | a generic item writer driven by `parent`, `hasStats`, `retry`, `retryOf` |
-| Logs per item with level, message, attachment | random lines, random attachments | write the listed logs (`logRepository.saveAll` is fine) and attach the listed files (`saveFileAndAttachToLog`); attachments with `creationDate = now` (the 14-day screenshot retention would purge backdated ones) |
-| Defect decisions with sub-types, comments, tickets | groups only, random comment | create sub-types first (`CreateProjectSettingsHandler`), map `subtype:<name>`; write tickets with `btsUrl`/`btsProject` from `tickets.json` through the defect update (`UpdateTestItemHandler.defineTestItemsIssues` -> `ExternalTicketHandler.updateLinking`, which matches ticket id AND project). Do not use the link path (`linkExternalTickets`, `PUT /item/issue/link`): it reuses any stored ticket with the same id and ignores the project sent, so an older row with another project wins (seen on the stand 2026-12-24). Keep auto-analysis off on demo launches or apply decisions after it |
-| Pattern rules, project attributes | none | `CreatePatternTemplateHandler`, project attribute update |
-| Filters, dashboards, widgets with layout | 1 filter + 1 dashboard, hardcoded layout | a dashboards-as-code loader through the filter/widget/dashboard handlers |
-| TMS folders, cases, steps, milestones, plans, runs, results | none | calls into `TmsTestFolderService`, `TmsTestCaseService`, `TmsMilestoneService`, `TmsTestPlanService`, `TmsManualLaunchService`, execution service. **Execution and item times must be written directly**: over REST the finish time of an execution is always now (`TmsTestCaseExecutionRQ` has no time field; `TmsTestCaseExecutionServiceImpl` sets `Instant.now()`), so the Java side writes them in-process, not through the REST endpoints |
-| People, projects | none | admin-level user creation without password, org assignment; project creation in the existing org (never an org) |
-| Markers and removal | value-only `demo` attribute, no removal | write the markers above; "remove demo data" = delete by marker |
-| Size | ~0.5 MB per click | hero pack ~2,500 test items and ~3 MB attachments: run as a background job with status, not inside the HTTP request |
-| Case ids in text | none | replace `${case:KEY}` after the TMS library is written |
+Consumed by service-api demodata/world (EPMRPP-124813).

@@ -24,6 +24,7 @@ import com.epam.reportportal.base.core.tms.sync.event.TmsSyncJobScheduledEvent;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
@@ -233,6 +234,9 @@ public class TmsSyncJobServiceImpl implements TmsSyncJobService {
         var localFolderId = folderIdMap.get(remoteFolder.getId());
         var offset = 0;
         boolean hasMore;
+        // A folder may reference the same test case more than once (e.g. by numeric id and by
+        // issue key) on different pages, so already processed cases are tracked per folder.
+        var processedTestCaseIds = new HashSet<String>();
 
         do {
           if (isJobCanceled(jobId)) {
@@ -249,7 +253,10 @@ public class TmsSyncJobServiceImpl implements TmsSyncJobService {
             return;
           }
 
-          var remoteTestCasesBatch = remoteTestCases.getTestCases();
+          var remoteTestCasesBatch = CollectionUtils.emptyIfNull(remoteTestCases.getTestCases())
+              .stream()
+              .filter(testCase -> testCase.getId() == null || processedTestCaseIds.add(testCase.getId()))
+              .toList();
           if (CollectionUtils.isNotEmpty(remoteTestCasesBatch)) {
             tmsTestCaseSyncService.processTestCaseBatch(
                 jobId,

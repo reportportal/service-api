@@ -42,6 +42,8 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
   private static final String LEGACY_PROJECT_PARAM = "project";
   private static final Pattern REQUIREMENT_PATTERN = Pattern.compile(
       "Requirement\\(key=(.+?),\\s*external=(true|false)\\)");
+  private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cc}\\u2028\\u2029]");
+  private static final DateTimeFormatter UPDATED_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ");
 
   private final JiraHttpClient jiraHttpClient;
   private final JsonMapper objectMapper;
@@ -123,9 +125,9 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
         var issuesByRef = new HashMap<String, JsonNode>();
         if (searchNode.has("issues")) {
           searchNode.get("issues").forEach(issueNode -> {
-            issuesByRef.put(issueNode.get("key").asString(), issueNode);
+            issuesByRef.merge(issueNode.get("key").asString(), issueNode, QaSpaceSyncConnector::newerIssue);
             if (issueNode.hasNonNull("id")) {
-              issuesByRef.put(issueNode.get("id").asString(), issueNode);
+              issuesByRef.merge(issueNode.get("id").asString(), issueNode, QaSpaceSyncConnector::newerIssue);
             }
           });
         }
@@ -134,7 +136,8 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
         for (String testCaseRef : batch) {
           var issueNode = issuesByRef.get(testCaseRef);
           if (issueNode == null) {
-            log.warn("QA Space test case {} was requested but not returned by Jira", testCaseRef);
+            log.warn("QA Space test case {} was requested but not returned by Jira",
+                CONTROL_CHARS.matcher(testCaseRef).replaceAll("_"));
             continue;
           }
           if (addedKeys.add(issueNode.get("key").asString())) {
@@ -153,14 +156,33 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
         .build();
   }
 
+  /**
+   * Picks the record to keep when Jira returns the same issue more than once: the one updated
+   * last, so an older revision never hides a newer one from the sync service.
+   */
+  private static JsonNode newerIssue(JsonNode current, JsonNode candidate) {
+    var currentUpdated = updatedAt(current.get("fields"));
+    var candidateUpdated = updatedAt(candidate.get("fields"));
+    if (candidateUpdated == null) {
+      return current;
+    }
+    return currentUpdated == null || candidateUpdated.isAfter(currentUpdated) ? candidate : current;
+  }
+
+  private static Instant updatedAt(JsonNode fields) {
+    if (fields == null || !fields.hasNonNull("updated")) {
+      return null;
+    }
+    return Instant.from(UPDATED_FORMAT.parse(fields.get("updated").asString()));
+  }
+
   private RemoteTestCase parseTestCase(JsonNode issueNode, String url, RemoteFolder folder) {
     var testCaseId = issueNode.get("key").asString();
     var fields = issueNode.get("fields");
 
-    var updatedAt = Instant.now();
-    if (fields.hasNonNull("updated")) {
-      updatedAt = Instant.from(
-          DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ").parse(fields.get("updated").asString()));
+    var updatedAt = updatedAt(fields);
+    if (updatedAt == null) {
+      updatedAt = Instant.now();
     }
 
     var attachments = new ArrayList<RemoteAttachment>();

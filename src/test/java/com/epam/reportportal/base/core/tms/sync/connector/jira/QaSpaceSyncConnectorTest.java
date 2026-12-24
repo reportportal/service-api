@@ -405,4 +405,38 @@ class QaSpaceSyncConnectorTest {
         result.getTestCases().stream().map(RemoteTestCase::getId).toList()
     );
   }
+
+  @Test
+  void fetchTestCases_whenJiraReturnsSameIssueTwice_keepsLatestRevision() {
+    var searchResponse = """
+        {
+          "issues": [
+            {
+              "id": "1093566",
+              "key": "EPMRPP-501",
+              "fields": {"summary": "Newer", "updated": "2024-01-16T10:30:00.000+0000"}
+            },
+            {
+              "id": "1093566",
+              "key": "EPMRPP-501",
+              "fields": {"summary": "Older", "updated": "2024-01-15T10:30:00.000+0000"}
+            }
+          ]
+        }
+        """;
+    var folder = RemoteFolder.builder()
+        .id("27082")
+        .testCaseIds(List.of("1093566"))
+        .build();
+
+    when(jiraHttpClient.post(eq(BASE_URL), eq("Bearer " + BEARER_PAT), eq("rest/api/2/search"), anyString()))
+        .thenReturn(searchResponse);
+
+    var result = connector.fetchTestCases(integration, folder, null, 0, 50);
+
+    assertEquals(
+        List.of("Newer"),
+        result.getTestCases().stream().map(RemoteTestCase::getName).toList()
+    );
+  }
 }

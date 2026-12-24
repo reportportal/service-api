@@ -168,6 +168,8 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
         }
         failedItems.add(((Number) row.get("item_id")).longValue());
       }
+      assertThat(defectStatistics(ids.get(n))).as(file.ref() + " defects per type")
+          .isEqualTo(expectedDefects(expected, applied));
     }
     assertThat(count("SELECT count(*) FROM issue i JOIN test_item ti ON ti.item_id = i.issue_id "
         + "JOIN launch l ON l.id = ti.launch_id WHERE l.project_id = ? AND i.auto_analyzed")).isZero();
@@ -218,6 +220,31 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
     AppliedSettings again = settingsWriter.apply(new DemoPackSettings(Map.of(), List.of(environment), List.of()),
         user, membership);
     assertThat(again.locator("subtype:Environment Down")).isEqualTo(locator);
+  }
+
+  private static final Map<String, String> GROUP_BY_PREFIX = Map.of("pb", "product_bug", "ab", "automation_bug",
+      "si", "system_issue", "nd", "no_defect", "ti", "to_investigate");
+
+  /**
+   * Launch statistics per defect sub-type, as {@code compare} reads them (non-zero counters only).
+   */
+  private Map<String, Long> defectStatistics(Long launchId) {
+    Map<String, Long> result = new java.util.TreeMap<>();
+    jdbc.queryForList("SELECT f.name, s.s_counter FROM launch_statistics s JOIN statistics_field f "
+        + "ON f.sf_id = s.statistics_field_id WHERE s.launch_id = ? AND f.name LIKE 'statistics$defects$%' "
+        + "AND f.name NOT LIKE '%$total' AND s.s_counter > 0", launchId)
+        .forEach(r -> result.put((String) r.get("name"), ((Number) r.get("s_counter")).longValue()));
+    return result;
+  }
+
+  private static Map<String, Long> expectedDefects(List<DemoItem> failed, AppliedSettings applied) {
+    Map<String, Long> result = new java.util.TreeMap<>();
+    for (DemoItem item : failed) {
+      String locator = item.issue() == null ? "ti001" : applied.locator(item.issue().type());
+      result.merge("statistics$defects$" + GROUP_BY_PREFIX.get(locator.substring(0, 2)) + "$" + locator, 1L,
+          Long::sum);
+    }
+    return result;
   }
 
   private String attribute(ProjectAttributeEnum attribute) {

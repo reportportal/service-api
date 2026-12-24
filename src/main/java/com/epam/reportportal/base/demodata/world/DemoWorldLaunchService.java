@@ -16,11 +16,6 @@
 
 package com.epam.reportportal.base.demodata.world;
 
-import com.epam.reportportal.base.core.analyzer.auto.AnalyzerService;
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
-import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
-import com.epam.reportportal.base.core.analyzer.auto.strategy.analyze.AnalyzeItemsMode;
-import com.epam.reportportal.base.core.analyzer.pattern.service.LaunchPatternAnalyzer;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.demodata.world.DemoWorldLaunchWriter.WrittenLaunch;
 import com.epam.reportportal.base.demodata.world.DemoWorldSettingsWriter.AppliedSettings;
@@ -29,14 +24,10 @@ import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.demodata.world.model.DemoTicket;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
-import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -52,7 +43,7 @@ import org.springframework.stereotype.Service;
  *   <li>the launch, its items and logs ({@link DemoWorldLaunchWriter}, one transaction); failed items are left To
  *   Investigate;</li>
  *   <li>pattern analysis of the To Investigate items, when the project has it on, called explicitly since no
- *   {@code LaunchFinishedEvent} is published;</li>
+ *   {@code LaunchFinishedEvent} is published ({@link DemoWorldAnalysis});</li>
  *   <li>the defect decisions, once ({@link DemoWorldDecisionWriter}, a second transaction);</li>
  *   <li>indexing of the launch logs for the analyzer, when an analyzer is deployed. Auto-analysis itself never runs on
  *   a demo launch.</li>
@@ -73,11 +64,8 @@ public class DemoWorldLaunchService {
   private final DemoWorldLaunchWriter writer;
   private final DemoWorldDecisionWriter decisionWriter;
   private final LaunchRepository launchRepository;
-  private final ProjectRepository projectRepository;
   private final DeleteLaunchHandler deleteLaunchHandler;
-  private final LaunchPatternAnalyzer launchPatternAnalyzer;
-  private final AnalyzerService analyzerService;
-  private final LogIndexer logIndexer;
+  private final DemoWorldAnalysis analysis;
 
   /**
    * @param pack       the pack
@@ -116,20 +104,10 @@ public class DemoWorldLaunchService {
     WrittenLaunch written = writer.write(file, clock, caseIds, user, membership);
     ids.add(written.id());
     if (settings.patternAnalysis()) {
-      launchPatternAnalyzer.analyzeLaunch(launch(written.id()),
-          EnumSet.of(AnalyzeItemsMode.TO_INVESTIGATE, AnalyzeItemsMode.IGNORE_IMMEDIATE));
+      analysis.analysePatterns(written.id());
     }
     decisionWriter.write(file, written, settings, tickets, caseIds, user, membership);
-    if (analyzerService.hasAnalyzers()) {
-      Long projectId = membership.getProjectId();
-      Project project = projectRepository.findById(projectId)
-          .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_ID_NOT_FOUND, projectId));
-      logIndexer.indexLaunchLogs(launch(written.id()), AnalyzerUtils.getAnalyzerConfig(project));
-    }
-  }
-
-  private Launch launch(Long id) {
-    return launchRepository.findById(id).orElseThrow(() -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND, id));
+    analysis.indexLogs(written.id(), membership.getProjectId());
   }
 
   private void checkNotWritten(DemoPack pack, MembershipDetails membership) {

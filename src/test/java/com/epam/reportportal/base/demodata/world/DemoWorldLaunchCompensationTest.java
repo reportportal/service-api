@@ -18,18 +18,22 @@ package com.epam.reportportal.base.demodata.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.ReportPortalUserUtil;
 import com.epam.reportportal.base.core.analyzer.auto.AnalyzerService;
 import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
-import com.epam.reportportal.base.core.analyzer.pattern.service.LaunchPatternAnalyzer;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.demodata.world.DemoWorldSettingsWriter.AppliedSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
+import com.epam.reportportal.base.infrastructure.model.project.AnalyzerConfig;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
@@ -51,9 +55,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -86,16 +93,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
   private DemoWorldDecisionWriter decisionWriter;
 
   @Autowired
-  private ProjectRepository projectRepository;
-
-  @Autowired
-  private LaunchPatternAnalyzer launchPatternAnalyzer;
-
-  @Autowired
-  private AnalyzerService analyzerService;
-
-  @Autowired
-  private LogIndexer logIndexer;
+  private DemoWorldAnalysis analysis;
 
   @Autowired
   private ProjectExtractor projectExtractor;
@@ -114,6 +112,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
   private DemoClock clock;
   private long maxAttachment;
   private long maxTicket;
+  private long maxActivity;
 
   @BeforeEach
   void setUp() {
@@ -123,6 +122,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
     clock = DemoClock.of(Instant.parse("2026-12-24T08:00:00Z"), shipped.calendar());
     maxAttachment = maxId("attachment");
     maxTicket = maxId("ticket");
+    maxActivity = maxId("activity");
   }
 
   @AfterEach
@@ -132,6 +132,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
     jdbc.update("DELETE FROM attachment WHERE id > ?", maxAttachment);
     jdbc.update("DELETE FROM attachment_deletion WHERE id > ?", maxAttachment);
     jdbc.update("DELETE FROM ticket WHERE id > ?", maxTicket);
+    jdbc.update("DELETE FROM activity WHERE id > ?", maxActivity);
   }
 
   @Test
@@ -139,7 +140,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
     DemoWorldReader broken = brokenCopy();
     DemoPack pack = broken.pack("start");
     DemoWorldLaunchService service = new DemoWorldLaunchService(broken, writer, decisionWriter, launchRepository,
-        projectRepository, deleteLaunchHandler, launchPatternAnalyzer, analyzerService, logIndexer);
+        deleteLaunchHandler, analysis);
     List<String> uuids = broken.launches(pack).map(f -> DemoWorldLaunchWriter.launchUuid(f, membership)).toList();
 
     AppliedSettings settings = new AppliedSettings(Map.of(), false);
@@ -154,6 +155,34 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
         membership);
     assertThat(ids).hasSize(uuids.size());
     assertThat(demoLaunchCount()).isEqualTo(uuids.size());
+  }
+
+  /**
+   * The analysis steps run on committed launches, outside the write transaction, through the transactional
+   * {@link DemoWorldAnalysis} bean. The analyzer is faked by swapping its two collaborators on the real bean.
+   */
+  @Test
+  void committedLaunchesGetPatternAnalysisAndIndexing() {
+    DemoWorldAnalysis target = AopTestUtils.getUltimateTargetObject(analysis);
+    Object analyzerService = ReflectionTestUtils.getField(target, "analyzerService");
+    Object logIndexer = ReflectionTestUtils.getField(target, "logIndexer");
+    AnalyzerService analyzers = mock(AnalyzerService.class);
+    LogIndexer indexer = mock(LogIndexer.class);
+    when(analyzers.hasAnalyzers()).thenReturn(true);
+    ReflectionTestUtils.setField(target, "analyzerService", analyzers);
+    ReflectionTestUtils.setField(target, "logIndexer", indexer);
+    try {
+      List<Long> ids = launchService.writeLaunches(shipped.pack("start"), clock, Function.identity(),
+          new AppliedSettings(Map.of(), true), user, membership);
+      ArgumentCaptor<Launch> launches = ArgumentCaptor.forClass(Launch.class);
+      ArgumentCaptor<AnalyzerConfig> configs = ArgumentCaptor.forClass(AnalyzerConfig.class);
+      verify(indexer, times(ids.size())).indexLaunchLogs(launches.capture(), configs.capture());
+      assertThat(launches.getAllValues()).extracting(Launch::getId).containsExactlyElementsOf(ids);
+      assertThat(configs.getAllValues()).allSatisfy(c -> assertThat(c).isNotNull());
+    } finally {
+      ReflectionTestUtils.setField(target, "analyzerService", analyzerService);
+      ReflectionTestUtils.setField(target, "logIndexer", logIndexer);
+    }
   }
 
   private long demoLaunchCount() {

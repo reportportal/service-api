@@ -22,6 +22,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.epam.reportportal.base.ReportPortalUserUtil;
 import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
+import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
 import com.epam.reportportal.base.demodata.world.model.DemoItem;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
@@ -67,6 +68,9 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
 
   @Autowired
   private DemoWorldLaunchService launchService;
+
+  @Autowired
+  private DemoWorldLaunchWriter writer;
 
   @Autowired
   private ProjectExtractor projectExtractor;
@@ -166,6 +170,54 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
     assertThat(tmsIds).isNotEmpty().allMatch(v -> v.startsWith("TC-") && !v.contains("${"));
     assertThat(jdbc.queryForObject("SELECT count(*) FROM test_item WHERE launch_id = ? AND description LIKE "
         + "'%${case:%'", Long.class, ids.getFirst())).isZero();
+  }
+
+  /**
+   * Paths the start pack does not exercise: a DEBUG launch, a system attribute, a retry of a failed step, a skipped
+   * step and a nested step.
+   */
+  @Test
+  void writesRetriesSkippedStepsSystemAttributesAndDebugMode() {
+    DemoAttribute build = new DemoAttribute("build", "1.0-b1", false);
+    DemoAttribute system = new DemoAttribute("demoSystemKey", "on", true);
+    List<DemoItem> items = List.of(
+        item("i0", null, "SUITE", "Suite", true, false, null, null, 1_000, 9_000),
+        item("i1", "i0", "STEP", "flaky step", true, false, null, "failed", 2_000, 3_000),
+        item("i2", "i0", "STEP", "flaky step", true, true, "i1", "passed", 3_500, 4_000),
+        item("i3", "i0", "STEP", "skipped step", true, false, null, "skipped", 5_000, 6_000),
+        item("i4", "i3", "STEP", "nested", false, false, null, "skipped", 5_100, 5_900));
+    DemoLaunchFile file = new DemoLaunchFile("launch:test/s/1", "s", "Synthetic", "DEBUG", null, "d",
+        List.of(build, system), 0, 10_000, items);
+
+    Long id = writer.write(file, clock, Function.identity(), user, membership);
+    entityManager.flush();
+    entityManager.clear();
+
+    Launch launch = launchRepository.findById(id).orElseThrow();
+    assertThat(launch.getMode().name()).isEqualTo("DEBUG");
+    assertThat(launch.isHasRetries()).isTrue();
+    assertThat(launch.getAttributes()).anySatisfy(a -> {
+      assertThat(a.getKey()).isEqualTo("demoSystemKey");
+      assertThat(a.isSystem()).isTrue();
+    });
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM test_item WHERE launch_id = ? OR retry_of IN "
+        + "(SELECT item_id FROM test_item WHERE launch_id = ?)", Long.class, id, id)).isEqualTo(items.size());
+    assertThat(jdbc.queryForList("SELECT r.status::text FROM test_item ti JOIN test_item_results r "
+        + "ON r.result_id = ti.item_id WHERE ti.retry_of IS NOT NULL AND ti.name = 'flaky step'", String.class))
+        .containsExactly("FAILED");
+    assertThat(jdbc.queryForObject("SELECT r.status::text FROM test_item ti JOIN test_item_results r "
+        + "ON r.result_id = ti.item_id WHERE ti.launch_id = ? AND ti.name = 'flaky step' AND ti.retry_of IS NULL",
+        String.class, id)).isEqualTo("PASSED");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM issue i JOIN test_item ti ON ti.item_id = i.issue_id "
+        + "WHERE ti.launch_id = ? AND ti.name = 'skipped step'", Long.class, id)).isZero();
+    assertThat(launch.getStatus()).isEqualTo(StatusEnum.FAILED);
+    assertThat(launch.getStartTime()).isEqualTo(clock.at(0));
+  }
+
+  private static DemoItem item(String ref, String parent, String type, String name, boolean hasStats, boolean retry,
+      String retryOf, String status, long start, long end) {
+    return new DemoItem(ref, parent, type, name, null, List.of(), hasStats, retry, retryOf, null, null, status,
+        start, end, null, List.of());
   }
 
   private void assertLaunch(DemoLaunchFile file, Launch launch) {

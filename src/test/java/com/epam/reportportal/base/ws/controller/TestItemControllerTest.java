@@ -54,6 +54,8 @@ import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
@@ -85,6 +87,9 @@ class TestItemControllerTest extends BaseMvcTest {
 
   @Autowired
   private ApplicationEvents applicationEvents;
+
+  @PersistenceContext
+  private EntityManager entityManager;
 
   @Test
   void startRootItemPositive() throws Exception {
@@ -666,6 +671,132 @@ class TestItemControllerTest extends BaseMvcTest {
     mockMvc.perform(put(DEFAULT_PROJECT_BASE_URL + "/item/issue/unlink").with(
             token(oAuthHelper.getDefaultToken())).contentType(APPLICATION_JSON)
         .content(objectMapper.writeValueAsBytes(rq))).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @Sql({"/db/test-item/test-item-fill.sql", "/db/test-item/item-ticket-identity-fill.sql"})
+  void linkSameTicketIdFromAnotherTrackerCreatesSeparateTicket() throws Exception {
+    linkTicket(List.of(3L), externalIssue("ZZREPRO-1", "https://alpha.example.com"));
+    entityManager.flush();
+    linkTicket(List.of(6L), externalIssue("ZZREPRO-1", "https://beta.example.com"));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertEquals(2L, countTickets("ZZREPRO-1"));
+    assertEquals(List.of("https://alpha.example.com"), linkedBtsUrls(3L));
+    assertEquals(List.of("https://beta.example.com"), linkedBtsUrls(6L));
+  }
+
+  @Test
+  @Sql({"/db/test-item/test-item-fill.sql", "/db/test-item/item-ticket-identity-fill.sql"})
+  void linkSameTicketFromSameTrackerReusesTicket() throws Exception {
+    linkTicket(List.of(3L), externalIssue("ZZREPRO-1", "https://alpha.example.com"));
+    entityManager.flush();
+    linkTicket(List.of(6L), externalIssue("ZZREPRO-1", "https://alpha.example.com"));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertEquals(1L, countTickets("ZZREPRO-1"));
+    assertEquals(linkedTicketRowIds(3L), linkedTicketRowIds(6L));
+  }
+
+  @Test
+  @Sql({"/db/test-item/test-item-fill.sql", "/db/test-item/item-ticket-identity-fill.sql"})
+  void defineIssueWithSameTicketReusesTicket() throws Exception {
+    linkTicket(List.of(3L, 6L), externalIssue("ZZREPRO-3", "https://alpha.example.com"));
+    entityManager.flush();
+    List<Long> sharedTicket = linkedTicketRowIds(3L);
+
+    defineIssueWithTicket(6L, externalIssue("ZZREPRO-3", "https://alpha.example.com"));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertEquals(1L, countTickets("ZZREPRO-3"));
+    assertEquals(sharedTicket, linkedTicketRowIds(3L));
+    assertEquals(sharedTicket, linkedTicketRowIds(6L));
+  }
+
+  @Test
+  @Sql({"/db/test-item/test-item-fill.sql", "/db/test-item/item-ticket-identity-fill.sql"})
+  void defineIssueWithTicketFromAnotherTrackerKeepsOtherItemsTicket() throws Exception {
+    linkTicket(List.of(3L, 6L), externalIssue("ZZREPRO-2", "https://alpha.example.com"));
+    entityManager.flush();
+    List<Long> sharedTicket = linkedTicketRowIds(3L);
+    assertEquals(sharedTicket, linkedTicketRowIds(6L));
+
+    defineIssueWithTicket(6L, externalIssue("ZZREPRO-2", "https://beta.example.com"));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertEquals(sharedTicket, linkedTicketRowIds(3L));
+    assertEquals(List.of("https://alpha.example.com"), linkedBtsUrls(3L));
+    assertEquals(List.of("https://alpha.example.com/browse/ZZREPRO-2"), linkedUrls(3L));
+    assertEquals(List.of("https://beta.example.com"), linkedBtsUrls(6L));
+    assertEquals(2L, countTickets("ZZREPRO-2"));
+  }
+
+  private void linkTicket(List<Long> itemIds, Issue.ExternalSystemIssue ticket) throws Exception {
+    LinkExternalIssueRQ rq = new LinkExternalIssueRQ();
+    rq.setTestItemIds(itemIds);
+    rq.setIssues(Lists.newArrayList(ticket));
+    mockMvc.perform(put(DEFAULT_PROJECT_BASE_URL + "/item/issue/link").with(
+            token(oAuthHelper.getDefaultToken())).content(objectMapper.writeValueAsBytes(rq))
+        .contentType(APPLICATION_JSON)).andExpect(status().isOk());
+  }
+
+  private void defineIssueWithTicket(Long itemId, Issue.ExternalSystemIssue ticket)
+      throws Exception {
+    DefineIssueRQ rq = new DefineIssueRQ();
+    IssueDefinition issueDefinition = new IssueDefinition();
+    issueDefinition.setId(itemId);
+    Issue issue = new Issue();
+    issue.setIssueType("pb001");
+    issue.setIgnoreAnalyzer(false);
+    issue.setExternalSystemIssues(Sets.newHashSet(ticket));
+    issueDefinition.setIssue(issue);
+    rq.setIssues(Collections.singletonList(issueDefinition));
+    mockMvc.perform(
+            put(DEFAULT_PROJECT_BASE_URL + "/item").with(token(oAuthHelper.getDefaultToken()))
+                .contentType(APPLICATION_JSON).content(objectMapper.writeValueAsBytes(rq)))
+        .andExpect(status().isOk());
+  }
+
+  private static Issue.ExternalSystemIssue externalIssue(String ticketId, String btsUrl) {
+    Issue.ExternalSystemIssue issue = new Issue.ExternalSystemIssue();
+    issue.setTicketId(ticketId);
+    issue.setBtsUrl(btsUrl);
+    issue.setBtsProject("project");
+    issue.setUrl(btsUrl + "/browse/" + ticketId);
+    return issue;
+  }
+
+  private long countTickets(String ticketId) {
+    return ((Number) entityManager.createNativeQuery(
+            "SELECT count(*) FROM ticket WHERE ticket_id = :ticketId")
+        .setParameter("ticketId", ticketId).getSingleResult()).longValue();
+  }
+
+  private List<Long> linkedTicketRowIds(Long itemId) {
+    return ((List<?>) entityManager.createNativeQuery(
+            "SELECT ticket_id FROM issue_ticket WHERE issue_id = :itemId ORDER BY ticket_id")
+        .setParameter("itemId", itemId).getResultList()).stream()
+        .map(it -> ((Number) it).longValue()).toList();
+  }
+
+  private List<String> linkedBtsUrls(Long itemId) {
+    return linkedTicketColumn(itemId, "bts_url");
+  }
+
+  private List<String> linkedUrls(Long itemId) {
+    return linkedTicketColumn(itemId, "url");
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<String> linkedTicketColumn(Long itemId, String column) {
+    return (List<String>) entityManager.createNativeQuery("SELECT t." + column
+            + " FROM ticket t JOIN issue_ticket it ON it.ticket_id = t.id"
+            + " WHERE it.issue_id = :itemId ORDER BY t.id")
+        .setParameter("itemId", itemId).getResultList();
   }
 
   private List<ParameterResource> getParameters() {

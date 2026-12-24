@@ -93,6 +93,14 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void ticketsCarryTheirTracker() {
+    assertThat(shipped().tickets()).isNotEmpty().allSatisfy(t -> {
+      assertThat(t.btsUrl()).startsWith("https://");
+      assertThat(t.key()).startsWith(t.btsProject() + "-");
+    });
+  }
+
+  @Test
   void launchFileIsTyped() {
     DemoLaunchFile launch = shipped().launch(FIRST_LAUNCH);
     assertThat(launch.build()).isEqualTo("5.14.0-b243");

@@ -75,7 +75,8 @@ class DemoDataController {
   @ResponseStatus(OK)
   @Operation(summary = "Delete the demo data of the project",
       description = "Deletes what the start pack wrote, found by its markers. Objects that something outside the "
-          + "demo data still uses are kept and listed.")
+          + "demo data still uses are kept and listed. When none of its launches, runs or dashboards is in the "
+          + "project, the start pack was not generated there and nothing is deleted.")
   public DeleteResult delete(@PathVariable String projectKey, @AuthenticationPrincipal ReportPortalUser user) {
     return generator.delete(user, projectExtractor.extractProjectDetailsAdmin(projectKey));
   }

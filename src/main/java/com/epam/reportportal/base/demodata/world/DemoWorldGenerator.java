@@ -141,15 +141,26 @@ public class DemoWorldGenerator {
   }
 
   /**
+   * Deletes the start pack, when it was generated in the project. Without its launches, runs or dashboards nothing is
+   * deleted: the other objects it marks can belong to a bigger demo world in the project.
+   *
    * @param user       the user the deletion is made by
    * @param membership the project
    * @return what was deleted and what was kept
    */
   public DeleteResult delete(ReportPortalUser user, MembershipDetails membership) {
-    return delete(START_PACK, user, membership);
+    DemoPack pack = reader.pack(START_PACK);
+    if (!deleteService.isWritten(pack, membership)) {
+      LOGGER.info("Demo pack '{}' is not generated in project '{}'; nothing deleted", pack.name(),
+          membership.getProjectKey());
+      return DeleteResult.none();
+    }
+    return deleteService.delete(pack, user, membership);
   }
 
   /**
+   * Deletes the pack by its markers, also where it was not generated: the world uses it for the packs it wrote.
+   *
    * @param packName   the pack
    * @param user       the user the deletion is made by
    * @param membership the project

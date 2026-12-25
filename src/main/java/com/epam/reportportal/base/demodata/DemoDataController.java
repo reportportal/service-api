@@ -17,27 +17,33 @@
 package com.epam.reportportal.base.demodata;
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
+import static org.springframework.http.HttpStatus.OK;
 
-import com.epam.reportportal.base.core.launch.util.LinkGenerator;
 import com.epam.reportportal.base.demodata.model.DemoDataRq;
 import com.epam.reportportal.base.demodata.model.DemoDataRs;
-import com.epam.reportportal.base.demodata.service.DemoDataService;
+import com.epam.reportportal.base.demodata.world.DemoWorldDeleteService.DeleteResult;
+import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
+import com.epam.reportportal.base.demodata.world.DemoWorldGenerator.Generated;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
+ * Demo data of a project: the start pack of the demo world, generated and deleted. Both run with the project's
+ * MANAGER-level membership, so a project EDITOR may use them.
+ *
  * @author Ihar Kahadouski
  */
 @RestController
@@ -47,15 +53,31 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 class DemoDataController {
 
-  private final DemoDataService demoDataService;
+  private final DemoWorldGenerator generator;
   private final ProjectExtractor projectExtractor;
-  private final LinkGenerator linkGenerator;
 
   @PostMapping("/generate")
-  @Operation(summary = "generate")
+  @ResponseStatus(OK)
+  @Operation(summary = "Generate the demo data of the project",
+      description = "Writes the start pack of the demo world: settings, TMS library, launches with defect decisions, "
+          + "dashboards, TMS plans and runs, dated back from now. Answers 409 while the demo data is in the project.")
   public DemoDataRs generate(@PathVariable String projectKey, @Validated @RequestBody DemoDataRq demoDataRq,
-      @AuthenticationPrincipal ReportPortalUser user, HttpServletRequest request) {
-    return demoDataService.generate(demoDataRq, projectExtractor.extractProjectDetailsAdmin(projectKey), user,
-        linkGenerator.composeBaseUrl(request));
+      @AuthenticationPrincipal ReportPortalUser user) {
+    Generated generated = generator.generate(demoDataRq.isCreateDashboard(), user,
+        projectExtractor.extractProjectDetailsAdmin(projectKey));
+    DemoDataRs rs = new DemoDataRs();
+    rs.setLaunchIds(generated.launchIds());
+    rs.setDashboardId(generated.dashboardId());
+    return rs;
+  }
+
+  @DeleteMapping
+  @ResponseStatus(OK)
+  @Operation(summary = "Delete the demo data of the project",
+      description = "Deletes what the start pack wrote, found by its markers. Objects that something outside the "
+          + "demo data still uses are kept and listed. When none of its launches, runs or dashboards is in the "
+          + "project, the start pack was not generated there and nothing is deleted.")
+  public DeleteResult delete(@PathVariable String projectKey, @AuthenticationPrincipal ReportPortalUser user) {
+    return generator.delete(user, projectExtractor.extractProjectDetailsAdmin(projectKey));
   }
 }

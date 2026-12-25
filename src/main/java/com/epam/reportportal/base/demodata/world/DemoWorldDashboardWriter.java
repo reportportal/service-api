@@ -137,6 +137,20 @@ public class DemoWorldDashboardWriter {
     return (text + "\n\n" + marker).strip();
   }
 
+  /**
+   * The pre-check of {@link #write}, for a caller that checks everything before its first write.
+   *
+   * @param dashboards the pack's filters and dashboards
+   * @param user       the owner
+   * @param membership the target project
+   * @throws ReportPortalException 409 on a name clash with an unmarked filter or dashboard
+   */
+  void checkNames(DemoDashboards dashboards, ReportPortalUser user, MembershipDetails membership) {
+    String marker = reader.org().markers().dashboardsAndFilters();
+    adoptableFilters(dashboards, marker, membership);
+    adoptableDashboards(dashboards, marker, user, membership);
+  }
+
   private Long createDashboard(DemoDashboards.Dashboard dashboard, String marker, ReportPortalUser user,
       MembershipDetails membership) {
     CreateDashboardRQ rq = new CreateDashboardRQ();

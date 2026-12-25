@@ -16,6 +16,8 @@
 
 package com.epam.reportportal.base.core.configs.security;
 
+import java.util.ArrayList;
+import java.util.List;
 import lombok.Data;
 
 /**
@@ -38,8 +40,8 @@ public class JwtIssuer {
    */
   private String authoritiesClaim;
   /**
-   * Expected {@code aud} value. When configured, tokens whose audience does not contain it are rejected.
+   * Allowed {@code aud} values. Mandatory: a token is accepted only if its audience contains at least one of them.
    */
-  private String audience;
+  private List<String> audiences = new ArrayList<>();
   private UserResolverType userResolver = UserResolverType.DEFAULT;
 }

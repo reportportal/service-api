@@ -147,23 +147,45 @@ public class DemoWorldDeleteService {
     return result;
   }
 
-  private int deleteLaunches(DemoPack pack, ReportPortalUser user, MembershipDetails membership) {
-    List<Long> ids = reader.launches(pack).map(file -> DemoWorldLaunchWriter.launchUuid(file, membership))
+  /**
+   * Whether the pack was written in the project: one of its launches, one of its TMS runs or one of its dashboards is
+   * there, found by the markers only the generator writes. The library, milestones, plans and settings do not count:
+   * a bigger demo world in the project shares them with the pack.
+   *
+   * @param pack       the pack
+   * @param membership the project
+   * @return {@code true} when the pack was written in the project
+   */
+  public boolean isWritten(DemoPack pack, MembershipDetails membership) {
+    return !launchIds(pack, membership).isEmpty() || !runIds(pack.tms(), membership).isEmpty()
+        || !markedDashboards(pack.dashboards(), reader.org().markers().dashboardsAndFilters(), membership).isEmpty();
+  }
+
+  private List<Long> launchIds(DemoPack pack, MembershipDetails membership) {
+    return reader.launches(pack).map(file -> DemoWorldLaunchWriter.launchUuid(file, membership))
         .map(launchRepository::findByUuid).flatMap(Optional::stream)
         .filter(launch -> launch.getProjectId().equals(membership.getProjectId()))
         .map(Launch::getId).toList();
+  }
+
+  private int deleteLaunches(DemoPack pack, ReportPortalUser user, MembershipDetails membership) {
+    List<Long> ids = launchIds(pack, membership);
     ids.forEach(id -> deleteLaunchHandler.deleteLaunch(id, membership, user));
     return ids.size();
   }
 
   private int deleteDashboards(DemoDashboards dashboards, String marker, ReportPortalUser user,
       MembershipDetails membership) {
-    Set<String> names = dashboards.dashboards().stream().map(DemoDashboards.Dashboard::name)
-        .collect(Collectors.toSet());
-    List<Dashboard> marked = dashboardRepository.findAllByProjectId(membership.getProjectId()).stream()
-        .filter(d -> names.contains(d.getName()) && isMarked(d.getDescription(), marker)).toList();
+    List<Dashboard> marked = markedDashboards(dashboards, marker, membership);
     marked.forEach(d -> deleteDashboardHandler.deleteDashboard(d.getId(), membership, user));
     return marked.size();
+  }
+
+  private List<Dashboard> markedDashboards(DemoDashboards dashboards, String marker, MembershipDetails membership) {
+    Set<String> names = dashboards.dashboards().stream().map(DemoDashboards.Dashboard::name)
+        .collect(Collectors.toSet());
+    return dashboardRepository.findAllByProjectId(membership.getProjectId()).stream()
+        .filter(d -> names.contains(d.getName()) && isMarked(d.getDescription(), marker)).toList();
   }
 
   private int deleteFilters(DemoDashboards dashboards, String marker, ReportPortalUser user,
@@ -250,12 +272,16 @@ public class DemoWorldDeleteService {
   /**
    * Runs of the pack: manual launches with a pack run name and the marker uuid prefix (their uuid also holds T0).
    */
-  private int deleteRuns(DemoTms tms, ReportPortalUser user, MembershipDetails membership) {
+  private List<Long> runIds(DemoTms tms, MembershipDetails membership) {
     List<String> names = tms.runs().stream().map(DemoTms.Run::name).toList();
-    List<Long> ids = dsl.select(LAUNCH.ID).from(LAUNCH)
+    return dsl.select(LAUNCH.ID).from(LAUNCH)
         .where(LAUNCH.PROJECT_ID.eq(membership.getProjectId()).and(LAUNCH.NAME.in(names))
             .and(LAUNCH.UUID.startsWith(DemoUuids.PREFIX + "-")).and(LAUNCH.TEST_PLAN_ID.isNotNull()))
         .fetch(LAUNCH.ID);
+  }
+
+  private int deleteRuns(DemoTms tms, ReportPortalUser user, MembershipDetails membership) {
+    List<Long> ids = runIds(tms, membership);
     ids.forEach(id -> manualLaunchService.delete(membership, id, user));
     launchRepository.flush();
     return ids.size();
@@ -381,6 +407,13 @@ public class DemoWorldDeleteService {
      */
     public boolean isEmpty() {
       return launches + dashboards + filters + patterns + subtypes + tms.total() == 0;
+    }
+
+    /**
+     * @return a deletion that deleted and kept nothing
+     */
+    public static DeleteResult none() {
+      return new DeleteResult(0, 0, 0, 0, 0, new TmsCounts(0, 0, 0, 0, 0), List.of());
     }
   }
 

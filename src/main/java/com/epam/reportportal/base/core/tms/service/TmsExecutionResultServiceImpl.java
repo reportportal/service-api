@@ -130,6 +130,12 @@ public class TmsExecutionResultServiceImpl implements TmsExecutionResultService 
       throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
           "status must be one of " + ALLOWED_STATUSES);
     }
+    // A result sent through a link is a live one: the times of a past result (an import, for
+    // example) are for the members of the project only, through the manual launch API
+    if (request.getStartTime() != null || request.getEndTime() != null) {
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
+          "startTime and endTime cannot be sent through a result link");
+    }
     var comment = request.getExecutionComment();
     if (comment == null) {
       return;

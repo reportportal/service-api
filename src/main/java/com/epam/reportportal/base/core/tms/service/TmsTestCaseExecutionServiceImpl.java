@@ -98,6 +98,7 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
   private final TmsManualScenarioMapper tmsManualScenarioMapper;
   private final TmsMilestoneAutoStatusService tmsMilestoneAutoStatusService;
   private final TmsTestCaseExecutionBulkWriter bulkWriter;
+  private final TmsExecutionTimeService executionTimeService;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -609,12 +610,17 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
             tmsTestCaseExecutionMapper.convertToPageTmsTestCaseExecutionRS(executions, pageable));
   }
 
-  private void resetStepExecutionsForRetry(Long executionId, TestItem parentRetryItem) {
+  private void resetStepExecutionsForRetry(Long executionId, TestItem parentRetryItem,
+      boolean startsAtRequestTime) {
     List<TmsStepExecution> stepExecutions = tmsStepExecutionService.getStepExecutionsByTestCaseExecution(executionId);
     for (TmsStepExecution stepExecution : stepExecutions) {
       var originalStep = stepExecution.getTestItem();
       if (originalStep != null) {
         var newStep = nestedStepItemBuilder.buildRetryNestedStepItem(originalStep, parentRetryItem);
+        if (startsAtRequestTime) {
+          // the steps of a re-run from the past start with it, not at the time of the request
+          newStep.setStartTime(parentRetryItem.getStartTime());
+        }
 
         newStep = testItemRepository.save(newStep);
         newStep.setPath(parentRetryItem.getPath() + "." + newStep.getItemId());
@@ -640,6 +646,11 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
         .map(execution -> {
           // Update execution fields from request
           var updated = false;
+          // A result from the past: the times are checked before anything changes
+          var launchOfTimes = executionTimeService.validate(request, execution.getTestItem(),
+              execution.getLaunchId());
+          var startTime = request.getStartTime();
+          var endTime = request.getEndTime();
 
           if (request.getStatus() != null) {
             // Update test item status
@@ -649,11 +660,19 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
               var currentStatus = testItem.getItemResults().getStatus();
 
               if (currentStatus == targetStatus) {
-                // Do nothing
+                // Same status: only the times of the result change, when the request has them
+                if (launchOfTimes.isPresent()) {
+                  applyTimes(testItem, startTime, endTime);
+                  testItem = testItemRepository.save(testItem);
+                  execution.setTestItem(testItem);
+                }
               } else if (targetStatus == StatusEnum.IN_PROGRESS || targetStatus == StatusEnum.TO_RUN) {
                 if (currentStatus == StatusEnum.IN_PROGRESS || currentStatus == StatusEnum.TO_RUN) {
                   // Active <-> Active (e.g. TO_RUN -> IN_PROGRESS)
                   testItem.getItemResults().setStatus(targetStatus);
+                  if (startTime != null) {
+                    executionTimeService.applyStartTime(testItem, startTime);
+                  }
                   testItem = testItemRepository.save(testItem);
                   execution.setTestItem(testItem);
                 } else {
@@ -664,6 +683,9 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
                   var lastDot = oldPath != null ? oldPath.lastIndexOf('.') : -1;
 
                   testItem = testCaseItemBuilder.buildRetryTestCaseItem(testItem, targetStatus);
+                  if (startTime != null) {
+                    executionTimeService.applyStartTime(testItem, startTime);
+                  }
                   execution.setTestItem(testItem);
                   testItem = testItemRepository.save(testItem);
 
@@ -673,13 +695,18 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
                   testItem.setPath(newPath);
                   testItem = testItemRepository.save(testItem);
 
-                  resetStepExecutionsForRetry(execution.getId(), testItem);
+                  resetStepExecutionsForRetry(execution.getId(), testItem, startTime != null);
                 }
               } else if (currentStatus == StatusEnum.IN_PROGRESS || currentStatus == StatusEnum.TO_RUN) {
                 // Active -> Terminal
+                if (startTime != null) {
+                  // the finish computes the duration from the start of the item
+                  executionTimeService.applyStartTime(testItem, startTime);
+                  testItem = testItemRepository.save(testItem);
+                }
                 var finishRq = new FinishTestItemRQ();
                 finishRq.setStatus(targetStatus.name());
-                finishRq.setEndTime(Instant.now());
+                finishRq.setEndTime(endTime != null ? endTime : Instant.now());
 
                 finishTestItemHandler.finishTestItem(user, membershipDetails, testItem.getUuid(), finishRq);
 
@@ -688,15 +715,22 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
                 execution.setTestItem(testItem);
               } else {
                 // Terminal -> Terminal (Update logic)
-                execution.setTestItem(
-                    updateTestItemHandler.updateTestItem(
-                        membershipDetails,
-                        testItem,
-                        UpdateTestItemRQ.builder().status(request.getStatus()).build(),
-                        user
-                    )
+                testItem = updateTestItemHandler.updateTestItem(
+                    membershipDetails,
+                    testItem,
+                    UpdateTestItemRQ.builder().status(request.getStatus()).build(),
+                    user
                 );
+                if (launchOfTimes.isPresent()) {
+                  applyTimes(testItem, startTime, endTime);
+                  testItem = testItemRepository.save(testItem);
+                }
+                execution.setTestItem(testItem);
               }
+              var finalItem = execution.getTestItem();
+              launchOfTimes.ifPresent(launch -> executionTimeService.extendLaunchEnd(launch,
+                  finalItem.getItemResults() != null ? finalItem.getItemResults().getEndTime()
+                      : null));
               // Add the test case to test plan for PASSED or FAILED status
               addTestCaseToTestPlan(membershipDetails.getProjectId(), execution,
                   request.getStatus());
@@ -725,6 +759,22 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
             ErrorType.NOT_FOUND,
             TEST_CASE_EXECUTION_IN_LAUNCH.formatted(executionId, launchId)
         ));
+  }
+
+  /**
+   * Sets the times of a request on a test item that keeps its status or stays final: the start,
+   * and the end with its duration.
+   */
+  private void applyTimes(TestItem testItem, Instant startTime, Instant endTime) {
+    if (startTime != null) {
+      executionTimeService.applyStartTime(testItem, startTime);
+    }
+    var end = endTime != null ? endTime
+        : testItem.getItemResults() != null ? testItem.getItemResults().getEndTime() : null;
+    if (end != null) {
+      // a new start changes the duration too, even when the end stays
+      executionTimeService.applyEndTime(testItem, end);
+    }
   }
 
   /**

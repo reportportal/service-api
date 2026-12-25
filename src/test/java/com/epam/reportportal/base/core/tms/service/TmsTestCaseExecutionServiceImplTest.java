@@ -47,6 +47,8 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.model.item.UpdateTestItemRQ;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import com.epam.reportportal.base.reporting.FinishTestItemRQ;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -58,6 +60,7 @@ import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -120,6 +123,9 @@ class TmsTestCaseExecutionServiceImplTest {
 
   @Mock
   private TmsTestCaseExecutionBulkWriter bulkWriter;
+
+  @Mock
+  private TmsExecutionTimeService executionTimeService;
 
   @InjectMocks
   private TmsTestCaseExecutionServiceImpl sut;
@@ -246,6 +252,75 @@ class TmsTestCaseExecutionServiceImplTest {
   }
 
   // ==================== patch: Active -> Terminal ====================
+
+  @Test
+  void patchWithPastTimesFinishesTheItemAtTheEndTimeAfterSettingTheStart() {
+    // Given - current TO_RUN, target PASSED with times from the past
+    var start = Instant.parse("2025-03-01T10:00:00Z");
+    var end = Instant.parse("2025-03-01T10:07:00Z");
+    var request = TmsTestCaseExecutionRQ.builder().status("PASSED").startTime(start).endTime(end)
+        .build();
+    var membershipDetails = new MembershipDetails();
+    var user = mock(ReportPortalUser.class);
+    var launch = new Launch();
+    testItem1.setUuid("item-uuid");
+    execution1.setLaunchId(10L);
+
+    when(tmsTestCaseExecutionRepository.findByTestCaseExecutionIdAndLaunchId(100L, 10L))
+        .thenReturn(Optional.of(execution1));
+    when(executionTimeService.validate(request, testItem1, 10L)).thenReturn(Optional.of(launch));
+    when(testItemRepository.save(testItem1)).thenReturn(testItem1);
+    when(testItemRepository.findById(10L)).thenAnswer(invocation -> {
+      testItem1.getItemResults().setStatus(StatusEnum.PASSED);
+      testItem1.getItemResults().setEndTime(end);
+      return Optional.of(testItem1);
+    });
+    when(tmsTestCaseExecutionRepository.save(execution1)).thenReturn(execution1);
+    when(tmsTestCaseExecutionMapper.convert(execution1)).thenReturn(new TmsTestCaseExecutionRS());
+    when(tmsManualLaunchService.getTestPlanIdByLaunchId(any())).thenReturn(Optional.empty());
+
+    // When
+    sut.patch(membershipDetails, user, 100L, 10L, request);
+
+    // Then
+    verify(executionTimeService).applyStartTime(testItem1, start);
+    var finishRq = ArgumentCaptor.forClass(FinishTestItemRQ.class);
+    verify(finishTestItemHandler).finishTestItem(eq(user), eq(membershipDetails), eq("item-uuid"),
+        finishRq.capture());
+    assertEquals(end, finishRq.getValue().getEndTime());
+    verify(executionTimeService).extendLaunchEnd(launch, end);
+  }
+
+  @Test
+  void patchWithTheSameStatusAndTimesChangesOnlyTheTimes() {
+    // Given - current PASSED, target PASSED with a new start
+    var start = Instant.parse("2025-03-01T10:00:00Z");
+    var end = Instant.parse("2025-03-01T10:07:00Z");
+    var request = TmsTestCaseExecutionRQ.builder().status("PASSED").startTime(start).build();
+    var membershipDetails = new MembershipDetails();
+    var user = mock(ReportPortalUser.class);
+    testItem1.getItemResults().setStatus(StatusEnum.PASSED);
+    testItem1.getItemResults().setEndTime(end);
+    execution1.setLaunchId(10L);
+
+    when(tmsTestCaseExecutionRepository.findByTestCaseExecutionIdAndLaunchId(100L, 10L))
+        .thenReturn(Optional.of(execution1));
+    when(executionTimeService.validate(request, testItem1, 10L))
+        .thenReturn(Optional.of(new Launch()));
+    when(testItemRepository.save(testItem1)).thenReturn(testItem1);
+    when(tmsTestCaseExecutionRepository.save(execution1)).thenReturn(execution1);
+    when(tmsTestCaseExecutionMapper.convert(execution1)).thenReturn(new TmsTestCaseExecutionRS());
+    when(tmsManualLaunchService.getTestPlanIdByLaunchId(any())).thenReturn(Optional.empty());
+
+    // When
+    sut.patch(membershipDetails, user, 100L, 10L, request);
+
+    // Then - the kept end gets a new duration
+    verify(executionTimeService).applyStartTime(testItem1, start);
+    verify(executionTimeService).applyEndTime(testItem1, end);
+    verifyNoInteractions(finishTestItemHandler);
+    verifyNoInteractions(updateTestItemHandler);
+  }
 
   // ==================== patch: Terminal -> Active (RETRY) ====================
 

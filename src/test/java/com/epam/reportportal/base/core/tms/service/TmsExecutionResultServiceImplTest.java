@@ -271,6 +271,17 @@ class TmsExecutionResultServiceImplTest {
   }
 
   @Test
+  void patchResultShouldRejectTheTimesOfAPastResult() {
+    var withStart = request("PASSED", null);
+    withStart.setStartTime(Instant.parse("2025-03-01T10:00:00Z"));
+    var withEnd = request("PASSED", null);
+    withEnd.setEndTime(Instant.parse("2025-03-01T10:07:00Z"));
+
+    assertBadRequest(withStart);
+    assertBadRequest(withEnd);
+  }
+
+  @Test
   void patchResult_ShouldRejectMissingStatus() {
     assertBadRequest(new TmsTestCaseExecutionRQ());
   }

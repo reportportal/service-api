@@ -10,6 +10,18 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.epam.reportportal/service-api.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:%22com.epam.reportportal%22%20AND%20a:%22service-api%22)
 [![Total alerts](https://img.shields.io/lgtm/alerts/g/reportportal/service-api.svg?logo=lgtm&logoWidth=18)](https://lgtm.com/projects/g/reportportal/service-api/alerts/)
 
+## jOOQ classes
+
+The jOOQ classes are not committed. `compileJava` generates them into `build/generated-sources/jooq` by applying the
+scripts of the `migrations` submodule to a throwaway embedded PostgreSQL, so no Docker or running database is needed.
+Check out the submodules first:
+
+```sh
+git submodule update --init
+```
+
+To pick up a schema change, update the `migrations` submodule and rebuild.
+
 ## Copyright Notice
 
 Licensed under the [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)

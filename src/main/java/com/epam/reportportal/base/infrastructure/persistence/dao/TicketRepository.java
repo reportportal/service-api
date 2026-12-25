@@ -33,4 +33,17 @@ public interface TicketRepository extends ReportPortalRepository<Ticket, Long>,
   List<Ticket> findByTicketIdIn(List<String> ticketId);
 
   Optional<Ticket> findByTicketIdAndBtsProject(String ticketId, String btsProject);
+
+  /**
+   * Finds a ticket by its identity: ticket id, bug tracker URL and bug tracker project. The
+   * ticket table has no unique constraint, so the row with the lowest id wins when old duplicates
+   * exist.
+   *
+   * @param ticketId   Ticket id in the bug tracker
+   * @param btsUrl     Bug tracker URL
+   * @param btsProject Bug tracker project
+   * @return the matching ticket, if any
+   */
+  Optional<Ticket> findFirstByTicketIdAndBtsUrlAndBtsProjectOrderByIdAsc(String ticketId,
+      String btsUrl, String btsProject);
 }

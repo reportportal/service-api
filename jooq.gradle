@@ -1,18 +1,51 @@
+// jOOQ classes are not committed: they are generated at compile time from the scripts of the `migrations` submodule.
+// MigrationsDatabase (src/jooqCodegen) applies the scripts to a throwaway embedded PostgreSQL, so the build needs no
+// Docker and no running database. This also keeps JitPack working, where neither is available.
+def migrationsDir = 'migrations/migrations'
+def jooqOutputDir = 'build/generated-sources/jooq'
+
+// not the `sourceSets { jooqCodegen }` shorthand: there the name resolves to the plugin's task
+sourceSets.create('jooqCodegen')
+
+dependencies {
+    jooqCodegenCompileOnly(libs.jooq.meta) // provided by the jOOQ Gradle plugin at run time
+    jooqCodegenImplementation(platform(libs.zonky.postgres.bom))
+    jooqCodegenImplementation(libs.embedded.postgres)
+    jooqCodegenImplementation(libs.postgresql)
+
+    // embedded-postgres itself brings only the x86_64 binaries
+    if (osdetector.arch == 'aarch_64') {
+        if (osdetector.os == 'osx') {
+            jooqCodegenRuntimeOnly('io.zonky.test.postgres:embedded-postgres-binaries-darwin-arm64v8')
+        } else if (osdetector.os == 'linux') {
+            jooqCodegenRuntimeOnly('io.zonky.test.postgres:embedded-postgres-binaries-linux-arm64v8')
+            jooqCodegenRuntimeOnly('io.zonky.test.postgres:embedded-postgres-binaries-linux-arm64v8-alpine')
+        }
+    }
+
+    jooqCodegen(sourceSets.jooqCodegen.runtimeClasspath)
+}
+
+tasks.named('compileJooqCodegenJava', JavaCompile) {
+    // these classes are loaded by the JVM that runs Gradle, which may be older than the project toolchain
+    options.release = 21
+}
+
 jooq {
     configuration {
-        jdbc {
-            driver = 'org.postgresql.Driver'
-            url = 'jdbc:postgresql://localhost:5432/reportportal'
-            user = 'rpuser'
-            password = 'rppass'
-        }
         generator {
             strategy {
                 name = 'org.jooq.codegen.example.JPrefixGeneratorStrategy'
             }
             database {
-                name = 'org.jooq.meta.postgres.PostgresDatabase'
+                name = 'com.epam.reportportal.jooq.codegen.MigrationsDatabase'
                 inputSchema = 'public'
+                properties {
+                    property {
+                        key = 'migrations'
+                        value = migrationsDir
+                    }
+                }
 
                 excludes = 'batch_.*|schema_migrations'
                 forcedTypes {
@@ -35,8 +68,19 @@ jooq {
             }
             target {
                 packageName = 'com.epam.reportportal.base.infrastructure.persistence.jooq'
-                directory = 'src/main/java/'
+                directory = jooqOutputDir
             }
         }
     }
 }
+
+def jooqCodegenTask = tasks.named('jooqCodegen') {
+    inputs.files(fileTree(migrationsDir) { include '*.up.sql' })
+            .withPropertyName('migrations')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// The plugin adds the output directory to the main source set only once the task is realized.
+jooqCodegenTask.get()
+
+tasks.named('compileJava') { dependsOn jooqCodegenTask }

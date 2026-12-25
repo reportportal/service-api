@@ -41,17 +41,11 @@ public class LinkGenerator {
   private static final String PROJECTS = "/projects/";
   private static final String LAUNCHES = "/launches/all/";
 
-  private final InstanceBaseUrlStore instanceBaseUrlStore;
-
   @Value("${server.servlet.context-path:/api}")
   private String pathValue;
 
   @Value("${rp.ui.base-url:}")
   private String uiBaseUrl;
-
-  public LinkGenerator(InstanceBaseUrlStore instanceBaseUrlStore) {
-    this.instanceBaseUrlStore = instanceBaseUrlStore;
-  }
 
   /**
    * Generates the project-level UI path for notifications.
@@ -92,23 +86,14 @@ public class LinkGenerator {
     return URI.create(baseUrl + "/ui/#registration?uuid=" + invitationId);
   }
 
-  /**
-   * Composes the instance base URL from the request and remembers it in {@link InstanceBaseUrlStore},
-   * so that links can also be built outside a request (e.g. by scheduled jobs).
-   *
-   * @param request the current request
-   * @return the instance base URL
-   */
   public String composeBaseUrl(HttpServletRequest request) {
     String processedPath = "/".equals(pathValue) ? null : pathValue.replace("/api", "");
-    String baseUrl = ServletUriComponentsBuilder.fromRequest(request)
+    return ServletUriComponentsBuilder.fromRequest(request)
         .replacePath(processedPath)
         .replaceQuery(null)
         .build()
         .toUri()
         .toASCIIString();
-    instanceBaseUrlStore.remember(baseUrl);
-    return baseUrl;
   }
 
   /**

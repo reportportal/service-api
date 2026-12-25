@@ -36,6 +36,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,6 +131,37 @@ class DemoDataControllerTest extends BaseMvcTest {
     assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?")).isZero();
 
     generate(editorToken).andExpect(status().isOk());
+  }
+
+  @Test
+  void deleteTouchesNothingWhenThePackWasNotGenerated() throws Exception {
+    // the objects the start pack marks are there, as a bigger demo world in the project leaves them,
+    // but none of its launches, runs or dashboards is
+    generate(editorToken).andExpect(status().isOk());
+    jdbc.update("UPDATE launch SET uuid = 'hand-made-' || id WHERE project_id = ?", PROJECT_ID);
+    jdbc.update("UPDATE dashboard SET description = NULL WHERE id IN "
+        + "(SELECT id FROM owned_entity WHERE project_id = ?)", PROJECT_ID);
+    String[] tables = {"launch", "tms_test_case", "tms_test_folder", "tms_milestone", "tms_test_plan",
+        "pattern_template", "owned_entity"};
+    Map<String, Long> before = new HashMap<>();
+    for (String table : tables) {
+      before.put(table, count("SELECT count(*) FROM " + table + " WHERE project_id = ?"));
+    }
+
+    JsonNode deleted = body(mockMvc.perform(delete(URL).with(token(editorToken))).andExpect(status().isOk()));
+    nextRequest();
+
+    assertThat(deleted.get("launches").asLong()).isZero();
+    assertThat(deleted.get("dashboards").asLong()).isZero();
+    assertThat(deleted.get("filters").asLong()).isZero();
+    assertThat(deleted.get("patterns").asLong()).isZero();
+    assertThat(deleted.get("tms").get("cases").asLong()).isZero();
+    assertThat(deleted.get("tms").get("folders").asLong()).isZero();
+    assertThat(deleted.get("kept")).isEmpty();
+    for (String table : tables) {
+      assertThat(count("SELECT count(*) FROM " + table + " WHERE project_id = ?")).as(table)
+          .isEqualTo(before.get(table));
+    }
   }
 
   @Test

@@ -95,7 +95,7 @@ class FilterConditionTest {
         .eq(CRITERIA_RETENTION_POLICY, "important")
         .build());
     assertEquals(
-        "\"launch\".\"retention_policy\" = cast('IMPORTANT' as \"public\".\"retention_policy_enum\")",
+        "\"public\".\"launch\".\"retention_policy\" = cast('IMPORTANT' as \"public\".\"retention_policy_enum\")",
         equalsSql);
 
     String notEqualsSql = render(FilterCondition.builder()
@@ -104,14 +104,14 @@ class FilterConditionTest {
         .withValue("REGULAR")
         .build());
     assertEquals(
-        "\"launch\".\"retention_policy\" <> cast('REGULAR' as \"public\".\"retention_policy_enum\")",
+        "\"public\".\"launch\".\"retention_policy\" <> cast('REGULAR' as \"public\".\"retention_policy_enum\")",
         notEqualsSql);
 
     String inSql = render(FilterCondition.builder()
         .in(CRITERIA_RETENTION_POLICY, Lists.newArrayList("IMPORTANT", "regular"))
         .build());
     assertEquals(
-        "\"launch\".\"retention_policy\" in ("
+        "\"public\".\"launch\".\"retention_policy\" in ("
             + "cast('IMPORTANT' as \"public\".\"retention_policy_enum\"), "
             + "cast('REGULAR' as \"public\".\"retention_policy_enum\"))",
         inSql);
@@ -134,11 +134,11 @@ class FilterConditionTest {
 
   @Test
   void existsOnPlainColumnHonoursExplicitFalse() {
-    assertEquals("\"tms_test_plan\".\"milestone_id\" is not null",
+    assertEquals("\"public\".\"tms_test_plan\".\"milestone_id\" is not null",
         renderTmsTestPlan(Condition.EXISTS, false, "true"));
-    assertEquals("\"tms_test_plan\".\"milestone_id\" is null",
+    assertEquals("\"public\".\"tms_test_plan\".\"milestone_id\" is null",
         renderTmsTestPlan(Condition.EXISTS, false, "false"));
-    assertEquals("\"tms_test_plan\".\"milestone_id\" is null",
+    assertEquals("\"public\".\"tms_test_plan\".\"milestone_id\" is null",
         renderTmsTestPlan(Condition.EXISTS, false, " FALSE "));
   }
 
@@ -146,18 +146,18 @@ class FilterConditionTest {
   void existsOnPlainColumnKeepsMeaningForNonBooleanValues() {
     // existing clients send ids/flags like "1", "10" or "0" with `ex` (e.g. filter.!ex.retryParentId=10)
     for (String value : new String[] {"1", "10", "0", "TRUE"}) {
-      assertEquals("\"tms_test_plan\".\"milestone_id\" is not null",
+      assertEquals("\"public\".\"tms_test_plan\".\"milestone_id\" is not null",
           renderTmsTestPlan(Condition.EXISTS, false, value), value);
     }
-    assertEquals("not (\"tms_test_plan\".\"milestone_id\" is not null)",
+    assertEquals("not (\"public\".\"tms_test_plan\".\"milestone_id\" is not null)",
         renderTmsTestPlan(Condition.EXISTS, true, "10"));
   }
 
   @Test
   void tmsTestPlanMilestoneIdSupportsEqualsAndIn() {
-    assertEquals("\"tms_test_plan\".\"milestone_id\" = 12",
+    assertEquals("\"public\".\"tms_test_plan\".\"milestone_id\" = 12",
         renderTmsTestPlan(Condition.EQUALS, false, "12"));
-    assertEquals("\"tms_test_plan\".\"milestone_id\" in (1, 2)",
+    assertEquals("\"public\".\"tms_test_plan\".\"milestone_id\" in (1, 2)",
         renderTmsTestPlan(Condition.IN, false, "1,2"));
   }
 
@@ -291,7 +291,7 @@ class FilterConditionTest {
 
     // No lower() and no bound varchar: both fail on the tms_milestone_status enum.
     assertTrue(sql.contains("order by (\"public\".\"tms_milestone\".\"status\" = 'COMPLETED') asc, "
-        + "\"tms_milestone\".\"start_date\" desc"), sql);
+        + "\"public\".\"tms_milestone\".\"start_date\" desc"), sql);
   }
 
   @ParameterizedTest

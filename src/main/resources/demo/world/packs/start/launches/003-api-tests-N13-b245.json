@@ -1,0 +1,2271 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "5.14.0-b245"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "5.14.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "api-regression"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "rest"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "core-api"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**API Tests** - nightly on `main`, build `5.14.0-b245`\n\n[CI job #245](https://ci.hawkins-lab.dev/job/api-regression/245/) - [changes](https://git.hawkins-lab.dev/rp/service-api/compare/b244...b245) - [Staging env](https://staging.hawkins-lab.dev)\n\nScope: 20 cases, team `core-api`\n\n| Framework | Platform | Workers |\n|:-:|:-:|:-:|\n| rest-assured | rest | 4 |\n\nMerged since `b244`:\n- service-api\n  - [#1139](https://git.hawkins-lab.dev/rp/service-api/pull/1139) Bump spring-boot to 3.3.6\n- service-ui\n  - [#1140](https://git.hawkins-lab.dev/rp/service-ui/pull/1140) Launches grid: keep sorting after reload\n\n**Release gate 5.14.0**, this stream:\n- [x] No open Release Blockers\n- [x] No failures left To Investigate\n- [ ] Blocker and critical tests pass at 95% or more: 89%\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/api-regression/245/ with `agent-java-junit5 5.4.3`",
+ "endOffsetMs": -175200740,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Launches** - contract tests of the Launches API, team `core-api`, 10 cases by priority:\n\n| blocker | critical | major | minor |\n|:-:|:-:|:-:|:-:|\n| 2 | 2 | 4 | 2 |\n\nCode: [`LaunchesTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/api/LaunchesTest.java). Run locally:\n\n```bash\n./gradlew :api-tests:test --tests 'com.epam.ta.api.LaunchesTest'\n```\n\n> Fixtures are created per test and removed in `@AfterEach`.",
+   "endOffsetMs": -175401380,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Launches",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175499000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1001}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.startLaunchWithMandatoryFieldsOnly",
+   "description": "Test case `${case:RP-1001}` - Launches\n\nContract test `LaunchesTest.startLaunchWithMandatoryFieldsOnly` of `POST /api/v1/{project}/launch`.\n\n| Request | Expects |\n|:--|:--|\n| `POST /launch` | `201` and a launch `id` |",
+   "endOffsetMs": -175486880,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Start launch with mandatory fields only",
+     "offsetMs": -175497484
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture built in `@BeforeEach`\n\n```java\nvar fixture = LaunchFixture.builder()\n    .name(\"launch-base-09\")\n    .owner(\"rp-api-tester\")\n    .build();\nfixtures.create(fixture);\n```",
+     "offsetMs": -175495969
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /launch` with payload\n\n```json\n{\n  \"name\": \"fixture-launch-09\",\n  \"mode\": \"DEFAULT\"\n}\n```",
+     "offsetMs": -175494455
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`POST /launch` answered **201** in 424 ms - [trace 34699da5](https://grafana.hawkins-lab.dev/explore?traceId=34699da5)\n\n```json\n{\n  \"id\": \"d6f7919f-a1f0-4000-a00d-77073096a1f0\",\n  \"number\": 190\n}\n```",
+     "offsetMs": -175492940
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `201` | `id` is a UUID | launch `#190` is `IN_PROGRESS` |\n|:-:|:-:|:-:|\n| ok | ok | ok |",
+     "offsetMs": -175491426
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing of the call over 5 repeats\n\n| p<sub>50</sub> | p<sub>95</sub> | rows scanned |\n|:-:|:-:|:-:|\n| 126 ms | 252 ms | 10<sup>3</sup> |",
+     "offsetMs": -175489911
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup: launch `1743` deleted (14 ms)",
+     "offsetMs": -175488397
+    }
+   ],
+   "name": "Start launch with mandatory fields only",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175499000,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.startLaunchWithMandatoryFieldsOnly",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1002}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.startLaunchWithAttributesAndDescription",
+   "description": "Test case `${case:RP-1002}` - Launches\n\nContract test `LaunchesTest.startLaunchWithAttributesAndDescription` of `POST /api/v1/{project}/launch`.\n\n| Request | Expects |\n|:--|:--|\n| `POST /launch` | `201`, description and attributes kept |",
+   "endOffsetMs": -175477940,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Start launch with attributes and description",
+     "offsetMs": -175485499
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Profile `staging` of `LaunchesTest`\n\n```properties\nrp.endpoint=https://staging.hawkins-lab.dev\nrp.project=quality-hub\nrp.api.timeout=10000\nfixtures.worker=4\n```",
+     "offsetMs": -175484419
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `LaunchesTest.startLaunchWithAttributesAndDescription`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().post(\"/launch\")\n    .then().statusCode(201);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"name\": \"fixture-launch-79\",\n  \"description\": \"see below\",\n  \"attributes\": [\n    {\n      \"key\": \"component\",\n      \"value\": \"api\"\n    }\n  ]\n}\n```\n\n</details>",
+     "offsetMs": -175483340
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `201`, 257 ms; fields:\n\n| `id` | `number` |\n|:-:|:-:|\n| `a169436f-d66e-4000-a00a-77073096d66e` | `171` |",
+     "offsetMs": -175482260
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Stored unchanged: <span style=\"color: teal\">x</span> <style>.rp-fixture { color: teal }</style>",
+     "offsetMs": -175481181
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Checked with GPath, 3 assertions green\n\n```groovy\ndef json = new JsonSlurper().parseText(response.asString())\nassert json.id != null\n```",
+     "offsetMs": -175480101
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown: `DELETE /launch/1388` answered `200`",
+     "offsetMs": -175479022
+    }
+   ],
+   "name": "Start launch with attributes and description",
+   "parent": "i0",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175486580,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.startLaunchWithAttributesAndDescription",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1003}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.finishLaunchCalculatesFinalStatus",
+   "description": "Test case `${case:RP-1003}` - Launches\n\nContract test `LaunchesTest.finishLaunchCalculatesFinalStatus` of `PUT /api/v1/{project}/launch/{id}/finish`.\n\n| Request | Expects |\n|:--|:--|\n| `PUT /launch/{id}/finish` | `200` and status `FAILED` from the failed child |",
+   "endOffsetMs": -175462980,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Finish launch calculates final status",
+     "offsetMs": -175475459
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture built in `@BeforeEach`\n\n```java\nvar fixture = LaunchFixture.builder()\n    .name(\"launch-base-11\")\n    .owner(\"rp-api-tester\")\n    .build();\nfixtures.create(fixture);\n```",
+     "offsetMs": -175473380
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X PUT 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/3acc0f00-4dcb-4000-a003-770730964dcb/finish' \\\n  -H 'Authorization: Bearer ****' \\\n  -H 'Content-Type: application/json' -d '{\"endTime\": \"now\"}'\n```",
+     "offsetMs": -175471300
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `200` in 108 ms\n\n<details><summary>Body, 113 bytes</summary>\n\n```json\n{\n  \"id\": \"3acc0f00-4dcb-4000-a003-770730964dcb\",\n  \"number\": 93,\n  \"link\": \"/ui/#quality-hub/launches/all/454\"\n}\n```\n\n</details>",
+     "offsetMs": -175469221
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `200` | `status` is `FAILED` | `endTime` is set |\n|:-:|:-:|:-:|\n| ok | ok | ok |",
+     "offsetMs": -175467141
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`@AfterEach` removed launch `454` and its children",
+     "offsetMs": -175465062
+    }
+   ],
+   "name": "Finish launch calculates final status",
+   "parent": "i0",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175477540,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.finishLaunchCalculatesFinalStatus",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1004}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.finishLaunchWithExplicitStatusOverride",
+   "description": "Test case `${case:RP-1004}` - Launches\n\nContract test `LaunchesTest.finishLaunchWithExplicitStatusOverride` of `PUT /api/v1/{project}/launch/{id}/finish`.\n\n| Request | Expects |\n|:--|:--|\n| `PUT /launch/{id}/finish` | `200` and the status sent by the client |",
+   "endOffsetMs": -175456620,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Finish launch with explicit status override",
+     "offsetMs": -175462006
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Profile `staging` of `LaunchesTest`\n\n```properties\nrp.endpoint=https://staging.hawkins-lab.dev\nrp.project=quality-hub\nrp.api.timeout=10000\nfixtures.worker=4\n```",
+     "offsetMs": -175461333
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X PUT 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/4e54e68f-3953-4000-a004-770730963953/finish' \\\n  -H 'Authorization: Bearer ****' \\\n  -H 'Content-Type: application/json' -d '{\"endTime\": \"now\", \"status\": \"PASSED\"}'\n```",
+     "offsetMs": -175460660
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`PUT /launch/4e54e68f-3953-4000-a004-770730963953/finish` answered **200** in 577 ms - [trace 453e31e7](https://grafana.hawkins-lab.dev/explore?traceId=453e31e7)\n\n```json\n{\n  \"id\": \"4e54e68f-3953-4000-a004-770730963953\",\n  \"number\": 44\n}\n```",
+     "offsetMs": -175459987
+    },
+    {
+     "attachment": null,
+     "level": "trace",
+     "message": "Wire log of the response headers\n\n<details><summary>Headers</summary>\n\n```properties\nContent-Type=application/json\nX-Request-Id=1a50da07\nX-B3-TraceId=453e31e7\nCache-Control=no-store\n```\n\n</details>",
+     "offsetMs": -175459314
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 2 of 2:\n\n- [x] HTTP `200`\n- [x] `status` is `PASSED` although one child failed",
+     "offsetMs": -175458641
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Read back\n\n```sh\ncurl -sS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/1991' -H 'Authorization: Bearer ****' | jq '.id'\n```",
+     "offsetMs": -175457968
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup: launch `1991` deleted (48 ms)",
+     "offsetMs": -175457295
+    }
+   ],
+   "name": "Finish launch with explicit status override",
+   "parent": "i0",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175462680,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.finishLaunchWithExplicitStatusOverride",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1005}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.mergeTwoLaunchesBasic",
+   "description": "Test case `${case:RP-1005}` - Launches\n\nContract test `LaunchesTest.mergeTwoLaunchesBasic` of `POST /api/v1/{project}/launch/merge`.\n\n1. Given two finished launches `merge-src-a` and `merge-src-b`\n2. When they are merged with `mergeType` **BASIC**\n3. Then one launch with 21 items is left",
+   "endOffsetMs": -175452830,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Merge two launches (BASIC)",
+     "offsetMs": -175455796
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup\n\n| object | id | result |\n|:--|--:|:-:|\n| launch | 901 | deleted |\n| api key | 68 | revoked |",
+     "offsetMs": -175452986
+    }
+   ],
+   "name": "Merge two launches (BASIC)",
+   "parent": "i0",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175455920,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.mergeTwoLaunchesBasic",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175454961,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Profile `staging` of `LaunchesTest`\n\n```properties\nrp.endpoint=https://staging.hawkins-lab.dev\nrp.project=quality-hub\nrp.api.timeout=10000\nfixtures.worker=1\n```",
+     "offsetMs": -175455286
+    }
+   ],
+   "name": "Given two finished launches `merge-src-a` and `merge-src-b`",
+   "parent": "i5",
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175455610,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175453984,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /launch/merge` with payload\n\n```json\n{\n  \"launches\": [\n    901,\n    3078\n  ],\n  \"mergeType\": \"BASIC\",\n  \"name\": \"merge-src-46\"\n}\n```",
+     "offsetMs": -175454634
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer **200** after 585 ms\n\n```json\n{\n  \"id\": 9088,\n  \"name\": \"merge-src-46\",\n  \"statistics\": {\n    \"executions\": {\n      \"total\": 21,\n      \"passed\": 19,\n      \"failed\": 2\n    }\n  }\n}\n```",
+     "offsetMs": -175454309
+    }
+   ],
+   "name": "When they are merged with `mergeType` **BASIC**",
+   "parent": "i5",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175454959,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175453203,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `200`\n- [x] `statistics.executions.total` is 21\n- [x] source launches are gone",
+     "offsetMs": -175453723
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Read back\n\n```sh\ncurl -sS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/901' -H 'Authorization: Bearer ****' | jq '.id'\n```",
+     "offsetMs": -175453463
+    }
+   ],
+   "name": "Then one launch with 21 items is left",
+   "parent": "i5",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175453982,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1006}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.mergeTwoLaunchesDeepKeepsItem",
+   "description": "Test case `${case:RP-1006}` - Launches\n\nContract test `LaunchesTest.mergeTwoLaunchesDeepKeepsItem` of `POST /api/v1/{project}/launch/merge`.\n\n1. Given two launches with the same suites\n2. When they are merged **DEEP**\n3. Then items keep their history by `testCaseId`",
+   "endOffsetMs": -175439070,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Merge two launches (DEEP) keeps item history",
+     "offsetMs": -175451703
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`@AfterEach` removed launch `2858` and its children",
+     "offsetMs": -175439730
+    }
+   ],
+   "name": "Merge two launches (DEEP) keeps item history",
+   "parent": "i0",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175452230,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.mergeTwoLaunchesDeepKeepsItem",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175448141,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...298a`, worker *1*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175449527
+    }
+   ],
+   "name": "Given two launches with the same suites",
+   "parent": "i9",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175450913,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175443980,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /launch/merge` with payload\n\n```json\n{\n  \"launches\": [\n    2858,\n    4659\n  ],\n  \"mergeType\": \"DEEP\",\n  \"name\": \"merge-deep-09\"\n}\n```",
+     "offsetMs": -175446753
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `200` in 290 ms\n\n<details><summary>Body, 130 bytes</summary>\n\n```json\n{\n  \"id\": 9685,\n  \"name\": \"merge-deep-09\",\n  \"statistics\": {\n    \"executions\": {\n      \"total\": 12,\n      \"passed\": 12\n    }\n  }\n}\n```\n\n</details>",
+     "offsetMs": -175445367
+    }
+   ],
+   "name": "When they are merged **DEEP**",
+   "parent": "i9",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175448139,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175440652,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Slow answer: 2,198 ms, budget 1,500 ms",
+     "offsetMs": -175443147
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `200`\n- [x] suites are merged by name\n- [x] history of `LoginTest` has 2 entries",
+     "offsetMs": -175442315
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Database check\n\n```sql\nSELECT count(*) FROM launch\nWHERE id = 2858;  -- 1\n```",
+     "offsetMs": -175441484
+    }
+   ],
+   "name": "Then items keep their history by `testCaseId`",
+   "parent": "i9",
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175443978,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1007}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.rerunReusesTheLatestLaunchWith",
+   "description": "Test case `${case:RP-1007}` - Launches\n\nContract test `LaunchesTest.rerunReusesTheLatestLaunchWith` of `POST /api/v1/{project}/launch`.\n\n1. Given a finished launch `rerun-fixture`\n2. When a launch with the same name starts with `rerun`\n3. Then the old launch is reopened, no new number",
+   "endOffsetMs": -175432530,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Rerun reuses the latest launch with the same name",
+     "offsetMs": -175438520
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown: `DELETE /launch/2604` answered `200`",
+     "offsetMs": -175432844
+    }
+   ],
+   "name": "Rerun reuses the latest launch with the same name",
+   "parent": "i0",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175438770,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.rerunReusesTheLatestLaunchWith",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175436832,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launch-fixtures.yml` loaded for worker **4**\n\n```yaml\nlaunchs:\n  - name: launch-base-21\n    owner: rp-api-tester\n    items: 11\n    status: PASSED\n```",
+     "offsetMs": -175437489
+    }
+   ],
+   "name": "Given a finished launch `rerun-fixture`",
+   "parent": "i13",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175438145,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175434859,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `LaunchesTest.rerunReusesTheLatestLaunchWith`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().post(\"/launch\")\n    .then().statusCode(201);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"name\": \"rerun-fixture-21\",\n  \"rerun\": true\n}\n```\n\n</details>",
+     "offsetMs": -175436173
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `201`, 402 ms; fields:\n\n| `id` | `number` |\n|:-:|:-:|\n| `39ca347f-4ecd-4000-a003-770730964ecd` | `316` |",
+     "offsetMs": -175435516
+    }
+   ],
+   "name": "When a launch with the same name starts with `rerun`",
+   "parent": "i13",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175436830,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175433281,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `201` | same `id` as the first run | `number` did not grow |\n|:-:|:-:|:-:|\n| ok | ok | ok |",
+     "offsetMs": -175434332
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Database check\n\n```sql\nSELECT count(*) FROM launch\nWHERE id = 2604;  -- 1\n```",
+     "offsetMs": -175433807
+    }
+   ],
+   "name": "Then the old launch is reopened, no new number",
+   "parent": "i13",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175434857,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1008}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.stopLaunchMarksRunningItemsAs",
+   "description": "Test case `${case:RP-1008}` - Launches\n\nContract test `LaunchesTest.stopLaunchMarksRunningItemsAs` of `PUT /api/v1/{project}/launch/{id}/stop`.\n\n1. Given a launch with 3 running items\n2. When the launch is stopped\n3. Then the items are `INTERRUPTED`",
+   "endOffsetMs": -175422310,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Stop launch marks running items as interrupted",
+     "offsetMs": -175431641
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup\n\n| object | id | result |\n|:--|--:|:-:|\n| launch | 2260 | deleted |\n| api key | 29 | revoked |",
+     "offsetMs": -175422798
+    }
+   ],
+   "name": "Stop launch marks running items as interrupted",
+   "parent": "i0",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175432030,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.stopLaunchMarksRunningItemsAs",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175429011,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launch-fixtures.yml` loaded for worker **3**\n\n```yaml\nlaunchs:\n  - name: launch-base-09\n    owner: rp-api-tester\n    items: 9\n    status: PASSED\n```",
+     "offsetMs": -175430034
+    }
+   ],
+   "name": "Given a launch with 3 running items",
+   "parent": "i17",
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175431057,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175425938,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `LaunchesTest.stopLaunchMarksRunningItemsAs`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().put(\"/launch/2260/stop\")\n    .then().statusCode(200);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"endTime\": \"now\",\n  \"status\": \"STOPPED\"\n}\n```\n\n</details>",
+     "offsetMs": -175427986
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer **200** after 311 ms\n\n> Launch with ID = '2260' successfully stopped.",
+     "offsetMs": -175426962
+    }
+   ],
+   "name": "When the launch is stopped",
+   "parent": "i17",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175429009,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175423480,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "HTTP `429` from the rate limiter, retried after 200 ms",
+     "offsetMs": -175425322
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `200`\n- [x] 3 running items are `INTERRUPTED`\n- [x] launch status `STOPPED`",
+     "offsetMs": -175424708
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Read back\n\n```sh\ncurl -sS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/2260' -H 'Authorization: Bearer ****' | jq '.id'\n```",
+     "offsetMs": -175424094
+    }
+   ],
+   "name": "Then the items are `INTERRUPTED`",
+   "parent": "i17",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175425936,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1009}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.deleteLaunchRemovesLogsAndAttachments",
+   "description": "Test case `${case:RP-1009}` - Launches\n\nContract test `LaunchesTest.deleteLaunchRemovesLogsAndAttachments` of `DELETE /api/v1/{project}/launch/{id}`.\n\n1. Given a launch with logs and 2 attachments\n2. When the launch is deleted\n3. Then its logs and files are gone",
+   "endOffsetMs": -175412210,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Delete launch removes logs and attachments",
+     "offsetMs": -175421329
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup: launch `1478` deleted (36 ms)",
+     "offsetMs": -175412687
+    }
+   ],
+   "name": "Delete launch removes logs and attachments",
+   "parent": "i0",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175421710,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.deleteLaunchRemovesLogsAndAttachments",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175418759,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...f633`, worker *2*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175419759
+    }
+   ],
+   "name": "Given a launch with logs and 2 attachments",
+   "parent": "i21",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175420759,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175415755,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X DELETE 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/1478' \\\n  -H 'Authorization: Bearer ****'\n```",
+     "offsetMs": -175417757
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`DELETE /launch/1478` answered **200** in 59 ms - [trace 8eaa7ce0](https://grafana.hawkins-lab.dev/explore?traceId=8eaa7ce0)\n\n```json\n{\n  \"message\": \"Launch with ID = '1478' successfully deleted.\"\n}\n```",
+     "offsetMs": -175416756
+    }
+   ],
+   "name": "When the launch is deleted",
+   "parent": "i21",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175418757,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175413352,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `200`\n- [x] `GET /log` of its items is empty\n- [x] binary data is removed",
+     "offsetMs": -175414953
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Read back\n\n```sh\ncurl -sS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/1478' -H 'Authorization: Bearer ****' | jq '.id'\n```",
+     "offsetMs": -175414153
+    }
+   ],
+   "name": "Then its logs and files are gone",
+   "parent": "i21",
+   "ref": "i24",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175415753,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1010}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.launchInDebugModeIsHidden",
+   "description": "Test case `${case:RP-1010}` - Launches\n\nContract test `LaunchesTest.launchInDebugModeIsHidden` of `GET /api/v1/{project}/launch`.\n\n| Request | Expects |\n|:--|:--|\n| `GET /launch` | `200`; the `DEBUG` launch is not listed |",
+   "endOffsetMs": -175402880,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Launch in DEBUG mode is hidden from default list",
+     "offsetMs": -175410518
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...a552`, worker *2*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175409427
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `LaunchesTest.launchInDebugModeIsHidden`\n\n```java\ngiven().spec(projectSpec)\n    .when().get(\"/launch\")\n    .then().statusCode(200);\n```",
+     "offsetMs": -175408336
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer **200** after 491 ms\n\n```json\n{\n  \"content\": [\n    {\n      \"id\": 306,\n      \"name\": \"nightly-fixture\",\n      \"mode\": \"DEFAULT\"\n    }\n  ],\n  \"page\": {\n    \"number\": 1,\n    \"size\": 20,\n    \"totalElements\": 1\n  }\n}\n```",
+     "offsetMs": -175407245
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `200`\n- [x] no launch with `mode` `DEBUG`\n- [x] 1 launch listed",
+     "offsetMs": -175406155
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Database check\n\n```sql\nSELECT count(*) FROM launch\nWHERE id = 306;  -- 1\n```",
+     "offsetMs": -175405064
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup\n\n| object | id | result |\n|:--|--:|:-:|\n| launch | 306 | deleted |\n| api key | 13 | revoked |",
+     "offsetMs": -175403973
+    }
+   ],
+   "name": "Launch in DEBUG mode is hidden from default list",
+   "parent": "i0",
+   "ref": "i25",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175411610,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.LaunchesTest.launchInDebugModeIsHidden",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Test Items** - contract tests of the Test Items API, team `core-api`, 10 cases by priority:\n\n| blocker | critical | major | minor |\n|:-:|:-:|:-:|:-:|\n| 2 | 3 | 3 | 2 |\n\nCode: [`TestItemsTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/api/TestItemsTest.java). Run locally:\n\n```bash\n./gradlew :api-tests:test --tests 'com.epam.ta.api.TestItemsTest'\n```\n\n> Fixtures are created per test and removed in `@AfterEach`.",
+   "endOffsetMs": -175202740,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Test Items",
+   "parent": null,
+   "ref": "i26",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175400380,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1011}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.startRootSuiteItem",
+   "description": "Test case `${case:RP-1011}` - Test Items\n\nContract test `TestItemsTest.startRootSuiteItem` of `POST /api/v1/{project}/item`.\n\n| Request | Expects |\n|:--|:--|\n| `POST /item` | `201` and a root item |",
+   "endOffsetMs": -175391980,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Start root suite item",
+     "offsetMs": -175399329
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Profile `staging` of `TestItemsTest`\n\n```properties\nrp.endpoint=https://staging.hawkins-lab.dev\nrp.project=quality-hub\nrp.api.timeout=10000\nfixtures.worker=3\n```",
+     "offsetMs": -175398279
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `TestItemsTest.startRootSuiteItem`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().post(\"/item\")\n    .then().statusCode(201);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"name\": \"Root suite 49\",\n  \"type\": \"SUITE\",\n  \"launchUuid\": \"0b61481a-7c66-4000-a000-770730967c66\"\n}\n```\n\n</details>",
+     "offsetMs": -175397230
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`POST /item` answered **201** in 73 ms - [trace afccd1ca](https://grafana.hawkins-lab.dev/explore?traceId=afccd1ca)\n\n```json\n{\n  \"id\": \"0b61481a-7c66-4000-a000-770730967c66\"\n}\n```",
+     "offsetMs": -175396180
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `201` | `parent` is empty | `type` is `SUITE` |\n|:-:|:-:|:-:|\n| ok | ok | ok |",
+     "offsetMs": -175395131
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Database check\n\n```sql\nSELECT count(*) FROM launch\nWHERE id = 344;  -- 1\n```",
+     "offsetMs": -175394081
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup: launch `344` deleted (20 ms)",
+     "offsetMs": -175393032
+    }
+   ],
+   "name": "Start root suite item",
+   "parent": "i26",
+   "ref": "i27",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175400380,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.startRootSuiteItem",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1012}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.startChildStepUnderASuite",
+   "description": "Test case `${case:RP-1012}` - Test Items\n\nContract test `TestItemsTest.startChildStepUnderASuite` of `POST /api/v1/{project}/item/{id}`.\n\n| Request | Expects |\n|:--|:--|\n| `POST /item/{id}` | `201`; the suite gets `hasChildren` |",
+   "endOffsetMs": -175384300,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Start child step under a suite",
+     "offsetMs": -175390669
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture rows inserted\n\n```sql\nINSERT INTO launch (name, project_id, owner)\nVALUES ('launch-base-74', 7, 'rp-api-tester')\nRETURNING id;  -- 2603\n```",
+     "offsetMs": -175389759
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /item/7cff9aea-0bf8-4000-a007-770730960bf8` with payload\n\n```json\n{\n  \"name\": \"child step\",\n  \"type\": \"STEP\",\n  \"launchUuid\": \"7cff9aea-0bf8-4000-a007-770730960bf8\"\n}\n```",
+     "offsetMs": -175388850
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `201`, 443 ms; fields:\n\n| `id` |\n|:-:|\n| `7cff9aea-0bf8-4000-a007-770730960bf8` |",
+     "offsetMs": -175387940
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `201` | `pathNames` contains the suite | suite `hasChildren` is true |\n|:-:|:-:|:-:|\n| ok | ok | ok |",
+     "offsetMs": -175387031
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Read back\n\n```sh\ncurl -sS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/2603' -H 'Authorization: Bearer ****' | jq '.id'\n```",
+     "offsetMs": -175386121
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown: `DELETE /launch/2603` answered `200`",
+     "offsetMs": -175385212
+    }
+   ],
+   "name": "Start child step under a suite",
+   "parent": "i26",
+   "ref": "i28",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175391580,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.startChildStepUnderASuite",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1013}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.nestedStepWithoutStatisticsIsNot",
+   "description": "Test case `${case:RP-1013}` - Test Items\n\nContract test `TestItemsTest.nestedStepWithoutStatisticsIsNot` of `POST /api/v1/{project}/item/{id}`.\n\n1. Given a launch with one test\n2. When a nested step starts with `hasStats` false\n3. Then the launch still counts 1 test",
+   "endOffsetMs": -175358150,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually* on build `5.14.0-b245`:\n\n1. Run `TestItemsTest.nestedStepWithoutStatisticsIsNot` against staging\n2. Repeat the same call from the API docs page\n3. Compare the answer with the Test Items API contract\n\nTicket: [BUG-302](https://jira.hawkins-lab.dev/browse/BUG-302).",
+    "tickets": [
+     "BUG-302"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Nested step without statistics is not counted",
+     "offsetMs": -175382773
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.opentest4j.AssertionFailedError: launch statistics count 1 test ==> expected: <1> but was: <2>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat com.epam.ta.api.TestItemsTest.nestedStepWithoutStatisticsIsNot(TestItemsTest.java:58)",
+     "offsetMs": -175359861
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`@AfterEach` removed launch `2417` and its children",
+     "offsetMs": -175359007
+    }
+   ],
+   "name": "Nested step without statistics is not counted",
+   "parent": "i26",
+   "ref": "i29",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175383800,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.nestedStepWithoutStatisticsIsNot",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175375829,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture built in `@BeforeEach`\n\n```java\nvar fixture = LaunchFixture.builder()\n    .name(\"launch-base-93\")\n    .owner(\"rp-api-tester\")\n    .build();\nfixtures.create(fixture);\n```",
+     "offsetMs": -175378532
+    }
+   ],
+   "name": "Given a launch with one test",
+   "parent": "i29",
+   "ref": "i30",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175381234,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175367719,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/item/e75ad685-905d-4000-a00e-77073096905d' \\\n  -H 'Authorization: Bearer ****' \\\n  -H 'Content-Type: application/json' -d '{\"name\": \"nested\", \"type\": \"STEP\", \"hasStats\": false, \"launchUuid\": \"e75ad685-905d-4000-a00e-77073096905d\"}'\n```",
+     "offsetMs": -175373125
+    },
+    {
+     "attachment": "attachments/ef5c63a34b36b633-response-RP-1013.json",
+     "level": "debug",
+     "message": "Response `201` in 671 ms, body attached as `response-RP-1013.json`\n\n<details><summary>Body, 82 bytes</summary>\n\n```json\n{\n  \"id\": 2417,\n  \"result\": \"executions.total is 2, the nested step was counted\"\n}\n```\n\n</details>",
+     "offsetMs": -175370422
+    }
+   ],
+   "name": "When a nested step starts with `hasStats` false",
+   "parent": "i29",
+   "ref": "i31",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175375827,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175361231,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 2:\n\n- [x] HTTP `201`\n- [ ] launch statistics count 1 test",
+     "offsetMs": -175365555
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Expected against actual\n\n```diff\n- launch statistics count 1 test\n+ executions.total is 2, the nested step was counted\n```",
+     "offsetMs": -175363393
+    }
+   ],
+   "name": "Then the launch still counts 1 test",
+   "parent": "i29",
+   "ref": "i32",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175367717,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1014}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.retryKeepsOnlyTheLastAttempt",
+   "description": "Test case `${case:RP-1014}` - Test Items\n\nContract test `TestItemsTest.retryKeepsOnlyTheLastAttempt` of `POST /api/v1/{project}/item/{id}`.\n\n1. Given a step that failed once\n2. When it is reported again with `retry`\n3. Then only the last attempt counts",
+   "endOffsetMs": -175342990,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Retry keeps only the last attempt in statistics",
+     "offsetMs": -175356967
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup: launch `1608` deleted (67 ms)",
+     "offsetMs": -175343720
+    }
+   ],
+   "name": "Retry keeps only the last attempt in statistics",
+   "parent": "i26",
+   "ref": "i33",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175357550,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.retryKeepsOnlyTheLastAttempt",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175353026,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...e8be`, worker *3*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175354560
+    }
+   ],
+   "name": "Given a step that failed once",
+   "parent": "i33",
+   "ref": "i34",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175356093,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175348423,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `TestItemsTest.retryKeepsOnlyTheLastAttempt`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().post(\"/item/93c23f0a-e4c5-4000-a009-77073096e4c5\")\n    .then().statusCode(201);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"name\": \"flaky step\",\n  \"type\": \"STEP\",\n  \"retry\": true,\n  \"launchUuid\": \"93c23f0a-e4c5-4000-a009-77073096e4c5\"\n}\n```\n\n</details>",
+     "offsetMs": -175351491
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`POST /item/93c23f0a-e4c5-4000-a009-77073096e4c5` answered **201** in 352 ms - [trace de9b7d88](https://grafana.hawkins-lab.dev/explore?traceId=de9b7d88)\n\n```json\n{\n  \"id\": \"93c23f0a-e4c5-4000-a009-77073096e4c5\"\n}\n```",
+     "offsetMs": -175349957
+    }
+   ],
+   "name": "When it is reported again with `retry`",
+   "parent": "i33",
+   "ref": "i35",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175353024,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175344740,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `201`\n- [x] first attempt has `retry` true\n- [x] `executions.total` is 1",
+     "offsetMs": -175346581
+    }
+   ],
+   "name": "Then only the last attempt counts",
+   "parent": "i33",
+   "ref": "i36",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175348421,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1015}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.finishItemWithDefectTypeAnd",
+   "description": "Test case `${case:RP-1015}` - Test Items\n\nContract test `TestItemsTest.finishItemWithDefectTypeAnd` of `PUT /api/v1/{project}/item/{id}`.\n\n| Request | Expects |\n|:--|:--|\n| `PUT /item/{id}` | `200`; defect type and comment stored |",
+   "endOffsetMs": -175327850,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Finish item with defect type and comment",
+     "offsetMs": -175340834
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Profile `staging` of `TestItemsTest`\n\n```properties\nrp.endpoint=https://staging.hawkins-lab.dev\nrp.project=quality-hub\nrp.api.timeout=10000\nfixtures.worker=2\n```",
+     "offsetMs": -175338979
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `TestItemsTest.finishItemWithDefectTypeAnd`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().put(\"/item/08677365-7f60-4000-a000-770730967f60\")\n    .then().statusCode(200);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"status\": \"FAILED\",\n  \"issue\": {\n    \"issueType\": \"pb001\",\n    \"comment\": \"see below\"\n  }\n}\n```\n\n</details>",
+     "offsetMs": -175337125
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer **200** after 406 ms\n\n> TestItem with ID = '08677365-7f60-4000-a000-770730967f60' successfully finished.",
+     "offsetMs": -175335270
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Stored unchanged: <b>b</b> <i>i</i> <u>u</u> <font color=\"teal\">f</font> <a href=\"https://reportportal.io\">x</a>",
+     "offsetMs": -175333416
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Checked with GPath, 3 assertions green\n\n```groovy\ndef json = new JsonSlurper().parseText(response.asString())\nassert json.message != null\n```",
+     "offsetMs": -175331561
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup\n\n| object | id | result |\n|:--|--:|:-:|\n| launch | 2670 | deleted |\n| api key | 34 | revoked |",
+     "offsetMs": -175329707
+    }
+   ],
+   "name": "Finish item with defect type and comment",
+   "parent": "i26",
+   "ref": "i37",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175342690,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.finishItemWithDefectTypeAnd",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1016}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.bulkUpdateOfDefectTypes",
+   "description": "Test case `${case:RP-1016}` - Test Items\n\nContract test `TestItemsTest.bulkUpdateOfDefectTypes` of `PUT /api/v1/{project}/item`.\n\n1. Given two failed items of a finished launch\n2. When their defect type is changed in bulk\n3. Then both show *Automation bug*",
+   "endOffsetMs": -175303590,
+   "hasStats": true,
+   "issue": {
+    "comment": "*Flaky*: the test does not wait for the async job (routing key analyzer.\\*.\\*) to finish. Tracked as [AUTO-1216](https://jira.hawkins-lab.dev/browse/AUTO-1216); **quarantine** if it flips again.",
+    "tickets": [],
+    "type": "ab001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Bulk update of defect types",
+     "offsetMs": -175326399
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Polling for async result",
+     "offsetMs": -175305374
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.awaitility.core.ConditionTimeoutException: Condition 'launch statistics are calculated' was not fulfilled within 10 seconds.\n\tat com.epam.ta.api.TestItemsTest.bulkUpdateOfDefectTypes(TestItemsTest.java:197)",
+     "offsetMs": -175304781
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`@AfterEach` removed launch `189` and its children",
+     "offsetMs": -175304188
+    }
+   ],
+   "name": "Bulk update of defect types",
+   "parent": "i26",
+   "ref": "i38",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175327350,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.bulkUpdateOfDefectTypes",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175319968,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...c648`, worker *2*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175322471
+    }
+   ],
+   "name": "Given two failed items of a finished launch",
+   "parent": "i38",
+   "ref": "i39",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175324974,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175312456,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X PUT 'https://staging.hawkins-lab.dev/api/v1/quality-hub/item' \\\n  -H 'Authorization: Bearer ****' \\\n  -H 'Content-Type: application/json' -d '{\"issues\": [{\"testItemId\": 189, \"issue\": {\"issueType\": \"ab001\"}}, {\"testItemId\": 3021, \"issue\": {\"issueType\": \"ab001\"}}]}'\n```",
+     "offsetMs": -175317463
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `200` in 478 ms\n\n<details><summary>Body, 101 bytes</summary>\n\n```json\n[\n  {\n    \"id\": 189,\n    \"issueType\": \"ab001\"\n  },\n  {\n    \"id\": 3021,\n    \"issueType\": \"ab001\"\n  }\n]\n```\n\n</details>",
+     "offsetMs": -175314960
+    }
+   ],
+   "name": "When their defect type is changed in bulk",
+   "parent": "i38",
+   "ref": "i40",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175319966,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175306446,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Waiting for the statistics job\n\n```java\nawait().atMost(10, SECONDS)\n    .pollInterval(2, SECONDS)\n    .until(() -> stats(launch).isReady());\n```",
+     "offsetMs": -175310952
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Polls of launch `189`\n\n| attempt | 1 | 2 | 3 | 4 | 5 |\n|:--|--:|--:|--:|--:|--:|\n| elapsed | 2 s | 4 s | 6 s | 8 s | 10 s |\n| job state | `RUNNING` | `RUNNING` | `RUNNING` | `RUNNING` | `RUNNING` |",
+     "offsetMs": -175309450
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "The job is queued on routing key analyzer.\\*.\\* and was still *running* after the last poll (23 messages ahead in the queue)",
+     "offsetMs": -175307948
+    }
+   ],
+   "name": "Then both show *Automation bug*",
+   "parent": "i38",
+   "ref": "i41",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175312454,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1017}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.itemHistoryByTestcaseidAcrossLaunches",
+   "description": "Test case `${case:RP-1017}` - Test Items\n\nContract test `TestItemsTest.itemHistoryByTestcaseidAcrossLaunches` of `GET /api/v1/{project}/item/history`.\n\n1. Given 10 launches with the same `testCaseId`\n2. When the history is requested\n3. Then 10 cells come back in time",
+   "endOffsetMs": -175222130,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Item history by testCaseId across launches",
+     "offsetMs": -175299851
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown: `DELETE /launch/995` answered `200`",
+     "offsetMs": -175226180
+    }
+   ],
+   "name": "Item history by testCaseId across launches",
+   "parent": "i26",
+   "ref": "i42",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175303090,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.itemHistoryByTestcaseidAcrossLaunches",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175277928,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...d133`, worker *3*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175286461
+    }
+   ],
+   "name": "Given 10 launches with the same `testCaseId`",
+   "parent": "i42",
+   "ref": "i43",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175294994,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175252328,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X GET 'https://staging.hawkins-lab.dev/api/v1/quality-hub/item/history?filter.eq.id=995&historyDepth=10' \\\n  -H 'Authorization: Bearer ****'\n```",
+     "offsetMs": -175269394
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `200`, 100 ms; fields:\n\n| `content` |\n|:-:|\n| `[{\"groupingField\": 995, \"resources\": [{\"status\":` |",
+     "offsetMs": -175260861
+    }
+   ],
+   "name": "When the history is requested",
+   "parent": "i42",
+   "ref": "i44",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175277926,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -175231848,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Query timings, item history\n\n| query | items | p<sub>95</sub> |\n|:--|--:|--:|\n| item history | 10<sup>4</sup> | 64768 ms |",
+     "offsetMs": -175245500
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `200`\n- [x] 10 history cells\n- [x] one `testCaseId` per row",
+     "offsetMs": -175238675
+    }
+   ],
+   "name": "Then 10 cells come back in time",
+   "parent": "i42",
+   "ref": "i45",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175252326,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1018}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.parameterizedItemGetsADistinctTestcaseid",
+   "description": "Test case `${case:RP-1018}` - Test Items\n\nContract test `TestItemsTest.parameterizedItemGetsADistinctTestcaseid` of `POST /api/v1/{project}/item/{id}`.\n\n| Request | Expects |\n|:--|:--|\n| `POST /item/{id}` | `201`; `testCaseId` differs per parameter set |",
+   "endOffsetMs": -175214660,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Parameterized item gets a distinct testCaseId",
+     "offsetMs": -175220845
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `launch-fixtures.yml` loaded for worker **4**\n\n```yaml\nlaunchs:\n  - name: launch-base-54\n    owner: rp-api-tester\n    items: 20\n    status: PASSED\n```",
+     "offsetMs": -175219962
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /item/96c8728b-e1cf-4000-a009-77073096e1cf` with payload\n\n```json\n{\n  \"name\": \"login\",\n  \"type\": \"STEP\",\n  \"parameters\": [\n    {\n      \"key\": \"browser\",\n      \"value\": \"firefox\"\n    }\n  ],\n  \"launchUuid\": \"96c8728b-e1cf-4000-a009-77073096e1cf\"\n}\n```",
+     "offsetMs": -175219079
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer **201** after 134 ms\n\n```json\n{\n  \"id\": \"96c8728b-e1cf-4000-a009-77073096e1cf\"\n}\n```",
+     "offsetMs": -175218195
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Slow answer: 1,519 ms, budget 1,500 ms",
+     "offsetMs": -175217312
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 3 of 3:\n\n- [x] HTTP `201`\n- [x] `testCaseId` ends with `[firefox]`\n- [x] 2 distinct `testCaseId`",
+     "offsetMs": -175216429
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup\n\n| object | id | result |\n|:--|--:|:-:|\n| launch | 383 | deleted |\n| api key | 81 | revoked |",
+     "offsetMs": -175215546
+    }
+   ],
+   "name": "Parameterized item gets a distinct testCaseId",
+   "parent": "i26",
+   "ref": "i46",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175221730,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.parameterizedItemGetsADistinctTestcaseid",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1019}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.linkExternalTicketToAFailed",
+   "description": "Test case `${case:RP-1019}` - Test Items\n\nContract test `TestItemsTest.linkExternalTicketToAFailed` of `PUT /api/v1/{project}/item/issue/link`.\n\n| Request | Expects |\n|:--|:--|\n| `PUT /item/issue/link` | `200`; the ticket shows on the item |",
+   "endOffsetMs": -175210440,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Link external ticket to a failed item",
+     "offsetMs": -175213628
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Profile `staging` of `TestItemsTest`\n\n```properties\nrp.endpoint=https://staging.hawkins-lab.dev\nrp.project=quality-hub\nrp.api.timeout=10000\nfixtures.worker=1\n```",
+     "offsetMs": -175213097
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Same call as curl\n\n```bash\ncurl -sS -X PUT 'https://staging.hawkins-lab.dev/api/v1/quality-hub/item/issue/link' \\\n  -H 'Authorization: Bearer ****' \\\n  -H 'Content-Type: application/json' -d '{\"testItemIds\": [349], \"issues\": [{\"ticketId\": \"BUG-901\", \"btsProject\": \"BUG\"}]}'\n```",
+     "offsetMs": -175212566
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`PUT /item/issue/link` answered **200** in 459 ms - [trace 150f308f](https://grafana.hawkins-lab.dev/explore?traceId=150f308f)\n\n```json\n[\n  {\n    \"id\": 349\n  }\n]\n```",
+     "offsetMs": -175212035
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `200` | `externalSystemIssues` has 1 entry |\n|:-:|:-:|\n| ok | ok |",
+     "offsetMs": -175211504
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Cleanup: launch `349` deleted (49 ms)",
+     "offsetMs": -175210973
+    }
+   ],
+   "name": "Link external ticket to a failed item",
+   "parent": "i26",
+   "ref": "i47",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175214160,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.linkExternalTicketToAFailed",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Test Items"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-1020}"
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.unlinkExternalTicketFromAFailed",
+   "description": "Test case `${case:RP-1020}` - Test Items\n\nContract test `TestItemsTest.unlinkExternalTicketFromAFailed` of `PUT /api/v1/{project}/item/issue/unlink`.\n\n| Request | Expects |\n|:--|:--|\n| `PUT /item/issue/unlink` | `200`; the item has no ticket |",
+   "endOffsetMs": -175204040,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Unlink external ticket from a failed item",
+     "offsetMs": -175209182
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Setup: project `quality-hub`, user `rp-api-tester` (`PROJECT_MANAGER`), API key `...5e65`, worker *4*, base URI https://staging.hawkins-lab.dev/api/v1/quality-hub",
+     "offsetMs": -175208325
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request built by `TestItemsTest.unlinkExternalTicketFromAFailed`\n\n```java\ngiven().spec(projectSpec).body(payload)\n    .when().put(\"/item/issue/unlink\")\n    .then().statusCode(200);\n```\n\n<details><summary>Payload</summary>\n\n```json\n{\n  \"testItemIds\": [\n    2935\n  ],\n  \"ticketIds\": [\n    \"BUG-901\"\n  ]\n}\n```\n\n</details>",
+     "offsetMs": -175207469
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Response `200`, 636 ms; fields:\n\n| `0` |\n|:-:|\n| `{\"id\": 2935}` |",
+     "offsetMs": -175206612
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks\n\n| HTTP `200` | `externalSystemIssues` is empty |\n|:-:|:-:|\n| ok | ok |",
+     "offsetMs": -175205756
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown: `DELETE /launch/2935` answered `200`",
+     "offsetMs": -175204899
+    }
+   ],
+   "name": "Unlink external ticket from a failed item",
+   "parent": "i26",
+   "ref": "i48",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -175210040,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.api.TestItemsTest.unlinkExternalTicketFromAFailed",
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "API Tests",
+ "ref": "launch:start/api-tests/N13 b245",
+ "startOffsetMs": -175500000,
+ "stream": "api-tests"
+}

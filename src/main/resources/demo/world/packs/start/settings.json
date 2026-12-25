@@ -1,0 +1,14 @@
+{
+ "defectTypes": [],
+ "patterns": [
+  {
+   "enabled": true,
+   "name": "Sync: Wait timeout",
+   "type": "STRING",
+   "value": "TimeoutException"
+  }
+ ],
+ "projectAttributes": {
+  "analyzer.isAutoPatternAnalyzerEnabled": "true"
+ }
+}

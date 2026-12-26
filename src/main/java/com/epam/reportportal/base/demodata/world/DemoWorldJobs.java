@@ -209,7 +209,7 @@ public class DemoWorldJobs {
     }
   }
 
-  private static Map<String, Long> counts(Generated generated) {
+  static Map<String, Long> counts(Generated generated) {
     Map<String, Long> counts = new LinkedHashMap<>();
     counts.put("launches", (long) generated.launchIds().size());
     counts.put("dashboards", generated.dashboards() == null ? 0L : generated.dashboards().dashboardIds().size());

@@ -41,6 +41,16 @@ public interface CreateUserHandler {
    */
   InstanceUser createUser(NewUserRequest request, ReportPortalUser user, String basicUrl);
 
+  /**
+   * Creates a user like {@link #createUser} but sends no "account created" e-mail. For users nobody signs in with
+   * yet, such as the people of the demo data, which have no password.
+   *
+   * @param request Create request
+   * @param user    User that creates request
+   * @return User
+   */
+  InstanceUser createUserWithoutNotification(NewUserRequest request, ReportPortalUser user);
+
 
   /**
    * Create restore password bid

@@ -18,10 +18,12 @@ package com.epam.reportportal.base.core.user.impl;
 
 import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.epam.reportportal.base.core.user.impl.CreateUserHandlerImpl.EMAIL_HAS_BEEN_SENT;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -29,7 +31,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.api.model.InstanceRole;
 import com.epam.reportportal.api.model.NewUserRequest;
+import com.epam.reportportal.base.core.events.domain.UserCreatedEvent;
 import com.epam.reportportal.base.core.user.PasswordPolicyService;
 import com.epam.reportportal.base.core.user.UserMutationService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -55,9 +59,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -89,6 +95,9 @@ class CreateUserHandlerImplTest {
   @Mock
   private ThreadPoolTaskExecutor emailExecutorService;
 
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
+
   @InjectMocks
   private CreateUserHandlerImpl handler;
 
@@ -96,6 +105,40 @@ class CreateUserHandlerImplTest {
   void setUp() {
     ReflectionTestUtils.setField(handler, "restorePasswordBidTtl", Duration.ofHours(24));
     ReflectionTestUtils.setField(handler, "restorePasswordCooldown", Duration.ofSeconds(60));
+  }
+
+  @Test
+  void createWithoutNotificationSavesTheUserAndPublishesTheEventButSendsNoMail() {
+    NewUserRequest request = new NewUserRequest("Demo.Person@Example.com", "Demo Person", InstanceRole.USER,
+        NewUserRequest.AccountTypeEnum.INTERNAL, "demo-kit:person", null, true);
+    when(userMutationService.normalizeAndValidateEmail("Demo.Person@Example.com"))
+        .thenReturn("demo.person@example.com");
+
+    handler.createUserWithoutNotification(request,
+        getRpUser("admin", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L));
+
+    ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+    verify(userMutationService).checkEmailUniqueness("demo.person@example.com");
+    verify(userRepository).save(saved.capture());
+    assertEquals("demo.person@example.com", saved.getValue().getEmail());
+    assertEquals("demo-kit:person", saved.getValue().getExternalId());
+    assertNull(saved.getValue().getPassword());
+    verify(eventPublisher).publishEvent(isA(UserCreatedEvent.class));
+    verifyNoInteractions(emailExecutorService, emailServiceFactory, passwordPolicyService);
+  }
+
+  @Test
+  void createWithNotificationQueuesTheMail() {
+    NewUserRequest request = new NewUserRequest("person@example.com", "Person", InstanceRole.USER,
+        NewUserRequest.AccountTypeEnum.INTERNAL, null, null, true);
+    when(userMutationService.normalizeAndValidateEmail("person@example.com")).thenReturn("person@example.com");
+
+    handler.createUser(request,
+        getRpUser("admin", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR, 1L),
+        "http://localhost");
+
+    verify(eventPublisher).publishEvent(isA(UserCreatedEvent.class));
+    verify(emailExecutorService).execute(any(Runnable.class));
   }
 
   @Test

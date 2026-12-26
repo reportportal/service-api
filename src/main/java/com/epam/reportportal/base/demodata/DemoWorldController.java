@@ -22,6 +22,7 @@ import static org.springframework.http.HttpStatus.OK;
 
 import com.epam.reportportal.base.demodata.world.DemoJobStatus;
 import com.epam.reportportal.base.demodata.world.DemoWorldOrgService;
+import com.epam.reportportal.base.demodata.world.DemoWorldStatus;
 import com.epam.reportportal.base.demodata.world.DemoWorldOrgService.WorldDeleteResult;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
@@ -35,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -53,6 +55,17 @@ import org.springframework.web.bind.annotation.RestController;
 class DemoWorldController {
 
   private final DemoWorldOrgService worldService;
+
+  @GetMapping
+  @ResponseStatus(OK)
+  @Operation(summary = "Get the demo world of an organization",
+      description = "Its projects (whether each exists and holds its demo data), the demo people (whether each "
+          + "exists and is the demo person), what would make a generation answer 409, and the running world job.")
+  public DemoWorldStatus status(
+      @Parameter(description = "Organization id; the default organization when omitted")
+      @RequestParam(value = "orgId", required = false) Long orgId) {
+    return worldService.status(orgId);
+  }
 
   @PostMapping
   @ResponseStatus(ACCEPTED)

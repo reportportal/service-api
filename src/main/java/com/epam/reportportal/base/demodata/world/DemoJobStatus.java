@@ -25,7 +25,7 @@ import java.util.UUID;
  * The state of a demo world job, as {@code GET /v1/demo/jobs/{id}} returns it.
  *
  * @param id            job id
- * @param kind          what the job does: {@code start-pack}, {@code world} or {@code world-delete}
+ * @param kind          what the job does: {@code start-pack}, {@code hero-pack}, {@code world} or {@code world-delete}
  * @param projectKey    the target project
  * @param state         {@code QUEUED}, {@code RUNNING}, {@code DONE}, {@code FAILED} or {@code ROLLED_BACK}
  * @param step          the current or last step

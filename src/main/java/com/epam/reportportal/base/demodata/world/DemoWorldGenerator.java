@@ -59,6 +59,11 @@ public class DemoWorldGenerator {
    */
   public static final String START_PACK = "start";
 
+  /**
+   * The pack of the "Full demo" at project level, Quality Hub's demo data.
+   */
+  public static final String HERO_PACK = "hero";
+
   private static final Logger LOGGER = LoggerFactory.getLogger(DemoWorldGenerator.class);
 
   private final DemoWorldReader reader;
@@ -170,6 +175,19 @@ public class DemoWorldGenerator {
     return deleteService.delete(reader.pack(packName), user, membership);
   }
 
+  /**
+   * Runs the pre-checks of a generation without writing, so that a job can be refused before it is queued.
+   *
+   * @param packName   the pack
+   * @param user       the user the data would be made by
+   * @param membership the target project
+   * @throws ReportPortalException 409 as {@link #generate(String, boolean, ReportPortalUser, MembershipDetails,
+   *                               DemoProgress)} would
+   */
+  public void check(String packName, ReportPortalUser user, MembershipDetails membership) {
+    checkBeforeWriting(reader.pack(packName), true, user, membership);
+  }
+
   private void checkBeforeWriting(DemoPack pack, boolean createDashboard, ReportPortalUser user,
       MembershipDetails membership) {
     List<String> found = problems;
@@ -182,6 +200,7 @@ public class DemoWorldGenerator {
           "The demo world at " + reader.getLocation() + " is invalid: " + String.join("; ", found));
     }
     launchService.checkNotWritten(pack, membership);
+    settingsWriter.checkSubtypes(pack.settings(), membership);
     if (createDashboard) {
       dashboardWriter.checkNames(pack.dashboards(), user, membership);
     }

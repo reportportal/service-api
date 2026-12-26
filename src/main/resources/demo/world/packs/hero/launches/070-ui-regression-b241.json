@@ -1,0 +1,2353 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "5.14.0-b241"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "5.14.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "ui-regression"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "chrome"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "core-ui"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  },
+  {
+   "key": "retentionPolicy",
+   "system": true,
+   "value": "regular"
+  }
+ ],
+ "description": "![build](https://img.shields.io/badge/build-b241-1565c0) **UI Regression - Project Settings** - nightly on `main`, build `5.14.0-b241`\n\n[CI job#241](https://ci.hawkins-lab.dev/job/ui-regression-project-settings/241/) - [diff 9b7e3d1 -> c44a90f](https://git.hawkins-lab.dev/rp/ui-tests/compare/9b7e3d1...c44a90f) - [Test plan QASP-512](https://wiki.hawkins-lab.dev/display/QA/QASP-512) - [Staging env](https://staging.hawkins-lab.dev)\n\nScope: Analyzer, Defect Types, Notifications (28 cases)\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/ui-regression-project-settings/241/ with `agent-java-testng 5.4.1`",
+ "endOffsetMs": -519178505,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -519194324,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Project Settings",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520800000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -519194324,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Project Settings: Analyzer. Defect Types. Notifications",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520800000,
+   "status": null,
+   "testCaseId": null,
+   "type": "TEST"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Analyzer"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-86598}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisTheDropdownOptionsForAuto",
+   "description": "",
+   "endOffsetMs": -520659600,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093957_for_user_member'",
+     "offsetMs": -520687680
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093957'",
+     "offsetMs": -520687680
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -520687680
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling login input with 'ui_lgn_user_member1763409093957'",
+     "offsetMs": -520687680
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling password input",
+     "offsetMs": -520687680
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Submitting Login Form",
+     "offsetMs": -520687680
+    },
+    {
+     "attachment": null,
+     "level": "fatal",
+     "message": "11:59:05.791 new-string [TestNG-tests-1] ERROR c.e.t.r.q.w.c.FailureLoggingListener - Test createExternalSystemUnableInteractWithExternalSystem has been failed with exception org.testng.TestException:\r\nIncorrect Error Type. Expected: UNABLE_INTERACT_WITH_EXTERNAL_SYSTEM, but was 'PROJECT_NOT_FOUND'.\r\nIncorrect status code. Expected '409, but was '404'\r\nat com.epam.ta.reportportal.qa.ws.core.ExpectedExceptionListener.checkReportPortalException(ExpectedExceptionListener.java:130)\r\nat com.epam.ta.reportportal.qa.ws.core.ExpectedExceptionListener.afterInvocation(ExpectedExceptionListener.java:63)\r\nat org.testng.internal.invokers.InvokedMethodListenerInvoker$InvokeAfterInvocationWithoutContextStrategy.callMethod(InvokedMethodListenerInvoker.java:100)\r\nat org.testng.internal.invokers.InvokedMethodListenerInvoker.invokeListener(InvokedMethodListenerInvoker.java:62)\r\nat org.testng.internal.Invoker.runInvokedMethodListeners(Invoker.java:566)\r\nat org.testng.internal.Invoker.invokeMethod(Invoker.java:713)\r\nat org.testng.internal.Invoker.invokeTestMethod(Invoker.java:869)\r\nat org.testng.internal.Invoker.invokeTestMethods(Invoker.java:1193)\r\nat org.testng.internal.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:126)\r\nat org.testng.internal.TestMethodWorker.run(TestMethodWorker.java:109)\r\nat org.testng.TestRunner.privateRun(TestRunner.java:744)\r\nat org.testng.TestRunner.run(TestRunner.java:602)\r\nat org.testng.SuiteRunner.runTest(SuiteRunner.java:380)\r\nat org.testng.SuiteRunner.access$000(SuiteRunner.java:39)\r\nat org.testng.SuiteRunner$SuiteWorker.run(SuiteRunner.java:414)\r\nat org.testng.internal.thread.ThreadUtil$1.call(ThreadUtil.java:52)\r\nat java.util.concurrent.FutureTask.run(FutureTask.java:266)\r\nat java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1142)\r\nat java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:617)\r\nat java.lang.Thread.run(Thread.java:748)",
+     "offsetMs": -520687680
+    }
+   ],
+   "name": "Project Settings. Analyzer. Auto-Analysis. The dropdown options for 'Auto-Analysis based on' are disabled for Member/Operator/Customer",
+   "parent": "i1",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520800000,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisTheDropdownOptionsForAuto",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520781280,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[API] Creating project 'regression_project_settings'",
+     "offsetMs": -520800000
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'rp_member' with role MEMBER",
+     "offsetMs": -520800000
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'rp_operator' with role OPERATOR",
+     "offsetMs": -520800000
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'rp_customer' with role CUSTOMER",
+     "offsetMs": -520800000
+    },
+    {
+     "attachment": "attachments/fa0b73705f85f4e0-Excel.xlsx",
+     "level": "info",
+     "message": "Precondition data prepared",
+     "offsetMs": -520800000
+    }
+   ],
+   "name": "Precondition: project with Member, Operator and Customer users is created",
+   "parent": "i2",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520800000,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520762560,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login with rp_member/*** and open 'Launches' page",
+     "offsetMs": -520781280
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Attempt to find element by `By.xpath: //div[@class='launches-table']`",
+     "offsetMs": -520781280
+    }
+   ],
+   "name": "**Step 1:** Login to ReportPortal as `rp_member` <br />**Expected Result:** User is logged in, 'Launches' page is displayed",
+   "parent": "i2",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520781280,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520743840,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Navigate to Project Settings > Analyzer > Auto-Analysis",
+     "offsetMs": -520762560
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Attempt to find element by `By.xpath: //div[@data-id='autoAnalysis']`",
+     "offsetMs": -520762560
+    },
+    {
+     "attachment": "attachments/f066ed304c0a71a4-dog.jpeg",
+     "level": "info",
+     "message": "Auto-Analysis settings section is displayed",
+     "offsetMs": -520762560
+    }
+   ],
+   "name": "**Step 2:** Open 'Project Settings' > 'Analyzer' > 'Auto-Analysis' tab <br />**Expected Result:** Auto-Analysis settings section is displayed",
+   "parent": "i2",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520762560,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520725120,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Open 'Auto-Analysis based on' dropdown, close it with <kbd>Esc</kbd>",
+     "offsetMs": -520743840
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Options state: [All launches: disabled, Launches with the same name: disabled]",
+     "offsetMs": -520743840
+    }
+   ],
+   "name": "**Step 3:** Check the 'Auto-Analysis based on' dropdown as Member <br />**Expected Result:** All dropdown options are disabled",
+   "parent": "i2",
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520743840,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520706400,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Re-login as rp_operator and open Auto-Analysis settings",
+     "offsetMs": -520725120
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Options state: [All launches: disabled, Launches with the same name: disabled]",
+     "offsetMs": -520725120
+    }
+   ],
+   "name": "**Step 4:** Repeat the check as `rp_operator` <br />**Expected Result:** All dropdown options are disabled",
+   "parent": "i2",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520725120,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520687680,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Re-login as rp_customer and open Auto-Analysis settings",
+     "offsetMs": -520706400
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: 'Auto-Analysis based on' dropdown is enabled for CUSTOMER\nExpected: all options disabled\n     but: option 'All launches' is clickable\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.AnalyzerSettingsTest.dropdownDisabledForCustomer(AnalyzerSettingsTest.java:87)",
+     "offsetMs": -520706400
+    },
+    {
+     "attachment": "attachments/638a3645ecc4f1c9-flower.jpg",
+     "level": "error",
+     "message": "Screenshot on failure",
+     "offsetMs": -520706400
+    }
+   ],
+   "name": "**Step 5:** Repeat the check as `rp_customer` <br />**Expected Result:** All dropdown options are *disabled*",
+   "parent": "i2",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520706400,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Analyzer"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-86600}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisSelectDifferentOptionsFromThe",
+   "description": "",
+   "endOffsetMs": -520594540,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093958_for_user_member'",
+     "offsetMs": -520656600
+    }
+   ],
+   "name": "Project Settings. Analyzer. Auto-Analysis. Select different options from the dropdown for 'Auto-Analysis based on'",
+   "parent": "i1",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520656600,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisSelectDifferentOptionsFromThe",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Analyzer"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-86597}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisVerifyTheDropdownOptionsFor",
+   "description": "",
+   "endOffsetMs": -520583980,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Project Settings. Analyzer. Auto-Analysis. Verify the dropdown options for 'Auto-Analysis based on' as Admin/PM",
+   "parent": "i1",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520592540,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisVerifyTheDropdownOptionsFor",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Analyzer"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-56687}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisSelectNumberOfLogLines",
+   "description": "",
+   "endOffsetMs": -520519780,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093967_for_user_member'",
+     "offsetMs": -520580980
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093967'",
+     "offsetMs": -520580980
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -520580980
+    }
+   ],
+   "name": "Analyzer. Auto-Analysis. Select 'Number of log lines' value",
+   "parent": "i1",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520580980,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisSelectNumberOfLogLines",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Analyzer"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-56692}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisSetNumberOfLogLines",
+   "description": "",
+   "endOffsetMs": -520431460,
+   "hasStats": true,
+   "issue": {
+    "comment": "*Known flaky locator*: stale element after settings re-render. Tracked as [AUTO-1231](https://jira.hawkins-lab.dev/browse/AUTO-1231).\n\n- [x] Retry added in `Dropdown.selectOption`\n- [ ] Wait for the re-render instead of retrying",
+    "tickets": [],
+    "type": "subtype:Timing / Sync"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login with rp_member/*** and open 'Project Settings' > 'Analyzer'",
+     "offsetMs": -520448524
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Set 'Number of log lines' to '5'",
+     "offsetMs": -520448524
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Attempt to find element by `By.id: numberOfLogLines`",
+     "offsetMs": -520448524
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.openqa.selenium.StaleElementReferenceException: stale element reference: stale element not found in the current frame\n  (Session info: chrome=126.0.6478.126)\nFor documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#stale-element-reference-exception\nBuild info: version: '4.21.0', revision: '79ed462ef4'\nSystem info: os.name: 'Linux', os.arch: 'amd64', java.version: '17.0.11'\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.ElementActions.click(ElementActions.java:44)\n\tat com.epam.ta.reportportal.ui.core.elements.Dropdown.selectOption(Dropdown.java:31)\n\tat com.epam.ta.reportportal.ui.pages.settings.ProjectSettingsPage.applySetting(ProjectSettingsPage.java:118)\n\tat org.testng.internal.Invoker.invokeMethod(Invoker.java:713)\n\tat org.testng.internal.Invoker.invokeTestMethod(Invoker.java:869)\n\tat org.testng.TestRunner.run(TestRunner.java:602)\n\tat java.base/java.lang.Thread.run(Thread.java:833)",
+     "offsetMs": -520448524
+    }
+   ],
+   "name": "Analyzer. Auto-Analysis. Set 'Number of log lines' as Member/Operator/Customer",
+   "parent": "i1",
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520516780,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisSetNumberOfLogLines",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520499716,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[API] Creating project 'regression_analyzer_settings'",
+     "offsetMs": -520516780
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Users rp_member / rp_operator / rp_customer created",
+     "offsetMs": -520516780
+    }
+   ],
+   "name": "Precondition: project with Member, Operator and Customer users is created",
+   "parent": "i12",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520516780,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520482652,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login with rp_member/*** and navigate to Auto-Analysis settings",
+     "offsetMs": -520499716
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Attempt to find element by `By.id: numberOfLogLines`",
+     "offsetMs": -520499716
+    }
+   ],
+   "name": "**Step 1:** Login as 'rp_member' and open 'Project Settings' > 'Analyzer' > 'Auto-Analysis' <br />**Expected Result:** Auto-Analysis section is displayed",
+   "parent": "i12",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520499716,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520465588,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Open 'Number of log lines' dropdown",
+     "offsetMs": -520482652
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Options rendered: `1`, `2`, `3`, `4`, `5`, `10`, `All`",
+     "offsetMs": -520482652
+    }
+   ],
+   "name": "**Step 2:** Open the 'Number of log lines' dropdown with <kbd>Space</kbd> <br />**Expected Result:** Options 1-5, 10, All are listed",
+   "parent": "i12",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520482652,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520448524,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Select option '5' in 'Number of log lines' dropdown",
+     "offsetMs": -520465588
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Page re-rendered after settings refresh, retrying click (1/1)",
+     "offsetMs": -520465588
+    },
+    {
+     "attachment": "attachments/638a3645ecc4f1c9-flower.jpg",
+     "level": "error",
+     "message": "org.openqa.selenium.StaleElementReferenceException: stale element reference: stale element not found in the current frame\n  (Session info: chrome=126.0.6478.126)\nFor documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#stale-element-reference-exception\nBuild info: version: '4.21.0', revision: '79ed462ef4'\nSystem info: os.name: 'Linux', os.arch: 'amd64', java.version: '17.0.11'\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.ElementActions.click(ElementActions.java:44)\n\tat com.epam.ta.reportportal.ui.core.elements.Dropdown.selectOption(Dropdown.java:31)\n\tat com.epam.ta.reportportal.ui.pages.settings.ProjectSettingsPage.applySetting(ProjectSettingsPage.java:118)\n\tat org.testng.internal.Invoker.invokeMethod(Invoker.java:713)\n\tat org.testng.internal.Invoker.invokeTestMethod(Invoker.java:869)\n\tat org.testng.TestRunner.run(TestRunner.java:602)\n\tat java.base/java.lang.Thread.run(Thread.java:833)",
+     "offsetMs": -520465588
+    }
+   ],
+   "name": "**Step 3:** Select value '5' as Member <br />**Expected Result:** Value is applied and shown in the field",
+   "parent": "i12",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520465588,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Analyzer"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-56685}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisVerifyNumberOfLogLines",
+   "description": "",
+   "endOffsetMs": -520419350,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_administrator_project_manager1763409130850'",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093969'",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling login input with 'ui_lgn_administrator_project_manager1763409130850'",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling password input",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Submitting Login Form",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening http://dev.epmrpp.reportportal.io/ui/#ui_prjt1763409130850_for_administrator_project_manager/settings",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Click element with 'Analyzer' text in 'Project Settings Naviagtion Menu Items'",
+     "offsetMs": -520430460
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Logging out",
+     "offsetMs": -520430460
+    }
+   ],
+   "name": "Analyzer. Auto-Analysis. Verify 'Number of log lines' options",
+   "parent": "i1",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520430460,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.AnalyzerTest.autoAnalysisVerifyNumberOfLogLines",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78996}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.cancelCreatingDefectType",
+   "description": "",
+   "endOffsetMs": -520398710,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Defect Types: Cancel creating defect type",
+   "parent": "i1",
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520416350,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.cancelCreatingDefectType",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78975}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.adminAndManagerCanCreateDefectTypes",
+   "description": "",
+   "endOffsetMs": -520331790,
+   "hasStats": true,
+   "issue": {
+    "comment": "***Release blocker***: blocks defect-type management for the `PROJECT_MANAGER` role. Ticket: [BUG-350](https://jira.hawkins-lab.dev/browse/BUG-350), fix ETA ~~b243~~ b247.\n\n1. Login as a project manager\n2. Open *Project Settings* > *Defect Types*\n3. The **Create a new Defect Type** button is disabled\n\nMust be fixed before 5.14.0 sign-off.",
+    "tickets": [
+     "BUG-350"
+    ],
+    "type": "subtype:Release Blocker"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login as `rp_manager` and open **Project Settings** > **Defect Types**",
+     "offsetMs": -520348270
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Click 'Create a new Defect Type' in the 'Product Bug' group",
+     "offsetMs": -520348270
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: 'Create a new Defect Type' button is disabled for PROJECT_MANAGER\nExpected: button enabled for Admin and Manager\n     but: attribute 'disabled' is present\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.DefectTypesTest.createAllowedForManager(DefectTypesTest.java:52)",
+     "offsetMs": -520348270
+    }
+   ],
+   "name": "Defect Types: Admin and Manager can create defect types",
+   "parent": "i1",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520397710,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.adminAndManagerCanCreateDefectTypes",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78976}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.copyDefectTypeLocator",
+   "description": "",
+   "endOffsetMs": -520318790,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093964_for_user_member'",
+     "offsetMs": -520329790
+    }
+   ],
+   "name": "Defect Types: Copy defect type locator",
+   "parent": "i1",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520329790,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.copyDefectTypeLocator",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78987}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.createDefectType",
+   "description": "",
+   "endOffsetMs": -520265290,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093971_for_user_member'",
+     "offsetMs": -520317790
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093971'",
+     "offsetMs": -520317790
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -520317790
+    }
+   ],
+   "name": "Defect Types: Create Defect Type",
+   "parent": "i1",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520317790,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.createDefectType",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78989}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.createDefectTypeWithDefaultColor",
+   "description": "",
+   "endOffsetMs": -520177800,
+   "hasStats": true,
+   "issue": {
+    "comment": "*Known flaky locator*: stale element after settings re-render. Tracked as [AUTO-1231](https://jira.hawkins-lab.dev/browse/AUTO-1231).\n\n- [x] Retry added in `Dropdown.selectOption`\n- [ ] Wait for the re-render instead of retrying",
+    "tickets": [],
+    "type": "subtype:Timing / Sync"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login with rp_pm/*** and open 'Project Settings' > 'Defect Types'",
+     "offsetMs": -520195098
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Create defect type 'Demo Defect' with default color",
+     "offsetMs": -520195098
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Attempt to find element by By.xpath: //button[@data-id='createDefectType']",
+     "offsetMs": -520195098
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.openqa.selenium.StaleElementReferenceException: stale element reference: stale element not found in the current frame\n  (Session info: chrome=126.0.6478.126)\nFor documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#stale-element-reference-exception\nBuild info: version: '4.21.0', revision: '79ed462ef4'\nSystem info: os.name: 'Linux', os.arch: 'amd64', java.version: '17.0.11'\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.ElementActions.click(ElementActions.java:44)\n\tat com.epam.ta.reportportal.ui.core.elements.Dropdown.selectOption(Dropdown.java:31)\n\tat com.epam.ta.reportportal.ui.pages.settings.ProjectSettingsPage.applySetting(ProjectSettingsPage.java:118)\n\tat org.testng.internal.Invoker.invokeMethod(Invoker.java:713)\n\tat org.testng.internal.Invoker.invokeTestMethod(Invoker.java:869)\n\tat org.testng.TestRunner.run(TestRunner.java:602)\n\tat java.base/java.lang.Thread.run(Thread.java:833)",
+     "offsetMs": -520195098
+    }
+   ],
+   "name": "Defect Types: Create defect type with default color",
+   "parent": "i1",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520264290,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.createDefectTypeWithDefaultColor",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520246992,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login with rp_pm/*** and open 'Defect Types' tab",
+     "offsetMs": -520264290
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Defect type groups rendered: [Product Bug, Automation Bug, System Issue, No Defect, To Investigate]",
+     "offsetMs": -520264290
+    }
+   ],
+   "name": "Precondition: login as Project Manager, open 'Project Settings' > 'Defect Types'",
+   "parent": "i22",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520264290,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520229694,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Click 'Create a new Defect Type' (Product Bug group)",
+     "offsetMs": -520246992
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Attempt to find element by `By.xpath: //button[@data-id='createDefectType']`",
+     "offsetMs": -520246992
+    }
+   ],
+   "name": "**Step 1:** Click 'Create a new Defect Type' in the 'Product Bug' group <br />**Expected Result:** Inline creation form is displayed",
+   "parent": "i22",
+   "ref": "i24",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520246992,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520212396,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Fill 'Demo Defect' / 'DD', keep default color, press <kbd>Tab</kbd>",
+     "offsetMs": -520229694
+    }
+   ],
+   "name": "**Step 2:** Fill name 'Demo Defect' and abbreviation 'DD', leave color as default <br />**Expected Result:** Fields are filled, default color chip is preselected",
+   "parent": "i22",
+   "ref": "i25",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520229694,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520195098,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Click 'Save' for the new defect type",
+     "offsetMs": -520212396
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Defect types list re-rendered after save, retrying click (1/1)",
+     "offsetMs": -520212396
+    },
+    {
+     "attachment": "attachments/f066ed304c0a71a4-dog.jpeg",
+     "level": "error",
+     "message": "org.openqa.selenium.StaleElementReferenceException: stale element reference: stale element not found in the current frame\n  (Session info: chrome=126.0.6478.126)\nFor documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#stale-element-reference-exception\nBuild info: version: '4.21.0', revision: '79ed462ef4'\nSystem info: os.name: 'Linux', os.arch: 'amd64', java.version: '17.0.11'\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.ElementActions.click(ElementActions.java:44)\n\tat com.epam.ta.reportportal.ui.core.elements.Dropdown.selectOption(Dropdown.java:31)\n\tat com.epam.ta.reportportal.ui.pages.settings.ProjectSettingsPage.applySetting(ProjectSettingsPage.java:118)\n\tat org.testng.internal.Invoker.invokeMethod(Invoker.java:713)\n\tat org.testng.internal.Invoker.invokeTestMethod(Invoker.java:869)\n\tat org.testng.TestRunner.run(TestRunner.java:602)\n\tat java.base/java.lang.Thread.run(Thread.java:833)",
+     "offsetMs": -520212396
+    }
+   ],
+   "name": "**Step 3:** Submit the new defect type <br />**Expected Result:** Defect type is created with the default group color",
+   "parent": "i22",
+   "ref": "i26",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520212396,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78988}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.createDefectTypeWithDefaultDefectGroup",
+   "description": "",
+   "endOffsetMs": -520142680,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Create defect type `Demo Defect` keeping the default group value",
+     "offsetMs": -520149304
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Defect types list re-rendered mid-interaction, retrying (1/1)",
+     "offsetMs": -520149304
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "```error\norg.openqa.selenium.StaleElementReferenceException: stale element reference: element 'defectTypeGroupSelect' is not attached to the page document\n  (Session info: chrome=126.0.6478.126)\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.Dropdown.read(Dropdown.java:58)\n\tat com.epam.ta.tests.settings.DefectTypesTest.defaultGroupValue(DefectTypesTest.java:107)\n```",
+     "offsetMs": -520149304
+    }
+   ],
+   "name": "Defect Types: Create defect type with default defect group value",
+   "parent": "i1",
+   "ref": "i27",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520175800,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.createDefectTypeWithDefaultDefectGroup",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78988}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.createDefectTypeWithDefaultDefectGroup",
+   "description": "",
+   "endOffsetMs": -520085480,
+   "hasStats": true,
+   "issue": {
+    "comment": "*Flaky*: defect-types list re-render race, fails every other run. Tracked as [AUTO-1237](https://jira.hawkins-lab.dev/browse/AUTO-1237); ~~quarantine~~ fix the wait first.",
+    "tickets": [],
+    "type": "subtype:Timing / Sync"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Create defect type `Demo Defect` keeping the default group value",
+     "offsetMs": -520099280
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Defect types list re-rendered mid-interaction, retrying (1/1)",
+     "offsetMs": -520099280
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.openqa.selenium.StaleElementReferenceException: stale element reference: element 'defectTypeGroupSelect' is not attached to the page document\n  (Session info: chrome=126.0.6478.126)\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.Dropdown.read(Dropdown.java:58)\n\tat com.epam.ta.tests.settings.DefectTypesTest.defaultGroupValue(DefectTypesTest.java:107)",
+     "offsetMs": -520099280
+    }
+   ],
+   "name": "Defect Types: Create defect type with default defect group value",
+   "parent": "i1",
+   "ref": "i28",
+   "retry": true,
+   "retryOf": "i27",
+   "startOffsetMs": -520140680,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.createDefectTypeWithDefaultDefectGroup",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-82970}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.abbreviationFieldLengthValidation",
+   "description": "",
+   "endOffsetMs": -520028930,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually*. Ticket: [BUG-351](https://jira.hawkins-lab.dev/browse/BUG-351). Fix targeted for **5.14.1**.",
+    "tickets": [
+     "BUG-351"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Type a 24-char string into 'Abbreviation', save with <kbd>Enter</kbd>",
+     "offsetMs": -520042818
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Abbreviation field accepted 24 characters\nExpected: validation error 'Abbreviation should have size from 1 to 20'\n     but: value 'VERYLONGABBREVIATION24CH' was saved\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.DefectTypesTest.abbreviationLengthValidation(DefectTypesTest.java:118)",
+     "offsetMs": -520042818
+    }
+   ],
+   "name": "Defect Types: 'Abbreviation' field length validation",
+   "parent": "i1",
+   "ref": "i29",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520084480,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.abbreviationFieldLengthValidation",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78985}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.defectTypeGroupValueIsDependentOn",
+   "description": "",
+   "endOffsetMs": -519943770,
+   "hasStats": true,
+   "issue": {
+    "comment": "Broken locator after DOM refactoring of the defect-type badge. Tracked as [AUTO-1240](https://jira.hawkins-lab.dev/browse/AUTO-1240).\n\n```\nUnable to locate element: //div[@data-id='defectTypeGroupBadge']\n```",
+    "tickets": [],
+    "type": "subtype:Test Outdated"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Click 'Create a new Defect Type' icon in 'System Issue' group",
+     "offsetMs": -519964560
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator changed in the DOM refactoring:\n```diff\n- //div[@data-id='defectTypeGroupBadge']\n+ //div[@data-testid='defect-type-group-badge']\n```",
+     "offsetMs": -519964560
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.openqa.selenium.NoSuchElementException: no such element: Unable to locate element: {\"method\":\"xpath\",\"selector\":\"//div[@data-id='defectTypeGroupBadge']\"}\n  (Session info: chrome=126.0.6478.126)\nDriver info: org.openqa.selenium.chrome.ChromeDriver\n\tat com.epam.ta.reportportal.ui.core.elements.ElementActions.find(ElementActions.java:29)\n\tat com.epam.ta.tests.settings.DefectTypesTest.groupValueMatchesIconGroup(DefectTypesTest.java:141)",
+     "offsetMs": -519964560
+    }
+   ],
+   "name": "Defect Types: Defect Type Group value is dependent on the group of the 'Create a new Defect Type' icon",
+   "parent": "i1",
+   "ref": "i30",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520026930,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.defectTypeGroupValueIsDependentOn",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-16940}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.defectTypeNameAndAbbreviationAreRequired",
+   "description": "",
+   "endOffsetMs": -519894410,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually*. Ticket: [BUG-352](https://jira.hawkins-lab.dev/browse/BUG-352). Fix targeted for **5.14.1**.",
+    "tickets": [
+     "BUG-352"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Submit defect type form with empty *Name* and *Abbreviation*",
+     "offsetMs": -519906500
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: 'Save' is enabled with empty required fields\nExpected: 'Defect Type Name' and 'Abbreviation' marked as required\n     but: form submitted, defect type with empty name created\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.DefectTypesTest.requiredFields(DefectTypesTest.java:74)",
+     "offsetMs": -519906500
+    }
+   ],
+   "name": "Defect Types: Defect Type Name and Abbreviation are required fields",
+   "parent": "i1",
+   "ref": "i31",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519942770,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.defectTypeNameAndAbbreviationAreRequired",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-79010}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.defectTypeNameFieldLengthValidation",
+   "description": "",
+   "endOffsetMs": -519871840,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093914_for_user_member'",
+     "offsetMs": -519891410
+    }
+   ],
+   "name": "Defect Types: 'Defect Type Name' field length validation",
+   "parent": "i1",
+   "ref": "i32",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519891410,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.defectTypeNameFieldLengthValidation",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78980}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.editAndDeleteIconsAreInvisibleOn",
+   "description": "",
+   "endOffsetMs": -519834090,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Defect Types: 'Edit' and 'Delete' icons are invisible on custom defect types for Member, Customer, Operator",
+   "parent": "i1",
+   "ref": "i33",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519870840,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.editAndDeleteIconsAreInvisibleOn",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-78979}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.editAndDeleteIconsAreVisibleOn",
+   "description": "",
+   "endOffsetMs": -519794230,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Defect Types: 'Edit' and 'Delete' icons are visible on custom defect types for Admin and Project manager",
+   "parent": "i1",
+   "ref": "i34",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519831090,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.editAndDeleteIconsAreVisibleOn",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-90035}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.memberCanTCreateDefectTypes",
+   "description": "",
+   "endOffsetMs": -519756990,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093919_for_user_member'",
+     "offsetMs": -519791230
+    }
+   ],
+   "name": "Defect Types: Member can't create defect types",
+   "parent": "i1",
+   "ref": "i35",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519791230,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.memberCanTCreateDefectTypes",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-79003}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.cancelDeletingDefectType",
+   "description": "",
+   "endOffsetMs": -519688840,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually*. Ticket: [BUG-355](https://jira.hawkins-lab.dev/browse/BUG-355). Fix targeted for **5.14.1**.",
+    "tickets": [
+     "BUG-355"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Click **Delete** on custom defect type, then **Cancel** in the modal",
+     "offsetMs": -519705378
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Defect type was removed despite clicking 'Cancel'\nExpected: defect type still present in the list\n     but: list does not contain 'Demo Defect'\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.DefectTypesTest.cancelDeleting(DefectTypesTest.java:167)",
+     "offsetMs": -519705378
+    }
+   ],
+   "name": "Defect Types: Cancel deleting defect type",
+   "parent": "i1",
+   "ref": "i36",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519754990,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.cancelDeletingDefectType",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Defect Types"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-79002}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.DefectTypesTest.cancelEditingDefectType",
+   "description": "",
+   "endOffsetMs": -519673120,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093979_for_user_member'",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093979'",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling login input with 'ui_lgn_user_member1763409093979'",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling password input",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Submitting Login Form",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening http://dev.epmrpp.reportportal.io/ui/#ui_prjt1763409093979_for_user_member/settings",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Click on 'Edit Defect Type' icon",
+     "offsetMs": -519687840
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Logging out",
+     "offsetMs": -519687840
+    }
+   ],
+   "name": "Defect Types: Cancel editing defect type",
+   "parent": "i1",
+   "ref": "i37",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519687840,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.DefectTypesTest.cancelEditingDefectType",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-80928}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.addNonexistingLaunchToTheRuleWithout",
+   "description": "",
+   "endOffsetMs": -519638130,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093988_for_user_member'",
+     "offsetMs": -519672120
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093988'",
+     "offsetMs": -519672120
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -519672120
+    }
+   ],
+   "name": "Project Settings. Notifications. Add nonexisting launch to the rule without launches",
+   "parent": "i1",
+   "ref": "i38",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519672120,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.addNonexistingLaunchToTheRuleWithout",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-80929}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.addNonexistingLaunchWhileDuplicatingRuleWithout",
+   "description": "",
+   "endOffsetMs": -519559514,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Save the duplicated rule",
+     "offsetMs": -519575038
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "PUT /v1/notifications/rule/duplicate -> retry 3/3 after 502 Bad Gateway",
+     "offsetMs": -519575038
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.apache.http.conn.HttpHostConnectException: Connect to notifications-service:8080 [notifications-service/10.68.34.12] failed: Connection refused (Connection refused)\n\tat org.apache.http.impl.conn.DefaultHttpClientConnectionOperator.connect(DefaultHttpClientConnectionOperator.java:156)\n\tat org.apache.http.impl.execchain.RetryExec.execute(RetryExec.java:89)\n\tat com.epam.reportportal.api.NotificationsClient.duplicateRule(NotificationsClient.java:73)\n\tat java.base/java.lang.Thread.run(Thread.java:833)",
+     "offsetMs": -519575038
+    }
+   ],
+   "name": "Project Settings. Notifications. Add nonexisting launch while duplicating rule without launches",
+   "parent": "i1",
+   "ref": "i39",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519637130,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.addNonexistingLaunchWhileDuplicatingRuleWithout",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-80929}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.addNonexistingLaunchWhileDuplicatingRuleWithout",
+   "description": "",
+   "endOffsetMs": -519464414,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093989_for_user_member'",
+     "offsetMs": -519637130
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093989'",
+     "offsetMs": -519637130
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -519637130
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling login input with 'ui_lgn_user_member1763409093989'",
+     "offsetMs": -519637130
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling password input",
+     "offsetMs": -519637130
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Submitting Login Form",
+     "offsetMs": -519637130
+    }
+   ],
+   "name": "Project Settings. Notifications. Add nonexisting launch while duplicating rule without launches",
+   "parent": "i1",
+   "ref": "i40",
+   "retry": true,
+   "retryOf": "i39",
+   "startOffsetMs": -519557514,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.addNonexistingLaunchWhileDuplicatingRuleWithout",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-80943}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.duplicateRuleWithChangingAttributesRadioButton",
+   "description": "",
+   "endOffsetMs": -519358374,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually*. Ticket: [BUG-353](https://jira.hawkins-lab.dev/browse/BUG-353). Fix targeted for **5.14.1**.",
+    "tickets": [
+     "BUG-353"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Duplicate rule, switch matching to *Any attribute should match*",
+     "offsetMs": -519384634
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Radio-button selection is not preserved in duplicated rule\nExpected: 'Any attribute should match' selected\n     but: 'All attributes should match' is active\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.NotificationsTest.duplicateRuleRadioButton(NotificationsTest.java:203)",
+     "offsetMs": -519384634
+    }
+   ],
+   "name": "Project Settings. Notifications. Duplicate rule with changing attributes radio-button selection from 'All attributes should match' to 'Any attribute should match'",
+   "parent": "i1",
+   "ref": "i41",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519463414,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.duplicateRuleWithChangingAttributesRadioButton",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-80938}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.duplicateRuleWithReducingNumberOfAttributes",
+   "description": "",
+   "endOffsetMs": -519312694,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093985_for_user_member'",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409093985'",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling login input with 'ui_lgn_user_member1763409093981'",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Filling password input",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Submitting Login Form",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening http://dev.epmrpp.reportportal.io/ui/#ui_prjt1763409093985_for_user_member/settings/notifications",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Click on 'Duplicate Notification Rule' icon",
+     "offsetMs": -519356374
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Logging out",
+     "offsetMs": -519356374
+    }
+   ],
+   "name": "Project Settings. Notifications. Duplicate rule with reducing number of attributes to one",
+   "parent": "i1",
+   "ref": "i42",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519356374,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.duplicateRuleWithReducingNumberOfAttributes",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-80942}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.duplicateRuleWithUnselectingAttributesCheckbox",
+   "description": "",
+   "endOffsetMs": -519270284,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409093933_for_user_member'",
+     "offsetMs": -519311694
+    }
+   ],
+   "name": "Project Settings. Notifications. Duplicate rule with unselecting 'Attributes' checkbox",
+   "parent": "i1",
+   "ref": "i43",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519311694,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.duplicateRuleWithUnselectingAttributesCheckbox",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-36588}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.switchAllNotificationsToggle",
+   "description": "",
+   "endOffsetMs": -519196324,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually*. Ticket: [BUG-354](https://jira.hawkins-lab.dev/browse/BUG-354). Fix targeted for **5.14.1**.",
+    "tickets": [
+     "BUG-354"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Switch 'All notifications' toggle, reload with <kbd>F5</kbd>",
+     "offsetMs": -519214564
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: 'All notifications' toggle state is not persisted\nExpected: toggle remains ON after reload\n     but: toggle is OFF\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.tests.settings.NotificationsTest.allNotificationsToggle(NotificationsTest.java:88)",
+     "offsetMs": -519214564
+    }
+   ],
+   "name": "Project Settings. Notifications. Switch 'All notifications' toggle",
+   "parent": "i1",
+   "ref": "i44",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519269284,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.switchAllNotificationsToggle",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Notifications"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:EPMRPP-77863}"
+    }
+   ],
+   "codeRef": "com.epam.ta.tests.settings.NotificationsTest.addingLaunchAttributesKeyValueOnlyValue",
+   "description": "",
+   "endOffsetMs": -519185504,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating project 'ui_prjt1763409094245_for_user_member'",
+     "offsetMs": -519194324
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "[API] Creating user 'ui_lgn_user_member1763409094245'",
+     "offsetMs": -519194324
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opening 'Login Page'",
+     "offsetMs": -519194324
+    }
+   ],
+   "name": "Project Settings. Notifications. Adding launch attributes (key:value, only value)",
+   "parent": "i1",
+   "ref": "i45",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -519194324,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.tests.settings.NotificationsTest.addingLaunchAttributesKeyValueOnlyValue",
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "UI Regression - Project Settings",
+ "ref": "launch:hero/ui-regression/b241",
+ "startOffsetMs": -520800000,
+ "stream": "ui-regression"
+}

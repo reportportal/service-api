@@ -22,12 +22,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
 import com.epam.reportportal.base.demodata.world.DemoUuids;
 import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
+import com.epam.reportportal.base.demodata.world.DemoWorldJobs;
+import com.epam.reportportal.base.infrastructure.model.ValidationConstraints;
 import com.epam.reportportal.base.demodata.world.DemoWorldReader;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsService;
 import com.epam.reportportal.base.demodata.world.model.DemoItem;
@@ -72,6 +75,9 @@ class DemoDataControllerTest extends BaseMvcTest {
 
   @Autowired
   private DemoWorldGenerator generator;
+
+  @Autowired
+  private DemoWorldJobs jobs;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -234,6 +240,85 @@ class DemoDataControllerTest extends BaseMvcTest {
     assertThat(count("SELECT count(*) FROM pattern_template WHERE project_id = ?")).isZero();
 
     generate(editorToken).andExpect(status().isOk());
+  }
+
+  @Test
+  void statusShowsThePackAndWhatTheCallerMayGenerate() throws Exception {
+    JsonNode editor = body(mockMvc.perform(get(URL).with(token(editorToken))).andExpect(status().isOk()));
+    assertThat(editor.path("pack").isMissingNode()).as("no pack").isTrue();
+    assertThat(editor.path("job").isMissingNode()).as("no job").isTrue();
+    assertThat(allowed(editor)).containsExactly(Map.entry("start", true), Map.entry("hero", false));
+    JsonNode manager = body(mockMvc.perform(get(URL).with(token(managerToken))).andExpect(status().isOk()));
+    assertThat(allowed(manager)).containsExactly(Map.entry("start", true), Map.entry("hero", true));
+    mockMvc.perform(get(URL).with(token(viewerToken))).andExpect(status().isForbidden());
+
+    generate(editorToken).andExpect(status().isOk());
+
+    JsonNode generated = body(mockMvc.perform(get(URL).with(token(editorToken))).andExpect(status().isOk()));
+    assertThat(generated.get("pack").asString()).isEqualTo("start");
+  }
+
+  @Test
+  void onlyAManagerMayGenerateTheFullDemo() throws Exception {
+    String body = mockMvc.perform(post(URL + "/packs/hero").with(token(editorToken))).andExpect(status().isForbidden())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(JSON.readTree(body).get("message").asString())
+        .contains("Only an organization manager or an administrator may generate the Full demo.");
+    assertThat(jobs.active(PROJECT_ID)).isEmpty();
+    mockMvc.perform(post(URL + "/packs/start").with(token(viewerToken))).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void theTeamPackIsNotForAProject() throws Exception {
+    mockMvc.perform(post(URL + "/packs/team").with(token(managerToken))).andExpect(status().isBadRequest());
+    mockMvc.perform(post(URL + "/packs/nothing").with(token(managerToken))).andExpect(status().isBadRequest());
+    assertThat(jobs.active(PROJECT_ID)).isEmpty();
+  }
+
+  @Test
+  void aPackInTheProjectAnswers409BeforeAnyJob() throws Exception {
+    generate(editorToken).andExpect(status().isOk());
+
+    String same = mockMvc.perform(post(URL + "/packs/start").with(token(editorToken)))
+        .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+    assertThat(JSON.readTree(same).get("message").asString())
+        .isEqualTo("Demo data is already in the project. Delete it to generate it again.");
+    String other = mockMvc.perform(post(URL + "/packs/hero").with(token(managerToken)))
+        .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+    assertThat(JSON.readTree(other).get("message").asString())
+        .isEqualTo("Quick sample is in the project. Replace it, or delete it first.");
+    assertThat(jobs.active(PROJECT_ID)).isEmpty();
+  }
+
+  @Test
+  void fullDemoDefectTypesMustFitIntoTheProject() throws Exception {
+    long types = count("SELECT count(*) FROM issue_type_project WHERE project_id = ?");
+    Long group = jdbc.queryForObject("SELECT issue_group_id FROM issue_group WHERE issue_group = 'TO_INVESTIGATE'",
+        Long.class);
+    for (long i = types; i < ValidationConstraints.MAX_ISSUE_TYPES_AND_SUBTYPES - 2; i++) {
+      Long id = jdbc.queryForObject("INSERT INTO issue_type (issue_group_id, locator, issue_name, abbreviation, "
+          + "hex_color) VALUES (?, ?, ?, 'FIL', '#ffffff') RETURNING id", Long.class, group, "ti_fill_" + i,
+          "Filler " + i);
+      jdbc.update("INSERT INTO issue_type_project (project_id, issue_type_id) VALUES (?, ?)", PROJECT_ID, id);
+    }
+    nextRequest();
+
+    String body = mockMvc.perform(post(URL + "/packs/hero").with(token(managerToken)))
+        .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+
+    long added = reader.pack("hero").settings().defectTypes().size();
+    assertThat(JSON.readTree(body).get("message").asString()).isEqualTo("The demo data adds " + added
+        + " defect types, and the project has " + (ValidationConstraints.MAX_ISSUE_TYPES_AND_SUBTYPES - 2)
+        + " of at most " + ValidationConstraints.MAX_ISSUE_TYPES_AND_SUBTYPES
+        + ". Delete some defect types of the project first.");
+    assertThat(jobs.active(PROJECT_ID)).isEmpty();
+    assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?")).isZero();
+  }
+
+  private static Map<String, Boolean> allowed(JsonNode status) {
+    Map<String, Boolean> allowed = new java.util.LinkedHashMap<>();
+    status.get("packs").forEach(p -> allowed.put(p.get("name").asString(), p.get("allowed").asBoolean()));
+    return allowed;
   }
 
   private ResultActions generate(String token) throws Exception {

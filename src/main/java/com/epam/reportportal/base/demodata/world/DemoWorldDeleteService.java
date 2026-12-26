@@ -20,6 +20,8 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.PATTERN_TEMPLATE_TEST_ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION_COMMENT;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MILESTONE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_FOLDER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN;
@@ -30,6 +32,7 @@ import com.epam.reportportal.base.core.filter.DeleteUserFilterHandler;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.core.project.settings.DeleteProjectSettingsHandler;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
+import com.epam.reportportal.base.core.tms.service.TmsAttachmentService;
 import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
@@ -81,8 +84,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   filter that a widget outside the demo data still uses is kept;</li>
  *   <li>pattern rules with a pack name, type and value that match no item any more;</li>
  *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more;</li>
- *   <li>TMS runs (manual launches with a pack run name and the marker uuid prefix), then marked pack plans that no
- *   other run uses, then pack milestones that hold no plan any more;</li>
+ *   <li>TMS runs (manual launches with a pack run name and the marker uuid prefix) and the screenshots of their
+ *   results, then marked pack plans that no other run uses, then pack milestones that hold no plan any more;</li>
  *   <li>TMS library cases with a pack external id that no test plan and no execution uses, then the marked
  *   top-level pack folders that are empty.</li>
  * </ol>
@@ -114,6 +117,7 @@ public class DemoWorldDeleteService {
   private final DeleteProjectSettingsHandler deleteSettingsHandler;
   private final TmsTestCaseService caseService;
   private final TmsManualLaunchService manualLaunchService;
+  private final TmsAttachmentService attachmentService;
   private final TmsTestPlanService planService;
   private final TmsMilestoneService milestoneService;
   private final TmsTestFolderService folderService;
@@ -280,10 +284,21 @@ public class DemoWorldDeleteService {
         .fetch(LAUNCH.ID);
   }
 
+  /**
+   * Deletes the runs of the pack and the screenshots of their results.
+   */
   private int deleteRuns(DemoTms tms, ReportPortalUser user, MembershipDetails membership) {
     List<Long> ids = runIds(tms, membership);
+    List<Long> screenshots = dsl.selectDistinct(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT.ATTACHMENT_ID)
+        .from(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT)
+        .join(TMS_TEST_CASE_EXECUTION_COMMENT)
+        .on(TMS_TEST_CASE_EXECUTION_COMMENT.ID.eq(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT.EXECUTION_COMMENT_ID))
+        .join(TMS_TEST_CASE_EXECUTION).on(TMS_TEST_CASE_EXECUTION.ID.eq(TMS_TEST_CASE_EXECUTION_COMMENT.EXECUTION_ID))
+        .where(TMS_TEST_CASE_EXECUTION.LAUNCH_ID.in(ids))
+        .fetch(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT.ATTACHMENT_ID);
     ids.forEach(id -> manualLaunchService.delete(membership, id, user));
     launchRepository.flush();
+    screenshots.forEach(id -> attachmentService.deleteAttachment(membership.getProjectId(), id));
     return ids.size();
   }
 

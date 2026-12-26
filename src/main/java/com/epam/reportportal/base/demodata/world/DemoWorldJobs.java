@@ -168,6 +168,15 @@ public class DemoWorldJobs {
   }
 
   /**
+   * @param lockKey a project id, or a negative organization id for a world job
+   * @return the queued or running job on this instance that holds the key, if any
+   */
+  public Optional<DemoJobStatus> active(long lockKey) {
+    return Optional.ofNullable(activeByProject.get(lockKey)).map(jobs::get).map(Job::status)
+        .filter(status -> !status.state().isFinal());
+  }
+
+  /**
    * Runs the work, frees the project, then publishes the final state: a caller that sees the final state may submit
    * the next job for the project at once.
    */

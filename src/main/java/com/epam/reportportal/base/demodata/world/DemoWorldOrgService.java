@@ -98,6 +98,7 @@ public class DemoWorldOrgService {
   private final DemoWorldReader reader;
   private final DemoWorldGenerator generator;
   private final DemoWorldJobs jobs;
+  private final DemoWorldDeleteService deleteService;
   private final OrganizationRepositoryCustom organizations;
   private final ProjectRepository projectRepository;
   private final UserRepository userRepository;
@@ -127,21 +128,67 @@ public class DemoWorldOrgService {
   }
 
   private void checkFree(DemoOrg world, Organization org) {
+    List<String> blockers = blockers(world, org);
+    if (!blockers.isEmpty()) {
+      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, blockers.getFirst());
+    }
+  }
+
+  /**
+   * The demo world of an organization: its projects and people, what would make a generation answer 409, and the
+   * running world job.
+   *
+   * @param orgId the organization, or {@code null} for the default one
+   * @return the status
+   */
+  public DemoWorldStatus status(Long orgId) {
+    Organization org = organization(orgId);
+    DemoOrg world = reader.org();
+    List<DemoWorldStatus.Project> projects = new ArrayList<>();
+    boolean generated = true;
+    for (DemoOrg.Project spec : world.projects()) {
+      Optional<Project> project = projectRepository.findBySlugAndOrganizationId(spec.slug(), org.getId());
+      boolean demo = project.isPresent() && reader.packs().contains(spec.pack())
+          && deleteService.isWritten(reader.pack(spec.pack()),
+          projectExtractor.extractProjectDetailsAdmin(project.get().getKey()));
+      projects.add(new DemoWorldStatus.Project(spec.name(), spec.slug(), spec.pack(), project.isPresent(), demo));
+      generated &= !spec.createdByGenerator() || project.isPresent();
+    }
+    List<DemoWorldStatus.Person> people = new ArrayList<>();
+    for (DemoOrg.Person person : world.people()) {
+      Optional<User> user = userRepository.findByEmail(person.email().toLowerCase());
+      boolean demo = user.isPresent() && isDemoUser(user.get(), world);
+      people.add(new DemoWorldStatus.Person(person.fullName(), person.email(), user.isPresent(), demo));
+      generated &= demo;
+    }
+    return new DemoWorldStatus(new DemoWorldStatus.Organization(org.getId(), org.getName(), org.getSlug()),
+        generated, projects, people, blockers(world, org), jobs.active(-org.getId()).orElse(null));
+  }
+
+  /**
+   * Everything that makes a generation answer 409, in the order it is checked.
+   */
+  private List<String> blockers(DemoOrg world, Organization org) {
+    List<String> found = new ArrayList<>();
     for (DemoOrg.Person person : world.people()) {
       Optional<User> existing = userRepository.findByEmail(person.email().toLowerCase());
       if (existing.isPresent()) {
-        throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, isDemoUser(existing.get(), world)
+        String blocker = isDemoUser(existing.get(), world)
             ? "The demo world is already in the instance. Delete it to generate it again."
-            : "A user with the e-mail " + person.email() + " already exists and is not part of the demo data.");
+            : "A user with the e-mail " + person.email() + " already exists and is not part of the demo data.";
+        if (!found.contains(blocker)) {
+          found.add(blocker);
+        }
       }
     }
     for (DemoOrg.Project project : world.projects()) {
       Optional<Project> existing = projectRepository.findBySlugAndOrganizationId(project.slug(), org.getId());
       if (project.createdByGenerator() && existing.isPresent()) {
-        throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, "The organization already has a project '"
-            + project.name() + "'. Delete the demo world, or that project, to generate the demo world.");
+        found.add("The organization already has a project '" + project.name() + "'. Delete the demo world, or that "
+            + "project, to generate the demo world.");
       }
     }
+    return found;
   }
 
   private Map<String, Long> write(DemoOrg world, Organization org, ReportPortalUser admin, DemoProgress progress) {

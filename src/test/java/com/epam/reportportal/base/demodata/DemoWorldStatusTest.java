@@ -144,8 +144,9 @@ class DemoWorldStatusTest extends BaseMvcTest {
 
     assertThat(world.get("generated").asBoolean()).isTrue();
     assertThat(world.path("job").isMissingNode()).as("no job").isTrue();
+    // the world's own projects and people are not listed again
     assertThat(world.get("blockers")).extracting(JsonNode::asString)
-        .contains("The demo world is already in the instance. Delete it to generate it again.");
+        .containsExactly("The demo world is already in the instance. Delete it to generate it again.");
     for (DemoOrg.Project spec : reader.org().projects()) {
       JsonNode project = project(world, spec.slug());
       assertThat(project.get("exists").asBoolean()).as(spec.slug()).isTrue();

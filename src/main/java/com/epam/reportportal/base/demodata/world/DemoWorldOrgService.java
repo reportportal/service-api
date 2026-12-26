@@ -92,6 +92,9 @@ public class DemoWorldOrgService {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(DemoWorldOrgService.class);
 
+  private static final String WORLD_EXISTS =
+      "The demo world is already in the instance. Delete it to generate it again.";
+
   private final DemoWorldReader reader;
   private final DemoWorldGenerator generator;
   private final DemoWorldJobs jobs;
@@ -162,19 +165,18 @@ public class DemoWorldOrgService {
   }
 
   /**
-   * Everything that makes a generation answer 409, in the order it is checked.
+   * Everything that makes a generation answer 409, in the order it is checked. When the demo world is in the instance
+   * already, that is the only one: its own projects and people would only repeat it.
    */
   private List<String> blockers(DemoOrg world, Organization org) {
     List<String> found = new ArrayList<>();
     for (DemoOrg.Person person : world.people()) {
       Optional<User> existing = userRepository.findByEmail(person.email().toLowerCase());
       if (existing.isPresent()) {
-        String blocker = isDemoUser(existing.get(), world)
-            ? "The demo world is already in the instance. Delete it to generate it again."
-            : "A user with the e-mail " + person.email() + " already exists and is not part of the demo data.";
-        if (!found.contains(blocker)) {
-          found.add(blocker);
+        if (isDemoUser(existing.get(), world)) {
+          return List.of(WORLD_EXISTS);
         }
+        found.add("A user with the e-mail " + person.email() + " already exists and is not part of the demo data.");
       }
     }
     for (DemoOrg.Project project : world.projects()) {

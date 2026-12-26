@@ -335,9 +335,6 @@ rp:
       demo:
         # demo profile: queue the demo world again after the nightly flush (DemoWorldReseedService)
         reseed-after-flush: false
-        source: 001_launch.json,002_launch.json,003_launch.json,004_launch.json,005_launch.json
-        attachment:
-          probability: 20
       executor:
         pool:
           save-logs:
@@ -356,10 +353,6 @@ rp:
             core: 10
             max: 30
             queue: 500
-          demo-data:
-            core: 10
-            max: 20
-            queue: 50
           widget-view:
             core: 3
             max: 5

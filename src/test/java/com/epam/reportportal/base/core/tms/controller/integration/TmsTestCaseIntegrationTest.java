@@ -942,6 +942,26 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
   }
 
   @Test
+  void deleteTestCaseWithAttributesIntegrationTest() throws Exception {
+    // Given - Test case 13 has an attribute
+    var testCaseId = 13L;
+    assertFalse(testCaseAttributeRepository.findAllById_TestCaseId(testCaseId).isEmpty());
+
+    // When
+    mockMvc
+        .perform(delete("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/" + testCaseId)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNoContent());
+    // The request runs in the test transaction: flush to write what a commit would write
+    entityManager.flush();
+    entityManager.clear();
+
+    // Then
+    assertTrue(testCaseRepository.findById(testCaseId).isEmpty());
+    assertTrue(testCaseAttributeRepository.findAllById_TestCaseId(testCaseId).isEmpty());
+  }
+
+  @Test
   void deleteTestCasesIntegrationTest() throws Exception {
     // Given
     List<Long> testCaseIds = List.of(7L, 8L);

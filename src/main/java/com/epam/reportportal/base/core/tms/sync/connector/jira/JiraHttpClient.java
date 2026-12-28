@@ -1,6 +1,7 @@
 package com.epam.reportportal.base.core.tms.sync.connector.jira;
 
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.net.OutboundAddressGuard;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -34,20 +35,26 @@ public class JiraHttpClient implements DisposableBean {
   private static final String USER_AGENT_VALUE = "ReportPortal-TMS-Sync/1.0";
 
   private final CloseableHttpClient httpClient;
+  private final OutboundAddressGuard outboundAddressGuard;
 
   public JiraHttpClient(
       @Value("${rp.tms.sync.jira.retry.max-retries:4}") int maxRetries,
       @Value("${rp.tms.sync.jira.retry.initial-interval-ms:5000}") long initialIntervalMs,
       @Value("${rp.tms.sync.jira.retry.max-interval-ms:60000}") long maxIntervalMs,
-      @Value("${rp.tms.sync.jira.retry.status-codes:408,429,500,502,503,504}") String statusCodes) {
+      @Value("${rp.tms.sync.jira.retry.status-codes:408,429,500,502,503,504}") String statusCodes,
+      OutboundAddressGuard outboundAddressGuard) {
+    this.outboundAddressGuard = outboundAddressGuard;
     var requestConfig = RequestConfig.custom()
         .setConnectTimeout(Timeout.ofSeconds(30))
         .setResponseTimeout(Timeout.ofSeconds(60))
         .build();
 
+    // The validating resolver both rejects non-public targets and pins the resolved address the
+    // connection uses, closing the DNS-rebinding window (SSRF guard).
     var connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
         .setMaxConnTotal(100)
         .setMaxConnPerRoute(20)
+        .setDnsResolver(outboundAddressGuard.dnsResolver())
         .build();
 
     this.httpClient = HttpClients.custom()
@@ -138,7 +145,7 @@ public class JiraHttpClient implements DisposableBean {
       }
       return EntityUtils.toString(response.getEntity());
     } catch (IOException | ParseException e) {
-      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Failed to execute Jira API request: " + e.getMessage());
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Failed to execute Jira API request");
     }
   }
 
@@ -163,7 +170,7 @@ public class JiraHttpClient implements DisposableBean {
       }
       return EntityUtils.toString(response.getEntity());
     } catch (IOException | ParseException e) {
-      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Failed to execute Jira API request: " + e.getMessage());
+      throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Failed to execute Jira API request");
     }
   }
 
@@ -184,6 +191,8 @@ public class JiraHttpClient implements DisposableBean {
     if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
       throw new URISyntaxException(url, "URL must use HTTPS and include a host");
     }
+    // SSRF guard: reject private/loopback/link-local targets before any connection is attempted.
+    outboundAddressGuard.assertAllowed(uri.getHost());
     return uri;
   }
 

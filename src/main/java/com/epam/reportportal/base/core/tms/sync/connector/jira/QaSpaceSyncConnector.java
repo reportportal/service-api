@@ -17,14 +17,18 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
@@ -38,6 +42,8 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
   private static final String LEGACY_PROJECT_PARAM = "project";
   private static final Pattern REQUIREMENT_PATTERN = Pattern.compile(
       "Requirement\\(key=(.+?),\\s*external=(true|false)\\)");
+  private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cc}\\u2028\\u2029]");
+  private static final DateTimeFormatter UPDATED_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ");
 
   private final JiraHttpClient jiraHttpClient;
   private final JsonMapper objectMapper;
@@ -114,72 +120,29 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
 
       try {
         var searchNode = objectMapper.readTree(issueResponse);
+        // The folder tree references test cases by numeric Jira issue id, while other callers
+        // may use issue keys, so index the response by both and return cases in folder order.
+        var issuesByRef = new HashMap<String, JsonNode>();
         if (searchNode.has("issues")) {
           searchNode.get("issues").forEach(issueNode -> {
-            var testCaseId = issueNode.get("key").asString();
-            var fields = issueNode.get("fields");
-
-            var updatedAt = Instant.now();
-            if (fields.hasNonNull("updated")) {
-              updatedAt = Instant.from(
-                  DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ").parse(fields.get("updated").asString()));
+            issuesByRef.merge(issueNode.get("key").asString(), issueNode, QaSpaceSyncConnector::newerIssue);
+            if (issueNode.hasNonNull("id")) {
+              issuesByRef.merge(issueNode.get("id").asString(), issueNode, QaSpaceSyncConnector::newerIssue);
             }
-
-            var attachments = new ArrayList<RemoteAttachment>();
-            if (fields.has("attachment")) {
-              fields.get("attachment").forEach(attNode -> {
-                attachments.add(RemoteAttachment.builder()
-                    .id(attNode.get("id").asString())
-                    .filename(attNode.get("filename").asString())
-                    .mimeType(attNode.get("mimeType").asString())
-                    .size(attNode.get("size").asLong())
-                    .contentUrl(attNode.get("content").asString())
-                    .build());
-              });
-            }
-
-            var labels = new ArrayList<String>();
-            if (fields.has("labels") && fields.get("labels").isArray()) {
-              fields.get("labels").forEach(labelNode -> labels.add(labelNode.asString()));
-            }
-
-            var requirements = new ArrayList<String>();
-            if (fields.has("customfield_29300") && fields.get("customfield_29300").isArray()) {
-              fields.get("customfield_29300").forEach(reqNode -> {
-                var rawText = reqNode.asString();
-                var matcher = REQUIREMENT_PATTERN.matcher(rawText);
-                if (matcher.find()) {
-                  var key = matcher.group(1);
-                  var external = Boolean.parseBoolean(matcher.group(2));
-                  if (external) {
-                    requirements.add(key);
-                  } else {
-                    var baseUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-                    requirements.add(baseUrl + "/browse/" + key);
-                  }
-                } else {
-                  requirements.add(rawText);
-                }
-              });
-            }
-
-            var remoteTestCase = RemoteTestCase.builder()
-                .id(testCaseId)
-                .name(fields.hasNonNull("summary") ? fields.get("summary").asString() : "")
-                .description(fields.hasNonNull("description") ? fields.get("description").asString() : "")
-                .priority(fields.hasNonNull("priority") ? fields.get("priority").get("name").asString() : "")
-                .labels(labels)
-                .requirements(requirements)
-                .steps(fields.hasNonNull("customfield_19206") ? fields.get("customfield_19206").asString() : "")
-                .expectedResults(
-                    fields.hasNonNull("customfield_19207") ? fields.get("customfield_19207").asString() : "")
-                .folderId(folder != null ? folder.getId() : null)
-                .updatedAt(updatedAt)
-                .attachments(attachments)
-                .build();
-
-            testCases.add(remoteTestCase);
           });
+        }
+
+        var addedKeys = new HashSet<String>();
+        for (String testCaseRef : batch) {
+          var issueNode = issuesByRef.get(testCaseRef);
+          if (issueNode == null) {
+            log.warn("QA Space test case {} was requested but not returned by Jira",
+                CONTROL_CHARS.matcher(testCaseRef).replaceAll("_"));
+            continue;
+          }
+          if (addedKeys.add(issueNode.get("key").asString())) {
+            testCases.add(parseTestCase(issueNode, url, folder));
+          }
         }
       } catch (Exception e) {
         throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR, "Failed to parse Jira search response", e);
@@ -190,6 +153,89 @@ public class QaSpaceSyncConnector implements TmsSyncConnector<Integration> {
         .totalCount(batch.size())
         .testCases(testCases)
         .hasMore(hasMore)
+        .build();
+  }
+
+  /**
+   * Picks the record to keep when Jira returns the same issue more than once: the one updated
+   * last, so an older revision never hides a newer one from the sync service.
+   */
+  private static JsonNode newerIssue(JsonNode current, JsonNode candidate) {
+    var currentUpdated = updatedAt(current.get("fields"));
+    var candidateUpdated = updatedAt(candidate.get("fields"));
+    if (candidateUpdated == null) {
+      return current;
+    }
+    return currentUpdated == null || candidateUpdated.isAfter(currentUpdated) ? candidate : current;
+  }
+
+  private static Instant updatedAt(JsonNode fields) {
+    if (fields == null || !fields.hasNonNull("updated")) {
+      return null;
+    }
+    return Instant.from(UPDATED_FORMAT.parse(fields.get("updated").asString()));
+  }
+
+  private RemoteTestCase parseTestCase(JsonNode issueNode, String url, RemoteFolder folder) {
+    var testCaseId = issueNode.get("key").asString();
+    var fields = issueNode.get("fields");
+
+    var updatedAt = updatedAt(fields);
+    if (updatedAt == null) {
+      updatedAt = Instant.now();
+    }
+
+    var attachments = new ArrayList<RemoteAttachment>();
+    if (fields.has("attachment")) {
+      fields.get("attachment").forEach(attNode -> {
+        attachments.add(RemoteAttachment.builder()
+            .id(attNode.get("id").asString())
+            .filename(attNode.get("filename").asString())
+            .mimeType(attNode.get("mimeType").asString())
+            .size(attNode.get("size").asLong())
+            .contentUrl(attNode.get("content").asString())
+            .build());
+      });
+    }
+
+    var labels = new ArrayList<String>();
+    if (fields.has("labels") && fields.get("labels").isArray()) {
+      fields.get("labels").forEach(labelNode -> labels.add(labelNode.asString()));
+    }
+
+    var requirements = new ArrayList<String>();
+    if (fields.has("customfield_29300") && fields.get("customfield_29300").isArray()) {
+      fields.get("customfield_29300").forEach(reqNode -> {
+        var rawText = reqNode.asString();
+        var matcher = REQUIREMENT_PATTERN.matcher(rawText);
+        if (matcher.find()) {
+          var key = matcher.group(1);
+          var external = Boolean.parseBoolean(matcher.group(2));
+          if (external) {
+            requirements.add(key);
+          } else {
+            var baseUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+            requirements.add(baseUrl + "/browse/" + key);
+          }
+        } else {
+          requirements.add(rawText);
+        }
+      });
+    }
+
+    return RemoteTestCase.builder()
+        .id(testCaseId)
+        .name(fields.hasNonNull("summary") ? fields.get("summary").asString() : "")
+        .description(fields.hasNonNull("description") ? fields.get("description").asString() : "")
+        .priority(fields.hasNonNull("priority") ? fields.get("priority").get("name").asString() : "")
+        .labels(labels)
+        .requirements(requirements)
+        .steps(fields.hasNonNull("customfield_19206") ? fields.get("customfield_19206").asString() : "")
+        .expectedResults(
+            fields.hasNonNull("customfield_19207") ? fields.get("customfield_19207").asString() : "")
+        .folderId(folder != null ? folder.getId() : null)
+        .updatedAt(updatedAt)
+        .attachments(attachments)
         .build();
   }
 

@@ -24,10 +24,13 @@ import com.epam.reportportal.base.demodata.world.model.DemoItem;
 import com.epam.reportportal.base.demodata.world.model.DemoLaunchFile;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.reporting.FinishTestItemRQ;
 import com.epam.reportportal.base.reporting.Issue;
 import com.epam.reportportal.base.reporting.ItemAttributesRQ;
@@ -52,7 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>the launch, through the repository like the legacy demo generator, with the marker uuid
  *   {@link DemoUuids#launchUuid(String, String, String)};</li>
  *   <li>the items in file order (parents first, nested steps under their step, retries with {@code retryOf}),
- *   through {@link StartTestItemHandler};</li>
+ *   through {@link StartTestItemHandler}, with the logs and attached files of each item
+ *   ({@link DemoWorldLogWriter});</li>
  *   <li>the items finished in reverse order through {@link FinishTestItemHandler}: steps with their status, skipped
  *   steps as {@code NOT_ISSUE}, failed steps left To Investigate (the defect decisions are written later, once);</li>
  *   <li>the launch finished with its status computed from the root items.</li>
@@ -68,6 +72,8 @@ public class DemoWorldLaunchWriter {
   private final LaunchAttributeHandlerService launchAttributeHandlerService;
   private final StartTestItemHandler startTestItemHandler;
   private final FinishTestItemHandler finishTestItemHandler;
+  private final TestItemRepository testItemRepository;
+  private final DemoWorldLogWriter logWriter;
 
   /**
    * @param file       the launch file
@@ -82,13 +88,19 @@ public class DemoWorldLaunchWriter {
       MembershipDetails membership) {
     Launch launch = startLaunch(file, clock, caseIds, user, membership);
     Map<String, String> uuids = new HashMap<>();
+    DemoWorldLogWriter.Batch logs = logWriter.batch(launch, clock, caseIds);
     for (DemoItem item : file.items()) {
       StartTestItemRQ rq = startItemRq(item, launch.getUuid(), clock, caseIds, uuids);
       String uuid = item.parent() == null
           ? startTestItemHandler.startRootItem(user, membership, rq).getId()
           : startTestItemHandler.startChildItem(user, membership, rq, uuids.get(item.parent())).getId();
       uuids.put(item.ref(), uuid);
+      if (item.logs() != null && !item.logs().isEmpty()) {
+        logs.add(testItemRepository.findByUuid(uuid)
+            .orElseThrow(() -> new ReportPortalException(ErrorType.TEST_ITEM_NOT_FOUND, uuid)), item.logs());
+      }
     }
+    logs.flush();
     List<DemoItem> items = file.items();
     for (int i = items.size() - 1; i >= 0; i--) {
       DemoItem item = items.get(i);

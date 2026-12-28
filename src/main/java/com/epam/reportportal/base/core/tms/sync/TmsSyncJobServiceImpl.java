@@ -4,6 +4,7 @@ import com.epam.reportportal.base.core.tms.enums.TmsSyncDirection;
 import com.epam.reportportal.base.core.tms.enums.TmsSyncProvider;
 import com.epam.reportportal.base.core.tms.enums.TmsSyncStatus;
 import com.epam.reportportal.base.core.tms.sync.dto.RemoteFolder;
+import com.epam.reportportal.base.core.tms.sync.dto.RemoteTestCase;
 import com.epam.reportportal.base.core.tms.sync.dto.TmsSyncJobRS;
 import com.epam.reportportal.base.core.tms.sync.mapper.TmsSyncJobMapper;
 import com.epam.reportportal.base.core.tms.sync.service.TmsFolderSyncService;
@@ -24,7 +25,9 @@ import com.epam.reportportal.base.core.tms.sync.event.TmsSyncJobScheduledEvent;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -233,6 +236,10 @@ public class TmsSyncJobServiceImpl implements TmsSyncJobService {
         var localFolderId = folderIdMap.get(remoteFolder.getId());
         var offset = 0;
         boolean hasMore;
+        // A folder may reference the same test case more than once (e.g. by numeric id and by
+        // issue key) on different pages, so already processed cases are tracked per folder.
+        // A repeated case is passed on again only if it was updated remotely in the meantime.
+        var processedTestCases = new HashMap<String, Instant>();
 
         do {
           if (isJobCanceled(jobId)) {
@@ -249,7 +256,10 @@ public class TmsSyncJobServiceImpl implements TmsSyncJobService {
             return;
           }
 
-          var remoteTestCasesBatch = remoteTestCases.getTestCases();
+          var remoteTestCasesBatch = CollectionUtils.emptyIfNull(remoteTestCases.getTestCases())
+              .stream()
+              .filter(testCase -> isNotProcessedYet(testCase, processedTestCases))
+              .toList();
           if (CollectionUtils.isNotEmpty(remoteTestCasesBatch)) {
             tmsTestCaseSyncService.processTestCaseBatch(
                 jobId,
@@ -295,6 +305,22 @@ public class TmsSyncJobServiceImpl implements TmsSyncJobService {
         return null;
       });
     }
+  }
+
+  private static boolean isNotProcessedYet(RemoteTestCase testCase, Map<String, Instant> processedTestCases) {
+    var id = testCase.getId();
+    if (id == null) {
+      return true;
+    }
+    var updatedAt = testCase.getUpdatedAt();
+    if (processedTestCases.containsKey(id)) {
+      var processedUpdatedAt = processedTestCases.get(id);
+      if (updatedAt == null || processedUpdatedAt == null || !updatedAt.isAfter(processedUpdatedAt)) {
+        return false;
+      }
+    }
+    processedTestCases.put(id, updatedAt);
+    return true;
   }
 
   private boolean isJobCanceled(Long jobId) {

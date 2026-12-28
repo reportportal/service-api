@@ -1,0 +1,18 @@
+{
+ "dayZero": "00:00 UTC of the day of N15's start; milestone offsets count from it",
+ "milestones": [
+  {
+   "endDayOffset": 6,
+   "name": "Sprint 26",
+   "note": "Current sprint: nights N8-N15 (builds b240-b247), the PR-1190 regression and its fixes",
+   "startDayOffset": -7,
+   "status": "TESTING",
+   "type": "SPRINT"
+  }
+ ],
+ "nightStart": {
+  "anchorBackSeconds": 2700,
+  "nights": 15,
+  "rule": "N(k) starts at T0 - anchorBackSeconds - (nights - k) days"
+ }
+}

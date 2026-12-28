@@ -124,7 +124,12 @@ public class DemoWorldLaunchService {
 
   }
 
-  private void checkNotWritten(DemoPack pack, MembershipDetails membership) {
+  /**
+   * @param pack       the pack
+   * @param membership the target project
+   * @throws ReportPortalException 409 when a launch of the pack already exists in the project
+   */
+  void checkNotWritten(DemoPack pack, MembershipDetails membership) {
     reader.launches(pack).map(file -> DemoWorldLaunchWriter.launchUuid(file, membership))
         .filter(uuid -> launchRepository.findByUuid(uuid).isPresent())
         .findFirst()

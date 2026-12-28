@@ -51,7 +51,6 @@ public class DemoProjectPacks {
 
   private final DemoWorldReader reader;
   private final DemoWorldGenerator generator;
-  private final DemoWorldDeleteService deleteService;
   private final DemoWorldJobs jobs;
 
   /**
@@ -68,12 +67,12 @@ public class DemoProjectPacks {
 
   /**
    * @param membership the project
-   * @return the project pack written in the project; the hero pack is checked first, it holds the start pack's
-   *     library
+   * @return the project pack in the project ({@link DemoWorldGenerator#isThere}); the hero pack is checked first, it
+   *     holds the start pack's library
    */
   public Optional<String> writtenPack(MembershipDetails membership) {
     return PROJECT_PACKS.reversed().stream().filter(reader.packs()::contains)
-        .filter(name -> deleteService.isWritten(reader.pack(name), membership)).findFirst();
+        .filter(name -> generator.isThere(name, membership)).findFirst();
   }
 
   /**

@@ -122,6 +122,12 @@ public final class DemoWorldValidator {
       com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_ENTITY_DESCRIPTION;
   private static final int MAX_FILTER_CONDITIONS =
       com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_NUMBER_OF_FILTER_ENTITIES;
+  private static final int MAX_PATTERN_NAME_LENGTH =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_ANALYSIS_PATTERN_NAME_LENGTH;
+  /**
+   * The {@code name} columns of the TMS folder, case, milestone and plan tables.
+   */
+  private static final int MAX_TMS_NAME_LENGTH = 255;
   private static final int MAX_TICKET_KEY_LENGTH = 64;
   private static final int MAX_EXECUTION_COMMENT_LENGTH =
       ValidationConstraints.MAX_TMS_TEST_CASE_EXECUTION_COMMENT_LENGTH;
@@ -300,9 +306,11 @@ public final class DemoWorldValidator {
         .collect(Collectors.toSet());
     LaunchContext context = new LaunchContext(pack.name(), files, tickets, subtypes, caseKeys, problems);
     Set<String> identities = new HashSet<>();
+    List<String> launchNames = new ArrayList<>();
     for (String path : pack.launchFiles()) {
       try {
         DemoLaunchFile launch = reader.launch(path);
+        launchNames.add(launch.name());
         String build = launch.build();
         if (build == null) {
           problems.add(path + ": needs exactly one build attribute");
@@ -318,6 +326,7 @@ public final class DemoWorldValidator {
     checkTms(pack.name(), tms, files, tickets, casePrefix, problems, counts);
     checkDashboards(pack.name(), pack.dashboards(), pack.settings(), marker, problems, counts);
     checkSettings(pack.name(), pack.settings(), problems);
+    checkPrefixedNames(pack, launchNames, problems);
     counts.put("patterns", (long) pack.settings().patterns().size());
     counts.put("defect subtypes", (long) subtypes.size());
     return counts;
@@ -517,6 +526,37 @@ public final class DemoWorldValidator {
       if (pattern.value() == null || pattern.value().isBlank()) {
         problems.add(what + ": no value");
       }
+    }
+  }
+
+  /**
+   * The names a pack gets outside the projects of the demo world ({@link DemoNames}) still fit their columns: every
+   * name with the prefix, and filters, dashboards and top-level folders also with the longest suffix.
+   */
+  private static void checkPrefixedNames(DemoPack pack, List<String> launchNames, List<String> problems) {
+    String where = "pack " + pack.name() + " with the prefix '" + DemoNames.PREFIX + "'";
+    int prefix = DemoNames.PREFIX.length();
+    int suffixed = prefix + DemoNames.LONGEST_SUFFIX.length();
+    launchNames.forEach(n -> prefixed(problems, where, "launch", n, prefix, ValidationConstraints.MAX_NAME_LENGTH));
+    pack.dashboards().filters().forEach(f -> prefixed(problems, where, "filter", f.name(), suffixed,
+        MAX_FILTER_NAME_LENGTH));
+    pack.dashboards().dashboards().forEach(d -> prefixed(problems, where, "dashboard", d.name(), suffixed,
+        MAX_DASHBOARD_NAME_LENGTH));
+    pack.settings().patterns().forEach(p -> prefixed(problems, where, "pattern", p.name(), prefix,
+        MAX_PATTERN_NAME_LENGTH));
+    DemoTms tms = pack.tms();
+    tms.folders().forEach(f -> prefixed(problems, where, "TMS folder", f.name(), suffixed, MAX_TMS_NAME_LENGTH));
+    tms.cases().forEach(c -> prefixed(problems, where, "TMS case", c.name(), prefix, MAX_TMS_NAME_LENGTH));
+    tms.milestones().forEach(m -> prefixed(problems, where, "TMS milestone", m.name(), prefix, MAX_TMS_NAME_LENGTH));
+    tms.plans().forEach(l -> prefixed(problems, where, "TMS plan", l.name(), prefix, MAX_TMS_NAME_LENGTH));
+    tms.runs().forEach(r -> prefixed(problems, where, "TMS run", r.name(), prefix,
+        ValidationConstraints.MAX_NAME_LENGTH));
+  }
+
+  private static void prefixed(List<String> problems, String where, String what, String name, int added, int max) {
+    if (name != null && name.length() + added > max) {
+      problems.add(where + ": " + what + " '" + name + "' would have " + (name.length() + added)
+          + " characters, the limit is " + max);
     }
   }
 

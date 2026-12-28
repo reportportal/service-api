@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.demodata.world;
 
+import com.epam.reportportal.base.demodata.world.model.DemoAttribute;
 import com.epam.reportportal.base.demodata.world.model.DemoDashboards;
 import com.epam.reportportal.base.demodata.world.model.DemoIssue;
 import com.epam.reportportal.base.demodata.world.model.DemoItem;
@@ -27,6 +28,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.demodata.world.model.DemoPackSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoTicket;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.DigestInputStream;
@@ -55,7 +57,8 @@ import org.springframework.core.io.Resource;
  *   uuid is derived from them;</li>
  *   <li>no item starts before its parent (or, for a root item, before its launch) and nothing ends before it
  *   starts;</li>
- *   <li>each TMS run has exactly one start form.</li>
+ *   <li>each TMS run has exactly one start form;</li>
+ *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis.</li>
  * </ul>
  * Launch files are read one at a time. The validator never throws: an unreadable or malformed file is reported as a
  * problem.
@@ -68,6 +71,13 @@ public final class DemoWorldValidator {
   public static final Set<String> BUILT_IN_ISSUE_TYPES = Set.of("pb001", "ab001", "si001", "nd001", "ti001",
       "NOT_ISSUE");
 
+  /**
+   * Item attributes that make the server analyse an item as soon as it is finished; the generator never runs an
+   * analysis implicitly.
+   */
+  public static final Set<String> IMMEDIATE_ANALYSIS = Set.of("immediateAutoAnalysis", "immediatePatternAnalysis");
+
+  private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
   private static final String CASE_REF_PREFIX = "case:";
   private static final int BUFFER = 8192;
@@ -239,6 +249,9 @@ public final class DemoWorldValidator {
     if (launch.endOffsetMs() < launch.startOffsetMs()) {
       ctx.problems().add(path + ": launch ends before it starts");
     }
+    if (!LAUNCH_MODES.contains(launch.mode())) {
+      ctx.problems().add(path + ": unknown launch mode " + launch.mode());
+    }
     Map<String, DemoItem> seen = new HashMap<>();
     for (DemoItem item : launch.items()) {
       checkItem(path + " " + item.ref(), launch, item, seen, ctx, counts);
@@ -253,6 +266,7 @@ public final class DemoWorldValidator {
     }
     checkTree(where, launch, item, seen, ctx.problems());
     checkRetry(where, item, seen, ctx.problems());
+    checkStatus(where, item, ctx.problems());
     checkIssue(where, item.issue(), ctx);
     placeholders(where, item.name(), ctx);
     placeholders(where, item.description(), ctx);
@@ -297,6 +311,17 @@ public final class DemoWorldValidator {
     if (!item.retry()) {
       problems.add(where + ": retryOf without retry");
     }
+  }
+
+  /**
+   * The status is known, and the item does not ask for an analysis on finish.
+   */
+  private static void checkStatus(String where, DemoItem item, List<String> problems) {
+    if (item.status() != null && StatusEnum.fromValue(item.status()).isEmpty()) {
+      problems.add(where + ": unknown status " + item.status());
+    }
+    item.attributes().stream().map(DemoAttribute::key).filter(IMMEDIATE_ANALYSIS::contains)
+        .forEach(k -> problems.add(where + ": attribute " + k + " would start an analysis on finish"));
   }
 
   private static void checkLogs(String where, DemoItem item, LaunchContext ctx, Map<String, Long> counts) {

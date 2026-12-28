@@ -5,6 +5,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.quer
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
@@ -63,5 +64,21 @@ class ProjectUserRepositoryTest extends BaseMvcTest {
         projectUserRepository.findUserProjectIdsInOrganization(1L, 1L);
 
     Assertions.assertEquals(1, projectIds.size());
+  }
+
+  @Test
+  void deleteByProjectIdAndUserIdsReturnsOnlyActuallyDeletedUserIds() {
+    final Long projectId = 1L;
+    final Long assignedUserId = 1L;
+    final Long notAssignedUserId = 2L;
+    final List<Long> userIds = List.of(assignedUserId, notAssignedUserId);
+
+    Assertions.assertEquals(List.of(assignedUserId),
+        projectUserRepository.deleteByProjectIdAndUserIdsReturningUserIds(projectId, userIds));
+    Assertions.assertFalse(projectUserRepository.findUserIdsByProjectId(projectId).contains(assignedUserId));
+
+    // repeated removal, as in a concurrent or retried request, deletes nothing
+    Assertions.assertTrue(
+        projectUserRepository.deleteByProjectIdAndUserIdsReturningUserIds(projectId, userIds).isEmpty());
   }
 }

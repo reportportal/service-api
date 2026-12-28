@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -149,32 +150,44 @@ class PatchProjectUsersHandlerTest {
   void explicitRemoveOfOwnerRemovesOnlyTheOwnersProjectAssignment() {
     when(projectUserRepository.findUserIdsByProjectIdAndUserIdIn(PROJECT_ID, List.of(OWNER_ID)))
         .thenReturn(Set.of(OWNER_ID));
-    var owner = new User();
-    owner.setId(OWNER_ID);
-    owner.setLogin("owner");
-    when(userRepository.findById(OWNER_ID)).thenReturn(Optional.of(owner));
+    when(projectUserRepository.deleteByProjectIdAndUserIdsReturningUserIds(PROJECT_ID, List.of(OWNER_ID)))
+        .thenReturn(List.of(OWNER_ID));
+    when(userRepository.findAllById(List.of(OWNER_ID))).thenReturn(List.of(user(OWNER_ID, "owner")));
 
     handler.remove(operation(List.of(Map.of("id", OWNER_ID))), ORG_ID, PROJECT_ID);
 
-    verify(projectUserRepository).deleteByProjectIdAndUserIds(PROJECT_ID, List.of(OWNER_ID));
-    var event = assertInstanceOf(UnassignUserEvent.class, captureOnlyEvent());
-    assertEquals(OWNER_ID, event.getUserActivityResource().getId());
-    assertEquals("owner", event.getUserActivityResource().getFullName());
-    assertEquals(PROJECT_ID, event.getUserActivityResource().getDefaultProjectId());
-    assertEquals(ORG_ID, event.getOrganizationId());
-    assertEquals("admin", event.getUserLogin());
+    verify(projectUserRepository).deleteByProjectIdAndUserIdsReturningUserIds(PROJECT_ID, List.of(OWNER_ID));
+    assertUserUnassignEvent(captureEvents(1).getFirst(), OWNER_ID, "owner");
   }
 
   @Test
-  void removeOfSeveralUsersPublishesOneBulkEvent() {
+  void removeOfSeveralUsersPublishesAnEventForEachUser() {
     var userIds = List.of(OWNER_ID, MEMBER_ID);
     when(projectUserRepository.findUserIdsByProjectIdAndUserIdIn(PROJECT_ID, userIds))
         .thenReturn(Set.copyOf(userIds));
+    when(projectUserRepository.deleteByProjectIdAndUserIdsReturningUserIds(PROJECT_ID, userIds)).thenReturn(userIds);
+    when(userRepository.findAllById(userIds)).thenReturn(List.of(user(OWNER_ID, "owner"), user(MEMBER_ID, "member")));
 
     handler.remove(operation(List.of(Map.of("id", OWNER_ID), Map.of("id", MEMBER_ID))), ORG_ID, PROJECT_ID);
 
-    verify(projectUserRepository).deleteByProjectIdAndUserIds(PROJECT_ID, userIds);
-    assertOnlyProjectUnassignEvent(List.of());
+    verify(projectUserRepository).deleteByProjectIdAndUserIdsReturningUserIds(PROJECT_ID, userIds);
+    var events = captureEvents(2);
+    assertUserUnassignEvent(events.getFirst(), OWNER_ID, "owner");
+    assertUserUnassignEvent(events.getLast(), MEMBER_ID, "member");
+  }
+
+  @Test
+  void removeDoesNotPublishAnEventForUserAlreadyRemovedByConcurrentRequest() {
+    var userIds = List.of(OWNER_ID, MEMBER_ID);
+    when(projectUserRepository.findUserIdsByProjectIdAndUserIdIn(PROJECT_ID, userIds))
+        .thenReturn(Set.copyOf(userIds));
+    when(projectUserRepository.deleteByProjectIdAndUserIdsReturningUserIds(PROJECT_ID, userIds))
+        .thenReturn(List.of(MEMBER_ID));
+    when(userRepository.findAllById(List.of(MEMBER_ID))).thenReturn(List.of(user(MEMBER_ID, "member")));
+
+    handler.remove(operation(List.of(Map.of("id", OWNER_ID), Map.of("id", MEMBER_ID))), ORG_ID, PROJECT_ID);
+
+    assertUserUnassignEvent(captureEvents(1).getFirst(), MEMBER_ID, "member");
   }
 
   /**
@@ -182,16 +195,32 @@ class PatchProjectUsersHandlerTest {
    * way to delete organization users.
    */
   private void assertOnlyProjectUnassignEvent(List<Long> expectedAfter) {
-    var event = assertInstanceOf(ProjectUsersUpdatedEvent.class, captureOnlyEvent());
+    var event = assertInstanceOf(ProjectUsersUpdatedEvent.class, captureEvents(1).getFirst());
     assertEquals(EventAction.UNASSIGN, event.getAction());
     assertEquals(List.of(OWNER_ID, MEMBER_ID), event.getBefore());
     assertEquals(expectedAfter, event.getAfter());
   }
 
-  private ApplicationEvent captureOnlyEvent() {
+  private static User user(Long id, String login) {
+    var user = new User();
+    user.setId(id);
+    user.setLogin(login);
+    return user;
+  }
+
+  private void assertUserUnassignEvent(ApplicationEvent actual, Long expectedUserId, String expectedLogin) {
+    var event = assertInstanceOf(UnassignUserEvent.class, actual);
+    assertEquals(expectedUserId, event.getUserActivityResource().getId());
+    assertEquals(expectedLogin, event.getUserActivityResource().getFullName());
+    assertEquals(PROJECT_ID, event.getUserActivityResource().getDefaultProjectId());
+    assertEquals(ORG_ID, event.getOrganizationId());
+    assertEquals("admin", event.getUserLogin());
+  }
+
+  private List<ApplicationEvent> captureEvents(int expectedEvents) {
     var captor = ArgumentCaptor.forClass(ApplicationEvent.class);
-    verify(eventPublisher).publishEvent(captor.capture());
+    verify(eventPublisher, times(expectedEvents)).publishEvent(captor.capture());
     verifyNoMoreInteractions(eventPublisher);
-    return captor.getValue();
+    return captor.getAllValues();
   }
 }

@@ -139,36 +139,29 @@ public class PatchProjectUsersHandler extends BasePatchProjectHandler {
   }
 
   /**
-   * Removes the listed users from the project, or all of them if the list is empty. A single listed user is reported
-   * with an individual {@link UnassignUserEvent}, several users with one bulk {@link ProjectUsersUpdatedEvent}.
+   * Removes the listed users from the project, or all of them if the list is empty. Each user actually removed is
+   * reported with an individual {@link UnassignUserEvent}, removal of all users with one bulk
+   * {@link ProjectUsersUpdatedEvent}.
    */
   @Override
   public void remove(PatchOperation operation, Long orgId, Long projectId) {
     var principal = getPrincipal();
     var project = findAndValidateProject(orgId, projectId);
 
-    var beforeUserIds = projectUserRepository.findUserIdsByProjectId(projectId);
     var userIdsToRemove = extractUserIdsToRemove(operation);
 
     if (CollectionUtils.isEmpty(userIdsToRemove)) {
+      var beforeUserIds = projectUserRepository.findUserIdsByProjectId(projectId);
       projectUserRepository.deleteAllByProjectId(projectId);
       publishEvent(principal, project, orgId, beforeUserIds, List.of(), EventAction.UNASSIGN);
       return;
     }
 
     validateUsersExistInProject(userIdsToRemove, projectId);
-    projectUserRepository.deleteByProjectIdAndUserIds(projectId, userIdsToRemove);
+    var removedUserIds = projectUserRepository.deleteByProjectIdAndUserIdsReturningUserIds(projectId, userIdsToRemove);
 
-    if (userIdsToRemove.size() == 1) {
-      publishUserUnassignEvent(principal, userIdsToRemove.getFirst(), orgId, projectId);
-      return;
-    }
-
-    var afterUserIds = beforeUserIds.stream()
-        .filter(id -> !userIdsToRemove.contains(id))
-        .toList();
-
-    publishEvent(principal, project, orgId, beforeUserIds, afterUserIds, EventAction.UNASSIGN);
+    userRepository.findAllById(removedUserIds)
+        .forEach(user -> publishUserUnassignEvent(principal, user, orgId, projectId));
   }
 
   private ReportPortalUser getPrincipal() {
@@ -275,9 +268,7 @@ public class PatchProjectUsersHandler extends BasePatchProjectHandler {
     }
   }
 
-  private void publishUserUnassignEvent(ReportPortalUser principal, Long userId, Long orgId, Long projectId) {
-    var user = userRepository.findById(userId)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.USER_NOT_FOUND, userId));
+  private void publishUserUnassignEvent(ReportPortalUser principal, User user, Long orgId, Long projectId) {
     eventPublisher.publishEvent(
         new UnassignUserEvent(UserConverter.TO_ACTIVITY_RESOURCE.apply(user, projectId), principal.getUserId(),
             principal.getUsername(), orgId));

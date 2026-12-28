@@ -153,13 +153,13 @@ public class Ticket implements Serializable {
       return false;
     }
     Ticket ticket = (Ticket) o;
-    return Objects.equals(ticketId, ticket.ticketId) && Objects.equals(
-        btsProject, ticket.btsProject);
+    return Objects.equals(ticketId, ticket.ticketId) && Objects.equals(btsUrl, ticket.btsUrl)
+        && Objects.equals(btsProject, ticket.btsProject);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(ticketId, btsProject);
+    return Objects.hash(ticketId, btsUrl, btsProject);
   }
 }
 

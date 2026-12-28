@@ -17,10 +17,13 @@
 package com.epam.reportportal.base.ws.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.context.jdbc.Sql;
 
 /**
@@ -57,5 +60,37 @@ class ActivityControllerTest extends BaseMvcTest {
   void getActivityPositive() throws Exception {
     mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/activity/1").with(token(oAuthHelper.getDefaultToken())))
         .andExpect(status().is(200));
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "created                | 1",
+      "Updated external ID    | 1",
+      "john                   | 1",
+      "old-ext                | 1",
+      "new-ext                | 1",
+      "first, second          | 1",
+      "first, missing         | 0",
+      "test case              | 1",
+      "TMS_TEST_CASE          | 0",
+      "login                  | 0",
+      "no such value          | 0"
+  })
+  @Sql({"/db/activity/activity-fill.sql", "/db/activity/test-case-activity-fill.sql"})
+  void getTestCaseActivitiesByPredefinedFilter(String term, int expectedCount) throws Exception {
+    mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/activity/test-case/100")
+            .param("predefinedFilter.testCaseActivities", term)
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(expectedCount));
+  }
+
+  @Test
+  @Sql({"/db/activity/activity-fill.sql", "/db/activity/test-case-activity-fill.sql"})
+  void getTestCaseActivitiesWithoutPredefinedFilter() throws Exception {
+    mockMvc.perform(get(DEFAULT_PROJECT_BASE_URL + "/activity/test-case/100")
+            .with(token(oAuthHelper.getDefaultToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(3));
   }
 }

@@ -18,7 +18,9 @@ package com.epam.reportportal.base.core.filter.predefined;
 
 import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.ACTIVITIES;
 import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.COLLAPSED;
+import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.TEST_CASE_ACTIVITIES;
 import static com.epam.reportportal.base.core.filter.predefined.PredefinedFilterType.USERS;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_DETAILS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_EVENT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_OBJECT_NAME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ActivityCriteriaConstant.CRITERIA_OBJECT_TYPE;
@@ -111,6 +113,19 @@ public final class PredefinedFilters {
                   CRITERIA_OBJECT_NAME))
               .build();
 
+        }
+      })
+      .put(TEST_CASE_ACTIVITIES, new PredefinedFilterBuilder() {
+        @Override
+        public Queryable build(String[] params) {
+          // The request value is split by comma, while a search term may contain commas itself
+          String term = String.join(",", params);
+          // Unlike other activities, test case event names are stored with spaces, e.g. 'Updated external ID'
+          return Filter.builder().withTarget(Activity.class)
+              .withCondition(new FilterCondition(Operator.OR, Condition.CONTAINS, false, term, CRITERIA_EVENT_NAME))
+              .withCondition(new FilterCondition(Operator.OR, Condition.CONTAINS, false, term, CRITERIA_SUBJECT_NAME))
+              .withCondition(new FilterCondition(Operator.OR, Condition.CONTAINS, false, term, CRITERIA_DETAILS))
+              .build();
         }
       })
       .build();

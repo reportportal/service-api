@@ -174,6 +174,7 @@ public class ActivityHandlerImpl implements ActivityHandler {
       MembershipDetails membershipDetails,
       Long testCaseId,
       Filter filter,
+      Queryable predefinedFilter,
       Pageable pageable) {
 
     expect(projectRepository.existsById(membershipDetails.getProjectId()), BooleanUtils::isTrue)
@@ -195,7 +196,7 @@ public class ActivityHandlerImpl implements ActivityHandler {
             .build());
 
     var page = activityRepository.findByFilter(
-        testCaseActivityFilter,
+        new CompositeFilter(Operator.AND, testCaseActivityFilter, predefinedFilter),
         PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sortByCreationDateDesc)
     );
 

@@ -1,0 +1,129 @@
+{
+ "dashboards": [
+  {
+   "description": "First look at a project: the latest run, the trend, the weak areas and the triage progress of the nightly API Tests.",
+   "name": "Getting Started",
+   "widgets": [
+    {
+     "allowEmpty": false,
+     "description": "Latest nightly run.",
+     "fields": [
+      "@executions",
+      "@defect_totals"
+     ],
+     "filters": [
+      "api-tests-nightly"
+     ],
+     "itemsCount": 1,
+     "layout": {
+      "h": 6,
+      "w": 4,
+      "x": 0,
+      "y": 0
+     },
+     "name": "How did last night go?",
+     "options": {
+      "latest": true,
+      "viewMode": "donut"
+     },
+     "type": "overallStatistics"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passed, failed and skipped per run.",
+     "fields": [
+      "executions.passed",
+      "executions.failed",
+      "executions.skipped"
+     ],
+     "filters": [
+      "api-tests-nightly"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 6,
+      "w": 8,
+      "x": 4,
+      "y": 0
+     },
+     "name": "Is it getting better?",
+     "options": {
+      "timeline": "launch",
+      "viewMode": "bar",
+      "zoom": false
+     },
+     "type": "statisticTrend"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Passing rate per product area.",
+     "fields": [],
+     "filters": [
+      "api-tests-nightly"
+     ],
+     "itemsCount": 1,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 0,
+      "y": 6
+     },
+     "name": "Which areas are below the bar?",
+     "options": {
+      "attributeKeys": [
+       "feature",
+       "priority"
+      ],
+      "excludeSkipped": false,
+      "latest": true,
+      "minPassingRate": 90
+     },
+     "type": "componentHealthCheck"
+    },
+    {
+     "allowEmpty": false,
+     "description": "Investigated versus To Investigate per run.",
+     "fields": [],
+     "filters": [
+      "api-tests-nightly"
+     ],
+     "itemsCount": 10,
+     "layout": {
+      "h": 7,
+      "w": 6,
+      "x": 6,
+      "y": 6
+     },
+     "name": "Are we triaging every failure?",
+     "options": {
+      "timeline": "launch"
+     },
+     "type": "investigatedTrend"
+    }
+   ]
+  }
+ ],
+ "filters": [
+  {
+   "conditions": [
+    {
+     "condition": "has",
+     "filteringField": "compositeAttribute",
+     "value": "trigger:nightly,branch:main"
+    }
+   ],
+   "description": "Nightly runs of **API Tests** on `main` (`trigger:nightly`, `branch:main`).",
+   "name": "api-tests-nightly",
+   "orders": [
+    {
+     "isAsc": false,
+     "sortingColumn": "startTime"
+    },
+    {
+     "isAsc": false,
+     "sortingColumn": "number"
+    }
+   ]
+  }
+ ]
+}

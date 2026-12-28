@@ -1,0 +1,52 @@
+{
+ "markers": {
+  "caseExternalIdPrefix": "demo:",
+  "dashboardsAndFilters": "managed-by: rp_dashboards",
+  "folderDescriptionPrefix": "Demo library",
+  "launchUuidPrefix": "de30da7a-",
+  "planDescriptionPrefix": "Demo plan",
+  "userExternalIdPrefix": "demo-kit:"
+ },
+ "organization": "the existing one (never created; creating one needs the paid plugin)",
+ "people": [
+  {
+   "email": "joyce.byers@example.com",
+   "externalId": "demo-kit:qa-lead",
+   "fullName": "Joyce Byers",
+   "orgRole": "MANAGER",
+   "password": null,
+   "projects": {
+    "getting-started": "EDITOR"
+   },
+   "ref": "user:qa-lead",
+   "role": "QA lead: owns the release sign-off and the test plans",
+   "team": ""
+  },
+  {
+   "email": "jane.hopper@example.com",
+   "externalId": "demo-kit:manual-tester",
+   "fullName": "Jane Hopper",
+   "orgRole": "MEMBER",
+   "password": null,
+   "projects": {
+    "getting-started": "EDITOR"
+   },
+   "ref": "user:manual-tester",
+   "role": "Manual tester: critical path, compatibility and accessibility runs",
+   "team": "core-ui"
+  }
+ ],
+ "projects": [
+  {
+   "createdByGenerator": true,
+   "name": "Getting Started",
+   "pack": "start",
+   "slug": "getting-started"
+  }
+ ],
+ "teams": {
+  "analyzer": "Analyzer team: service-auto-analyzer (indexing, search, auto-analysis, ML), project Auto-Analyzer",
+  "core-api": "Backend team: REST API, reporting, analyzer and notification services, installation",
+  "core-ui": "Frontend team: the web UI (launches, dashboards, widgets, settings pages)"
+ }
+}

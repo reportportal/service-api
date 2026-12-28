@@ -17,12 +17,14 @@
 package com.epam.reportportal.base.job;
 
 import com.epam.reportportal.base.job.service.DemoDataFlushingService;
+import com.epam.reportportal.base.job.service.DemoWorldReseedService;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Scheduled job that resets a demo instance to its baseline state. Registered only with the {@code demo} profile.
+ * Scheduled job that resets a demo instance to its baseline state and, when switched on, queues the demo world again
+ * once the reset is committed ({@link DemoWorldReseedService}). Registered only with the {@code demo} profile.
  *
  * @author <a href="mailto:pavel_bortnik@epam.com">Pavel Bortnik</a>
  * @see DemoDataFlushingService
@@ -32,8 +34,12 @@ public class FlushingDataJob implements Job {
   @Autowired
   private DemoDataFlushingService demoDataFlushingService;
 
+  @Autowired
+  private DemoWorldReseedService demoWorldReseedService;
+
   @Override
   public void execute(JobExecutionContext context) {
     demoDataFlushingService.flush();
+    demoWorldReseedService.reseed();
   }
 }

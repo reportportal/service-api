@@ -192,13 +192,13 @@ class DemoWorldTmsLibraryTest extends BaseMvcTest {
     entityManager.flush();
     entityManager.clear();
 
-    assertThat(result.cases()).isEqualTo(pack.tms().cases().size());
-    assertThat(result.folders()).isEqualTo(pack.tms().folders().size() - 1);
+    assertThat(result.tms().cases()).isEqualTo(pack.tms().cases().size());
+    assertThat(result.tms().folders()).isEqualTo(pack.tms().folders().size() - 1);
     assertThat(result.kept()).singleElement().asString().contains(folder.name());
     assertThat(caseRepository.findByProjectIdAndExternalIdIn(membership.getProjectId(),
         pack.tms().cases().stream().map(DemoTms.Case::externalId).toList())).isEmpty();
     assertThat(caseRepository.findById(handMade)).isPresent();
-    assertThat(deleteService.delete(pack, user, membership).cases()).isZero();
+    assertThat(deleteService.delete(pack, user, membership).tms().cases()).isZero();
   }
 
   @Test

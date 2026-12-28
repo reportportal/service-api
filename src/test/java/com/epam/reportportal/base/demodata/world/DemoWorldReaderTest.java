@@ -507,6 +507,27 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void runsOutsideTheTmsRulesAreRejected() throws IOException {
+    copyShipped();
+    editJson(TMS, tms -> {
+      ((ObjectNode) tms.get("milestones").get(0)).put("type", "EPIC");
+      ObjectNode run = firstRun(tms);
+      run.put("kind", "robot");
+      ((ArrayNode) run.get("cases")).add("case:MT-99");
+      ObjectNode result = (ObjectNode) run.get("results").get(0);
+      result.put("status", "PASSED").put("ticket", "BUG-302").put("comment", "c".repeat(1001));
+      ((ObjectNode) run.get("results").get(1)).put("status", "BLOCKED");
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.contains("unknown type EPIC or status"))
+        .anyMatch(p -> p.endsWith(": unknown kind robot"))
+        .anyMatch(p -> p.endsWith(": case case:MT-99 is not in the plan"))
+        .anyMatch(p -> p.endsWith(": ticket on a PASSED result"))
+        .anyMatch(p -> p.endsWith(": comment longer than 1000"))
+        .anyMatch(p -> p.endsWith(": unknown result status BLOCKED"));
+  }
+
+  @Test
   void placeholdersAreReplaced() {
     assertThat(DemoCasePlaceholders.replace("Test case `${case:RP-1001}` and ${case:MT-23}.", k -> "TC" + k.length()))
         .isEqualTo("Test case `TC7` and TC5.");

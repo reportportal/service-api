@@ -25,8 +25,13 @@ import com.epam.reportportal.base.demodata.world.DemoWorldDeleteService.DeleteRe
 import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
 import com.epam.reportportal.base.demodata.world.DemoWorldGenerator.Generated;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
 import com.epam.reportportal.base.util.ProjectExtractor;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -60,7 +65,18 @@ class DemoDataController {
   @ResponseStatus(OK)
   @Operation(summary = "Generate the demo data of the project",
       description = "Writes the start pack of the demo world: settings, TMS library, launches with defect decisions, "
-          + "dashboards, TMS plans and runs, dated back from now. Answers 409 while the demo data is in the project.")
+          + "dashboards, TMS plans and runs, dated back from now. Answers 409 while the demo data is in the project.",
+      responses = {
+          @ApiResponse(responseCode = "200", description = "The demo data was generated"),
+          @ApiResponse(responseCode = "409", description = "Error code 40913 (DEMO_DATA_CONFLICT): the demo data is "
+              + "already in the project, or a filter, dashboard or test library folder with a demo data name exists "
+              + "and is not demo data. The message is a sentence for the user.",
+              content = @Content(schema = @Schema(implementation = ErrorRS.class), examples = @ExampleObject(
+                  name = "Demo data already generated", value = """
+                      {
+                        "errorCode": 40913,
+                        "message": "Demo data is already in the project. Delete it to generate it again."
+                      }""")))})
   public DemoDataRs generate(@PathVariable String projectKey, @Validated @RequestBody DemoDataRq demoDataRq,
       @AuthenticationPrincipal ReportPortalUser user) {
     Generated generated = generator.generate(demoDataRq.isCreateDashboard(), user,

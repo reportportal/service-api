@@ -84,16 +84,37 @@ public class DemoWorldGenerator {
    *                                     far as possible
    */
   public Generated generate(boolean createDashboard, ReportPortalUser user, MembershipDetails membership) {
+    return generate(createDashboard, user, membership, DemoProgress.NONE);
+  }
+
+  /**
+   * As {@link #generate(boolean, ReportPortalUser, MembershipDetails)}, reporting the steps.
+   *
+   * @param createDashboard {@code false} to skip the filters and dashboards
+   * @param user            the user the data is made by and owned by
+   * @param membership      the target project
+   * @param progress        told about each step and each launch
+   * @return what was written
+   */
+  public Generated generate(boolean createDashboard, ReportPortalUser user, MembershipDetails membership,
+      DemoProgress progress) {
     DemoPack pack = reader.pack(START_PACK);
     checkBeforeWriting(pack, createDashboard, user, membership);
     DemoClock demoClock = DemoClock.of(clock.instant(), reader.calendar());
     try {
+      progress.step("settings");
       AppliedSettings settings = settingsWriter.apply(pack.settings(), user, membership);
+      progress.step("library");
       TmsLibrary library = libraryWriter.write(pack.tms(), user, membership);
+      progress.step("launches");
       List<Long> launchIds = launchService.writeLaunches(pack, demoClock, library.displayIdOf(), settings, user,
-          membership);
-      WrittenDashboards dashboards = createDashboard ? dashboardWriter.write(pack.dashboards(), user, membership)
-          : null;
+          membership, progress);
+      WrittenDashboards dashboards = null;
+      if (createDashboard) {
+        progress.step("dashboards");
+        dashboards = dashboardWriter.write(pack.dashboards(), user, membership);
+      }
+      progress.step("tms");
       TmsRuns runs = tmsService.write(pack.tms(), library, demoClock, user, membership);
       Long dashboardId = dashboards == null || pack.dashboards().dashboards().isEmpty() ? null
           : dashboards.dashboardIds().get(pack.dashboards().dashboards().getFirst().name());

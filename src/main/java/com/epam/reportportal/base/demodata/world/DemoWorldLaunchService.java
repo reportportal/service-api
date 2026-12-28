@@ -81,13 +81,35 @@ public class DemoWorldLaunchService {
    */
   public List<Long> writeLaunches(DemoPack pack, DemoClock clock, UnaryOperator<String> caseIds,
       AppliedSettings settings, ReportPortalUser user, MembershipDetails membership) {
+    return writeLaunches(pack, clock, caseIds, settings, user, membership, DemoProgress.NONE);
+  }
+
+  /**
+   * As {@link #writeLaunches(DemoPack, DemoClock, UnaryOperator, AppliedSettings, ReportPortalUser,
+   * MembershipDetails)}, reporting each written launch.
+   *
+   * @param pack       the pack
+   * @param clock      T0 of this generation
+   * @param caseIds    case key to the text that replaces its {@code ${case:KEY}} placeholder
+   * @param settings   the pack settings as applied to the project
+   * @param user       the owner of the launches
+   * @param membership the target project
+   * @param progress   told after each launch
+   * @return ids of the written launches, in file order
+   */
+  public List<Long> writeLaunches(DemoPack pack, DemoClock clock, UnaryOperator<String> caseIds,
+      AppliedSettings settings, ReportPortalUser user, MembershipDetails membership, DemoProgress progress) {
     checkNotWritten(pack, membership);
     Map<String, DemoTicket> tickets = reader.tickets().stream()
         .collect(Collectors.toMap(DemoTicket::key, Function.identity()));
     List<Long> ids = new ArrayList<>();
     try {
       PackRun run = new PackRun(clock, caseIds, settings, tickets, user, membership);
-      reader.launches(pack).forEach(file -> writeLaunch(file, run, ids));
+      int total = pack.launchFiles().size();
+      reader.launches(pack).forEach(file -> {
+        writeLaunch(file, run, ids);
+        progress.launch(ids.size(), total);
+      });
     } catch (RuntimeException e) {
       compensate(pack, ids, user, membership, e);
       throw e;

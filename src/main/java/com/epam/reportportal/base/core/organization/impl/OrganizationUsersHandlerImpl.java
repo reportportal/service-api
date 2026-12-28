@@ -45,6 +45,7 @@ import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
 import com.epam.reportportal.base.core.organization.OrganizationUserService;
 import com.epam.reportportal.base.core.organization.OrganizationUsersHandler;
 import com.epam.reportportal.base.core.project.ProjectUserService;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepository;
@@ -139,10 +140,7 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
 
     saveOrganizationUser(organization, assignedUser, request.getOrgRole().getValue());
 
-    eventPublisher.publishEvent(new AssignUserEvent(
-        UserConverter.TO_ACTIVITY_RESOURCE.apply(assignedUser, null),
-        principal.getUserId(), principal.getUsername(), orgId
-    ));
+    publishAssignUserEvent(principal, assignedUser, orgId, null);
 
     var projects = getDeduplicatedProjectList(request);
 
@@ -161,10 +159,7 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
               .valueOf(project.getProjectRole().toString()))
           .withUser(assignedUser));
 
-      eventPublisher.publishEvent(new AssignUserEvent(
-          UserConverter.TO_ACTIVITY_RESOURCE.apply(assignedUser, projectEntity.getId()),
-          principal.getUserId(), principal.getUsername(), orgId
-      ));
+      publishAssignUserEvent(principal, assignedUser, orgId, projectEntity.getId());
     });
 
     return new UserAssignmentResponse()
@@ -309,6 +304,10 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
           com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.valueOf(
               userProjectInfo.getProjectRole().getValue()));
       projectUserRepository.save(projectUser);
+
+      if (projectUserOptional.isEmpty()) {
+        publishAssignUserEvent(getPrincipal(), user, orgId, project.getId());
+      }
     }
   }
 
@@ -324,6 +323,20 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
     organizationUser.setOrganizationRole(OrganizationRole.valueOf(
         orgUserUpdateRequest.getOrgRole().getValue()));
     organizationUserRepository.save(organizationUser);
+
+    if (userOrganization.isEmpty()) {
+      publishAssignUserEvent(getPrincipal(), assignedUser, organization.getId(), null);
+    }
+  }
+
+  /**
+   * Publishes an assignment event for a project, or for the organization itself if {@code projectId} is null.
+   */
+  private void publishAssignUserEvent(ReportPortalUser principal, User user, Long orgId, Long projectId) {
+    eventPublisher.publishEvent(new AssignUserEvent(
+        UserConverter.TO_ACTIVITY_RESOURCE.apply(user, projectId),
+        principal.getUserId(), principal.getUsername(), orgId
+    ));
   }
 
   private Project requireProjectInOrganization(Long projectId, Long orgId) {

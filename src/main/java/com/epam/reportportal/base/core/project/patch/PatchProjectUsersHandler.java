@@ -23,6 +23,7 @@ import com.epam.reportportal.api.model.PatchOperation;
 import com.epam.reportportal.api.model.UserProjectInfo;
 import com.epam.reportportal.base.core.events.domain.OrganizationUsersUpdatedEvent;
 import com.epam.reportportal.base.core.events.domain.ProjectUsersUpdatedEvent;
+import com.epam.reportportal.base.core.events.domain.UnassignUserEvent;
 import com.epam.reportportal.base.core.project.ProjectService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
@@ -37,6 +38,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.IdContainer;
+import com.epam.reportportal.base.ws.converter.converters.UserConverter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -136,6 +138,10 @@ public class PatchProjectUsersHandler extends BasePatchProjectHandler {
     }
   }
 
+  /**
+   * Removes the listed users from the project, or all of them if the list is empty. A single listed user is reported
+   * with an individual {@link UnassignUserEvent}, several users with one bulk {@link ProjectUsersUpdatedEvent}.
+   */
   @Override
   public void remove(PatchOperation operation, Long orgId, Long projectId) {
     var principal = getPrincipal();
@@ -152,6 +158,11 @@ public class PatchProjectUsersHandler extends BasePatchProjectHandler {
 
     validateUsersExistInProject(userIdsToRemove, projectId);
     projectUserRepository.deleteByProjectIdAndUserIds(projectId, userIdsToRemove);
+
+    if (userIdsToRemove.size() == 1) {
+      publishUserUnassignEvent(principal, userIdsToRemove.getFirst(), orgId, projectId);
+      return;
+    }
 
     var afterUserIds = beforeUserIds.stream()
         .filter(id -> !userIdsToRemove.contains(id))
@@ -183,6 +194,7 @@ public class PatchProjectUsersHandler extends BasePatchProjectHandler {
     return ids.stream()
         .map(IdContainer::getId)
         .filter(Objects::nonNull)
+        .distinct()
         .toList();
   }
 
@@ -261,6 +273,14 @@ public class PatchProjectUsersHandler extends BasePatchProjectHandler {
     if (!missingUserIds.isEmpty()) {
       throw new ReportPortalException(ErrorType.USER_NOT_FOUND, missingUserIds.getFirst());
     }
+  }
+
+  private void publishUserUnassignEvent(ReportPortalUser principal, Long userId, Long orgId, Long projectId) {
+    var user = userRepository.findById(userId)
+        .orElseThrow(() -> new ReportPortalException(ErrorType.USER_NOT_FOUND, userId));
+    eventPublisher.publishEvent(
+        new UnassignUserEvent(UserConverter.TO_ACTIVITY_RESOURCE.apply(user, projectId), principal.getUserId(),
+            principal.getUsername(), orgId));
   }
 
   private void publishEvent(ReportPortalUser principal, Project project, Long orgId, List<Long> beforeUserIds,

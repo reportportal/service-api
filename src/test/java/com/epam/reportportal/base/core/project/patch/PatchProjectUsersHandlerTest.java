@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.api.model.PatchOperation;
 import com.epam.reportportal.base.core.events.domain.ProjectUsersUpdatedEvent;
+import com.epam.reportportal.base.core.events.domain.UnassignUserEvent;
 import com.epam.reportportal.base.core.project.ProjectService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepository;
@@ -148,11 +149,32 @@ class PatchProjectUsersHandlerTest {
   void explicitRemoveOfOwnerRemovesOnlyTheOwnersProjectAssignment() {
     when(projectUserRepository.findUserIdsByProjectIdAndUserIdIn(PROJECT_ID, List.of(OWNER_ID)))
         .thenReturn(Set.of(OWNER_ID));
+    var owner = new User();
+    owner.setId(OWNER_ID);
+    owner.setLogin("owner");
+    when(userRepository.findById(OWNER_ID)).thenReturn(Optional.of(owner));
 
     handler.remove(operation(List.of(Map.of("id", OWNER_ID))), ORG_ID, PROJECT_ID);
 
     verify(projectUserRepository).deleteByProjectIdAndUserIds(PROJECT_ID, List.of(OWNER_ID));
-    assertOnlyProjectUnassignEvent(List.of(MEMBER_ID));
+    var event = assertInstanceOf(UnassignUserEvent.class, captureOnlyEvent());
+    assertEquals(OWNER_ID, event.getUserActivityResource().getId());
+    assertEquals("owner", event.getUserActivityResource().getFullName());
+    assertEquals(PROJECT_ID, event.getUserActivityResource().getDefaultProjectId());
+    assertEquals(ORG_ID, event.getOrganizationId());
+    assertEquals("admin", event.getUserLogin());
+  }
+
+  @Test
+  void removeOfSeveralUsersPublishesOneBulkEvent() {
+    var userIds = List.of(OWNER_ID, MEMBER_ID);
+    when(projectUserRepository.findUserIdsByProjectIdAndUserIdIn(PROJECT_ID, userIds))
+        .thenReturn(Set.copyOf(userIds));
+
+    handler.remove(operation(List.of(Map.of("id", OWNER_ID), Map.of("id", MEMBER_ID))), ORG_ID, PROJECT_ID);
+
+    verify(projectUserRepository).deleteByProjectIdAndUserIds(PROJECT_ID, userIds);
+    assertOnlyProjectUnassignEvent(List.of());
   }
 
   /**
@@ -160,12 +182,16 @@ class PatchProjectUsersHandlerTest {
    * way to delete organization users.
    */
   private void assertOnlyProjectUnassignEvent(List<Long> expectedAfter) {
-    var captor = ArgumentCaptor.forClass(ApplicationEvent.class);
-    verify(eventPublisher).publishEvent(captor.capture());
-    verifyNoMoreInteractions(eventPublisher);
-    var event = assertInstanceOf(ProjectUsersUpdatedEvent.class, captor.getValue());
+    var event = assertInstanceOf(ProjectUsersUpdatedEvent.class, captureOnlyEvent());
     assertEquals(EventAction.UNASSIGN, event.getAction());
     assertEquals(List.of(OWNER_ID, MEMBER_ID), event.getBefore());
     assertEquals(expectedAfter, event.getAfter());
+  }
+
+  private ApplicationEvent captureOnlyEvent() {
+    var captor = ArgumentCaptor.forClass(ApplicationEvent.class);
+    verify(eventPublisher).publishEvent(captor.capture());
+    verifyNoMoreInteractions(eventPublisher);
+    return captor.getValue();
   }
 }

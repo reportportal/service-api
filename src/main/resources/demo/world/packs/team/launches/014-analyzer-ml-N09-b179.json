@@ -1,0 +1,1540 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "2.3.0-b179"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "2.3.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "analyzer-ml"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "python"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "analyzer"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**Analyzer ML - pytest** - nightly on `main`, build `2.3.0-b179`\n\n[CI job #179](https://ci.hawkins-lab.dev/job/analyzer/analyzer-ml/179/) - [changes](https://git.hawkins-lab.dev/rp/service-auto-analyzer/compare/b178...b179)\n\nScope: 10 cases, team `analyzer`\n\n| Framework | Python | Workers |\n|:-:|:-:|:-:|\n| pytest 8.3 | 3.12 | 4 (xdist) |\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/analyzer/analyzer-ml/179/ with `agent-python-pytest 5.5.1`",
+ "endOffsetMs": -520261090,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Suggestions** - 5 pytest cases of team `analyzer` in `tests/ml/test_suggestions.py`\n\n```bash\npytest tests/ml/test_suggestions.py -n 4\n```",
+   "endOffsetMs": -520377530,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Suggestions",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520499000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Suggestions"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-121}"
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_top_five",
+   "description": "Test case `${case:AA-121}` - Suggestions\n\n`test_suggest_top_five` in `tests/ml/test_suggestions.py`:\n\n1. Prepare the labelled history\n2. Request the suggestions: `POST /_suggest`\n3. Check the ranking",
+   "endOffsetMs": -520481720,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_suggestions.py::test_suggest_top_five -p rp\n```",
+     "offsetMs": -520498653
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520498308
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_suggest`\n\n```json\n{\n  \"launchId\": 2210,\n  \"project\": \"prj-21\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520497963
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 120 ms\n\n```json\n{\n  \"items\": 12,\n  \"took_ms\": 120\n}\n```",
+     "offsetMs": -520482873
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] suggestions return the top five matches",
+     "offsetMs": -520482298
+    }
+   ],
+   "name": "Suggestions return the top five matches",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520499000,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_suggestions.py::test_suggest_top_five",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520492781,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: prepare the labelled history\n\n```python\nwith step(\"prepare the labelled history\"):\n    ...\n```",
+     "offsetMs": -520495026
+    }
+   ],
+   "name": "Prepare the labelled history",
+   "parent": "i1",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520497271,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520488289,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: request the suggestions\n\n```python\nwith step(\"request the suggestions\"):\n    ...\n```",
+     "offsetMs": -520490534
+    }
+   ],
+   "name": "Request the suggestions",
+   "parent": "i1",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520492779,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520483797,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: check the ranking\n\n```python\nwith step(\"check the ranking\"):\n    ...\n```",
+     "offsetMs": -520486042
+    }
+   ],
+   "name": "Check the ranking",
+   "parent": "i1",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520488287,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Suggestions"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-122}"
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_excludes_same_launch",
+   "description": "Test case `${case:AA-122}` - Suggestions\n\n`test_suggest_excludes_same_launch` in `tests/ml/test_suggestions.py`:\n\n1. Prepare the labelled history\n2. Request the suggestions: `POST /_suggest`\n3. Check the ranking",
+   "endOffsetMs": -520447120,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_suggestions.py::test_suggest_excludes_same_launch -p rp\n```",
+     "offsetMs": -520480733
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520480047
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_suggest`\n\n```json\n{\n  \"launchId\": 5227,\n  \"project\": \"prj-73\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520479362
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 177 ms\n\n```json\n{\n  \"items\": 33,\n  \"took_ms\": 177\n}\n```",
+     "offsetMs": -520449408
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] suggestions exclude items of the same launch",
+     "offsetMs": -520448266
+    }
+   ],
+   "name": "Suggestions exclude items of the same launch",
+   "parent": "i0",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520481420,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_suggestions.py::test_suggest_excludes_same_launch",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520469073,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: prepare the labelled history\n\n```python\nwith step(\"prepare the labelled history\"):\n    ...\n```",
+     "offsetMs": -520473531
+    }
+   ],
+   "name": "Prepare the labelled history",
+   "parent": "i5",
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520477989,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520460155,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: request the suggestions\n\n```python\nwith step(\"request the suggestions\"):\n    ...\n```",
+     "offsetMs": -520464613
+    }
+   ],
+   "name": "Request the suggestions",
+   "parent": "i5",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520469071,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520451237,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: check the ranking\n\n```python\nwith step(\"check the ranking\"):\n    ...\n```",
+     "offsetMs": -520455695
+    }
+   ],
+   "name": "Check the ranking",
+   "parent": "i5",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520460153,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Suggestions"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-123}"
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_scores_sorted",
+   "description": "Test case `${case:AA-123}` - Suggestions\n\n`test_suggest_scores_sorted` in `tests/ml/test_suggestions.py`:\n\n1. Prepare the labelled history\n2. Request the suggestions: `POST /_suggest`\n3. Check the ranking",
+   "endOffsetMs": -520430910,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_suggestions.py::test_suggest_scores_sorted -p rp\n```",
+     "offsetMs": -520446403
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520446087
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_suggest`\n\n```json\n{\n  \"launchId\": 2003,\n  \"project\": \"prj-32\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520445772
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 74 ms\n\n```json\n{\n  \"items\": 5,\n  \"took_ms\": 74\n}\n```",
+     "offsetMs": -520431965
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] suggestion scores are sorted",
+     "offsetMs": -520431439
+    }
+   ],
+   "name": "Suggestion scores are sorted",
+   "parent": "i0",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520446720,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_suggestions.py::test_suggest_scores_sorted",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520441030,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: prepare the labelled history\n\n```python\nwith step(\"prepare the labelled history\"):\n    ...\n```",
+     "offsetMs": -520443084
+    }
+   ],
+   "name": "Prepare the labelled history",
+   "parent": "i9",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520445138,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520436920,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: request the suggestions\n\n```python\nwith step(\"request the suggestions\"):\n    ...\n```",
+     "offsetMs": -520438974
+    }
+   ],
+   "name": "Request the suggestions",
+   "parent": "i9",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520441028,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520432810,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: check the ranking\n\n```python\nwith step(\"check the ranking\"):\n    ...\n```",
+     "offsetMs": -520434864
+    }
+   ],
+   "name": "Check the ranking",
+   "parent": "i9",
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520436918,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Suggestions"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-124}"
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_uses_test_case_hash",
+   "description": "Test case `${case:AA-124}` - Suggestions\n\n`test_suggest_uses_test_case_hash` in `tests/ml/test_suggestions.py`:\n\n1. Prepare the labelled history\n2. Request the suggestions: `POST /_suggest`\n3. Check the ranking",
+   "endOffsetMs": -520420580,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_suggestions.py::test_suggest_uses_test_case_hash -p rp\n```",
+     "offsetMs": -520430016
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520429824
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_suggest`\n\n```json\n{\n  \"launchId\": 8624,\n  \"project\": \"prj-47\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520429632
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 152 ms\n\n```json\n{\n  \"items\": 24,\n  \"took_ms\": 152\n}\n```",
+     "offsetMs": -520421223
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] suggestions use the test case hash",
+     "offsetMs": -520420903
+    }
+   ],
+   "name": "Suggestions use the test case hash",
+   "parent": "i0",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520430210,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_suggestions.py::test_suggest_uses_test_case_hash",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520426745,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: prepare the labelled history\n\n```python\nwith step(\"prepare the labelled history\"):\n    ...\n```",
+     "offsetMs": -520427996
+    }
+   ],
+   "name": "Prepare the labelled history",
+   "parent": "i13",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520429246,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520424242,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: request the suggestions\n\n```python\nwith step(\"request the suggestions\"):\n    ...\n```",
+     "offsetMs": -520425493
+    }
+   ],
+   "name": "Request the suggestions",
+   "parent": "i13",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520426743,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520421739,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: check the ranking\n\n```python\nwith step(\"check the ranking\"):\n    ...\n```",
+     "offsetMs": -520422990
+    }
+   ],
+   "name": "Check the ranking",
+   "parent": "i13",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520424240,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Suggestions"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-125}"
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_feedback_stored",
+   "description": "Test case `${case:AA-125}` - Suggestions\n\n`test_suggest_feedback_stored` in `tests/ml/test_suggestions.py`:\n\n1. Prepare the labelled history\n2. Request the suggestions: `POST /_suggest`\n3. Check the ranking",
+   "endOffsetMs": -520379130,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_suggestions.py::test_suggest_feedback_stored -p rp\n```",
+     "offsetMs": -520419260
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520418441
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_suggest`\n\n```json\n{\n  \"launchId\": 7888,\n  \"project\": \"prj-16\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520417623
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 90 ms\n\n```json\n{\n  \"items\": 30,\n  \"took_ms\": 90\n}\n```",
+     "offsetMs": -520381861
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] suggestion feedback is stored",
+     "offsetMs": -520380497
+    }
+   ],
+   "name": "Suggestion feedback is stored",
+   "parent": "i0",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520420080,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_suggestions.py::test_suggest_feedback_stored",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520405339,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: prepare the labelled history\n\n```python\nwith step(\"prepare the labelled history\"):\n    ...\n```",
+     "offsetMs": -520410662
+    }
+   ],
+   "name": "Prepare the labelled history",
+   "parent": "i17",
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520415984,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520394692,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: request the suggestions\n\n```python\nwith step(\"request the suggestions\"):\n    ...\n```",
+     "offsetMs": -520400015
+    }
+   ],
+   "name": "Request the suggestions",
+   "parent": "i17",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520405337,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520384045,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: check the ranking\n\n```python\nwith step(\"check the ranking\"):\n    ...\n```",
+     "offsetMs": -520389368
+    }
+   ],
+   "name": "Check the ranking",
+   "parent": "i17",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520394690,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Model Training** - 5 pytest cases of team `analyzer` in `tests/ml/test_model_training.py`\n\n```bash\npytest tests/ml/test_model_training.py -n 4\n```",
+   "endOffsetMs": -520263090,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Model Training",
+   "parent": null,
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520376530,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Model Training"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-126}"
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_retrain_defect_type_model",
+   "description": "Test case `${case:AA-126}` - Model Training\n\n`test_retrain_defect_type_model` in `tests/ml/test_model_training.py`:\n\n1. Load the labelled items\n2. Train and evaluate the model: `POST /_retrain`\n3. Publish the model version",
+   "endOffsetMs": -520366530,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_model_training.py::test_retrain_defect_type_model -p rp\n```",
+     "offsetMs": -520376329
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520376129
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_retrain`\n\n```json\n{\n  \"launchId\": 5105,\n  \"project\": \"prj-44\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520375930
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 20 ms\n\n```json\n{\n  \"items\": 25,\n  \"took_ms\": 20\n}\n```",
+     "offsetMs": -520367198
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] retrain the defect type model",
+     "offsetMs": -520366866
+    }
+   ],
+   "name": "Retrain the defect type model",
+   "parent": "i21",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520376530,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_model_training.py::test_retrain_defect_type_model",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520372931,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: load the labelled items\n\n```python\nwith step(\"load the labelled items\"):\n    ...\n```",
+     "offsetMs": -520374230
+    }
+   ],
+   "name": "Load the labelled items",
+   "parent": "i22",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520375529,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520370331,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: train and evaluate the model\n\n```python\nwith step(\"train and evaluate the model\"):\n    ...\n```",
+     "offsetMs": -520371630
+    }
+   ],
+   "name": "Train and evaluate the model",
+   "parent": "i22",
+   "ref": "i24",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520372929,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520367731,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: publish the model version\n\n```python\nwith step(\"publish the model version\"):\n    ...\n```",
+     "offsetMs": -520369030
+    }
+   ],
+   "name": "Publish the model version",
+   "parent": "i22",
+   "ref": "i25",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520370329,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Model Training"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-127}"
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_retrain_on_new_labels",
+   "description": "Test case `${case:AA-127}` - Model Training\n\n`test_retrain_on_new_labels` in `tests/ml/test_model_training.py`:\n\n1. Load the labelled items\n2. Train and evaluate the model: `POST /_retrain`\n3. Publish the model version",
+   "endOffsetMs": -520358470,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_model_training.py::test_retrain_on_new_labels -p rp\n```",
+     "offsetMs": -520366074
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520365919
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_retrain`\n\n```json\n{\n  \"launchId\": 8033,\n  \"project\": \"prj-93\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520365765
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 86 ms\n\n```json\n{\n  \"items\": 3,\n  \"took_ms\": 86\n}\n```",
+     "offsetMs": -520358989
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] retrain after 100 new labels",
+     "offsetMs": -520358731
+    }
+   ],
+   "name": "Retrain after 100 new labels",
+   "parent": "i21",
+   "ref": "i26",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520366230,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_model_training.py::test_retrain_on_new_labels",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520363438,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: load the labelled items\n\n```python\nwith step(\"load the labelled items\"):\n    ...\n```",
+     "offsetMs": -520364446
+    }
+   ],
+   "name": "Load the labelled items",
+   "parent": "i26",
+   "ref": "i27",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520365453,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520361421,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: train and evaluate the model\n\n```python\nwith step(\"train and evaluate the model\"):\n    ...\n```",
+     "offsetMs": -520362429
+    }
+   ],
+   "name": "Train and evaluate the model",
+   "parent": "i26",
+   "ref": "i28",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520363436,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520359404,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: publish the model version\n\n```python\nwith step(\"publish the model version\"):\n    ...\n```",
+     "offsetMs": -520360412
+    }
+   ],
+   "name": "Publish the model version",
+   "parent": "i26",
+   "ref": "i29",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520361419,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Model Training"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-128}"
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_model_metrics_reported",
+   "description": "Test case `${case:AA-128}` - Model Training\n\n`test_model_metrics_reported` in `tests/ml/test_model_training.py`:\n\n1. Load the labelled items\n2. Train and evaluate the model: `POST /_retrain`\n3. Publish the model version",
+   "endOffsetMs": -520340810,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_model_training.py::test_model_metrics_reported -p rp\n```",
+     "offsetMs": -520357430
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520357091
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_retrain`\n\n```json\n{\n  \"launchId\": 1255,\n  \"project\": \"prj-88\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520356753
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 28 ms\n\n```json\n{\n  \"items\": 6,\n  \"took_ms\": 28\n}\n```",
+     "offsetMs": -520341942
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] model metrics are reported",
+     "offsetMs": -520341378
+    }
+   ],
+   "name": "Model metrics are reported",
+   "parent": "i21",
+   "ref": "i30",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520357770,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_model_training.py::test_model_metrics_reported",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520351666,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: load the labelled items\n\n```python\nwith step(\"load the labelled items\"):\n    ...\n```",
+     "offsetMs": -520353870
+    }
+   ],
+   "name": "Load the labelled items",
+   "parent": "i30",
+   "ref": "i31",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520356073,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520347257,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: train and evaluate the model\n\n```python\nwith step(\"train and evaluate the model\"):\n    ...\n```",
+     "offsetMs": -520349461
+    }
+   ],
+   "name": "Train and evaluate the model",
+   "parent": "i30",
+   "ref": "i32",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520351664,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520342848,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: publish the model version\n\n```python\nwith step(\"publish the model version\"):\n    ...\n```",
+     "offsetMs": -520345052
+    }
+   ],
+   "name": "Publish the model version",
+   "parent": "i30",
+   "ref": "i33",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520347255,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Model Training"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-129}"
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_training_data_balanced",
+   "description": "Test case `${case:AA-129}` - Model Training\n\n`test_training_data_balanced` in `tests/ml/test_model_training.py`:\n\n1. Load the labelled items\n2. Train and evaluate the model: `POST /_retrain`\n3. Publish the model version",
+   "endOffsetMs": -520303210,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_model_training.py::test_training_data_balanced -p rp\n```",
+     "offsetMs": -520339665
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520338921
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_retrain`\n\n```json\n{\n  \"launchId\": 2711,\n  \"project\": \"prj-71\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520338178
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 94 ms\n\n```json\n{\n  \"items\": 34,\n  \"took_ms\": 94\n}\n```",
+     "offsetMs": -520305691
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] training data is balanced across defect groups",
+     "offsetMs": -520304452
+    }
+   ],
+   "name": "Training data is balanced across defect groups",
+   "parent": "i21",
+   "ref": "i34",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520340410,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_model_training.py::test_training_data_balanced",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520327019,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: load the labelled items\n\n```python\nwith step(\"load the labelled items\"):\n    ...\n```",
+     "offsetMs": -520331854
+    }
+   ],
+   "name": "Load the labelled items",
+   "parent": "i34",
+   "ref": "i35",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520336689,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520317347,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: train and evaluate the model\n\n```python\nwith step(\"train and evaluate the model\"):\n    ...\n```",
+     "offsetMs": -520322182
+    }
+   ],
+   "name": "Train and evaluate the model",
+   "parent": "i34",
+   "ref": "i36",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520327017,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520307675,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: publish the model version\n\n```python\nwith step(\"publish the model version\"):\n    ...\n```",
+     "offsetMs": -520312510
+    }
+   ],
+   "name": "Publish the model version",
+   "parent": "i34",
+   "ref": "i37",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520317345,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Model Training"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-130}"
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_fallback_to_global_model",
+   "description": "Test case `${case:AA-130}` - Model Training\n\n`test_fallback_to_global_model` in `tests/ml/test_model_training.py`:\n\n1. Load the labelled items\n2. Train and evaluate the model: `POST /_retrain`\n3. Publish the model version",
+   "endOffsetMs": -520264590,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/ml/test_model_training.py::test_fallback_to_global_model -p rp\n```",
+     "offsetMs": -520302045
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -520301281
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_retrain`\n\n```json\n{\n  \"launchId\": 5421,\n  \"project\": \"prj-41\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -520300517
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 9 ms\n\n```json\n{\n  \"items\": 18,\n  \"took_ms\": 9\n}\n```",
+     "offsetMs": -520267139
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] fall back to the global model",
+     "offsetMs": -520265866
+    }
+   ],
+   "name": "Fall back to the global model",
+   "parent": "i21",
+   "ref": "i38",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520302810,
+   "status": "passed",
+   "testCaseId": "tests/ml/test_model_training.py::test_fallback_to_global_model",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520289052,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: load the labelled items\n\n```python\nwith step(\"load the labelled items\"):\n    ...\n```",
+     "offsetMs": -520294020
+    }
+   ],
+   "name": "Load the labelled items",
+   "parent": "i38",
+   "ref": "i39",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520298987,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520279115,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: train and evaluate the model\n\n```python\nwith step(\"train and evaluate the model\"):\n    ...\n```",
+     "offsetMs": -520284083
+    }
+   ],
+   "name": "Train and evaluate the model",
+   "parent": "i38",
+   "ref": "i40",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520289050,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -520269178,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Step: publish the model version\n\n```python\nwith step(\"publish the model version\"):\n    ...\n```",
+     "offsetMs": -520274146
+    }
+   ],
+   "name": "Publish the model version",
+   "parent": "i38",
+   "ref": "i41",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -520279113,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "Analyzer ML - pytest",
+ "ref": "launch:team/analyzer-ml/N09 b179",
+ "startOffsetMs": -520500000,
+ "stream": "analyzer-ml"
+}

@@ -16,10 +16,14 @@
 
 package com.epam.reportportal.base.demodata.world;
 
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.FILTER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LAUNCH;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.OWNED_ENTITY;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.PATTERN_TEMPLATE_TEST_ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION_COMMENT;
+import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_MILESTONE;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_FOLDER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.TMS_TEST_PLAN;
@@ -30,6 +34,7 @@ import com.epam.reportportal.base.core.filter.DeleteUserFilterHandler;
 import com.epam.reportportal.base.core.launch.DeleteLaunchHandler;
 import com.epam.reportportal.base.core.project.settings.DeleteProjectSettingsHandler;
 import com.epam.reportportal.base.core.tms.dto.batch.BatchDeleteTestCasesRQ;
+import com.epam.reportportal.base.core.tms.service.TmsAttachmentService;
 import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseService;
@@ -45,10 +50,8 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepo
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.PatternTemplateRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.UserFilterRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.WidgetRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.dashboard.Dashboard;
-import com.epam.reportportal.base.infrastructure.persistence.entity.filter.UserFilter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
@@ -67,6 +70,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.jooq.Record2;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -77,14 +81,15 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  *   <li>launches whose uuid is one of the pack's marker uuids ({@link DemoUuids#launchUuid}), through
  *   {@link DeleteLaunchHandler}, which also queues their attachments for deletion;</li>
- *   <li>dashboards and filters with a pack name that carry the {@code managed-by} marker, through their handlers; a
- *   filter that a widget outside the demo data still uses is kept;</li>
+ *   <li>dashboards and filters with a pack name (also with a suffix {@code _<n>}, see {@link DemoNames}) that
+ *   carry the {@code managed-by} marker, through their handlers; a filter that a widget outside the demo data still
+ *   uses is kept;</li>
  *   <li>pattern rules with a pack name, type and value that match no item any more;</li>
  *   <li>defect sub-types with a pack group and long name that no item and no widget uses any more;</li>
- *   <li>TMS runs (manual launches with a pack run name and the marker uuid prefix), then marked pack plans that no
- *   other run uses, then pack milestones that hold no plan any more;</li>
+ *   <li>TMS runs (manual launches with a pack run name and the marker uuid prefix) and the screenshots of their
+ *   results, then marked pack plans that no other run uses, then pack milestones that hold no plan any more;</li>
  *   <li>TMS library cases with a pack external id that no test plan and no execution uses, then the marked
- *   top-level pack folders that are empty.</li>
+ *   top-level pack folders (also with a suffix) that are empty.</li>
  * </ol>
  * Tickets are shared by all projects; the database deletes a ticket when its last issue link goes
  * ({@code after_ticket_delete} on {@code issue_ticket}), so tickets other launches still link survive.
@@ -105,7 +110,6 @@ public class DemoWorldDeleteService {
   private final DeleteLaunchHandler deleteLaunchHandler;
   private final DashboardRepository dashboardRepository;
   private final DeleteDashboardHandler deleteDashboardHandler;
-  private final UserFilterRepository filterRepository;
   private final DeleteUserFilterHandler deleteFilterHandler;
   private final WidgetRepository widgetRepository;
   private final PatternTemplateRepository patternTemplateRepository;
@@ -114,6 +118,7 @@ public class DemoWorldDeleteService {
   private final DeleteProjectSettingsHandler deleteSettingsHandler;
   private final TmsTestCaseService caseService;
   private final TmsManualLaunchService manualLaunchService;
+  private final TmsAttachmentService attachmentService;
   private final TmsTestPlanService planService;
   private final TmsMilestoneService milestoneService;
   private final TmsTestFolderService folderService;
@@ -161,6 +166,40 @@ public class DemoWorldDeleteService {
         || !markedDashboards(pack.dashboards(), reader.org().markers().dashboardsAndFilters(), membership).isEmpty();
   }
 
+  /**
+   * Whether anything the pack writes is still in the project: a launch, a run, a dashboard, a filter, a library case, a
+   * top-level folder, a milestone, a plan or a pattern rule of the pack. Unlike {@link #isWritten}, this also counts
+   * what a bigger demo world shares with the pack, so it is for projects that only ever get one pack.
+   *
+   * @param pack       the pack, named as in the project
+   * @param membership the project
+   * @return {@code true} while an object of the pack is in the project
+   */
+  public boolean anyLeft(DemoPack pack, MembershipDetails membership) {
+    long projectId = membership.getProjectId();
+    DemoTms tms = pack.tms();
+    String objectMarker = reader.org().markers().dashboardsAndFilters();
+    return isWritten(pack, membership)
+        || !markedFilters(pack.dashboards(), objectMarker, membership).isEmpty()
+        || !markedFolders(tms, membership).isEmpty()
+        || dsl.fetchExists(TMS_TEST_CASE, TMS_TEST_CASE.PROJECT_ID.eq(projectId)
+        .and(TMS_TEST_CASE.EXTERNAL_ID.in(tms.cases().stream().map(DemoTms.Case::externalId).toList())))
+        || dsl.fetchExists(TMS_MILESTONE, TMS_MILESTONE.PROJECT_ID.eq(projectId)
+        .and(TMS_MILESTONE.NAME.in(tms.milestones().stream().map(DemoTms.Milestone::name).toList())))
+        || dsl.fetchExists(TMS_TEST_PLAN, TMS_TEST_PLAN.PROJECT_ID.eq(projectId)
+        .and(TMS_TEST_PLAN.NAME.in(tms.plans().stream().map(DemoTms.Plan::name).toList()))
+        .and(TMS_TEST_PLAN.DESCRIPTION.startsWith(reader.org().markers().planDescriptionPrefix())))
+        || anyPattern(pack.settings(), membership);
+  }
+
+  private boolean anyPattern(DemoPackSettings settings, MembershipDetails membership) {
+    if (settings.patterns().isEmpty()) {
+      return false;
+    }
+    List<PatternTemplate> project = patterns(membership);
+    return settings.patterns().stream().anyMatch(pattern -> project.stream().anyMatch(p -> isPackPattern(p, pattern)));
+  }
+
   private List<Long> launchIds(DemoPack pack, MembershipDetails membership) {
     return reader.launches(pack).map(file -> DemoWorldLaunchWriter.launchUuid(file, membership))
         .map(launchRepository::findByUuid).flatMap(Optional::stream)
@@ -185,7 +224,7 @@ public class DemoWorldDeleteService {
     Set<String> names = dashboards.dashboards().stream().map(DemoDashboards.Dashboard::name)
         .collect(Collectors.toSet());
     return dashboardRepository.findAllByProjectId(membership.getProjectId()).stream()
-        .filter(d -> names.contains(d.getName()) && isMarked(d.getDescription(), marker)).toList();
+        .filter(d -> DemoNames.matchesAny(d.getName(), names) && isMarked(d.getDescription(), marker)).toList();
   }
 
   private int deleteFilters(DemoDashboards dashboards, String marker, ReportPortalUser user,
@@ -193,15 +232,10 @@ public class DemoWorldDeleteService {
     List<Widget> widgets = widgetRepository.findAllByProjectIdAndWidgetTypeIn(membership.getProjectId(),
         Arrays.stream(WidgetType.values()).map(WidgetType::getType).toList());
     int deleted = 0;
-    for (DemoDashboards.Filter filter : dashboards.filters()) {
-      Optional<UserFilter> existing = filterRepository.findByNameAndProjectId(filter.name(), membership.getProjectId())
-          .filter(f -> isMarked(f.getDescription(), marker));
-      if (existing.isEmpty()) {
-        continue;
-      }
-      Long id = existing.get().getId();
+    for (var filter : markedFilters(dashboards, marker, membership)) {
+      Long id = filter.value1();
       if (widgets.stream().anyMatch(w -> w.getFilters().stream().anyMatch(f -> f.getId().equals(id)))) {
-        kept.add("filter '" + filter.name() + "': used by a widget outside the demo data");
+        kept.add("filter '" + filter.value2() + "': used by a widget outside the demo data");
         continue;
       }
       deleteFilterHandler.deleteFilter(id, membership, user);
@@ -210,17 +244,24 @@ public class DemoWorldDeleteService {
     return deleted;
   }
 
+  /**
+   * Filters of the project with a pack name, with or without a suffix, that carry the marker: id and name.
+   */
+  private List<Record2<Long, String>> markedFilters(DemoDashboards dashboards, String marker,
+      MembershipDetails membership) {
+    List<String> names = dashboards.filters().stream().map(DemoDashboards.Filter::name).toList();
+    return dsl.select(FILTER.ID, FILTER.NAME, FILTER.DESCRIPTION).from(FILTER).join(OWNED_ENTITY)
+        .on(OWNED_ENTITY.ID.eq(FILTER.ID)).where(OWNED_ENTITY.PROJECT_ID.eq(membership.getProjectId())).fetch()
+        .stream().filter(f -> DemoNames.matchesAny(f.value2(), names) && isMarked(f.value3(), marker))
+        .map(f -> f.into(FILTER.ID, FILTER.NAME)).toList();
+  }
+
   private int deletePatterns(DemoPackSettings settings, ReportPortalUser user, MembershipDetails membership,
       List<String> kept) {
     int deleted = 0;
-    List<PatternTemplate> project = new ArrayList<>(
-        patternTemplateRepository.findAllByProjectIdAndEnabled(membership.getProjectId(), true));
-    project.addAll(patternTemplateRepository.findAllByProjectIdAndEnabled(membership.getProjectId(), false));
+    List<PatternTemplate> project = patterns(membership);
     for (DemoPackSettings.Pattern pattern : settings.patterns()) {
-      Optional<PatternTemplate> existing = project.stream()
-          .filter(p -> p.getName().equalsIgnoreCase(pattern.name()) && p.getValue().equals(pattern.value())
-              && p.getTemplateType().name().equals(pattern.type()))
-          .findFirst();
+      Optional<PatternTemplate> existing = project.stream().filter(p -> isPackPattern(p, pattern)).findFirst();
       if (existing.isEmpty()) {
         continue;
       }
@@ -233,6 +274,18 @@ public class DemoWorldDeleteService {
       deleted++;
     }
     return deleted;
+  }
+
+  private List<PatternTemplate> patterns(MembershipDetails membership) {
+    List<PatternTemplate> project = new ArrayList<>(
+        patternTemplateRepository.findAllByProjectIdAndEnabled(membership.getProjectId(), true));
+    project.addAll(patternTemplateRepository.findAllByProjectIdAndEnabled(membership.getProjectId(), false));
+    return project;
+  }
+
+  private static boolean isPackPattern(PatternTemplate p, DemoPackSettings.Pattern pattern) {
+    return p.getName().equalsIgnoreCase(pattern.name()) && p.getValue().equals(pattern.value())
+        && p.getTemplateType().name().equals(pattern.type());
   }
 
   private int deleteSubtypes(DemoPackSettings settings, ReportPortalUser user, MembershipDetails membership,
@@ -280,10 +333,21 @@ public class DemoWorldDeleteService {
         .fetch(LAUNCH.ID);
   }
 
+  /**
+   * Deletes the runs of the pack and the screenshots of their results.
+   */
   private int deleteRuns(DemoTms tms, ReportPortalUser user, MembershipDetails membership) {
     List<Long> ids = runIds(tms, membership);
+    List<Long> screenshots = dsl.selectDistinct(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT.ATTACHMENT_ID)
+        .from(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT)
+        .join(TMS_TEST_CASE_EXECUTION_COMMENT)
+        .on(TMS_TEST_CASE_EXECUTION_COMMENT.ID.eq(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT.EXECUTION_COMMENT_ID))
+        .join(TMS_TEST_CASE_EXECUTION).on(TMS_TEST_CASE_EXECUTION.ID.eq(TMS_TEST_CASE_EXECUTION_COMMENT.EXECUTION_ID))
+        .where(TMS_TEST_CASE_EXECUTION.LAUNCH_ID.in(ids))
+        .fetch(TMS_TEST_CASE_EXECUTION_COMMENT_ATTACHMENT.ATTACHMENT_ID);
     ids.forEach(id -> manualLaunchService.delete(membership, id, user));
     launchRepository.flush();
+    screenshots.forEach(id -> attachmentService.deleteAttachment(membership.getProjectId(), id));
     return ids.size();
   }
 
@@ -361,18 +425,9 @@ public class DemoWorldDeleteService {
    * Top-level folders with a pack name and the folder marker that hold no case and no folder any more.
    */
   private int deleteFolders(DemoTms tms, ReportPortalUser user, MembershipDetails membership, List<String> kept) {
-    String marker = reader.org().markers().folderDescriptionPrefix();
-    List<String> names = tms.folders().stream().map(DemoTms.Folder::name).toList();
     int deleted = 0;
-    for (var folder : dsl.select(TMS_TEST_FOLDER.ID, TMS_TEST_FOLDER.NAME, TMS_TEST_FOLDER.DESCRIPTION)
-        .from(TMS_TEST_FOLDER)
-        .where(TMS_TEST_FOLDER.PROJECT_ID.eq(membership.getProjectId()).and(TMS_TEST_FOLDER.PARENT_ID.isNull())
-            .and(TMS_TEST_FOLDER.NAME.in(names)))
-        .fetch()) {
+    for (var folder : markedFolders(tms, membership)) {
       Long id = folder.value1();
-      if (folder.value3() == null || !folder.value3().startsWith(marker)) {
-        continue;
-      }
       if (dsl.fetchExists(TMS_TEST_CASE, TMS_TEST_CASE.TEST_FOLDER_ID.eq(id))
           || dsl.fetchExists(TMS_TEST_FOLDER, TMS_TEST_FOLDER.PARENT_ID.eq(id))) {
         kept.add("TMS folder '" + folder.value2() + "': still holds cases or folders outside the demo data");
@@ -382,6 +437,19 @@ public class DemoWorldDeleteService {
       deleted++;
     }
     return deleted;
+  }
+
+  /**
+   * Top-level folders of the project with a pack name, with or without a suffix, that carry the folder marker.
+   */
+  private List<Record2<Long, String>> markedFolders(DemoTms tms, MembershipDetails membership) {
+    String marker = reader.org().markers().folderDescriptionPrefix();
+    List<String> names = tms.folders().stream().map(DemoTms.Folder::name).toList();
+    return dsl.select(TMS_TEST_FOLDER.ID, TMS_TEST_FOLDER.NAME, TMS_TEST_FOLDER.DESCRIPTION).from(TMS_TEST_FOLDER)
+        .where(TMS_TEST_FOLDER.PROJECT_ID.eq(membership.getProjectId()).and(TMS_TEST_FOLDER.PARENT_ID.isNull()))
+        .fetch().stream()
+        .filter(f -> DemoNames.matchesAny(f.value2(), names) && f.value3() != null && f.value3().startsWith(marker))
+        .map(f -> f.into(TMS_TEST_FOLDER.ID, TMS_TEST_FOLDER.NAME)).toList();
   }
 
   private static boolean isMarked(String description, String marker) {

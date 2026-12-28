@@ -2,12 +2,60 @@
  "dayZero": "00:00 UTC of the day of N15's start; milestone offsets count from it",
  "milestones": [
   {
+   "endDayOffset": -16,
+   "name": "5.13.0 Release",
+   "note": "Previous release, shipped before the 5.14.0 test cycle; baseline of the upgrade cases",
+   "startDayOffset": -45,
+   "status": "COMPLETED",
+   "type": "RELEASE"
+  },
+  {
+   "endDayOffset": -8,
+   "name": "Sprint 25",
+   "note": "Covers nights N1-N7 (builds b233-b239)",
+   "startDayOffset": -21,
+   "status": "COMPLETED",
+   "type": "SPRINT"
+  },
+  {
+   "endDayOffset": 2,
+   "name": "5.14.0 Release",
+   "note": "Release under test: every nightly build b233-b247 is a 5.14.0 candidate",
+   "startDayOffset": -15,
+   "status": "TESTING",
+   "type": "RELEASE"
+  },
+  {
    "endDayOffset": 6,
    "name": "Sprint 26",
    "note": "Current sprint: nights N8-N15 (builds b240-b247), the PR-1190 regression and its fixes",
    "startDayOffset": -7,
    "status": "TESTING",
    "type": "SPRINT"
+  },
+  {
+   "endDayOffset": 17,
+   "name": "5.14.1 Release",
+   "note": "Patch release: the product bugs still open on b247 are targeted here",
+   "startDayOffset": 3,
+   "status": "SCHEDULED",
+   "type": "RELEASE"
+  },
+  {
+   "endDayOffset": 20,
+   "name": "Sprint 27",
+   "note": "Next sprint, exploratory charters only",
+   "startDayOffset": 7,
+   "status": "SCHEDULED",
+   "type": "SPRINT"
+  },
+  {
+   "endDayOffset": 4,
+   "name": "Analyzer 2.3.0 Release",
+   "note": "Analyzer release under test: nightly builds b176-b185 (N6-N15)",
+   "startDayOffset": -10,
+   "status": "TESTING",
+   "type": "RELEASE"
   }
  ],
  "nightStart": {

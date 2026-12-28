@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -65,7 +66,9 @@ import org.jooq.impl.DSL;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The organization part of the demo world, for administrators: the people and the projects of {@code org.json} in an
@@ -108,6 +111,7 @@ public class DemoWorldOrgService {
   private final DeleteUserHandler deleteUserHandler;
   private final ProjectExtractor projectExtractor;
   private final DSLContext dsl;
+  private final PlatformTransactionManager transactionManager;
   @PersistenceContext
   private EntityManager entityManager;
 
@@ -192,6 +196,7 @@ public class DemoWorldOrgService {
   private Map<String, Long> write(DemoOrg world, Organization org, ReportPortalUser admin, DemoProgress progress) {
     List<Long> createdProjects = new ArrayList<>();
     List<Long> createdUsers = new ArrayList<>();
+    Map<String, Project> writtenIntoExisting = new LinkedHashMap<>();
     Map<String, Long> counts = new LinkedHashMap<>();
     try {
       progress.step("projects");
@@ -201,7 +206,7 @@ public class DemoWorldOrgService {
           ProjectBase base = new ProjectBase();
           base.setName(spec.name());
           base.setSlug(spec.slug());
-          createdProjects.add(projectHandler.createProject(org.getId(), base).getId());
+          createdProjects.add(inTransaction(() -> projectHandler.createProject(org.getId(), base)).getId());
         }
         projectRepository.findBySlugAndOrganizationId(spec.slug(), org.getId()).ifPresentOrElse(
             p -> projects.put(spec.slug(), p),
@@ -209,9 +214,9 @@ public class DemoWorldOrgService {
       }
       progress.step("people");
       for (DemoOrg.Person person : world.people()) {
-        Long userId = createUserHandler.createUserWithoutNotification(new NewUserRequest(person.email(),
-            person.fullName(), InstanceRole.USER, NewUserRequest.AccountTypeEnum.INTERNAL, person.externalId(), null,
-            true), admin).getId();
+        NewUserRequest request = new NewUserRequest(person.email(), person.fullName(), InstanceRole.USER,
+            NewUserRequest.AccountTypeEnum.INTERNAL, person.externalId(), null, true);
+        Long userId = inTransaction(() -> createUserHandler.createUserWithoutNotification(request, admin)).getId();
         createdUsers.add(userId);
         organizationUsersHandler.assignUser(org.getId(), assignment(userId, person, projects));
       }
@@ -222,12 +227,15 @@ public class DemoWorldOrgService {
           continue;
         }
         if (!reader.packs().contains(spec.pack())) {
-          progress.note("Project '" + spec.name() + "': its demo data is not bundled with this server, so the "
-              + "project stays empty.");
+          progress.note("Project '" + spec.name() + "' stays empty: its demo data '" + spec.pack()
+              + "' is not bundled with this server.");
           continue;
         }
         generator.generate(spec.pack(), true, admin, projectExtractor.extractProjectDetailsAdmin(project.getKey()),
             progress);
+        if (!spec.createdByGenerator()) {
+          writtenIntoExisting.put(spec.pack(), project);
+        }
         packs++;
       }
       counts.put("projects", (long) createdProjects.size());
@@ -235,7 +243,7 @@ public class DemoWorldOrgService {
       counts.put("packs", (long) packs);
       return counts;
     } catch (RuntimeException e) {
-      throw rollBack(org, admin, createdProjects, createdUsers, e);
+      throw rollBack(org, admin, new Written(writtenIntoExisting, createdProjects, createdUsers), e);
     }
   }
 
@@ -258,18 +266,34 @@ public class DemoWorldOrgService {
   }
 
   /**
-   * A failed world job removes the projects and users it created; a pack written into an existing project was rolled
-   * back by the generator already.
+   * What a world job wrote before it failed.
+   *
+   * @param packsInExistingProjects packs written completely into existing projects, by pack
+   * @param projects                projects it created
+   * @param users                   users it created
    */
-  private RuntimeException rollBack(Organization org, ReportPortalUser admin, List<Long> projects, List<Long> users,
+  private record Written(Map<String, Project> packsInExistingProjects, List<Long> projects, List<Long> users) {
+
+  }
+
+  /**
+   * A failed world job removes the packs it wrote into existing projects, and the projects and users it created; the
+   * pack that failed was rolled back by the generator already.
+   */
+  private RuntimeException rollBack(Organization org, ReportPortalUser admin, Written written,
       RuntimeException cause) {
-    LOGGER.warn("Demo world failed in organization '{}': {}; removing {} project(s) and {} user(s) it created",
-        org.getSlug(), cause.getMessage(), projects.size(), users.size(), cause);
+    LOGGER.warn("Demo world failed in organization '{}': {}; removing the demo data of {} existing project(s), {} "
+            + "project(s) and {} user(s) it created", org.getSlug(), cause.getMessage(),
+        written.packsInExistingProjects().size(), written.projects().size(), written.users().size(), cause);
     try {
       detachLoadedEntities();
-      projects.forEach(id -> projectHandler.deleteProject(org.getId(), id));
+      written.packsInExistingProjects().forEach((pack, project) -> {
+        generator.delete(pack, admin, projectExtractor.extractProjectDetailsAdmin(project.getKey()));
+        detachLoadedEntities();
+      });
+      written.projects().forEach(id -> deleteProject(org, id));
       detachLoadedEntities();
-      users.forEach(id -> deleteUserHandler.deleteUserWithoutNotification(id, admin));
+      written.users().forEach(id -> deleteUser(id, admin));
       return new GenerationFailedException(new DemoWorldDeleteService.DeleteResult(0, 0, 0, 0, 0,
           new DemoWorldDeleteService.TmsCounts(0, 0, 0, 0, 0), List.of()), cause);
     } catch (RuntimeException e) {
@@ -280,19 +304,82 @@ public class DemoWorldOrgService {
   }
 
   /**
-   * Deletes the world: all checks first; then the demo data the world wrote into existing projects (by markers, with
-   * the pack delete's rules; the project itself stays), the packs of the generated projects, the generated projects,
-   * and the demo people that own nothing outside them.
+   * Checks that the world can be deleted and queues the deletion. The job deletes the demo data the world wrote into
+   * existing projects (by markers, with the pack delete's rules; the project itself stays), the packs of the generated
+   * projects, the generated projects, and the demo people that own nothing outside them. It checks again before the
+   * first delete, since the projects may have changed while it waited.
    *
    * @param orgId the organization, or {@code null} for the default one
    * @param admin the administrator
-   * @return what was deleted and what was kept
+   * @return the queued job; its counts are {@code projects}, {@code existingProjects} and {@code users} deleted, and
+   *     {@code kept}; its notes say what was kept and why
    * @throws ReportPortalException 409, with nothing deleted, when a generated project holds an object that is not
    *                               demo data
    */
-  public WorldDeleteResult delete(Long orgId, ReportPortalUser admin) {
+  public DemoJobStatus delete(Long orgId, ReportPortalUser admin) {
     Organization org = organization(orgId);
     DemoOrg world = reader.org();
+    checkDeletable(world, org);
+    return jobs.submit("world-delete", -org.getId(), null, progress -> deleteWorld(world, org, admin, progress));
+  }
+
+  private Map<String, Long> deleteWorld(DemoOrg world, Organization org, ReportPortalUser admin,
+      DemoProgress progress) {
+    WorldProjects projects = checkDeletable(world, org);
+    Set<Long> doomed = projects.generated().values().stream().map(Project::getId).collect(Collectors.toSet());
+    List<User> people = world.people().stream().map(p -> userRepository.findByEmail(p.email().toLowerCase()))
+        .flatMap(Optional::stream).filter(u -> isDemoUser(u, world)).toList();
+    List<String> kept = new ArrayList<>();
+    List<User> deletable = new ArrayList<>();
+    for (User user : people) {
+      if (ownsAnythingOutside(user, doomed)) {
+        kept.add("The demo person " + user.getEmail() + " was kept: they own objects outside the demo data.");
+      } else {
+        deletable.add(user);
+      }
+    }
+    progress.step("existing projects");
+    List<String> cleaned = new ArrayList<>();
+    projects.existing().forEach((spec, project) -> {
+      if (reader.packs().contains(spec.pack())) {
+        DemoWorldDeleteService.DeleteResult removed = generator.delete(spec.pack(), admin,
+            projectExtractor.extractProjectDetailsAdmin(project.getKey()));
+        cleaned.add(project.getName());
+        removed.kept().forEach(k -> kept.add("Kept in project '" + project.getName() + "': " + k + "."));
+        detachLoadedEntities();
+      }
+    });
+    progress.step("projects");
+    List<String> deleted = new ArrayList<>();
+    projects.generated().forEach((spec, project) -> {
+      if (reader.packs().contains(spec.pack())) {
+        generator.delete(spec.pack(), admin, projectExtractor.extractProjectDetailsAdmin(project.getKey()));
+      }
+      detachLoadedEntities();
+      deleteProject(org, project.getId());
+      detachLoadedEntities();
+      deleted.add(project.getName());
+    });
+    progress.step("people");
+    deletable.forEach(u -> deleteUser(u.getId(), admin));
+    cleaned.forEach(name -> progress.note("Project '" + name + "' keeps its other data; its demo data was deleted."));
+    kept.forEach(progress::note);
+    LOGGER.warn("Demo world deleted from organization '{}': projects {}, demo data of existing projects {}, {} "
+        + "user(s); kept {}", org.getSlug(), deleted, cleaned, deletable.size(), kept);
+    Map<String, Long> counts = new LinkedHashMap<>();
+    counts.put("projects", (long) deleted.size());
+    counts.put("existingProjects", (long) cleaned.size());
+    counts.put("users", (long) deletable.size());
+    counts.put("kept", (long) kept.size());
+    return counts;
+  }
+
+  /**
+   * Finds the world's projects in the organization and checks the generated ones.
+   *
+   * @throws ReportPortalException 409 when a generated project holds an object that is not demo data
+   */
+  private WorldProjects checkDeletable(DemoOrg world, Organization org) {
     Map<DemoOrg.Project, Project> generated = new LinkedHashMap<>();
     Map<DemoOrg.Project, Project> existing = new LinkedHashMap<>();
     for (DemoOrg.Project spec : world.projects()) {
@@ -312,42 +399,17 @@ public class DemoWorldOrgService {
       throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, "Nothing was deleted: "
           + String.join("; ", blocked) + ". Delete those objects or keep the project.");
     }
-    Set<Long> doomed = generated.values().stream().map(Project::getId).collect(Collectors.toSet());
-    List<User> people = world.people().stream().map(p -> userRepository.findByEmail(p.email().toLowerCase()))
-        .flatMap(Optional::stream).filter(u -> isDemoUser(u, world)).toList();
-    List<String> kept = new ArrayList<>();
-    List<User> deletable = new ArrayList<>();
-    for (User user : people) {
-      if (ownsAnythingOutside(user, doomed)) {
-        kept.add("user " + user.getEmail() + ": owns objects outside the demo data");
-      } else {
-        deletable.add(user);
-      }
-    }
-    List<String> cleaned = new ArrayList<>();
-    existing.forEach((spec, project) -> {
-      if (reader.packs().contains(spec.pack())) {
-        DemoWorldDeleteService.DeleteResult removed = generator.delete(spec.pack(), admin,
-            projectExtractor.extractProjectDetailsAdmin(project.getKey()));
-        cleaned.add(project.getName());
-        removed.kept().forEach(k -> kept.add("project '" + project.getName() + "': " + k));
-        detachLoadedEntities();
-      }
-    });
-    List<String> projects = new ArrayList<>();
-    generated.forEach((spec, project) -> {
-      if (reader.packs().contains(spec.pack())) {
-        generator.delete(spec.pack(), admin, projectExtractor.extractProjectDetailsAdmin(project.getKey()));
-      }
-      detachLoadedEntities();
-      projectHandler.deleteProject(org.getId(), project.getId());
-      detachLoadedEntities();
-      projects.add(project.getName());
-    });
-    deletable.forEach(u -> deleteUserHandler.deleteUserWithoutNotification(u.getId(), admin));
-    LOGGER.warn("Demo world deleted from organization '{}': projects {}, demo data of existing projects {}, {} "
-        + "user(s); kept {}", org.getSlug(), projects, cleaned, deletable.size(), kept);
-    return new WorldDeleteResult(List.copyOf(projects), List.copyOf(cleaned), deletable.size(), List.copyOf(kept));
+    return new WorldProjects(generated, existing);
+  }
+
+  /**
+   * The world's projects found in an organization.
+   *
+   * @param generated projects the world created
+   * @param existing  projects the world wrote into
+   */
+  private record WorldProjects(Map<DemoOrg.Project, Project> generated, Map<DemoOrg.Project, Project> existing) {
+
   }
 
   /**
@@ -402,6 +464,25 @@ public class DemoWorldOrgService {
   }
 
   /**
+   * The job thread has neither the request's transaction (the controllers of these handlers are transactional) nor its
+   * open session in view: each create and delete of a project or user runs in its own transaction, as it does behind
+   * its endpoint. The project delete, for one, loads the project and then reads its lazy parts.
+   */
+  private <T> T inTransaction(Supplier<T> work) {
+    return new TransactionTemplate(transactionManager).execute(status -> work.get());
+  }
+
+  private void deleteProject(Organization org, Long projectId) {
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(status -> projectHandler.deleteProject(org.getId(), projectId));
+  }
+
+  private void deleteUser(Long userId, ReportPortalUser admin) {
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(status -> deleteUserHandler.deleteUserWithoutNotification(userId, admin));
+  }
+
+  /**
    * The steps load entities into the request's persistence context (open session in view), and a later step deletes
    * what they reference; each step must load afresh.
    */
@@ -431,19 +512,5 @@ public class DemoWorldOrgService {
         .filter(o -> o.getOrganizationType() != OrganizationType.PERSONAL)
         .orElseThrow(() -> new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
             "The default organization '" + DEFAULT_ORGANIZATION_SLUG + "' does not exist; give the organization id."));
-  }
-
-  /**
-   * What a world deletion did.
-   *
-   * @param projects         names of the deleted (generated) projects
-   * @param existingProjects names of the existing projects whose demo data was deleted; the projects stay
-   * @param users            demo people deleted
-   * @param kept             objects kept, with the reason: demo people that own objects outside the demo data, and
-   *                         demo data of existing projects that something else still uses
-   */
-  public record WorldDeleteResult(List<String> projects, List<String> existingProjects, int users,
-                                  List<String> kept) {
-
   }
 }

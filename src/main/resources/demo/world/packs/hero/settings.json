@@ -1,0 +1,99 @@
+{
+ "defectTypes": [
+  {
+   "color": "#b71c1c",
+   "group": "product_bug",
+   "longName": "Release Blocker",
+   "shortName": "RBLK"
+  },
+  {
+   "color": "#f9a825",
+   "group": "automation_bug",
+   "longName": "Test Outdated",
+   "shortName": "OUTD"
+  },
+  {
+   "color": "#ef6c00",
+   "group": "automation_bug",
+   "longName": "Timing / Sync",
+   "shortName": "SYNC"
+  },
+  {
+   "color": "#8d6e63",
+   "group": "automation_bug",
+   "longName": "Test Data",
+   "shortName": "DATA"
+  },
+  {
+   "color": "#1565c0",
+   "group": "system_issue",
+   "longName": "Environment Down",
+   "shortName": "ENV"
+  },
+  {
+   "color": "#00838f",
+   "group": "system_issue",
+   "longName": "CI / Infrastructure",
+   "shortName": "INFR"
+  }
+ ],
+ "patterns": [
+  {
+   "enabled": true,
+   "name": "Env: Connection refused",
+   "type": "STRING",
+   "value": "Connection refused"
+  },
+  {
+   "enabled": true,
+   "name": "Env: Gateway timeout",
+   "type": "STRING",
+   "value": "504 Gateway"
+  },
+  {
+   "enabled": true,
+   "name": "Env: Unexpected 5xx",
+   "type": "REGEX",
+   "value": "status (code )?5\\d\\d"
+  },
+  {
+   "enabled": true,
+   "name": "Infra: Out of memory",
+   "type": "STRING",
+   "value": "OutOfMemoryError"
+  },
+  {
+   "enabled": true,
+   "name": "Sync: Stale element",
+   "type": "STRING",
+   "value": "StaleElementReferenceException"
+  },
+  {
+   "enabled": true,
+   "name": "Sync: Wait timeout",
+   "type": "STRING",
+   "value": "TimeoutException"
+  },
+  {
+   "enabled": true,
+   "name": "Sync: Playwright action timeout",
+   "type": "STRING",
+   "value": "TimeoutError: locator."
+  },
+  {
+   "enabled": true,
+   "name": "Locator: No such element",
+   "type": "STRING",
+   "value": "NoSuchElementException"
+  },
+  {
+   "enabled": true,
+   "name": "Data: Duplicate key",
+   "type": "STRING",
+   "value": "duplicate key value"
+  }
+ ],
+ "projectAttributes": {
+  "analyzer.isAutoPatternAnalyzerEnabled": "true"
+ }
+}

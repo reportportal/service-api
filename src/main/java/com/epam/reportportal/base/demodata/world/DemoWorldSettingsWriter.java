@@ -23,6 +23,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoPackSettings;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.PatternTemplateRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
+import com.epam.reportportal.base.infrastructure.model.ValidationConstraints;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.ProjectAttributeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
@@ -38,6 +39,9 @@ import com.epam.reportportal.base.model.project.config.pattern.CreatePatternTemp
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Set;
+import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -99,6 +103,31 @@ public class DemoWorldSettingsWriter {
     UpdateProjectRQ rq = new UpdateProjectRQ();
     rq.setConfiguration(configuration);
     updateProjectHandler.updateProject(projectKey, rq, user);
+  }
+
+  /**
+   * Checks before any write that the sub-types the pack adds fit into the project: a project has at most
+   * {@value ValidationConstraints#MAX_ISSUE_TYPES_AND_SUBTYPES} defect types and sub-types together.
+   *
+   * @param settings   the pack's settings
+   * @param membership the target project
+   * @throws ReportPortalException 409 when they do not fit
+   */
+  @Transactional(readOnly = true)
+  public void checkSubtypes(DemoPackSettings settings, MembershipDetails membership) {
+    Set<String> existing = new HashSet<>();
+    List<ProjectIssueType> types = project(membership.getProjectKey()).getProjectIssueTypes().stream().toList();
+    for (ProjectIssueType projectIssueType : types) {
+      IssueType type = projectIssueType.getIssueType();
+      existing.add(key(type.getIssueGroup().getTestItemIssueGroup().getValue(), type.getLongName()));
+    }
+    long added = settings.defectTypes().stream().filter(d -> !existing.contains(key(d.group(), d.longName())))
+        .count();
+    if (types.size() + added > ValidationConstraints.MAX_ISSUE_TYPES_AND_SUBTYPES) {
+      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, "The demo data adds " + added + " defect types, "
+          + "and the project has " + types.size() + " of at most " + ValidationConstraints.MAX_ISSUE_TYPES_AND_SUBTYPES
+          + ". Delete some defect types of the project first.");
+    }
   }
 
   private Map<String, String> applySubtypes(DemoPackSettings settings, ReportPortalUser user,

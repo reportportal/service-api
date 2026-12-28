@@ -29,6 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.rules.commons.validation.Suppliers;
+import com.epam.reportportal.rules.exception.ErrorType;
 import com.epam.reportportal.rules.exception.ReportPortalException;
 import com.epam.ta.reportportal.commons.ReportPortalUser;
 import com.epam.ta.reportportal.core.events.ActivityEvent;
@@ -287,6 +288,36 @@ class UpdateUserFilterHandlerTest {
 
     // Then
     assertThat(request.getName()).isEqualTo("filter_copy_2");
+  }
+
+  @Test
+  void createFilterWithValidStatisticsSortAndConditionPasses() {
+    UpdateUserFilterRQ request = getUpdateRequest(SAME_NAME);
+    request.getOrders().get(0).setSortingColumnName("statistics$defects$product_bug$pb001");
+    request.setConditions(Sets.newHashSet(
+        new UserFilterCondition("statistics$executions$total", "gte", "1")));
+
+    updateUserFilterHandler.validateFilterRq(request);
+  }
+
+  @Test
+  void createFilterWithMalformedStatisticsSortIsRejected() {
+    UpdateUserFilterRQ request = getUpdateRequest(SAME_NAME);
+    request.getOrders().get(0).setSortingColumnName("statistics$a b");
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> updateUserFilterHandler.validateFilterRq(request));
+    assertEquals(ErrorType.INCORRECT_SORTING_PARAMETERS, exception.getErrorType());
+  }
+
+  @Test
+  void createFilterWithMalformedStatisticsConditionIsRejected() {
+    UpdateUserFilterRQ request = getUpdateRequest(SAME_NAME);
+    request.setConditions(Sets.newHashSet(new UserFilterCondition("statistics$a-b", "gte", "1")));
+
+    ReportPortalException exception = assertThrows(ReportPortalException.class,
+        () -> updateUserFilterHandler.validateFilterRq(request));
+    assertEquals(ErrorType.INCORRECT_FILTER_PARAMETERS, exception.getErrorType());
   }
 
   private UpdateUserFilterRQ getUpdateRequest(String name) {

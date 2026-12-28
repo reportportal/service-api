@@ -37,6 +37,16 @@ public interface DeleteUserHandler {
    */
   OperationCompletionRS deleteUser(Long userId, ReportPortalUser currentUser);
 
+  /**
+   * Deletes a user like {@link #deleteUser} but sends no deletion e-mail. For users that never signed in, such as
+   * the people of the demo data.
+   *
+   * @param userId      User to be deleted
+   * @param currentUser User performing the edit operation
+   * @return Operation result
+   */
+  OperationCompletionRS deleteUserWithoutNotification(Long userId, ReportPortalUser currentUser);
+
   DeleteBulkRS deleteUsers(List<Long> ids, ReportPortalUser currentUser);
 
 }

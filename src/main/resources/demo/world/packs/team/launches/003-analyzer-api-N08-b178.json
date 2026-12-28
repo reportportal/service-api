@@ -1,0 +1,1526 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "2.3.0-b178"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "2.3.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "analyzer-api"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "python"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "analyzer"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**Analyzer API - pytest** - nightly on `main`, build `2.3.0-b178`\n\n[CI job #178](https://ci.hawkins-lab.dev/job/analyzer/analyzer-api/178/) - [changes](https://git.hawkins-lab.dev/rp/service-auto-analyzer/compare/b177...b178)\n\nScope: 20 cases, team `analyzer`\n\n| Framework | Python | Workers |\n|:-:|:-:|:-:|\n| pytest 8.3 | 3.12 | 4 (xdist) |\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/analyzer/analyzer-api/178/ with `agent-python-pytest 5.5.1`",
+ "endOffsetMs": -606785320,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Indexing** - 5 pytest cases of team `analyzer` in `tests/api/test_indexing.py`\n\n```bash\npytest tests/api/test_indexing.py -n 4\n```",
+   "endOffsetMs": -606879740,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Indexing",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606899000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Indexing"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-101}"
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_index_launch_logs",
+   "description": "Test case `${case:AA-101}` - Indexing\n\n`test_index_launch_logs` in `tests/api/test_indexing.py`:\n\n1. Create the project index fixture\n2. Send `POST /_index` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606897980,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_indexing.py::test_index_launch_logs -p rp\n```",
+     "offsetMs": -606898744
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606898490
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_index`\n\n```json\n{\n  \"launchId\": 7902,\n  \"project\": \"prj-94\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606898236
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 170 ms\n\n```json\n{\n  \"items\": 3,\n  \"took_ms\": 170\n}\n```",
+     "offsetMs": -606899000
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] index the error logs of a finished launch",
+     "offsetMs": -606899000
+    }
+   ],
+   "name": "Index the error logs of a finished launch",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606899000,
+   "status": "passed",
+   "testCaseId": "tests/api/test_indexing.py::test_index_launch_logs",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Indexing"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-102}"
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_reindex_project",
+   "description": "Test case `${case:AA-102}` - Indexing\n\n`test_reindex_project` in `tests/api/test_indexing.py`:\n\n1. Create the project index fixture\n2. Send `POST /_index` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606894360,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_indexing.py::test_reindex_project -p rp\n```",
+     "offsetMs": -606896699
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606895920
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_index`\n\n```json\n{\n  \"launchId\": 5695,\n  \"project\": \"prj-74\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606895141
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 56 ms\n\n```json\n{\n  \"items\": 22,\n  \"took_ms\": 56\n}\n```",
+     "offsetMs": -606897480
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] reindex a whole project",
+     "offsetMs": -606897480
+    }
+   ],
+   "name": "Reindex a whole project",
+   "parent": "i0",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606897480,
+   "status": "passed",
+   "testCaseId": "tests/api/test_indexing.py::test_reindex_project",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Indexing"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-103}"
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_delete_index_on_project_removal",
+   "description": "Test case `${case:AA-103}` - Indexing\n\n`test_delete_index_on_project_removal` in `tests/api/test_indexing.py`:\n\n1. Create the project index fixture\n2. Send `POST /_index` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606892720,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_indexing.py::test_delete_index_on_project_removal -p rp\n```",
+     "offsetMs": -606893424
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606893190
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_index`\n\n```json\n{\n  \"launchId\": 6575,\n  \"project\": \"prj-21\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606892956
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 97 ms\n\n```json\n{\n  \"items\": 8,\n  \"took_ms\": 97\n}\n```",
+     "offsetMs": -606893660
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] delete the index when the project is removed",
+     "offsetMs": -606893660
+    }
+   ],
+   "name": "Delete the index when the project is removed",
+   "parent": "i0",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606893660,
+   "status": "passed",
+   "testCaseId": "tests/api/test_indexing.py::test_delete_index_on_project_removal",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Indexing"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-104}"
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_index_nested_step_logs",
+   "description": "Test case `${case:AA-104}` - Indexing\n\n`test_index_nested_step_logs` in `tests/api/test_indexing.py`:\n\n1. Create the project index fixture\n2. Send `POST /_index` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606888160,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_indexing.py::test_index_nested_step_logs -p rp\n```",
+     "offsetMs": -606891129
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606890140
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_index`\n\n```json\n{\n  \"launchId\": 2516,\n  \"project\": \"prj-44\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606889151
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 101 ms\n\n```json\n{\n  \"items\": 21,\n  \"took_ms\": 101\n}\n```",
+     "offsetMs": -606892120
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] index the logs of nested steps",
+     "offsetMs": -606892120
+    }
+   ],
+   "name": "Index the logs of nested steps",
+   "parent": "i0",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606892120,
+   "status": "passed",
+   "testCaseId": "tests/api/test_indexing.py::test_index_nested_step_logs",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Indexing"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-105}"
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_skip_items_without_error_logs",
+   "description": "Test case `${case:AA-105}` - Indexing\n\n`test_skip_items_without_error_logs` in `tests/api/test_indexing.py`:\n\n1. Create the project index fixture\n2. Send `POST /_index` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606881440,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_indexing.py::test_skip_items_without_error_logs -p rp\n```",
+     "offsetMs": -606886254
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606884650
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_index`\n\n```json\n{\n  \"launchId\": 1300,\n  \"project\": \"prj-29\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606883046
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 76 ms\n\n```json\n{\n  \"items\": 39,\n  \"took_ms\": 76\n}\n```",
+     "offsetMs": -606887860
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] skip items without error logs",
+     "offsetMs": -606887860
+    }
+   ],
+   "name": "Skip items without error logs",
+   "parent": "i0",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606887860,
+   "status": "passed",
+   "testCaseId": "tests/api/test_indexing.py::test_skip_items_without_error_logs",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Search** - 5 pytest cases of team `analyzer` in `tests/api/test_search.py`\n\n```bash\npytest tests/api/test_search.py -n 4\n```",
+   "endOffsetMs": -606824880,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Search",
+   "parent": null,
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606878740,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Search"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-106}"
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_similar_logs",
+   "description": "Test case `${case:AA-106}` - Search\n\n`test_search_similar_logs` in `tests/api/test_search.py`:\n\n1. Create the project index fixture\n2. Send `POST /_search` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606876840,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_search.py::test_search_similar_logs -p rp\n```",
+     "offsetMs": -606878264
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606877790
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_search`\n\n```json\n{\n  \"launchId\": 5693,\n  \"project\": \"prj-33\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606877316
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 100 ms\n\n```json\n{\n  \"items\": 20,\n  \"took_ms\": 100\n}\n```",
+     "offsetMs": -606878740
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] search similar logs of a failed item",
+     "offsetMs": -606878740
+    }
+   ],
+   "name": "Search similar logs of a failed item",
+   "parent": "i6",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606878740,
+   "status": "passed",
+   "testCaseId": "tests/api/test_search.py::test_search_similar_logs",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Search"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-107}"
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_min_should_match",
+   "description": "Test case `${case:AA-107}` - Search\n\n`test_search_min_should_match` in `tests/api/test_search.py`:\n\n1. Create the project index fixture\n2. Send `POST /_search` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606870600,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_search.py::test_search_min_should_match -p rp\n```",
+     "offsetMs": -606874829
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606873420
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_search`\n\n```json\n{\n  \"launchId\": 7877,\n  \"project\": \"prj-94\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606872011
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 56 ms\n\n```json\n{\n  \"items\": 38,\n  \"took_ms\": 56\n}\n```",
+     "offsetMs": -606876240
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] search respects 'minimum should match'",
+     "offsetMs": -606876240
+    }
+   ],
+   "name": "Search respects 'minimum should match'",
+   "parent": "i6",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606876240,
+   "status": "passed",
+   "testCaseId": "tests/api/test_search.py::test_search_min_should_match",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Search"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-108}"
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_by_unique_error",
+   "description": "Test case `${case:AA-108}` - Search\n\n`test_search_by_unique_error` in `tests/api/test_search.py`:\n\n1. Create the project index fixture\n2. Send `POST /_search` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606834310,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed analyzer defect on `2.3.0-b178`: reproduced with `pytest tests/api/test_search.py::test_search_by_unique_error`. Ticket: [BUG-370](https://jira.hawkins-lab.dev/browse/BUG-370).",
+    "tickets": [
+     "BUG-370"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_search.py::test_search_by_unique_error -p rp\n```",
+     "offsetMs": -606861227
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606852255
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_search`\n\n```json\n{\n  \"launchId\": 5651,\n  \"project\": \"prj-51\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606843284
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "AssertionError: search by unique error cluster\nassert 7 == 10\ntests/api/test_search.py:46: in test_search_by_unique_error",
+     "offsetMs": -606870200
+    }
+   ],
+   "name": "Search by unique error cluster",
+   "parent": "i6",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606870200,
+   "status": "failed",
+   "testCaseId": "tests/api/test_search.py::test_search_by_unique_error",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Search"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-109}"
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_empty_index",
+   "description": "Test case `${case:AA-109}` - Search\n\n`test_search_empty_index` in `tests/api/test_search.py`:\n\n1. Create the project index fixture\n2. Send `POST /_search` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606832880,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_search.py::test_search_empty_index -p rp\n```",
+     "offsetMs": -606833652
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606833395
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_search`\n\n```json\n{\n  \"launchId\": 1419,\n  \"project\": \"prj-22\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606833139
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 130 ms\n\n```json\n{\n  \"items\": 25,\n  \"took_ms\": 130\n}\n```",
+     "offsetMs": -606833910
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] search on an empty index returns nothing",
+     "offsetMs": -606833910
+    }
+   ],
+   "name": "Search on an empty index returns nothing",
+   "parent": "i6",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606833910,
+   "status": "passed",
+   "testCaseId": "tests/api/test_search.py::test_search_empty_index",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Search"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-110}"
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_number_of_log_lines",
+   "description": "Test case `${case:AA-110}` - Search\n\n`test_search_number_of_log_lines` in `tests/api/test_search.py`:\n\n1. Create the project index fixture\n2. Send `POST /_search` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606826280,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_search.py::test_search_number_of_log_lines -p rp\n```",
+     "offsetMs": -606831004
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606829430
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_search`\n\n```json\n{\n  \"launchId\": 3241,\n  \"project\": \"prj-14\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606827856
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 173 ms\n\n```json\n{\n  \"items\": 17,\n  \"took_ms\": 173\n}\n```",
+     "offsetMs": -606832580
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] search uses the configured number of log lines",
+     "offsetMs": -606832580
+    }
+   ],
+   "name": "Search uses the configured number of log lines",
+   "parent": "i6",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606832580,
+   "status": "passed",
+   "testCaseId": "tests/api/test_search.py::test_search_number_of_log_lines",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Auto-Analysis** - 5 pytest cases of team `analyzer` in `tests/api/test_auto_analysis.py`\n\n```bash\npytest tests/api/test_auto_analysis.py -n 4\n```",
+   "endOffsetMs": -606804700,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Auto-Analysis",
+   "parent": null,
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606823880,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auto-Analysis"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-111}"
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_assigns_defect_type",
+   "description": "Test case `${case:AA-111}` - Auto-Analysis\n\n`test_analysis_assigns_defect_type` in `tests/api/test_auto_analysis.py`:\n\n1. Create the project index fixture\n2. Send `POST /_analyze` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606818300,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_auto_analysis.py::test_analysis_assigns_defect_type -p rp\n```",
+     "offsetMs": -606822484
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606821090
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_analyze`\n\n```json\n{\n  \"launchId\": 8993,\n  \"project\": \"prj-31\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606819696
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 17 ms\n\n```json\n{\n  \"items\": 17,\n  \"took_ms\": 17\n}\n```",
+     "offsetMs": -606823880
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] auto-analysis assigns the defect type of the best match",
+     "offsetMs": -606823880
+    }
+   ],
+   "name": "Auto-analysis assigns the defect type of the best match",
+   "parent": "i12",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606823880,
+   "status": "passed",
+   "testCaseId": "tests/api/test_auto_analysis.py::test_analysis_assigns_defect_type",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auto-Analysis"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-112}"
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_current_launch_mode",
+   "description": "Test case `${case:AA-112}` - Auto-Analysis\n\n`test_analysis_current_launch_mode` in `tests/api/test_auto_analysis.py`:\n\n1. Create the project index fixture\n2. Send `POST /_analyze` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606816000,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_auto_analysis.py::test_analysis_current_launch_mode -p rp\n```",
+     "offsetMs": -606817499
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606817000
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_analyze`\n\n```json\n{\n  \"launchId\": 3088,\n  \"project\": \"prj-69\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606816501
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 54 ms\n\n```json\n{\n  \"items\": 12,\n  \"took_ms\": 54\n}\n```",
+     "offsetMs": -606818000
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] auto-analysis in 'current launch' mode",
+     "offsetMs": -606818000
+    }
+   ],
+   "name": "Auto-analysis in 'current launch' mode",
+   "parent": "i12",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606818000,
+   "status": "passed",
+   "testCaseId": "tests/api/test_auto_analysis.py::test_analysis_current_launch_mode",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auto-Analysis"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-113}"
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_same_name_mode",
+   "description": "Test case `${case:AA-113}` - Auto-Analysis\n\n`test_analysis_same_name_mode` in `tests/api/test_auto_analysis.py`:\n\n1. Create the project index fixture\n2. Send `POST /_analyze` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606813380,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_auto_analysis.py::test_analysis_same_name_mode -p rp\n```",
+     "offsetMs": -606814969
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606814440
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_analyze`\n\n```json\n{\n  \"launchId\": 5216,\n  \"project\": \"prj-78\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606813911
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 164 ms\n\n```json\n{\n  \"items\": 22,\n  \"took_ms\": 164\n}\n```",
+     "offsetMs": -606815500
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] auto-analysis in 'launches with the same name' mode",
+     "offsetMs": -606815500
+    }
+   ],
+   "name": "Auto-analysis in 'launches with the same name' mode",
+   "parent": "i12",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606815500,
+   "status": "passed",
+   "testCaseId": "tests/api/test_auto_analysis.py::test_analysis_same_name_mode",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auto-Analysis"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-114}"
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_skips_manual_triage",
+   "description": "Test case `${case:AA-114}` - Auto-Analysis\n\n`test_analysis_skips_manual_triage` in `tests/api/test_auto_analysis.py`:\n\n1. Create the project index fixture\n2. Send `POST /_analyze` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606807480,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_auto_analysis.py::test_analysis_skips_manual_triage -p rp\n```",
+     "offsetMs": -606811529
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606810180
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_analyze`\n\n```json\n{\n  \"launchId\": 8459,\n  \"project\": \"prj-59\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606808831
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 151 ms\n\n```json\n{\n  \"items\": 19,\n  \"took_ms\": 151\n}\n```",
+     "offsetMs": -606812880
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] auto-analysis leaves manually triaged items alone",
+     "offsetMs": -606812880
+    }
+   ],
+   "name": "Auto-analysis leaves manually triaged items alone",
+   "parent": "i12",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606812880,
+   "status": "passed",
+   "testCaseId": "tests/api/test_auto_analysis.py::test_analysis_skips_manual_triage",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auto-Analysis"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-115}"
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_copies_ticket_link",
+   "description": "Test case `${case:AA-115}` - Auto-Analysis\n\n`test_analysis_copies_ticket_link` in `tests/api/test_auto_analysis.py`:\n\n1. Create the project index fixture\n2. Send `POST /_analyze` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606806100,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_auto_analysis.py::test_analysis_copies_ticket_link -p rp\n```",
+     "offsetMs": -606806909
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606806640
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_analyze`\n\n```json\n{\n  \"launchId\": 5955,\n  \"project\": \"prj-94\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606806371
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 62 ms\n\n```json\n{\n  \"items\": 35,\n  \"took_ms\": 62\n}\n```",
+     "offsetMs": -606807180
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] auto-analysis copies the ticket link of the match",
+     "offsetMs": -606807180
+    }
+   ],
+   "name": "Auto-analysis copies the ticket link of the match",
+   "parent": "i12",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606807180,
+   "status": "passed",
+   "testCaseId": "tests/api/test_auto_analysis.py::test_analysis_copies_ticket_link",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Clustering** - 5 pytest cases of team `analyzer` in `tests/api/test_clustering.py`\n\n```bash\npytest tests/api/test_clustering.py -n 4\n```",
+   "endOffsetMs": -606787320,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Clustering",
+   "parent": null,
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606803700,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Clustering"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-116}"
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_by_message",
+   "description": "Test case `${case:AA-116}` - Clustering\n\n`test_clusters_by_message` in `tests/api/test_clustering.py`:\n\n1. Create the project index fixture\n2. Send `POST /_cluster` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606802760,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_clustering.py::test_clusters_by_message -p rp\n```",
+     "offsetMs": -606803464
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606803230
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_cluster`\n\n```json\n{\n  \"launchId\": 7386,\n  \"project\": \"prj-96\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606802996
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 12 ms\n\n```json\n{\n  \"items\": 32,\n  \"took_ms\": 12\n}\n```",
+     "offsetMs": -606803700
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] unique errors are clustered by message",
+     "offsetMs": -606803700
+    }
+   ],
+   "name": "Unique errors are clustered by message",
+   "parent": "i18",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606803700,
+   "status": "passed",
+   "testCaseId": "tests/api/test_clustering.py::test_clusters_by_message",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Clustering"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-117}"
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_merge_on_rerun",
+   "description": "Test case `${case:AA-117}` - Clustering\n\n`test_clusters_merge_on_rerun` in `tests/api/test_clustering.py`:\n\n1. Create the project index fixture\n2. Send `POST /_cluster` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606801150,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_clustering.py::test_clusters_merge_on_rerun -p rp\n```",
+     "offsetMs": -606801907
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606801655
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_cluster`\n\n```json\n{\n  \"launchId\": 4258,\n  \"project\": \"prj-75\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606801404
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 54 ms\n\n```json\n{\n  \"items\": 38,\n  \"took_ms\": 54\n}\n```",
+     "offsetMs": -606802160
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] clusters merge when a launch is rerun",
+     "offsetMs": -606802160
+    }
+   ],
+   "name": "Clusters merge when a launch is rerun",
+   "parent": "i18",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606802160,
+   "status": "passed",
+   "testCaseId": "tests/api/test_clustering.py::test_clusters_merge_on_rerun",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Clustering"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-118}"
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_ignore_numbers",
+   "description": "Test case `${case:AA-118}` - Clustering\n\n`test_clusters_ignore_numbers` in `tests/api/test_clustering.py`:\n\n1. Create the project index fixture\n2. Send `POST /_cluster` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606796690,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_clustering.py::test_clusters_ignore_numbers -p rp\n```",
+     "offsetMs": -606799659
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606798670
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_cluster`\n\n```json\n{\n  \"launchId\": 8316,\n  \"project\": \"prj-16\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606797681
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 46 ms\n\n```json\n{\n  \"items\": 17,\n  \"took_ms\": 46\n}\n```",
+     "offsetMs": -606800650
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] clusters ignore numbers and ids",
+     "offsetMs": -606800650
+    }
+   ],
+   "name": "Clusters ignore numbers and ids",
+   "parent": "i18",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606800650,
+   "status": "passed",
+   "testCaseId": "tests/api/test_clustering.py::test_clusters_ignore_numbers",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Clustering"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-119}"
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_cluster_size_limit",
+   "description": "Test case `${case:AA-119}` - Clustering\n\n`test_cluster_size_limit` in `tests/api/test_clustering.py`:\n\n1. Create the project index fixture\n2. Send `POST /_cluster` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606792510,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_clustering.py::test_cluster_size_limit -p rp\n```",
+     "offsetMs": -606795269
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606794350
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_cluster`\n\n```json\n{\n  \"launchId\": 2540,\n  \"project\": \"prj-19\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606793431
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 74 ms\n\n```json\n{\n  \"items\": 27,\n  \"took_ms\": 74\n}\n```",
+     "offsetMs": -606796190
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] cluster size is limited",
+     "offsetMs": -606796190
+    }
+   ],
+   "name": "Cluster size is limited",
+   "parent": "i18",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606796190,
+   "status": "passed",
+   "testCaseId": "tests/api/test_clustering.py::test_cluster_size_limit",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Clustering"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "analyzer"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:AA-120}"
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_removed_with_launch",
+   "description": "Test case `${case:AA-120}` - Clustering\n\n`test_clusters_removed_with_launch` in `tests/api/test_clustering.py`:\n\n1. Create the project index fixture\n2. Send `POST /_cluster` with the fixture\n3. Assert on the answer and the index",
+   "endOffsetMs": -606789020,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Run\n\n```bash\npytest tests/api/test_clustering.py::test_clusters_removed_with_launch -p rp\n```",
+     "offsetMs": -606791337
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Fixture `analyzer` (scope session)\n\n```python\n@pytest.fixture(scope=\"session\")\ndef analyzer(settings):\n    return AnalyzerClient(settings.analyzer_url, timeout=10)\n```",
+     "offsetMs": -606790565
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Request `POST /_cluster`\n\n```json\n{\n  \"launchId\": 8521,\n  \"project\": \"prj-50\",\n  \"logLines\": 5,\n  \"minShouldMatch\": 80\n}\n```",
+     "offsetMs": -606789794
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer in 26 ms\n\n```json\n{\n  \"items\": 20,\n  \"took_ms\": 26\n}\n```",
+     "offsetMs": -606792110
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions\n\n- [x] clusters are removed with their launch",
+     "offsetMs": -606792110
+    }
+   ],
+   "name": "Clusters are removed with their launch",
+   "parent": "i18",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -606792110,
+   "status": "passed",
+   "testCaseId": "tests/api/test_clustering.py::test_clusters_removed_with_launch",
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "Analyzer API - pytest",
+ "ref": "launch:team/analyzer-api/N08 b178",
+ "startOffsetMs": -606900000,
+ "stream": "analyzer-api"
+}

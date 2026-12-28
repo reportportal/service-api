@@ -1,0 +1,6360 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "5.14.0-b236"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "5.14.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "e2e"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "chromium"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "core-ui"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**E2E - Launches and Dashboards** - nightly on `main`, build `5.14.0-b236`\n\n[CI job #236](https://ci.hawkins-lab.dev/job/e2e/236/) - [changes](https://git.hawkins-lab.dev/rp/service-api/compare/b235...b236) - [Staging env](https://staging.hawkins-lab.dev)\n\nScope: 30 cases, team `core-ui`\n\n| Framework | Platform | Workers |\n|:-:|:-:|:-:|\n| selenium | chromium | 2 |\n\nMerged since `b235`:\n- service-jobs\n  - [#1112](https://git.hawkins-lab.dev/rp/service-jobs/pull/1112) Retention: keep important launches\n- service-api\n  - [#1113](https://git.hawkins-lab.dev/rp/service-api/pull/1113) Launches: validate attribute length on start\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/e2e/236/ with `agent-java-junit5 5.4.3`",
+ "endOffsetMs": -951580730,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Launches** - browser flows, team `core-ui`, 6 cases by priority:\n\n| blocker | critical | major | minor |\n|:-:|:-:|:-:|:-:|\n| 1 | 2 | 1 | 2 |\n\nCode: [`LaunchesTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/e2e/LaunchesTest.java). Run locally:\n\n```bash\n./gradlew :e2e:test --tests 'com.epam.ta.e2e.LaunchesTest' -Dbrowser=chrome\n```\n\n> One browser session per test on Selenium Grid, 2 workers.",
+   "endOffsetMs": -952832230,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Launches",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953099000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2001}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LaunchesTest.launchesPageShowsTheLatestRun",
+   "description": "Test case `${case:RP-2001}` - Launches\n\nUI flow on *Launches*, page object `LaunchesPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Launches page shows the latest run first\n  Given report two launches e2e-order-a and e2e-order-b through the API\n  When I open the Launches page\n  And I sort by Start time\n  Then the newest launch is on top\n```\n\n</details>",
+   "endOffsetMs": -953064000,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Launches page shows the latest run first",
+     "offsetMs": -953098066
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -953097133
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `a8c1dca7` released back to the grid",
+     "offsetMs": -953065752
+    }
+   ],
+   "name": "Launches page shows the latest run first",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953099000,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LaunchesTest.launchesPageShowsTheLatestRun",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953090795,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /launch` answered `201` in 559 ms\n\n```json\n{\n  \"id\": 1529,\n  \"name\": \"e2e-2e92\"\n}\n```",
+     "offsetMs": -953093931
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: launch `1529`",
+     "offsetMs": -953092363
+    }
+   ],
+   "name": "Report two launches `e2e-order-a` and `e2e-order-b` through the API",
+   "parent": "i1",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953095499,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953081382,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -953087656
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 194 | 584 | 1752 |",
+     "offsetMs": -953084519
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i1",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953090793,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953076676,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nlaunchesPage.click(By.cssSelector(\"[data-testid='start-time-button']\"));\n```",
+     "offsetMs": -953079812
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: sort by Start time (813 ms)",
+     "offsetMs": -953078244
+    }
+   ],
+   "name": "Sort by **Start time**",
+   "parent": "i1",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953081380,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953071028,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 2 of 2:\n\n- [x] the newest launch is on top\n- [x] no errors in the browser console",
+     "offsetMs": -953073851
+    }
+   ],
+   "name": "Check: the newest launch is on top",
+   "parent": "i1",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953076674,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953068204,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 936 ms",
+     "offsetMs": -953069615
+    }
+   ],
+   "name": "Delete both launches through the API",
+   "parent": "i1",
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953071026,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2002}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LaunchesTest.openLaunchAndDrillDownTo",
+   "description": "Test case `${case:RP-2002}` - Launches\n\nUI flow on *Launches*, page object `LaunchesPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Open launch and drill down to a failed step\n  Given report a launch with one failed step\n  When I open the Launches page\n  And I open the launch and its failed suite\n  And I click the failed step\n  Then the log view shows the error\n```\n\n</details>",
+   "endOffsetMs": -953020550,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Open launch and drill down to a failed step",
+     "offsetMs": -953062159
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-4\nwindowSize: 1440x900\n```",
+     "offsetMs": -953061020
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 55 s, video discarded",
+     "offsetMs": -953022689
+    }
+   ],
+   "name": "Open launch and drill down to a failed step",
+   "parent": "i0",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953063300,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LaunchesTest.openLaunchAndDrillDownTo",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953053648,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created launch `820` through the API in 414 ms",
+     "offsetMs": -953057232
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-a806\"}'\n```",
+     "offsetMs": -953055440
+    }
+   ],
+   "name": "Report a launch with one failed step",
+   "parent": "i7",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953059024,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953042892,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Launches* in 615 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all)",
+     "offsetMs": -953050062
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 615 ms');\n```",
+     "offsetMs": -953046477
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i7",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953053646,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953037514,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"failed-suite\"]\n```",
+     "offsetMs": -953041098
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: open the launch and its failed suite (1668 ms)",
+     "offsetMs": -953039306
+    }
+   ],
+   "name": "Open the launch and its failed suite",
+   "parent": "i7",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953042890,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953032136,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nlaunchesPage.click(By.cssSelector(\"[data-testid='failed-step']\"));\n```",
+     "offsetMs": -953035720
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click the failed step (1627 ms)",
+     "offsetMs": -953033928
+    }
+   ],
+   "name": "Click the failed step",
+   "parent": "i7",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953037512,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -953025683,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"launches-grid\">\n  <h3 class=\"widget-header\">Open launch and drill down to a failed s</h3>\n</div>\n```",
+     "offsetMs": -953029984
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"launches-grid\"]`",
+     "offsetMs": -953027834
+    }
+   ],
+   "name": "Check: the log view shows the error",
+   "parent": "i7",
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953032134,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2003}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LaunchesTest.filterLaunchesByAttributeFromThe",
+   "description": "Test case `${case:RP-2003}` - Launches\n\nUI flow on *Launches*, page object `LaunchesPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Filter launches by attribute from the grid\n  Given I am logged in as rp-ui-member\n  When I open the Launches page\n  And I click the attribute build on the first row\n  And I wait for the grid to reload\n  Then every row carries the same build\n```\n\n</details>",
+   "endOffsetMs": -952914250,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually* on build `5.14.0-b236`:\n\n1. Run `LaunchesTest.filterLaunchesByAttributeFromThe` against staging\n2. Repeat the same call from the API docs page\n3. Compare the answer with the Launches API contract\n\nTicket: [BUG-305](https://jira.hawkins-lab.dev/browse/BUG-305).",
+    "tickets": [
+     "BUG-305"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Filter launches by attribute from the grid",
+     "offsetMs": -953017422
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-8` | `rp-ui-member` |",
+     "offsetMs": -953014596
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Filter launches by attribute from the grid\nExpected: every row carries the same build\n     but: 2 of 12 rows have another build\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.e2e.LaunchesTest.filterLaunchesByAttributeFromThe(LaunchesTest.java:133)",
+     "offsetMs": -952921318
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `eae4dbda` released back to the grid",
+     "offsetMs": -952917786
+    }
+   ],
+   "name": "Filter launches by attribute from the grid",
+   "parent": "i0",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953020250,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.e2e.LaunchesTest.filterLaunchesByAttributeFromThe",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952991480,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Launches* in 1822 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all)",
+     "offsetMs": -953003593
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1822 ms');\n```",
+     "offsetMs": -952997537
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i13",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -953009649,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952982395,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nlaunchesPage.click(By.cssSelector(\"[data-testid='build-option']\"));\n```",
+     "offsetMs": -952988451
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click the attribute build on the first row (1105 ms)",
+     "offsetMs": -952985423
+    }
+   ],
+   "name": "Click the attribute `build` on the first row",
+   "parent": "i13",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952991478,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952959681,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Explicit wait\n\n```java\nnew WebDriverWait(driver, Duration.ofSeconds(15))\n    .until(ExpectedConditions.invisibilityOfElementLocated(SPINNER));\n```",
+     "offsetMs": -952974823
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Spinner gone after 750 ms",
+     "offsetMs": -952967252
+    }
+   ],
+   "name": "Wait for the grid to reload",
+   "parent": "i13",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952982393,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952926973,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 2:\n\n- [ ] every row carries the same build\n- [x] the page finished loading",
+     "offsetMs": -952953138
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM at failure\n\n```html\n<tbody data-filter-attribute=\"build\">\n  <tr data-testid=\"launch-row\" data-match=\"true\">…</tr>  <!-- 10 rows -->\n  <tr data-testid=\"launch-row\" data-match=\"false\">…</tr> <!-- 2 rows -->\n</tbody>\n```",
+     "offsetMs": -952946597
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Expected against actual\n\n```diff\n- 12 rows with the chosen build\n+ 10 rows with it, 2 with another build\n```",
+     "offsetMs": -952940056
+    },
+    {
+     "attachment": "attachments/3b338d7b156e85b9-RP-2003-step4-failure.png",
+     "level": "warn",
+     "message": "Screenshot captured at the failure: `RP-2003-step4-failure.png`",
+     "offsetMs": -952933515
+    }
+   ],
+   "name": "Check: every row carries the same `build`",
+   "parent": "i13",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952959679,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2004}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LaunchesTest.compareTwoLaunches",
+   "description": "Test case `${case:RP-2004}` - Launches\n\nUI flow on *Launches*, page object `LaunchesPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Compare two launches\n  Given I am logged in as rp-ui-member\n  When I open the Launches page\n  And I select two launches\n  And I choose Compare in the actions menu\n  Then the chart has two bars per status\n```\n\n</details>",
+   "endOffsetMs": -952881010,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Compare two launches",
+     "offsetMs": -952912779
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-7\nwindowSize: 1440x900\n```",
+     "offsetMs": -952911909
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `e021d2c3` released back to the grid",
+     "offsetMs": -952882644
+    }
+   ],
+   "name": "Compare two launches",
+   "parent": "i0",
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952913650,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LaunchesTest.compareTwoLaunches",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952900596,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Launches* in 452 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all)",
+     "offsetMs": -952907122
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 452 ms');\n```",
+     "offsetMs": -952903859
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i18",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952910385,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952895701,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"select-launches\"]\n```",
+     "offsetMs": -952898963
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: select two launches (1837 ms)",
+     "offsetMs": -952897332
+    }
+   ],
+   "name": "Select two launches",
+   "parent": "i18",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952900594,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952890806,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nlaunchesPage.click(By.cssSelector(\"[data-testid='compare-button']\"));\n```",
+     "offsetMs": -952894068
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose Compare in the actions menu (937 ms)",
+     "offsetMs": -952892437
+    }
+   ],
+   "name": "Choose **Compare** in the actions menu",
+   "parent": "i18",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952895699,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952884931,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"actions-menu\">\n  <h3 class=\"widget-header\">Compare two launches</h3>\n</div>\n```",
+     "offsetMs": -952888847
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"actions-menu\"]`",
+     "offsetMs": -952886889
+    }
+   ],
+   "name": "Check: the chart has two bars per status",
+   "parent": "i18",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952890804,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2005}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LaunchesTest.markLaunchAsImportant",
+   "description": "Test case `${case:RP-2005}` - Launches\n\nUI flow on *Launches*, page object `LaunchesPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Mark launch as important\n  Given report launch e2e-important through the API\n  When I open the Launches page\n  And I choose Mark as important in the launch menu\n  Then the launch shows the important icon\n```\n\n</details>",
+   "endOffsetMs": -952853730,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Mark launch as important",
+     "offsetMs": -952879795
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-9` | `rp-ui-member` |",
+     "offsetMs": -952879082
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -952855071
+    }
+   ],
+   "name": "Mark launch as important",
+   "parent": "i0",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952880510,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LaunchesTest.markLaunchAsImportant",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952874232,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /launch` answered `201` in 513 ms\n\n```json\n{\n  \"id\": 1594,\n  \"name\": \"e2e-a503\"\n}\n```",
+     "offsetMs": -952876632
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: launch `1594`",
+     "offsetMs": -952875432
+    }
+   ],
+   "name": "Report launch `e2e-important` through the API",
+   "parent": "i23",
+   "ref": "i24",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952877831,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952867030,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Launches* in 931 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all)",
+     "offsetMs": -952871830
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 931 ms');\n```",
+     "offsetMs": -952869430
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i23",
+   "ref": "i25",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952874230,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952863429,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nlaunchesPage.click(By.cssSelector(\"[data-testid='launch-menu']\"));\n```",
+     "offsetMs": -952865829
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose Mark as important in the launch menu (1585 ms)",
+     "offsetMs": -952864629
+    }
+   ],
+   "name": "Choose *Mark as important* in the launch menu",
+   "parent": "i23",
+   "ref": "i26",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952867028,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952859108,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 2 of 2:\n\n- [x] the launch shows the important icon\n- [x] no errors in the browser console",
+     "offsetMs": -952861268
+    }
+   ],
+   "name": "Check: the launch shows the important icon",
+   "parent": "i23",
+   "ref": "i27",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952863427,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952856948,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1580 ms",
+     "offsetMs": -952858027
+    }
+   ],
+   "name": "Delete the launch through the API",
+   "parent": "i23",
+   "ref": "i28",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952859106,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2006}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LaunchesTest.historyLineShowsTheSameTest",
+   "description": "Test case `${case:RP-2006}` - Launches\n\nUI flow on *Launches*, page object `LaunchesPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: History line shows the same test across runs\n  Given report three runs of HistoryProbeTest\n  When I open the last run\n  And I open HistoryProbeTest.probe\n  Then the history line has 3 cells\n```\n\n</details>",
+   "endOffsetMs": -952833730,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] History line shows the same test across runs",
+     "offsetMs": -952852806
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-7\nwindowSize: 1440x900\n```",
+     "offsetMs": -952852284
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `a204d5be` released back to the grid",
+     "offsetMs": -952834712
+    }
+   ],
+   "name": "History line shows the same test across runs",
+   "parent": "i0",
+   "ref": "i29",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952853330,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LaunchesTest.historyLineShowsTheSameTest",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952848736,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /launch` answered `201` in 761 ms\n\n```json\n{\n  \"id\": 699,\n  \"name\": \"e2e-3397\"\n}\n```",
+     "offsetMs": -952850492
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: launch `699`",
+     "offsetMs": -952849614
+    }
+   ],
+   "name": "Report three runs of `HistoryProbeTest`",
+   "parent": "i29",
+   "ref": "i30",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952851369,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952843465,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/launches/all",
+     "offsetMs": -952846978
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 1673\n```",
+     "offsetMs": -952845222
+    }
+   ],
+   "name": "Open the last run",
+   "parent": "i29",
+   "ref": "i31",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952848734,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952840830,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nlaunchesPage.click(By.cssSelector(\"[data-testid='historyprobetest.probe-option']\"));\n```",
+     "offsetMs": -952842586
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: open HistoryProbeTest.probe (1229 ms)",
+     "offsetMs": -952841708
+    }
+   ],
+   "name": "Open `HistoryProbeTest.probe`",
+   "parent": "i29",
+   "ref": "i32",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952843463,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952837667,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/launch?page.page=1\", \"status\": 200, \"ms\": 1714}\n```",
+     "offsetMs": -952839775
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the history line has 3 cells",
+     "offsetMs": -952838721
+    }
+   ],
+   "name": "Check: the history line has 3 cells",
+   "parent": "i29",
+   "ref": "i33",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952840828,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952836086,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 136 ms",
+     "offsetMs": -952836876
+    }
+   ],
+   "name": "Delete the three runs",
+   "parent": "i29",
+   "ref": "i34",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952837665,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Dashboards** - browser flows, team `core-ui`, 6 cases by priority:\n\n| blocker | major | minor |\n|:-:|:-:|:-:|\n| 1 | 3 | 2 |\n\nCode: [`DashboardsTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/e2e/DashboardsTest.java). Run locally:\n\n```bash\n./gradlew :e2e:test --tests 'com.epam.ta.e2e.DashboardsTest' -Dbrowser=chrome\n```\n\n> One browser session per test on Selenium Grid, 2 workers.",
+   "endOffsetMs": -952510450,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Dashboards",
+   "parent": null,
+   "ref": "i35",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952831230,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2007}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.DashboardsTest.createDashboardFromTheListPage",
+   "description": "Test case `${case:RP-2007}` - Dashboards\n\nUI flow on *Dashboards*, page object `DashboardsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Create dashboard from the list page\n  Given I am logged in as rp-ui-member\n  When I open the Dashboards page\n  And I click Add New Dashboard\n  And I type the name and press Enter\n  Then the new dashboard is listed first\n```\n\n</details>",
+   "endOffsetMs": -952777770,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Create dashboard from the list page",
+     "offsetMs": -952829804
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-2\nwindowSize: 1440x900\n```",
+     "offsetMs": -952828379
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 54 s, video discarded",
+     "offsetMs": -952780445
+    }
+   ],
+   "name": "Create dashboard from the list page",
+   "parent": "i35",
+   "ref": "i36",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952831230,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.DashboardsTest.createDashboardFromTheListPage",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952811986,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Dashboards* in 1155 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard)",
+     "offsetMs": -952821251
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1155 ms');\n```",
+     "offsetMs": -952816619
+    }
+   ],
+   "name": "Open the *Dashboards* page",
+   "parent": "i36",
+   "ref": "i37",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952825883,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952805037,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\ndashboardsPage.click(By.cssSelector(\"[data-testid='add-new-dashboard-button']\"));\n```",
+     "offsetMs": -952809669
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Add New Dashboard (1548 ms)",
+     "offsetMs": -952807353
+    }
+   ],
+   "name": "Click **Add New Dashboard**",
+   "parent": "i36",
+   "ref": "i38",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952811984,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952796698,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\ndashboardsPage.input(\"name\").sendKeys(\"e2e-f8cb\", Keys.ENTER);\n```",
+     "offsetMs": -952802256
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: type the name and press <kbd>Enter</kbd> (741 ms)",
+     "offsetMs": -952799477
+    }
+   ],
+   "name": "Type the name and press <kbd>Enter</kbd>",
+   "parent": "i36",
+   "ref": "i39",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952805035,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952788359,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"add-dashboard-button\">\n  <h3 class=\"widget-header\">Create dashboard from the list page</h3>\n</div>\n```",
+     "offsetMs": -952793917
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"add-dashboard-button\"]`",
+     "offsetMs": -952791138
+    }
+   ],
+   "name": "Check: the new dashboard is listed first",
+   "parent": "i36",
+   "ref": "i40",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952796696,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952784190,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1223 ms",
+     "offsetMs": -952786274
+    }
+   ],
+   "name": "Delete the dashboard through the API",
+   "parent": "i36",
+   "ref": "i41",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952788357,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2008}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.DashboardsTest.renameDashboardAndEditDescription",
+   "description": "Test case `${case:RP-2008}` - Dashboards\n\nUI flow on *Dashboards*, page object `DashboardsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Rename dashboard and edit description\n  Given create dashboard e2e-rename through the API\n  When I open the Dashboards page\n  And I click Edit on the card\n  And I type the new name and a markdown description\n  Then the card shows the new name\n```\n\n</details>",
+   "endOffsetMs": -952699790,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually* on build `5.14.0-b236`:\n\n1. Run `DashboardsTest.renameDashboardAndEditDescription` against staging\n2. Repeat the same call from the API docs page\n3. Compare the answer with the Dashboards API contract\n\nTicket: [BUG-308](https://jira.hawkins-lab.dev/browse/BUG-308).",
+    "tickets": [
+     "BUG-308"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Rename dashboard and edit description",
+     "offsetMs": -952775106
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -952773043
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Rename dashboard and edit description\nExpected: the card shows the new name\n     but: the card still shows the old name\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.e2e.DashboardsTest.renameDashboardAndEditDescription(DashboardsTest.java:189)",
+     "offsetMs": -952704950
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -952702372
+    }
+   ],
+   "name": "Rename dashboard and edit description",
+   "parent": "i35",
+   "ref": "i42",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952777170,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.e2e.DashboardsTest.renameDashboardAndEditDescription",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952762575,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 1307 ms\n\n```json\n{\n  \"id\": 2326,\n  \"name\": \"e2e-099d\"\n}\n```",
+     "offsetMs": -952767146
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `2326`",
+     "offsetMs": -952764861
+    }
+   ],
+   "name": "Create dashboard `e2e-rename` through the API",
+   "parent": "i42",
+   "ref": "i43",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952769431,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952748858,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Dashboards* in 1424 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard)",
+     "offsetMs": -952758002
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1424 ms');\n```",
+     "offsetMs": -952753430
+    }
+   ],
+   "name": "Open the *Dashboards* page",
+   "parent": "i42",
+   "ref": "i44",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952762573,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952742000,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\ndashboardsPage.click(By.cssSelector(\"[data-testid='edit-button']\"));\n```",
+     "offsetMs": -952746571
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Edit on the card (1156 ms)",
+     "offsetMs": -952744286
+    }
+   ],
+   "name": "Click **Edit** on the card",
+   "parent": "i42",
+   "ref": "i45",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952748856,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952733770,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\ndashboardsPage.input(\"name\").sendKeys(\"e2e-099d\", Keys.ENTER);\n```",
+     "offsetMs": -952739941
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Description typed into the editor\n\n```md\n## Nightly overview\n- **API** regression\n- *E2E* smoke\n```",
+     "offsetMs": -952737884
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: type the new name and a markdown description (1031 ms)",
+     "offsetMs": -952735827
+    }
+   ],
+   "name": "Type the new name and a markdown description",
+   "parent": "i42",
+   "ref": "i46",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952741998,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952709079,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 2:\n\n- [ ] the card shows the new name\n- [x] the page finished loading",
+     "offsetMs": -952728831
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM at failure\n\n```html\n<div class=\"dashboard-card\" data-testid=\"dashboard-card\">\n  <h3 class=\"dashboard-card__name\">e2e-rename</h3>\n</div>\n```",
+     "offsetMs": -952723893
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Expected against actual\n\n```diff\n- e2e-rename-new\n+ e2e-rename\n```",
+     "offsetMs": -952718955
+    },
+    {
+     "attachment": "attachments/b7677de7d2ace8c1-RP-2008-step5-failure.png",
+     "level": "warn",
+     "message": "Screenshot captured at the failure: `RP-2008-step5-failure.png`",
+     "offsetMs": -952714017
+    }
+   ],
+   "name": "Check: the card shows the new name",
+   "parent": "i42",
+   "ref": "i47",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952733768,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2009}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.DashboardsTest.dragWidgetToANewPosition",
+   "description": "Test case `${case:RP-2009}` - Dashboards\n\nUI flow on *Dashboards*, page object `DashboardsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Drag widget to a new position\n  Given create a dashboard with two widgets\n  When I open the dashboard\n  And I drag Launch statistics to the right column\n  Then the new layout is saved\n```\n\n</details>",
+   "endOffsetMs": -952665050,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Drag widget to a new position",
+     "offsetMs": -952698181
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-5\nwindowSize: 1440x900\n```",
+     "offsetMs": -952697274
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -952666754
+    }
+   ],
+   "name": "Drag widget to a new position",
+   "parent": "i35",
+   "ref": "i48",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952699090,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.DashboardsTest.dragWidgetToANewPosition",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952691473,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 1397 ms\n\n```json\n{\n  \"id\": 2762,\n  \"name\": \"e2e-c2c1\"\n}\n```",
+     "offsetMs": -952694281
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `2762`",
+     "offsetMs": -952692877
+    }
+   ],
+   "name": "Create a dashboard with two widgets",
+   "parent": "i48",
+   "ref": "i49",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952695685,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952683045,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -952688663
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 123 | 369 | 1108 |",
+     "offsetMs": -952685854
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i48",
+   "ref": "i50",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952691471,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952676724,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Drag with the actions API\n\n```java\nnew Actions(driver)\n    .clickAndHold(dashboardsPage.widgetHeader(0))\n    .moveByOffset(530, 0).release().perform();\n```",
+     "offsetMs": -952680937
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Grid layout of the widget\n\n| | x | y | w | h |\n|:--|--:|--:|--:|--:|\n| before | 2 | 6 | 6 | 5 |\n| after | 6 | 6 | 6 | 5 |",
+     "offsetMs": -952678831
+    }
+   ],
+   "name": "Drag *Launch statistics* to the right column",
+   "parent": "i48",
+   "ref": "i51",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952683043,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952671667,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"add-dashboard-button\">\n  <h3 class=\"widget-header\">Drag widget to a new position</h3>\n</div>\n```",
+     "offsetMs": -952675037
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"add-dashboard-button\"]`",
+     "offsetMs": -952673352
+    }
+   ],
+   "name": "Check: the new layout is saved",
+   "parent": "i48",
+   "ref": "i52",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952676722,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952669139,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1350 ms",
+     "offsetMs": -952670402
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i48",
+   "ref": "i53",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952671665,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2010}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.DashboardsTest.resizeWidgetAndKeepLayoutAfter",
+   "description": "Test case `${case:RP-2010}` - Dashboards\n\nUI flow on *Dashboards*, page object `DashboardsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Resize widget and keep layout after reload\n  Given create a dashboard with Overall statistics\n  When I open the dashboard\n  And I resize the widget to 12 columns\n  And I reload with F5\n  Then the widget keeps 12 columns\n```\n\n</details>",
+   "endOffsetMs": -952626650,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Resize widget and keep layout after reload",
+     "offsetMs": -952663636
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -952662623
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `7310c87a` released back to the grid",
+     "offsetMs": -952628552
+    }
+   ],
+   "name": "Resize widget and keep layout after reload",
+   "parent": "i35",
+   "ref": "i54",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952664650,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.DashboardsTest.resizeWidgetAndKeepLayoutAfter",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952656556,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 446 ms\n\n```json\n{\n  \"id\": 1651,\n  \"name\": \"e2e-43b9\"\n}\n```",
+     "offsetMs": -952659418
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `1651`",
+     "offsetMs": -952657987
+    }
+   ],
+   "name": "Create a dashboard with *Overall statistics*",
+   "parent": "i54",
+   "ref": "i55",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952660849,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952647965,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Dashboards* in 1818 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard)",
+     "offsetMs": -952653691
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1818 ms');\n```",
+     "offsetMs": -952650828
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i54",
+   "ref": "i56",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952656554,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952641522,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Drag with the actions API\n\n```java\nnew Actions(driver)\n    .clickAndHold(dashboardsPage.widgetHeader(0))\n    .moveByOffset(489, 0).release().perform();\n```",
+     "offsetMs": -952645816
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Grid layout of the widget\n\n| | x | y | w | h |\n|:--|--:|--:|--:|--:|\n| before | 0 | 6 | 6 | 5 |\n| after | 6 | 6 | 12 | 5 |",
+     "offsetMs": -952643669
+    }
+   ],
+   "name": "Resize the widget to 12 columns",
+   "parent": "i54",
+   "ref": "i57",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952647963,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952638945,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nnew Actions(driver).sendKeys(Keys.F5).perform();\n```",
+     "offsetMs": -952640662
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: reload with <kbd>F5</kbd> (915 ms)",
+     "offsetMs": -952639804
+    }
+   ],
+   "name": "Reload with <kbd>F5</kbd>",
+   "parent": "i54",
+   "ref": "i58",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952641520,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952633791,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"widget-card\">\n  <h3 class=\"widget-header\">Resize widget and keep layout after relo</h3>\n</div>\n```",
+     "offsetMs": -952637655
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"widget-card\"]`",
+     "offsetMs": -952636367
+    },
+    {
+     "attachment": "attachments/0629bb5c3aecfa81-RP-2010-final.png",
+     "level": "info",
+     "message": "Visual check: matches baseline `RP-2010-final.png`, 0.00% diff",
+     "offsetMs": -952635079
+    }
+   ],
+   "name": "Check: the widget keeps 12 columns",
+   "parent": "i54",
+   "ref": "i59",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952638943,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952631214,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 938 ms",
+     "offsetMs": -952632502
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i54",
+   "ref": "i60",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952633789,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2011}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.DashboardsTest.duplicateDashboard",
+   "description": "Test case `${case:RP-2011}` - Dashboards\n\nUI flow on *Dashboards*, page object `DashboardsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Duplicate dashboard\n  Given create dashboard e2e-copy through the API\n  When I open the Dashboards page\n  And I choose Duplicate in the dashboard menu and Save\n  Then a copy is listed\n```\n\n</details>",
+   "endOffsetMs": -952573250,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Duplicate dashboard",
+     "offsetMs": -952624836
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-2` | `rp-ui-member` |",
+     "offsetMs": -952623423
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Element <button class=\"btn\">Save</button> is not clickable at point (812, 44). Other element would receive the click: <div class=\"toast\">",
+     "offsetMs": -952577226
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "org.openqa.selenium.StaleElementReferenceException: stale element reference: element is not attached to the page document\n\tat com.epam.ta.e2e.DashboardsTest.duplicateDashboard(DashboardsTest.java:152)",
+     "offsetMs": -952575902
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `afbac8e4` released back to the grid",
+     "offsetMs": -952574578
+    }
+   ],
+   "name": "Duplicate dashboard",
+   "parent": "i35",
+   "ref": "i61",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952626250,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.e2e.DashboardsTest.duplicateDashboard",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952614061,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 888 ms\n\n```json\n{\n  \"id\": 1403,\n  \"name\": \"e2e-88e5\"\n}\n```",
+     "offsetMs": -952618653
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `1403`",
+     "offsetMs": -952616357
+    }
+   ],
+   "name": "Create dashboard `e2e-copy` through the API",
+   "parent": "i61",
+   "ref": "i62",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952620949,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952600281,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -952609467
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 845\n```",
+     "offsetMs": -952604874
+    }
+   ],
+   "name": "Open the *Dashboards* page",
+   "parent": "i61",
+   "ref": "i63",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952614059,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952579611,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"duplicate-button\"]\n```",
+     "offsetMs": -952596146
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Toast that covered the button, from `notification.tsx`\n\n```ts\nshowNotification({\n  messageId: 'dashboardSaved',\n  type: NOTIFICATION_TYPES.SUCCESS,\n});  // stays 3 s\n```",
+     "offsetMs": -952592012
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM before and after the re-render\n\n```diff\n- <button class=\"btn\" data-ref=\"1\">Save</button>\n+ <button class=\"btn\" data-ref=\"2\">Save</button>\n```",
+     "offsetMs": -952587879
+    },
+    {
+     "attachment": "attachments/e45abbe6da0972ac-RP-2011-step3-failure.png",
+     "level": "warn",
+     "message": "Screenshot captured at the failure: `RP-2011-step3-failure.png`",
+     "offsetMs": -952583745
+    }
+   ],
+   "name": "Choose **Duplicate** in the dashboard menu and **Save**",
+   "parent": "i61",
+   "ref": "i64",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952600279,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Dashboards"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2012}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.DashboardsTest.fullScreenModeCyclesTheWidgets",
+   "description": "Test case `${case:RP-2012}` - Dashboards\n\nUI flow on *Dashboards*, page object `DashboardsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Full-screen mode cycles the widgets\n  Given create a dashboard with three widgets\n  When I open the dashboard\n  And I click Full screen\n  And I wait for the second widget\n  Then the widgets cycle, Esc leaves\n```\n\n</details>",
+   "endOffsetMs": -952512150,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Full-screen mode cycles the widgets",
+     "offsetMs": -952571133
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-1` | `rp-ui-member` |",
+     "offsetMs": -952569518
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 63 s, video discarded",
+     "offsetMs": -952515182
+    }
+   ],
+   "name": "Full-screen mode cycles the widgets",
+   "parent": "i35",
+   "ref": "i65",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952572750,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.DashboardsTest.fullScreenModeCyclesTheWidgets",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952560997,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 1833 ms\n\n```json\n{\n  \"id\": 870,\n  \"name\": \"e2e-0e71\"\n}\n```",
+     "offsetMs": -952564792
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `870`",
+     "offsetMs": -952562895
+    }
+   ],
+   "name": "Create a dashboard with three widgets",
+   "parent": "i65",
+   "ref": "i66",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952566689,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952549608,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard",
+     "offsetMs": -952557200
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 199 | 597 | 1793 |",
+     "offsetMs": -952553404
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i65",
+   "ref": "i67",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952560995,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952543914,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"full-screen-button\"]\n```",
+     "offsetMs": -952547709
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Full screen (577 ms)",
+     "offsetMs": -952545812
+    }
+   ],
+   "name": "Click **Full screen**",
+   "parent": "i65",
+   "ref": "i68",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952549606,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952529677,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Explicit wait\n\n```java\nnew WebDriverWait(driver, Duration.ofSeconds(15))\n    .until(ExpectedConditions.invisibilityOfElementLocated(SPINNER));\n```",
+     "offsetMs": -952539167
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Spinner gone after 1033 ms",
+     "offsetMs": -952534422
+    }
+   ],
+   "name": "Wait for the second widget",
+   "parent": "i65",
+   "ref": "i69",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952543912,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952522844,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/dashboard\", \"status\": 200, \"ms\": 404}\n```",
+     "offsetMs": -952527968
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the widgets cycle, <kbd>Esc</kbd> leaves",
+     "offsetMs": -952526260
+    },
+    {
+     "attachment": "attachments/c79bae3ea0ffa2cb-RP-2012-final.png",
+     "level": "info",
+     "message": "Visual check: matches baseline `RP-2012-final.png`, 0.00% diff",
+     "offsetMs": -952524552
+    }
+   ],
+   "name": "Check: the widgets cycle, <kbd>Esc</kbd> leaves",
+   "parent": "i65",
+   "ref": "i70",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952529675,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952519428,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1347 ms",
+     "offsetMs": -952521135
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i65",
+   "ref": "i71",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952522842,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Widgets** - browser flows, team `core-ui`, 6 cases by priority:\n\n| critical | major | minor |\n|:-:|:-:|:-:|\n| 3 | 2 | 1 |\n\nCode: [`WidgetsTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/e2e/WidgetsTest.java). Run locally:\n\n```bash\n./gradlew :e2e:test --tests 'com.epam.ta.e2e.WidgetsTest' -Dbrowser=chrome\n```\n\n> One browser session per test on Selenium Grid, 2 workers.",
+   "endOffsetMs": -952186600,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Widgets",
+   "parent": null,
+   "ref": "i72",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952509450,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2013}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.WidgetsTest.addOverallStatisticsWidgetViaWizard",
+   "description": "Test case `${case:RP-2013}` - Widgets\n\nUI flow on *Widgets*, page object `WidgetsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Add overall statistics widget via wizard\n  Given create an empty dashboard\n  When I open the dashboard\n  And I click Add New Widget\n  And I choose Overall statistics and the saved filter nightly-main-all\n  Then the widget card is on the dashboard\n```\n\n</details>",
+   "endOffsetMs": -952444970,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Add overall statistics widget via wizard",
+     "offsetMs": -952507730
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -952506011
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 45 s, video discarded",
+     "offsetMs": -952448196
+    }
+   ],
+   "name": "Add overall statistics widget via wizard",
+   "parent": "i72",
+   "ref": "i73",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952509450,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.WidgetsTest.addOverallStatisticsWidgetViaWizard",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952495607,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created dashboard `1910` through the API in 1558 ms",
+     "offsetMs": -952500537
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/dashboard' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-c52d\"}'\n```",
+     "offsetMs": -952498072
+    }
+   ],
+   "name": "Create an empty dashboard",
+   "parent": "i73",
+   "ref": "i74",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952503001,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952480815,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Widgets* in 423 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/1910)",
+     "offsetMs": -952490675
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 423 ms');\n```",
+     "offsetMs": -952485745
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i73",
+   "ref": "i75",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952495605,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952473419,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nwidgetsPage.click(By.cssSelector(\"[data-testid='add-new-widget-button']\"));\n```",
+     "offsetMs": -952478349
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Add New Widget (252 ms)",
+     "offsetMs": -952475884
+    }
+   ],
+   "name": "Click **Add New Widget**",
+   "parent": "i73",
+   "ref": "i76",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952480813,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952466023,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nwidgetsPage.click(By.cssSelector(\"[data-testid='overall-statistics-button']\"));\n```",
+     "offsetMs": -952470953
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose Overall statistics and the saved filter nightly-main-all (1235 ms)",
+     "offsetMs": -952468488
+    }
+   ],
+   "name": "Choose **Overall statistics** and the saved filter `nightly-main-all`",
+   "parent": "i73",
+   "ref": "i77",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952473417,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952457148,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"widget-card\">\n  <h3 class=\"widget-header\">Add overall statistics widget via wizard</h3>\n</div>\n```",
+     "offsetMs": -952463803
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"widget-card\"]`",
+     "offsetMs": -952461585
+    },
+    {
+     "attachment": "attachments/be97d3a772b36d7c-RP-2013-final.png",
+     "level": "info",
+     "message": "Visual check: matches baseline `RP-2013-final.png`, 0.00% diff",
+     "offsetMs": -952459367
+    }
+   ],
+   "name": "Check: the widget card is on the dashboard",
+   "parent": "i73",
+   "ref": "i78",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952466021,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952452711,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1809 ms",
+     "offsetMs": -952454929
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i73",
+   "ref": "i79",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952457146,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2014}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.WidgetsTest.addComponentHealthCheckAndDrill",
+   "description": "Test case `${case:RP-2014}` - Widgets\n\nUI flow on *Widgets*, page object `WidgetsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Add component health check and drill down\n  Given create an empty dashboard\n  When I open the dashboard\n  And I add Component health check by feature\n  And I click the Widgets group\n  Then the drill-down lists the failed items\n```\n\n</details>",
+   "endOffsetMs": -952380320,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Add component health check and drill down",
+     "offsetMs": -952442953
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -952441238
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `f75ac680` released back to the grid",
+     "offsetMs": -952383540
+    }
+   ],
+   "name": "Add component health check and drill down",
+   "parent": "i72",
+   "ref": "i80",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952444670,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.WidgetsTest.addComponentHealthCheckAndDrill",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952430856,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 1677 ms\n\n```json\n{\n  \"id\": 2976,\n  \"name\": \"e2e-d828\"\n}\n```",
+     "offsetMs": -952435776
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `2976`",
+     "offsetMs": -952433316
+    }
+   ],
+   "name": "Create an empty dashboard",
+   "parent": "i80",
+   "ref": "i81",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952438235,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952416094,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Widgets* in 1826 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/2976)",
+     "offsetMs": -952425934
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1826 ms');\n```",
+     "offsetMs": -952421014
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i80",
+   "ref": "i82",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952430854,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952408713,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"component-health-check-button\"]\n```",
+     "offsetMs": -952413633
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: add Component health check by feature (1030 ms)",
+     "offsetMs": -952411173
+    }
+   ],
+   "name": "Add **Component health check** by `feature`",
+   "parent": "i80",
+   "ref": "i83",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952416092,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952401332,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nwidgetsPage.click(By.cssSelector(\"[data-testid='widgets-group']\"));\n```",
+     "offsetMs": -952406252
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click the Widgets group (873 ms)",
+     "offsetMs": -952403792
+    }
+   ],
+   "name": "Click the *Widgets* group",
+   "parent": "i80",
+   "ref": "i84",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952408711,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952392475,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/widget/2976\", \"status\": 200, \"ms\": 358}\n```",
+     "offsetMs": -952398379
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the drill-down lists the failed items",
+     "offsetMs": -952395427
+    }
+   ],
+   "name": "Check: the drill-down lists the failed items",
+   "parent": "i80",
+   "ref": "i85",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952401330,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952388047,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 832 ms",
+     "offsetMs": -952390260
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i80",
+   "ref": "i86",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952392473,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2015}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.WidgetsTest.addFlakyTestCasesTable",
+   "description": "Test case `${case:RP-2015}` - Widgets\n\nUI flow on *Widgets*, page object `WidgetsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Add flaky test cases table\n  Given create an empty dashboard\n  When I open the dashboard\n  And I add Flaky test cases for the last 10 launches\n  Then the table lists flaky tests\n```\n\n</details>",
+   "endOffsetMs": -952285570,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually* on build `5.14.0-b236`:\n\n1. Run `WidgetsTest.addFlakyTestCasesTable` against staging\n2. Repeat the same call from the API docs page\n3. Compare the answer with the Widgets API contract\n\nTicket: [BUG-315](https://jira.hawkins-lab.dev/browse/BUG-315).",
+    "tickets": [
+     "BUG-315"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Add flaky test cases table",
+     "offsetMs": -952377111
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-3\nwindowSize: 1440x900\n```",
+     "offsetMs": -952374604
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Add flaky test cases table\nExpected: the table lists flaky tests\n     but: toast 'An error occurred', no table\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.e2e.WidgetsTest.addFlakyTestCasesTable(WidgetsTest.java:113)",
+     "offsetMs": -952291841
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 40 s, video discarded",
+     "offsetMs": -952288707
+    }
+   ],
+   "name": "Add flaky test cases table",
+   "parent": "i72",
+   "ref": "i87",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952379620,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.e2e.WidgetsTest.addFlakyTestCasesTable",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952360564,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created dashboard `2592` through the API in 1600 ms",
+     "offsetMs": -952366998
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/dashboard' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-1374\"}'\n```",
+     "offsetMs": -952363781
+    }
+   ],
+   "name": "Create an empty dashboard",
+   "parent": "i87",
+   "ref": "i88",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952370214,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952341259,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Widgets* in 959 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/2592)",
+     "offsetMs": -952354128
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 959 ms');\n```",
+     "offsetMs": -952347694
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i87",
+   "ref": "i89",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952360562,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952331607,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"flaky-test-cases-button\"]\n```",
+     "offsetMs": -952338041
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: add Flaky test cases for the last 10 launches (1085 ms)",
+     "offsetMs": -952334824
+    }
+   ],
+   "name": "Add **Flaky test cases** for the last 10 launches",
+   "parent": "i87",
+   "ref": "i90",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952341257,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952296858,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 2:\n\n- [ ] the table lists flaky tests\n- [x] the page finished loading",
+     "offsetMs": -952324656
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\nconsole.error('[widgets] save failed', {\n  errorCode: 40016, message: 'Widget content is not available'\n});\n```",
+     "offsetMs": -952317707
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer of `PUT /widget/42`\n\n```json\n{\n  \"errorCode\": 40016,\n  \"message\": \"Widget content is not available\"\n}\n```",
+     "offsetMs": -952310757
+    },
+    {
+     "attachment": "attachments/813a5c0d003524e1-RP-2015-step4-failure.png",
+     "level": "warn",
+     "message": "Screenshot captured at the failure: `RP-2015-step4-failure.png`",
+     "offsetMs": -952303808
+    }
+   ],
+   "name": "Check: the table lists flaky tests",
+   "parent": "i87",
+   "ref": "i91",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952331605,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2016}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.WidgetsTest.editWidgetFilterAndSeeContent",
+   "description": "Test case `${case:RP-2016}` - Widgets\n\nUI flow on *Widgets*, page object `WidgetsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Edit widget filter and see content refresh\n  Given create a dashboard with one widget\n  When I open the dashboard\n  And I open the widget settings and choose the saved filter stream-e2e\n  Then the widget content is refreshed\n```\n\n</details>",
+   "endOffsetMs": -952247600,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Edit widget filter and see content refresh",
+     "offsetMs": -952283973
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -952282977
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 61 s, video discarded",
+     "offsetMs": -952249470
+    }
+   ],
+   "name": "Edit widget filter and see content refresh",
+   "parent": "i72",
+   "ref": "i92",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952284970,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.WidgetsTest.editWidgetFilterAndSeeContent",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952276209,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created dashboard `2389` through the API in 1765 ms",
+     "offsetMs": -952279558
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/dashboard' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-95e0\"}'\n```",
+     "offsetMs": -952277884
+    }
+   ],
+   "name": "Create a dashboard with one widget",
+   "parent": "i92",
+   "ref": "i93",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952281232,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952266158,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/2389",
+     "offsetMs": -952272858
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 438\n```",
+     "offsetMs": -952269508
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i92",
+   "ref": "i94",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952276207,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952261133,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nwidgetsPage.click(By.cssSelector(\"[data-testid='stream-e2e-option']\"));\n```",
+     "offsetMs": -952264482
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: open the widget settings and choose the saved filter stream-e2e (178 ms)",
+     "offsetMs": -952262808
+    }
+   ],
+   "name": "Open the widget settings and choose the saved filter `stream-e2e`",
+   "parent": "i92",
+   "ref": "i95",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952266156,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952255103,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/widget/2389\", \"status\": 200, \"ms\": 1353}\n```",
+     "offsetMs": -952259122
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the widget content is refreshed",
+     "offsetMs": -952257113
+    }
+   ],
+   "name": "Check: the widget content is refreshed",
+   "parent": "i92",
+   "ref": "i96",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952261131,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952252088,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 683 ms",
+     "offsetMs": -952253595
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i92",
+   "ref": "i97",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952255101,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2017}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.WidgetsTest.deleteWidgetFromDashboard",
+   "description": "Test case `${case:RP-2017}` - Widgets\n\nUI flow on *Widgets*, page object `WidgetsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Delete widget from dashboard\n  Given create a dashboard with one widget\n  When I open the dashboard\n  And I click the delete icon on the widget card\n  And I confirm with Delete\n  Then the dashboard is empty\n```\n\n</details>",
+   "endOffsetMs": -952223740,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Delete widget from dashboard",
+     "offsetMs": -952246574
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-6\nwindowSize: 1440x900\n```",
+     "offsetMs": -952245949
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 22 s, video discarded",
+     "offsetMs": -952224915
+    }
+   ],
+   "name": "Delete widget from dashboard",
+   "parent": "i72",
+   "ref": "i98",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952247200,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.WidgetsTest.deleteWidgetFromDashboard",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952241904,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /dashboard` answered `201` in 939 ms\n\n```json\n{\n  \"id\": 1037,\n  \"name\": \"e2e-5ebc\"\n}\n```",
+     "offsetMs": -952243870
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: dashboard `1037`",
+     "offsetMs": -952242887
+    }
+   ],
+   "name": "Create a dashboard with one widget",
+   "parent": "i98",
+   "ref": "i99",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952244853,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952236002,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/1037",
+     "offsetMs": -952239936
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 121 | 363 | 1091 |",
+     "offsetMs": -952237969
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i98",
+   "ref": "i100",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952241902,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952233051,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nwidgetsPage.click(By.cssSelector(\"[data-testid='widget-card']\"));\n```",
+     "offsetMs": -952235017
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click the delete icon on the widget card (1657 ms)",
+     "offsetMs": -952234034
+    }
+   ],
+   "name": "Click the delete icon on the widget card",
+   "parent": "i98",
+   "ref": "i101",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952236000,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952230100,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nwidgetsPage.click(By.cssSelector(\"[data-testid='delete-button']\"));\n```",
+     "offsetMs": -952232066
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: confirm with Delete (100 ms)",
+     "offsetMs": -952231083
+    }
+   ],
+   "name": "Confirm with **Delete**",
+   "parent": "i98",
+   "ref": "i102",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952233049,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952226559,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/widget/1037\", \"status\": 200, \"ms\": 1017}\n```",
+     "offsetMs": -952228919
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the dashboard is empty",
+     "offsetMs": -952227739
+    }
+   ],
+   "name": "Check: the dashboard is empty",
+   "parent": "i98",
+   "ref": "i103",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952230098,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Widgets"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2018}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.WidgetsTest.widgetShowsNoDataPlaceholderWithout",
+   "description": "Test case `${case:RP-2018}` - Widgets\n\nUI flow on *Widgets*, page object `WidgetsPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Widget shows 'no data' placeholder without filter\n  Given create a widget without a saved filter\n  When I open the dashboard\n  Then the card shows No data to display\n```\n\n</details>",
+   "endOffsetMs": -952187900,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Widget shows 'no data' placeholder without filter",
+     "offsetMs": -952222297
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-5` | `rp-ui-member` |",
+     "offsetMs": -952221355
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `a0f5d3cf` released back to the grid",
+     "offsetMs": -952189669
+    }
+   ],
+   "name": "Widget shows 'no data' placeholder without filter",
+   "parent": "i72",
+   "ref": "i104",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952223240,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.WidgetsTest.widgetShowsNoDataPlaceholderWithout",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952213965,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created dashboard `792` through the API in 1804 ms",
+     "offsetMs": -952217792
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/dashboard' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-afea\"}'\n```",
+     "offsetMs": -952215879
+    }
+   ],
+   "name": "Create a widget without a saved filter",
+   "parent": "i104",
+   "ref": "i105",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952219705,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952202480,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/dashboard/792",
+     "offsetMs": -952210136
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 148 | 445 | 1336 |",
+     "offsetMs": -952206308
+    }
+   ],
+   "name": "Open the dashboard",
+   "parent": "i104",
+   "ref": "i106",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952213963,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952195589,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"widget-settings\">\n  <h3 class=\"widget-header\">Widget shows 'no data' placeholder witho</h3>\n</div>\n```",
+     "offsetMs": -952200182
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"widget-settings\"]`",
+     "offsetMs": -952197886
+    }
+   ],
+   "name": "Check: the card shows *No data to display*",
+   "parent": "i104",
+   "ref": "i107",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952202478,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952192144,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 992 ms",
+     "offsetMs": -952193866
+    }
+   ],
+   "name": "Delete the dashboard",
+   "parent": "i104",
+   "ref": "i108",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952195587,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Filters** - browser flows, team `core-ui`, 6 cases by priority:\n\n| critical | major | minor |\n|:-:|:-:|:-:|\n| 1 | 2 | 3 |\n\nCode: [`FiltersTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/e2e/FiltersTest.java). Run locally:\n\n```bash\n./gradlew :e2e:test --tests 'com.epam.ta.e2e.FiltersTest' -Dbrowser=chrome\n```\n\n> One browser session per test on Selenium Grid, 2 workers.",
+   "endOffsetMs": -951857070,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Filters",
+   "parent": null,
+   "ref": "i109",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952185600,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2019}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.FiltersTest.saveFilterFromTheLaunchesPage",
+   "description": "Test case `${case:RP-2019}` - Filters\n\nUI flow on *Filters*, page object `FiltersPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Save filter from the launches page\n  Given I am logged in as rp-ui-member\n  When I open the Launches page\n  And I add the condition env equals staging\n  And I type the name e2e-save\n  And I click Save\n  Then the tab e2e-save appears\n```\n\n</details>",
+   "endOffsetMs": -952165600,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Save filter from the launches page",
+     "offsetMs": -952185066
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -952184533
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 21 s, video discarded",
+     "offsetMs": -952166602
+    }
+   ],
+   "name": "Save filter from the launches page",
+   "parent": "i109",
+   "ref": "i110",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952185600,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.FiltersTest.saveFilterFromTheLaunchesPage",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952179144,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Filters* in 211 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/filters)",
+     "offsetMs": -952182114
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 211 ms');\n```",
+     "offsetMs": -952180629
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i110",
+   "ref": "i111",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952183599,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952176916,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nfiltersPage.click(By.cssSelector(\"[data-testid='env-option']\"));\n```",
+     "offsetMs": -952178400
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: add the condition env equals staging (981 ms)",
+     "offsetMs": -952177658
+    }
+   ],
+   "name": "Add the condition `env` equals `staging`",
+   "parent": "i110",
+   "ref": "i112",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952179142,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952174242,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nfiltersPage.input(\"name\").sendKeys(\"e2e-64b6\", Keys.ENTER);\n```",
+     "offsetMs": -952176024
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: type the name e2e-save (310 ms)",
+     "offsetMs": -952175133
+    }
+   ],
+   "name": "Type the name `e2e-save`",
+   "parent": "i110",
+   "ref": "i113",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952176914,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952172014,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"save-button\"]\n```",
+     "offsetMs": -952173498
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Save (1377 ms)",
+     "offsetMs": -952172756
+    }
+   ],
+   "name": "Click **Save**",
+   "parent": "i110",
+   "ref": "i114",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952174240,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952169340,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 2 of 2:\n\n- [x] the tab `e2e-save` appears\n- [x] no errors in the browser console",
+     "offsetMs": -952170676
+    }
+   ],
+   "name": "Check: the tab `e2e-save` appears",
+   "parent": "i110",
+   "ref": "i115",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952172012,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952168003,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 810 ms",
+     "offsetMs": -952168671
+    }
+   ],
+   "name": "Delete the saved filter",
+   "parent": "i110",
+   "ref": "i116",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952169338,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2020}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.FiltersTest.editSavedFilterConditions",
+   "description": "Test case `${case:RP-2020}` - Filters\n\nUI flow on *Filters*, page object `FiltersPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Edit saved filter conditions\n  Given create a saved filter through the API\n  When I open its tab\n  And I change the condition on build to has\n  And I click Save\n  Then the tab shows the new condition\n```\n\n</details>",
+   "endOffsetMs": -952111650,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Edit saved filter conditions",
+     "offsetMs": -952163576
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-1` | `rp-ui-member` |",
+     "offsetMs": -952162154
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -952114319
+    }
+   ],
+   "name": "Edit saved filter conditions",
+   "parent": "i109",
+   "ref": "i117",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952165000,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.FiltersTest.editSavedFilterConditions",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952153547,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created filter `220` through the API in 156 ms",
+     "offsetMs": -952157625
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/filter' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-7251\"}'\n```",
+     "offsetMs": -952155586
+    }
+   ],
+   "name": "Create a saved filter through the API",
+   "parent": "i117",
+   "ref": "i118",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952159664,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952141308,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/filters",
+     "offsetMs": -952149466
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 147 | 441 | 1323 |",
+     "offsetMs": -952145387
+    }
+   ],
+   "name": "Open its tab",
+   "parent": "i117",
+   "ref": "i119",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952153545,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952135189,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nfiltersPage.click(By.cssSelector(\"[data-testid='build-option']\"));\n```",
+     "offsetMs": -952139267
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: change the condition on build to has (352 ms)",
+     "offsetMs": -952137228
+    }
+   ],
+   "name": "Change the condition on `build` to *has*",
+   "parent": "i117",
+   "ref": "i120",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952141306,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952129070,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"save-button\"]\n```",
+     "offsetMs": -952133148
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Save (502 ms)",
+     "offsetMs": -952131109
+    }
+   ],
+   "name": "Click **Save**",
+   "parent": "i117",
+   "ref": "i121",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952135187,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952121727,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/filter\", \"status\": 200, \"ms\": 1630}\n```",
+     "offsetMs": -952126621
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the tab shows the new condition",
+     "offsetMs": -952124174
+    }
+   ],
+   "name": "Check: the tab shows the new condition",
+   "parent": "i117",
+   "ref": "i122",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952129068,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952118056,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1549 ms",
+     "offsetMs": -952119891
+    }
+   ],
+   "name": "Delete it",
+   "parent": "i117",
+   "ref": "i123",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952121725,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2021}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.FiltersTest.cloneFilter",
+   "description": "Test case `${case:RP-2021}` - Filters\n\nUI flow on *Filters*, page object `FiltersPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Clone filter\n  Given create a saved filter through the API\n  When I open its tab\n  And I choose Clone in the tab menu\n  Then the cloned tab is active\n```\n\n</details>",
+   "endOffsetMs": -952019890,
+   "hasStats": true,
+   "issue": {
+    "comment": "Confirmed product defect, reproduced *manually* on build `5.14.0-b236`:\n\n1. Run `FiltersTest.cloneFilter` against staging\n2. Repeat the same call from the API docs page\n3. Compare the answer with the Filters API contract\n\nTicket: [BUG-320](https://jira.hawkins-lab.dev/browse/BUG-320).",
+    "tickets": [
+     "BUG-320"
+    ],
+    "type": "pb001"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Clone filter",
+     "offsetMs": -952108619
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-8\nwindowSize: 1440x900\n```",
+     "offsetMs": -952106188
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.lang.AssertionError: Clone filter\nExpected: the cloned tab is active\n     but: toast 'An error occurred', no new tab\n\tat org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)\n\tat com.epam.ta.e2e.FiltersTest.cloneFilter(FiltersTest.java:59)",
+     "offsetMs": -952025969
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `8637f421` released back to the grid",
+     "offsetMs": -952022931
+    }
+   ],
+   "name": "Clone filter",
+   "parent": "i109",
+   "ref": "i124",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952111050,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.e2e.FiltersTest.cloneFilter",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952092580,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /filter` answered `201` in 1038 ms\n\n```json\n{\n  \"id\": 2992,\n  \"name\": \"e2e-a90d\"\n}\n```",
+     "offsetMs": -952098816
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: filter `2992`",
+     "offsetMs": -952095698
+    }
+   ],
+   "name": "Create a saved filter through the API",
+   "parent": "i124",
+   "ref": "i125",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952101933,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952073869,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/filters",
+     "offsetMs": -952086342
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 1286\n```",
+     "offsetMs": -952080106
+    }
+   ],
+   "name": "Open its tab",
+   "parent": "i124",
+   "ref": "i126",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952092579,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952064514,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"clone-button\"]\n```",
+     "offsetMs": -952070750
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose Clone in the tab menu (1883 ms)",
+     "offsetMs": -952067632
+    }
+   ],
+   "name": "Choose **Clone** in the tab menu",
+   "parent": "i124",
+   "ref": "i127",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952073867,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952030834,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 2:\n\n- [ ] the cloned tab is active\n- [x] the page finished loading",
+     "offsetMs": -952057777
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser console\n\n```js\nconsole.error('[widgets] save failed', {\n  errorCode: 40016, message: 'Widget content is not available'\n});\n```",
+     "offsetMs": -952051041
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Answer of `PUT /widget/42`\n\n```json\n{\n  \"errorCode\": 40016,\n  \"message\": \"Widget content is not available\"\n}\n```",
+     "offsetMs": -952044306
+    },
+    {
+     "attachment": "attachments/86c1b5875f718ad6-RP-2021-step4-failure.png",
+     "level": "warn",
+     "message": "Screenshot captured at the failure: `RP-2021-step4-failure.png`",
+     "offsetMs": -952037570
+    }
+   ],
+   "name": "Check: the cloned tab is active",
+   "parent": "i124",
+   "ref": "i128",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952064512,
+   "status": "failed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2022}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.FiltersTest.discardUnsavedFilterChanges",
+   "description": "Test case `${case:RP-2022}` - Filters\n\nUI flow on *Filters*, page object `FiltersPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Discard unsaved filter changes\n  Given create a saved filter through the API\n  When I open its tab\n  And I add a condition without saving\n  And I click Discard\n  Then the tab has its saved conditions\n```\n\n</details>",
+   "endOffsetMs": -951958420,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Discard unsaved filter changes",
+     "offsetMs": -952017569
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-9` | `rp-ui-member` |",
+     "offsetMs": -952015949
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 50 s, video discarded",
+     "offsetMs": -951961460
+    }
+   ],
+   "name": "Discard unsaved filter changes",
+   "parent": "i109",
+   "ref": "i129",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952019190,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.FiltersTest.discardUnsavedFilterChanges",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -952006144,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /filter` answered `201` in 1314 ms\n\n```json\n{\n  \"id\": 2141,\n  \"name\": \"e2e-3f99\"\n}\n```",
+     "offsetMs": -952010790
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: filter `2141`",
+     "offsetMs": -952008467
+    }
+   ],
+   "name": "Create a saved filter through the API",
+   "parent": "i129",
+   "ref": "i130",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952013112,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951992203,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/filters",
+     "offsetMs": -952001496
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 90 | 271 | 813 |",
+     "offsetMs": -951996850
+    }
+   ],
+   "name": "Open its tab",
+   "parent": "i129",
+   "ref": "i131",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -952006142,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951985233,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"without-saving\"]\n```",
+     "offsetMs": -951989879
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: add a condition without saving (330 ms)",
+     "offsetMs": -951987556
+    }
+   ],
+   "name": "Add a condition without saving",
+   "parent": "i129",
+   "ref": "i132",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951992201,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951978263,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"discard-button\"]\n```",
+     "offsetMs": -951982909
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Discard (471 ms)",
+     "offsetMs": -951980586
+    }
+   ],
+   "name": "Click **Discard**",
+   "parent": "i129",
+   "ref": "i133",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951985231,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951969899,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"add-condition\">\n  <h3 class=\"widget-header\">Discard unsaved filter changes</h3>\n</div>\n```",
+     "offsetMs": -951975474
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"add-condition\"]`",
+     "offsetMs": -951972687
+    }
+   ],
+   "name": "Check: the tab has its saved conditions",
+   "parent": "i129",
+   "ref": "i134",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951978261,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951965717,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 350 ms",
+     "offsetMs": -951967807
+    }
+   ],
+   "name": "Delete it",
+   "parent": "i129",
+   "ref": "i135",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951969897,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2023}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.FiltersTest.filterTabShowsACounterOf",
+   "description": "Test case `${case:RP-2023}` - Filters\n\nUI flow on *Filters*, page object `FiltersPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Filter tab shows a counter of matching launches\n  Given report three launches with suite e2e-counter\n  When I open the Launches page\n  Then the tab counter shows 3\n```\n\n</details>",
+   "endOffsetMs": -951889670,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Filter tab shows a counter of matching launches",
+     "offsetMs": -951956099
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-7` | `rp-ui-member` |",
+     "offsetMs": -951954280
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `c412f35c` released back to the grid",
+     "offsetMs": -951893084
+    }
+   ],
+   "name": "Filter tab shows a counter of matching launches",
+   "parent": "i109",
+   "ref": "i136",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951957920,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.FiltersTest.filterTabShowsACounterOf",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951940006,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created filter `2721` through the API in 1463 ms",
+     "offsetMs": -951947398
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/filter' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-f4c5\"}'\n```",
+     "offsetMs": -951943702
+    }
+   ],
+   "name": "Report three launches with `suite` `e2e-counter`",
+   "parent": "i136",
+   "ref": "i137",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951951094,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951917825,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Filters* in 395 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/filters)",
+     "offsetMs": -951932611
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 395 ms');\n```",
+     "offsetMs": -951925218
+    }
+   ],
+   "name": "Open the *Launches* page",
+   "parent": "i136",
+   "ref": "i138",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951940004,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951904517,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/filter\", \"status\": 200, \"ms\": 1576}\n```",
+     "offsetMs": -951913388
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the tab counter shows 3",
+     "offsetMs": -951908953
+    }
+   ],
+   "name": "Check: the tab counter shows 3",
+   "parent": "i136",
+   "ref": "i139",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951917823,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951897863,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 919 ms",
+     "offsetMs": -951901189
+    }
+   ],
+   "name": "Delete the launches",
+   "parent": "i136",
+   "ref": "i140",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951904515,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Filters"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2024}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.FiltersTest.deleteSavedFilter",
+   "description": "Test case `${case:RP-2024}` - Filters\n\nUI flow on *Filters*, page object `FiltersPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Delete saved filter\n  Given create a saved filter through the API\n  When I open its tab\n  And I choose Delete in the tab menu\n  And I confirm with Delete\n  Then the tab is gone\n```\n\n</details>",
+   "endOffsetMs": -951858570,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Delete saved filter",
+     "offsetMs": -951888353
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -951887538
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 52 s, video discarded",
+     "offsetMs": -951860102
+    }
+   ],
+   "name": "Delete saved filter",
+   "parent": "i109",
+   "ref": "i141",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951889170,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.FiltersTest.deleteSavedFilter",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951882262,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created filter `603` through the API in 1550 ms",
+     "offsetMs": -951884827
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/filter' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-e9c0\"}'\n```",
+     "offsetMs": -951883545
+    }
+   ],
+   "name": "Create a saved filter through the API",
+   "parent": "i141",
+   "ref": "i142",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951886109,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951874563,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/filters",
+     "offsetMs": -951879695
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 185\n```",
+     "offsetMs": -951877129
+    }
+   ],
+   "name": "Open its tab",
+   "parent": "i141",
+   "ref": "i143",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951882260,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951870714,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nfiltersPage.click(By.cssSelector(\"[data-testid='delete-button']\"));\n```",
+     "offsetMs": -951873279
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose Delete in the tab menu (871 ms)",
+     "offsetMs": -951871997
+    }
+   ],
+   "name": "Choose **Delete** in the tab menu",
+   "parent": "i141",
+   "ref": "i144",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951874561,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951866865,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nfiltersPage.click(By.cssSelector(\"[data-testid='delete-button']\"));\n```",
+     "offsetMs": -951869430
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: confirm with Delete (495 ms)",
+     "offsetMs": -951868148
+    }
+   ],
+   "name": "Confirm with **Delete**",
+   "parent": "i141",
+   "ref": "i145",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951870712,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951862246,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/filter\", \"status\": 200, \"ms\": 942}\n```",
+     "offsetMs": -951865324
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the tab is gone",
+     "offsetMs": -951863785
+    }
+   ],
+   "name": "Check: the tab is gone",
+   "parent": "i141",
+   "ref": "i146",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951866863,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Login** - browser flows, team `core-ui`, 6 cases by priority:\n\n| blocker | critical | major |\n|:-:|:-:|:-:|\n| 1 | 2 | 3 |\n\nCode: [`LoginTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/e2e/LoginTest.java). Run locally:\n\n```bash\n./gradlew :e2e:test --tests 'com.epam.ta.e2e.LoginTest' -Dbrowser=chrome\n```\n\n> One browser session per test on Selenium Grid, 2 workers.",
+   "endOffsetMs": -951582730,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Login",
+   "parent": null,
+   "ref": "i147",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951856070,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2025}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LoginTest.loginWithValidCredentials",
+   "description": "Test case `${case:RP-2025}` - Login\n\nUI flow on *Login*, page object `LoginPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Login with valid credentials\n  Given a user rp-ui-member with role MEMBER\n  When I open the login page\n  And I type login and password\n  And I submit with Enter\n  Then the Launches page of the default project opens\n```\n\n</details>",
+   "endOffsetMs": -951827510,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login with valid credentials",
+     "offsetMs": -951855308
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-8` | `rp-ui-member` |",
+     "offsetMs": -951854547
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `027dfadb` released back to the grid",
+     "offsetMs": -951828940
+    }
+   ],
+   "name": "Login with valid credentials",
+   "parent": "i147",
+   "ref": "i148",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951856070,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LoginTest.loginWithValidCredentials",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951844305,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Login* in 1785 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/login)",
+     "offsetMs": -951850244
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1785 ms');\n```",
+     "offsetMs": -951847275
+    }
+   ],
+   "name": "Open the login page",
+   "parent": "i148",
+   "ref": "i149",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951853213,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951838959,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nloginPage.input(\"name\").sendKeys(\"e2e-229c\", Keys.ENTER);\n```",
+     "offsetMs": -951842522
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: type login and password (923 ms)",
+     "offsetMs": -951840741
+    }
+   ],
+   "name": "Type login and password",
+   "parent": "i148",
+   "ref": "i150",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951844303,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951836286,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nnew Actions(driver).sendKeys(Keys.ENTER).perform();\n```",
+     "offsetMs": -951838067
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: submit with <kbd>Enter</kbd> (1812 ms)",
+     "offsetMs": -951837178
+    }
+   ],
+   "name": "Submit with <kbd>Enter</kbd>",
+   "parent": "i148",
+   "ref": "i151",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951838957,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951830940,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"submit-button\">\n  <h3 class=\"widget-header\">Login with valid credentials</h3>\n</div>\n```",
+     "offsetMs": -951834503
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"submit-button\"]`",
+     "offsetMs": -951832722
+    }
+   ],
+   "name": "Check: the *Launches* page of the default project opens",
+   "parent": "i148",
+   "ref": "i152",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951836284,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2026}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LoginTest.loginIsRejectedWithWrongPassword",
+   "description": "Test case `${case:RP-2026}` - Login\n\nUI flow on *Login*, page object `LoginPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Login is rejected with wrong password\n  Given a user rp-ui-member with role MEMBER\n  When I open the login page\n  And I type a wrong password\n  And I click Login\n  Then the form shows Bad credentials\n```\n\n</details>",
+   "endOffsetMs": -951793891,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Login is rejected with wrong password",
+     "offsetMs": -951826322
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-1` | `rp-ui-member` |",
+     "offsetMs": -951825434
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -951795559
+    }
+   ],
+   "name": "Login is rejected with wrong password",
+   "parent": "i147",
+   "ref": "i153",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951827211,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LoginTest.loginIsRejectedWithWrongPassword",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951814254,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -951820671
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Navigation timing, ms\n\n| DNS + TLS | first byte | DOM ready |\n|--:|--:|--:|\n| 33 | 99 | 298 |",
+     "offsetMs": -951817463
+    }
+   ],
+   "name": "Open the login page",
+   "parent": "i153",
+   "ref": "i154",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951823878,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951808480,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nloginPage.input(\"name\").sendKeys(\"e2e-a408\", Keys.ENTER);\n```",
+     "offsetMs": -951812329
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: type a wrong password (843 ms)",
+     "offsetMs": -951810405
+    }
+   ],
+   "name": "Type a wrong password",
+   "parent": "i153",
+   "ref": "i155",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951814253,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951803668,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Locator\n\n```css\n[data-testid=\"login-button\"]\n```",
+     "offsetMs": -951806875
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: click Login (164 ms)",
+     "offsetMs": -951805272
+    }
+   ],
+   "name": "Click **Login**",
+   "parent": "i153",
+   "ref": "i156",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951808477,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951797892,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 2 of 2:\n\n- [x] the form shows *Bad credentials*\n- [x] no errors in the browser console",
+     "offsetMs": -951800780
+    }
+   ],
+   "name": "Check: the form shows *Bad credentials*",
+   "parent": "i153",
+   "ref": "i157",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951803665,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2027}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LoginTest.sessionExpiresAfterInactivity",
+   "description": "Test case `${case:RP-2027}` - Login\n\nUI flow on *Login*, page object `LoginPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Session expires after inactivity\n  Given set the session timeout of rp-ui-session to 60 s\n  When I log in as rp-ui-session\n  And I wait 61 s without input\n  Then the login page opens again\n```\n\n</details>",
+   "endOffsetMs": -951738871,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Session expires after inactivity",
+     "offsetMs": -951791742
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Browser session\n\n```yaml\nbrowserName: chrome\nbrowserVersion: \"131.0\"\nplatformName: linux\nse:node: grid-node-6\nwindowSize: 1440x900\n```",
+     "offsetMs": -951790293
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Browser session closed after 50 s, video discarded",
+     "offsetMs": -951741589
+    }
+   ],
+   "name": "Session expires after inactivity",
+   "parent": "i147",
+   "ref": "i158",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951793191,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LoginTest.sessionExpiresAfterInactivity",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951781957,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Created user `450` through the API in 1589 ms",
+     "offsetMs": -951785825
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Request\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/api/v1/quality-hub/user' \\\n  -H 'Authorization: Bearer ****' -d '{\"name\": \"e2e-6f54\"}'\n```",
+     "offsetMs": -951783891
+    }
+   ],
+   "name": "Set the session timeout of `rp-ui-session` to 60 s",
+   "parent": "i158",
+   "ref": "i159",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951787757,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951770349,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -951778086
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 1296\n```",
+     "offsetMs": -951774219
+    }
+   ],
+   "name": "Log in as `rp-ui-session`",
+   "parent": "i158",
+   "ref": "i160",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951781954,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951755841,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Explicit wait\n\n```java\nnew WebDriverWait(driver, Duration.ofSeconds(15))\n    .until(ExpectedConditions.invisibilityOfElementLocated(SPINNER));\n```",
+     "offsetMs": -951765513
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Spinner gone after 724 ms",
+     "offsetMs": -951760677
+    }
+   ],
+   "name": "Wait 61 s without input",
+   "parent": "i158",
+   "ref": "i161",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951770348,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951748877,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/user\", \"status\": 200, \"ms\": 657}\n```",
+     "offsetMs": -951753519
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the login page opens again",
+     "offsetMs": -951751198
+    }
+   ],
+   "name": "Check: the login page opens again",
+   "parent": "i158",
+   "ref": "i162",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951755839,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951745395,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 507 ms",
+     "offsetMs": -951747135
+    }
+   ],
+   "name": "Restore the session timeout",
+   "parent": "i158",
+   "ref": "i163",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951748875,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2028}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LoginTest.logoutClearsTheSession",
+   "description": "Test case `${case:RP-2028}` - Login\n\nUI flow on *Login*, page object `LoginPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Logout clears the session\n  Given a user rp-ui-member with role MEMBER\n  When I log in as rp-ui-member\n  And I choose Logout in the user menu\n  And I go back with Alt+Left\n  Then the login page is shown, not the project\n```\n\n</details>",
+   "endOffsetMs": -951679760,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Logout clears the session",
+     "offsetMs": -951736905
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-5` | `rp-ui-member` |",
+     "offsetMs": -951735339
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -951682698
+    }
+   ],
+   "name": "Logout clears the session",
+   "parent": "i147",
+   "ref": "i164",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951738471,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LoginTest.logoutClearsTheSession",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951713520,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Login* in 188 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/login)",
+     "offsetMs": -951726240
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 188 ms');\n```",
+     "offsetMs": -951719881
+    }
+   ],
+   "name": "Log in as `rp-ui-member`",
+   "parent": "i164",
+   "ref": "i165",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951732599,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951703980,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nloginPage.click(By.cssSelector(\"[data-testid='logout-button']\"));\n```",
+     "offsetMs": -951710339
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose Logout in the user menu (115 ms)",
+     "offsetMs": -951707161
+    }
+   ],
+   "name": "Choose **Logout** in the user menu",
+   "parent": "i164",
+   "ref": "i166",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951713519,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951698257,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nnew Actions(driver).sendKeys(Keys.F5).perform();\n```",
+     "offsetMs": -951702072
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: go back with <kbd>Alt</kbd>+<kbd>Left</kbd> (1441 ms)",
+     "offsetMs": -951700165
+    }
+   ],
+   "name": "Go back with <kbd>Alt</kbd>+<kbd>Left</kbd>",
+   "parent": "i164",
+   "ref": "i167",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951703978,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951686809,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 2 of 2:\n\n- [x] the login page is shown, not the project\n- [x] no errors in the browser console",
+     "offsetMs": -951692532
+    }
+   ],
+   "name": "Check: the login page is shown, not the project",
+   "parent": "i164",
+   "ref": "i168",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951698254,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2029}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LoginTest.switchProjectFromTheSidebar",
+   "description": "Test case `${case:RP-2029}` - Login\n\nUI flow on *Login*, page object `LoginPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Switch project from the sidebar\n  Given a user rp-ui-member with role MEMBER\n  When I log in as rp-ui-member\n  And I open the project switcher\n  And I choose qa-sandbox\n  Then the address contains qa-sandbox\n```\n\n</details>",
+   "endOffsetMs": -951642610,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Switch project from the sidebar",
+     "offsetMs": -951678379
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Run settings of `BaseUiTest`\n\n```properties\nselenium.grid=http://grid.ci.svc:4444\nbrowser=chrome\nviewport=1440x900\nbase.url=https://staging.hawkins-lab.dev/ui/\n```",
+     "offsetMs": -951677400
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "`@AfterEach`: driver quit, cookies cleared",
+     "offsetMs": -951644449
+    }
+   ],
+   "name": "Switch project from the sidebar",
+   "parent": "i147",
+   "ref": "i169",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951679360,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LoginTest.switchProjectFromTheSidebar",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951664661,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Navigated to https://staging.hawkins-lab.dev/ui/#quality-hub/login",
+     "offsetMs": -951672010
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page ready per the browser\n\n```js\nperformance.getEntriesByType('navigation')[0]\n  .domContentLoadedEventEnd;  // 666\n```",
+     "offsetMs": -951668336
+    }
+   ],
+   "name": "Log in as `rp-ui-member`",
+   "parent": "i169",
+   "ref": "i170",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951675684,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951659149,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nloginPage.click(By.cssSelector(\"[data-testid='project-switcher']\"));\n```",
+     "offsetMs": -951662823
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: open the project switcher (1335 ms)",
+     "offsetMs": -951660986
+    }
+   ],
+   "name": "Open the project switcher",
+   "parent": "i169",
+   "ref": "i171",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951664659,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951653637,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Page object call\n\n```java\nloginPage.click(By.cssSelector(\"[data-testid='qa-sandbox-option']\"));\n```",
+     "offsetMs": -951657311
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Done: choose qa-sandbox (363 ms)",
+     "offsetMs": -951655474
+    }
+   ],
+   "name": "Choose `qa-sandbox`",
+   "parent": "i169",
+   "ref": "i172",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951659147,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951647022,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "DOM of the checked element\n\n```html\n<div class=\"widget-card\" data-testid=\"password-input\">\n  <h3 class=\"widget-header\">Switch project from the sidebar</h3>\n</div>\n```",
+     "offsetMs": -951651431
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Visible and enabled: `[data-testid=\"password-input\"]`",
+     "offsetMs": -951649227
+    }
+   ],
+   "name": "Check: the address contains `qa-sandbox`",
+   "parent": "i169",
+   "ref": "i173",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951653635,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Login"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-ui"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-2030}"
+    }
+   ],
+   "codeRef": "com.epam.ta.e2e.LoginTest.profilePageShowsApiKeys",
+   "description": "Test case `${case:RP-2030}` - Login\n\nUI flow on *Login*, page object `LoginPage`, Selenium Grid, Chrome.\n\n<details><summary>Scenario</summary>\n\n```gherkin\nScenario: Profile page shows API keys\n  Given create API key e2e-key through the API\n  When I open Profile and then API keys\n  Then the key is listed with its creation date\n```\n\n</details>",
+   "endOffsetMs": -951584330,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Profile page shows API keys",
+     "offsetMs": -951640568
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Session\n\n| browser | node | user |\n|:--|:--|:--|\n| chrome 131.0 | `grid-node-6` | `rp-ui-member` |",
+     "offsetMs": -951639028
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Session `5de6e0fc` released back to the grid",
+     "offsetMs": -951587221
+    }
+   ],
+   "name": "Profile page shows API keys",
+   "parent": "i147",
+   "ref": "i174",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951642110,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.e2e.LoginTest.profilePageShowsApiKeys",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951626944,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "`POST /user` answered `201` in 798 ms\n\n```json\n{\n  \"id\": 302,\n  \"name\": \"e2e-d426\"\n}\n```",
+     "offsetMs": -951633202
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Precondition ready: user `302`",
+     "offsetMs": -951630073
+    }
+   ],
+   "name": "Create API key `e2e-key` through the API",
+   "parent": "i174",
+   "ref": "i175",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951636331,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951608166,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Opened *Login* in 1627 ms (https://staging.hawkins-lab.dev/ui/#quality-hub/login)",
+     "offsetMs": -951620684
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Bundle loaded\n\n```js\nconsole.info('[app] build 294ae2a ready in 1627 ms');\n```",
+     "offsetMs": -951614425
+    }
+   ],
+   "name": "Open **Profile** and then **API keys**",
+   "parent": "i174",
+   "ref": "i176",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951626942,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951596899,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Network: the request the page sent\n\n```json\n{\"method\": \"GET\", \"url\": \"/api/v1/quality-hub/user\", \"status\": 200, \"ms\": 120}\n```",
+     "offsetMs": -951604409
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Assertions, 1 of 1:\n\n- [x] the key is listed with its creation date",
+     "offsetMs": -951600654
+    }
+   ],
+   "name": "Check: the key is listed with its creation date",
+   "parent": "i174",
+   "ref": "i177",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951608164,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "",
+   "endOffsetMs": -951591266,
+   "hasStats": false,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Teardown through the API: `DELETE` answered `200` in 1040 ms",
+     "offsetMs": -951594082
+    }
+   ],
+   "name": "Revoke the key",
+   "parent": "i174",
+   "ref": "i178",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -951596897,
+   "status": "passed",
+   "testCaseId": null,
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "E2E - Launches and Dashboards",
+ "ref": "launch:hero/e2e/N04 b236",
+ "startOffsetMs": -953100000,
+ "stream": "e2e"
+}

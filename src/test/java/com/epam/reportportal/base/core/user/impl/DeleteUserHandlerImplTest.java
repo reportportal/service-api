@@ -140,6 +140,33 @@ class DeleteUserHandlerImplTest {
   }
 
   @Test
+  void deleteUserWithoutNotificationDoesTheSameWorkButSendsNoMail() {
+    User user = new User();
+    user.setId(2L);
+    user.setLogin("test");
+
+    doReturn(Optional.of(user)).when(repository).findById(2L);
+    when(organizationUserRepository.findNonPersonalOrganizationIdsByUserId(user.getId())).thenReturn(
+        Lists.newArrayList());
+    when(projectRepository.findAllByUserLogin(user.getLogin())).thenReturn(Lists.newArrayList());
+    when(organizationRepository.findByOwnerIdAndOrganizationType(user.getId(), OrganizationType.PERSONAL))
+        .thenReturn(Optional.empty());
+    doNothing().when(applicationEventPublisher).publishEvent(isA(UserDeletedEvent.class));
+
+    handler.deleteUserWithoutNotification(
+        2L, getRpUser("admin", UserRole.ADMINISTRATOR, OrganizationRole.MANAGER, ProjectRole.EDITOR,
+            1L));
+
+    verify(repository, times(1)).findById(2L);
+    // no transaction in this test, so the photo is removed at once
+    verify(dataStore).deleteUserPhoto(user);
+    verify(tokenBlacklistService).revokeUserTokens(user);
+    verify(repository).delete(user);
+    verify(applicationEventPublisher).publishEvent(isA(UserDeletedEvent.class));
+    verifyNoInteractions(emailNotificationStrategyMapping, emailNotificationStrategy);
+  }
+
+  @Test
   void deleteUserRemovesThePhotoOnlyAfterCommit() {
     User user = new User();
     user.setId(2L);

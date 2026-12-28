@@ -1,0 +1,2531 @@
+{
+ "attributes": [
+  {
+   "key": "automation_status",
+   "value": "automated"
+  },
+  {
+   "key": "automation_status",
+   "value": "candidate"
+  },
+  {
+   "key": "automation_status",
+   "value": "manual-only"
+  },
+  {
+   "key": "test_type",
+   "value": "functional"
+  },
+  {
+   "key": "test_type",
+   "value": "exploratory"
+  },
+  {
+   "key": "test_type",
+   "value": "usability"
+  },
+  {
+   "key": "test_type",
+   "value": "installation"
+  },
+  {
+   "key": "test_type",
+   "value": "accessibility"
+  },
+  {
+   "key": "test_type",
+   "value": "compatibility"
+  },
+  {
+   "key": "owner",
+   "value": "core-api"
+  },
+  {
+   "key": "owner",
+   "value": "core-ui"
+  },
+  {
+   "key": "owner",
+   "value": "analyzer"
+  },
+  {
+   "key": "smoke",
+   "value": null
+  },
+  {
+   "key": "regression",
+   "value": null
+  },
+  {
+   "key": "sign-off",
+   "value": null
+  },
+  {
+   "key": "quarantine",
+   "value": null
+  },
+  {
+   "key": "obsolete",
+   "value": null
+  },
+  {
+   "key": "migrating",
+   "value": null
+  }
+ ],
+ "cases": [
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_index_launch_logs",
+   "description": "Automated pytest test: `tests/api/test_indexing.py::test_index_launch_logs`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-101",
+   "folder": "folder:Indexing",
+   "kind": "automated",
+   "name": "Index the error logs of a finished launch",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "BLOCKER",
+   "ref": "case:AA-101",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_index` with the fixture"
+    },
+    {
+     "expectedResult": "Index the error logs of a finished launch",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_reindex_project",
+   "description": "Automated pytest test: `tests/api/test_indexing.py::test_reindex_project`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-102",
+   "folder": "folder:Indexing",
+   "kind": "automated",
+   "name": "Reindex a whole project",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-102",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_index` with the fixture"
+    },
+    {
+     "expectedResult": "Reindex a whole project",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_delete_index_on_project_removal",
+   "description": "Automated pytest test: `tests/api/test_indexing.py::test_delete_index_on_project_removal`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-103",
+   "folder": "folder:Indexing",
+   "kind": "automated",
+   "name": "Delete the index when the project is removed",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-103",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_index` with the fixture"
+    },
+    {
+     "expectedResult": "Delete the index when the project is removed",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_index_nested_step_logs",
+   "description": "Automated pytest test: `tests/api/test_indexing.py::test_index_nested_step_logs`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-104",
+   "folder": "folder:Indexing",
+   "kind": "automated",
+   "name": "Index the logs of nested steps",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-104",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_index` with the fixture"
+    },
+    {
+     "expectedResult": "Index the logs of nested steps",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_indexing.py::test_skip_items_without_error_logs",
+   "description": "Automated pytest test: `tests/api/test_indexing.py::test_skip_items_without_error_logs`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-105",
+   "folder": "folder:Indexing",
+   "kind": "automated",
+   "name": "Skip items without error logs",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "LOW",
+   "ref": "case:AA-105",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_index` with the fixture"
+    },
+    {
+     "expectedResult": "Skip items without error logs",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_similar_logs",
+   "description": "Automated pytest test: `tests/api/test_search.py::test_search_similar_logs`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-106",
+   "folder": "folder:Search",
+   "kind": "automated",
+   "name": "Search similar logs of a failed item",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-106",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_search` with the fixture"
+    },
+    {
+     "expectedResult": "Search similar logs of a failed item",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_min_should_match",
+   "description": "Automated pytest test: `tests/api/test_search.py::test_search_min_should_match`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-107",
+   "folder": "folder:Search",
+   "kind": "automated",
+   "name": "Search respects 'minimum should match'",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-107",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_search` with the fixture"
+    },
+    {
+     "expectedResult": "Search respects 'minimum should match'",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_by_unique_error",
+   "description": "Automated pytest test: `tests/api/test_search.py::test_search_by_unique_error`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-108",
+   "folder": "folder:Search",
+   "kind": "automated",
+   "name": "Search by unique error cluster",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-108",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_search` with the fixture"
+    },
+    {
+     "expectedResult": "Search by unique error cluster",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_empty_index",
+   "description": "Automated pytest test: `tests/api/test_search.py::test_search_empty_index`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-109",
+   "folder": "folder:Search",
+   "kind": "automated",
+   "name": "Search on an empty index returns nothing",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "LOW",
+   "ref": "case:AA-109",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_search` with the fixture"
+    },
+    {
+     "expectedResult": "Search on an empty index returns nothing",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_search.py::test_search_number_of_log_lines",
+   "description": "Automated pytest test: `tests/api/test_search.py::test_search_number_of_log_lines`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-110",
+   "folder": "folder:Search",
+   "kind": "automated",
+   "name": "Search uses the configured number of log lines",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-110",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_search` with the fixture"
+    },
+    {
+     "expectedResult": "Search uses the configured number of log lines",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_assigns_defect_type",
+   "description": "Automated pytest test: `tests/api/test_auto_analysis.py::test_analysis_assigns_defect_type`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-111",
+   "folder": "folder:Auto-Analysis",
+   "kind": "automated",
+   "name": "Auto-analysis assigns the defect type of the best match",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "BLOCKER",
+   "ref": "case:AA-111",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_analyze` with the fixture"
+    },
+    {
+     "expectedResult": "Auto-analysis assigns the defect type of the best match",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_current_launch_mode",
+   "description": "Automated pytest test: `tests/api/test_auto_analysis.py::test_analysis_current_launch_mode`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-112",
+   "folder": "folder:Auto-Analysis",
+   "kind": "automated",
+   "name": "Auto-analysis in 'current launch' mode",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-112",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_analyze` with the fixture"
+    },
+    {
+     "expectedResult": "Auto-analysis in 'current launch' mode",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_same_name_mode",
+   "description": "Automated pytest test: `tests/api/test_auto_analysis.py::test_analysis_same_name_mode`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-113",
+   "folder": "folder:Auto-Analysis",
+   "kind": "automated",
+   "name": "Auto-analysis in 'launches with the same name' mode",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-113",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_analyze` with the fixture"
+    },
+    {
+     "expectedResult": "Auto-analysis in 'launches with the same name' mode",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_skips_manual_triage",
+   "description": "Automated pytest test: `tests/api/test_auto_analysis.py::test_analysis_skips_manual_triage`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-114",
+   "folder": "folder:Auto-Analysis",
+   "kind": "automated",
+   "name": "Auto-analysis leaves manually triaged items alone",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-114",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_analyze` with the fixture"
+    },
+    {
+     "expectedResult": "Auto-analysis leaves manually triaged items alone",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_auto_analysis.py::test_analysis_copies_ticket_link",
+   "description": "Automated pytest test: `tests/api/test_auto_analysis.py::test_analysis_copies_ticket_link`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-115",
+   "folder": "folder:Auto-Analysis",
+   "kind": "automated",
+   "name": "Auto-analysis copies the ticket link of the match",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-115",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_analyze` with the fixture"
+    },
+    {
+     "expectedResult": "Auto-analysis copies the ticket link of the match",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_by_message",
+   "description": "Automated pytest test: `tests/api/test_clustering.py::test_clusters_by_message`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-116",
+   "folder": "folder:Clustering",
+   "kind": "automated",
+   "name": "Unique errors are clustered by message",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-116",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_cluster` with the fixture"
+    },
+    {
+     "expectedResult": "Unique errors are clustered by message",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_merge_on_rerun",
+   "description": "Automated pytest test: `tests/api/test_clustering.py::test_clusters_merge_on_rerun`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-117",
+   "folder": "folder:Clustering",
+   "kind": "automated",
+   "name": "Clusters merge when a launch is rerun",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-117",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_cluster` with the fixture"
+    },
+    {
+     "expectedResult": "Clusters merge when a launch is rerun",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_ignore_numbers",
+   "description": "Automated pytest test: `tests/api/test_clustering.py::test_clusters_ignore_numbers`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-118",
+   "folder": "folder:Clustering",
+   "kind": "automated",
+   "name": "Clusters ignore numbers and ids",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-118",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_cluster` with the fixture"
+    },
+    {
+     "expectedResult": "Clusters ignore numbers and ids",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_cluster_size_limit",
+   "description": "Automated pytest test: `tests/api/test_clustering.py::test_cluster_size_limit`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-119",
+   "folder": "folder:Clustering",
+   "kind": "automated",
+   "name": "Cluster size is limited",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "LOW",
+   "ref": "case:AA-119",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_cluster` with the fixture"
+    },
+    {
+     "expectedResult": "Cluster size is limited",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/api/test_clustering.py::test_clusters_removed_with_launch",
+   "description": "Automated pytest test: `tests/api/test_clustering.py::test_clusters_removed_with_launch`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-120",
+   "folder": "folder:Clustering",
+   "kind": "automated",
+   "name": "Clusters are removed with their launch",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "LOW",
+   "ref": "case:AA-120",
+   "steps": [
+    {
+     "expectedResult": "The index exists and is empty",
+     "instructions": "Create the project index fixture"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Send `POST /_cluster` with the fixture"
+    },
+    {
+     "expectedResult": "Clusters are removed with their launch",
+     "instructions": "Assert on the answer and the index"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_top_five",
+   "description": "Automated pytest test: `tests/ml/test_suggestions.py::test_suggest_top_five`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-121",
+   "folder": "folder:Suggestions",
+   "kind": "automated",
+   "name": "Suggestions return the top five matches",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-121",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Prepare the labelled history"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Request the suggestions: `POST /_suggest`"
+    },
+    {
+     "expectedResult": "Suggestions return the top five matches",
+     "instructions": "Check the ranking"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_excludes_same_launch",
+   "description": "Automated pytest test: `tests/ml/test_suggestions.py::test_suggest_excludes_same_launch`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-122",
+   "folder": "folder:Suggestions",
+   "kind": "automated",
+   "name": "Suggestions exclude items of the same launch",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-122",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Prepare the labelled history"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Request the suggestions: `POST /_suggest`"
+    },
+    {
+     "expectedResult": "Suggestions exclude items of the same launch",
+     "instructions": "Check the ranking"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_scores_sorted",
+   "description": "Automated pytest test: `tests/ml/test_suggestions.py::test_suggest_scores_sorted`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-123",
+   "folder": "folder:Suggestions",
+   "kind": "automated",
+   "name": "Suggestion scores are sorted",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-123",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Prepare the labelled history"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Request the suggestions: `POST /_suggest`"
+    },
+    {
+     "expectedResult": "Suggestion scores are sorted",
+     "instructions": "Check the ranking"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_uses_test_case_hash",
+   "description": "Automated pytest test: `tests/ml/test_suggestions.py::test_suggest_uses_test_case_hash`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-124",
+   "folder": "folder:Suggestions",
+   "kind": "automated",
+   "name": "Suggestions use the test case hash",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-124",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Prepare the labelled history"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Request the suggestions: `POST /_suggest`"
+    },
+    {
+     "expectedResult": "Suggestions use the test case hash",
+     "instructions": "Check the ranking"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_suggestions.py::test_suggest_feedback_stored",
+   "description": "Automated pytest test: `tests/ml/test_suggestions.py::test_suggest_feedback_stored`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-125",
+   "folder": "folder:Suggestions",
+   "kind": "automated",
+   "name": "Suggestion feedback is stored",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "LOW",
+   "ref": "case:AA-125",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Prepare the labelled history"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Request the suggestions: `POST /_suggest`"
+    },
+    {
+     "expectedResult": "Suggestion feedback is stored",
+     "instructions": "Check the ranking"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_retrain_defect_type_model",
+   "description": "Automated pytest test: `tests/ml/test_model_training.py::test_retrain_defect_type_model`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-126",
+   "folder": "folder:Model Training",
+   "kind": "automated",
+   "name": "Retrain the defect type model",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-126",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Load the labelled items"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Train and evaluate the model: `POST /_retrain`"
+    },
+    {
+     "expectedResult": "Retrain the defect type model",
+     "instructions": "Publish the model version"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_retrain_on_new_labels",
+   "description": "Automated pytest test: `tests/ml/test_model_training.py::test_retrain_on_new_labels`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-127",
+   "folder": "folder:Model Training",
+   "kind": "automated",
+   "name": "Retrain after 100 new labels",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-127",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Load the labelled items"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Train and evaluate the model: `POST /_retrain`"
+    },
+    {
+     "expectedResult": "Retrain after 100 new labels",
+     "instructions": "Publish the model version"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_model_metrics_reported",
+   "description": "Automated pytest test: `tests/ml/test_model_training.py::test_model_metrics_reported`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-128",
+   "folder": "folder:Model Training",
+   "kind": "automated",
+   "name": "Model metrics are reported",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "HIGH",
+   "ref": "case:AA-128",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Load the labelled items"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Train and evaluate the model: `POST /_retrain`"
+    },
+    {
+     "expectedResult": "Model metrics are reported",
+     "instructions": "Publish the model version"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_training_data_balanced",
+   "description": "Automated pytest test: `tests/ml/test_model_training.py::test_training_data_balanced`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-129",
+   "folder": "folder:Model Training",
+   "kind": "automated",
+   "name": "Training data is balanced across defect groups",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "LOW",
+   "ref": "case:AA-129",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Load the labelled items"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Train and evaluate the model: `POST /_retrain`"
+    },
+    {
+     "expectedResult": "Training data is balanced across defect groups",
+     "instructions": "Publish the model version"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "tests/ml/test_model_training.py::test_fallback_to_global_model",
+   "description": "Automated pytest test: `tests/ml/test_model_training.py::test_fallback_to_global_model`",
+   "estimateMinutes": 1,
+   "externalId": "demo:AA-130",
+   "folder": "folder:Model Training",
+   "kind": "automated",
+   "name": "Fall back to the global model",
+   "preconditions": "Analyzer on staging with an empty project index",
+   "priority": "CRITICAL",
+   "ref": "case:AA-130",
+   "steps": [
+    {
+     "expectedResult": "Fixtures with 200 labelled items exist",
+     "instructions": "Load the labelled items"
+    },
+    {
+     "expectedResult": "The service answers 200",
+     "instructions": "Train and evaluate the model: `POST /_retrain`"
+    },
+    {
+     "expectedResult": "Fall back to the global model",
+     "instructions": "Publish the model version"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "exploratory"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, exploratory.",
+   "estimateMinutes": 30,
+   "externalId": "demo:AM-01",
+   "folder": "folder:Auto-Analysis",
+   "kind": "manual",
+   "name": "Review the suggestions for a new failure pattern",
+   "preconditions": "Project with 3 weeks of triaged launches and a new kind of failure.",
+   "priority": "HIGH",
+   "ref": "case:AM-01",
+   "steps": [
+    {
+     "expectedResult": "The failure is To Investigate",
+     "instructions": "Report a launch with the new failure"
+    },
+    {
+     "expectedResult": "Up to five similar items are listed",
+     "instructions": "Open the suggestions of the failed item"
+    },
+    {
+     "expectedResult": "The defect type and comment are copied",
+     "instructions": "Pick the best one and save"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "usability"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, usability.",
+   "estimateMinutes": 40,
+   "externalId": "demo:AM-02",
+   "folder": "folder:Model Training",
+   "kind": "manual",
+   "name": "Compare the retrained model with the previous one",
+   "preconditions": "Two model versions, a labelled sample of 200 items.",
+   "priority": "CRITICAL",
+   "ref": "case:AM-02",
+   "steps": [
+    {
+     "expectedResult": "Both finish without errors",
+     "instructions": "Run both models on the sample"
+    },
+    {
+     "expectedResult": "The new model is not worse in any group",
+     "instructions": "Compare precision per defect group"
+    },
+    {
+     "expectedResult": "Auto-analysis uses the new version",
+     "instructions": "Publish the new model"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "usability"
+    },
+    {
+     "key": "owner",
+     "value": "analyzer"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, usability.",
+   "estimateMinutes": 30,
+   "externalId": "demo:AM-03",
+   "folder": "folder:Search",
+   "kind": "manual",
+   "name": "Check search on a project with 10,000 failed items",
+   "preconditions": "Load-test project with 10,000 failed items indexed.",
+   "priority": "MEDIUM",
+   "ref": "case:AM-03",
+   "steps": [
+    {
+     "expectedResult": "The answer comes in under 2 s",
+     "instructions": "Search similar logs of a failed item"
+    },
+    {
+     "expectedResult": "The answer comes in under 5 s",
+     "instructions": "Repeat with 'number of log lines' = all"
+    },
+    {
+     "expectedResult": "The best match is the same",
+     "instructions": "Compare the matches of both searches"
+    }
+   ]
+  }
+ ],
+ "folders": [
+  {
+   "description": "Demo library: product area",
+   "name": "Indexing",
+   "ref": "folder:Indexing"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Search",
+   "ref": "folder:Search"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Auto-Analysis",
+   "ref": "folder:Auto-Analysis"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Clustering",
+   "ref": "folder:Clustering"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Suggestions",
+   "ref": "folder:Suggestions"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Model Training",
+   "ref": "folder:Model Training"
+  }
+ ],
+ "milestones": [
+  {
+   "autoStatus": false,
+   "endDayOffset": 4,
+   "name": "Analyzer 2.3.0 Release",
+   "ref": "milestone:Analyzer 2.3.0 Release",
+   "startDayOffset": -10,
+   "status": "TESTING",
+   "type": "RELEASE"
+  }
+ ],
+ "plans": [
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    }
+   ],
+   "cases": [
+    "case:AA-101",
+    "case:AA-102",
+    "case:AA-103",
+    "case:AA-104",
+    "case:AA-105",
+    "case:AA-106",
+    "case:AA-107",
+    "case:AA-108",
+    "case:AA-109",
+    "case:AA-110",
+    "case:AA-111",
+    "case:AA-112",
+    "case:AA-113",
+    "case:AA-114",
+    "case:AA-115",
+    "case:AA-116",
+    "case:AA-117",
+    "case:AA-118",
+    "case:AA-119",
+    "case:AA-120",
+    "case:AA-121",
+    "case:AA-122",
+    "case:AA-123",
+    "case:AA-124",
+    "case:AA-125",
+    "case:AA-126",
+    "case:AA-127",
+    "case:AA-128",
+    "case:AA-129",
+    "case:AA-130",
+    "case:AM-01",
+    "case:AM-03"
+   ],
+   "description": "Demo plan: the automated pytest streams of the analyzer and two manual checks",
+   "milestone": "milestone:Analyzer 2.3.0 Release",
+   "name": "Regression - Analyzer 2.3.0",
+   "ref": "plan:Regression - Analyzer 2.3.0"
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    }
+   ],
+   "cases": [
+    "case:AA-101",
+    "case:AA-102",
+    "case:AA-106",
+    "case:AA-111",
+    "case:AA-112",
+    "case:AA-113",
+    "case:AA-114",
+    "case:AA-116",
+    "case:AA-121",
+    "case:AA-126",
+    "case:AA-130",
+    "case:AM-02"
+   ],
+   "description": "Demo plan: release sign-off of the analyzer: blocker and critical cases",
+   "milestone": "milestone:Analyzer 2.3.0 Release",
+   "name": "Sign-off - Analyzer 2.3.0",
+   "ref": "plan:Sign-off - Analyzer 2.3.0"
+  }
+ ],
+ "runs": [
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "2.3.0-b183"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "regression"
+    },
+    {
+     "key": "platform",
+     "value": "ci"
+    },
+    {
+     "key": "team",
+     "value": "analyzer"
+    },
+    {
+     "key": "trigger",
+     "value": "sync"
+    }
+   ],
+   "build": "2.3.0-b183",
+   "cases": [
+    "case:AA-101",
+    "case:AA-102",
+    "case:AA-103",
+    "case:AA-104",
+    "case:AA-105",
+    "case:AA-106",
+    "case:AA-107",
+    "case:AA-108",
+    "case:AA-109",
+    "case:AA-110",
+    "case:AA-111",
+    "case:AA-112",
+    "case:AA-113",
+    "case:AA-114",
+    "case:AA-115",
+    "case:AA-116",
+    "case:AA-117",
+    "case:AA-118",
+    "case:AA-119",
+    "case:AA-120",
+    "case:AA-121",
+    "case:AA-122",
+    "case:AA-123",
+    "case:AA-124",
+    "case:AA-125",
+    "case:AA-126",
+    "case:AA-127",
+    "case:AA-128",
+    "case:AA-129",
+    "case:AA-130"
+   ],
+   "description": "Nightly automated results of build `2.3.0-b183` recorded in the plan *Regression - Analyzer 2.3.0*: the same outcomes the nightly launches show. Demo data.",
+   "kind": "sync",
+   "name": "Regression - Analyzer 2.3.0 - nightly b183 results",
+   "plan": "plan:Regression - Analyzer 2.3.0",
+   "ref": "run:Regression - Analyzer 2.3.0 - nightly b183 results",
+   "results": [
+    {
+     "case": "case:AA-101",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-102",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-103",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-104",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-105",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-106",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-107",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-108",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-109",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-110",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-111",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-112",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-113",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-114",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-115",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-116",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-117",
+     "comment": "Automated: failed in the nightly `Analyzer API - pytest` on `2.3.0-b183` (flaky). Ticket AUTO-1260.",
+     "screenshot": null,
+     "status": "FAILED",
+     "ticket": "AUTO-1260"
+    },
+    {
+     "case": "case:AA-118",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-119",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-120",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-121",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-122",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-123",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-124",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-125",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-126",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-127",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-128",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-129",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-130",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b183`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -171900000
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "2.3.0-b184"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "critical-path"
+    },
+    {
+     "key": "platform",
+     "value": "chrome"
+    },
+    {
+     "key": "team",
+     "value": "analyzer"
+    },
+    {
+     "key": "trigger",
+     "value": "manual"
+    }
+   ],
+   "build": "2.3.0-b184",
+   "cases": [
+    "case:AM-02"
+   ],
+   "description": "Manual run of *Sign-off - Analyzer 2.3.0* on build `2.3.0-b184`. Demo data.",
+   "kind": "manual",
+   "name": "Sign-off - Analyzer 2.3.0 - run 1",
+   "plan": "plan:Sign-off - Analyzer 2.3.0",
+   "ref": "run:Sign-off - Analyzer 2.3.0 - run 1",
+   "results": [
+    {
+     "case": "case:AM-02",
+     "comment": "New model better in 3 of 4 groups, equal in one",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -56700000
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "2.3.0-b184"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "regression"
+    },
+    {
+     "key": "platform",
+     "value": "chrome"
+    },
+    {
+     "key": "team",
+     "value": "analyzer"
+    },
+    {
+     "key": "trigger",
+     "value": "manual"
+    }
+   ],
+   "build": "2.3.0-b184",
+   "cases": [
+    "case:AM-01",
+    "case:AM-03"
+   ],
+   "description": "Manual run of *Regression - Analyzer 2.3.0* on build `2.3.0-b184`. Demo data.",
+   "kind": "manual",
+   "name": "Regression - Analyzer 2.3.0 - manual run 1",
+   "plan": "plan:Regression - Analyzer 2.3.0",
+   "ref": "run:Regression - Analyzer 2.3.0 - manual run 1",
+   "results": [
+    {
+     "case": "case:AM-01",
+     "comment": "Best match picked from the five suggestions",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -53100000
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "2.3.0-b185"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "regression"
+    },
+    {
+     "key": "platform",
+     "value": "ci"
+    },
+    {
+     "key": "team",
+     "value": "analyzer"
+    },
+    {
+     "key": "trigger",
+     "value": "sync"
+    }
+   ],
+   "build": "2.3.0-b185",
+   "cases": [
+    "case:AA-101",
+    "case:AA-102",
+    "case:AA-103",
+    "case:AA-104",
+    "case:AA-105",
+    "case:AA-106",
+    "case:AA-107",
+    "case:AA-108",
+    "case:AA-109",
+    "case:AA-110",
+    "case:AA-111",
+    "case:AA-112",
+    "case:AA-113",
+    "case:AA-114",
+    "case:AA-115",
+    "case:AA-116",
+    "case:AA-117",
+    "case:AA-118",
+    "case:AA-119",
+    "case:AA-120",
+    "case:AA-121",
+    "case:AA-122",
+    "case:AA-123",
+    "case:AA-124",
+    "case:AA-125",
+    "case:AA-126",
+    "case:AA-127",
+    "case:AA-128",
+    "case:AA-129",
+    "case:AA-130"
+   ],
+   "description": "Nightly automated results of build `2.3.0-b185` recorded in the plan *Regression - Analyzer 2.3.0*: the same outcomes the nightly launches show. Demo data.",
+   "kind": "sync",
+   "name": "Regression - Analyzer 2.3.0 - nightly b185 results",
+   "plan": "plan:Regression - Analyzer 2.3.0",
+   "ref": "run:Regression - Analyzer 2.3.0 - nightly b185 results",
+   "results": [
+    {
+     "case": "case:AA-101",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-102",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-103",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-104",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-105",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-106",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-107",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-108",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-109",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-110",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-111",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-112",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-113",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-114",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-115",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-116",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-117",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-118",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-119",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-120",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-121",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-122",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-123",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-124",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-125",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-126",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-127",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-128",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-129",
+     "comment": "Automated: failed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`; To Investigate, not triaged yet.",
+     "screenshot": null,
+     "status": "FAILED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-130",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -1260000
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "2.3.0-b185"
+    },
+    {
+     "key": "version",
+     "value": "2.3.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "critical-path"
+    },
+    {
+     "key": "platform",
+     "value": "ci"
+    },
+    {
+     "key": "team",
+     "value": "analyzer"
+    },
+    {
+     "key": "trigger",
+     "value": "sync"
+    }
+   ],
+   "build": "2.3.0-b185",
+   "cases": [
+    "case:AA-101",
+    "case:AA-102",
+    "case:AA-106",
+    "case:AA-111",
+    "case:AA-112",
+    "case:AA-113",
+    "case:AA-114",
+    "case:AA-116",
+    "case:AA-121",
+    "case:AA-126",
+    "case:AA-130"
+   ],
+   "description": "Nightly automated results of build `2.3.0-b185` recorded in the plan *Sign-off - Analyzer 2.3.0*: the same outcomes the nightly launches show. Demo data.",
+   "kind": "sync",
+   "name": "Sign-off - Analyzer 2.3.0 - nightly b185 results",
+   "plan": "plan:Sign-off - Analyzer 2.3.0",
+   "ref": "run:Sign-off - Analyzer 2.3.0 - nightly b185 results",
+   "results": [
+    {
+     "case": "case:AA-101",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-102",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-106",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-111",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-112",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-113",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-114",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-116",
+     "comment": "Automated: passed in the nightly `Analyzer API - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-121",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-126",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:AA-130",
+     "comment": "Automated: passed in the nightly `Analyzer ML - pytest` on `2.3.0-b185`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -1080000
+  }
+ ]
+}

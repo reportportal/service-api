@@ -16,11 +16,40 @@
    "orgRole": "MANAGER",
    "password": null,
    "projects": {
-    "getting-started": "EDITOR"
+    "auto-analyzer": "EDITOR",
+    "getting-started": "EDITOR",
+    "quality-hub": "EDITOR"
    },
    "ref": "user:qa-lead",
    "role": "QA lead: owns the release sign-off and the test plans",
    "team": ""
+  },
+  {
+   "email": "dustin.henderson@example.com",
+   "externalId": "demo-kit:api-engineer",
+   "fullName": "Dustin Henderson",
+   "orgRole": "MEMBER",
+   "password": null,
+   "projects": {
+    "auto-analyzer": "VIEWER",
+    "quality-hub": "EDITOR"
+   },
+   "ref": "user:api-engineer",
+   "role": "Automation engineer, core-api streams",
+   "team": "core-api"
+  },
+  {
+   "email": "steve.harrington@example.com",
+   "externalId": "demo-kit:ui-engineer",
+   "fullName": "Steve Harrington",
+   "orgRole": "MEMBER",
+   "password": null,
+   "projects": {
+    "quality-hub": "EDITOR"
+   },
+   "ref": "user:ui-engineer",
+   "role": "Automation engineer, core-ui streams",
+   "team": "core-ui"
   },
   {
    "email": "jane.hopper@example.com",
@@ -29,19 +58,73 @@
    "orgRole": "MEMBER",
    "password": null,
    "projects": {
-    "getting-started": "EDITOR"
+    "getting-started": "EDITOR",
+    "quality-hub": "EDITOR"
    },
    "ref": "user:manual-tester",
    "role": "Manual tester: critical path, compatibility and accessibility runs",
    "team": "core-ui"
+  },
+  {
+   "email": "jim.hopper@example.com",
+   "externalId": "demo-kit:developer",
+   "fullName": "Jim Hopper",
+   "orgRole": "MEMBER",
+   "password": null,
+   "projects": {
+    "auto-analyzer": "VIEWER",
+    "quality-hub": "EDITOR"
+   },
+   "ref": "user:developer",
+   "role": "Developer on triage duty, fixes the release blockers",
+   "team": "core-api"
+  },
+  {
+   "email": "nancy.wheeler@example.com",
+   "externalId": "demo-kit:stakeholder",
+   "fullName": "Nancy Wheeler",
+   "orgRole": "MEMBER",
+   "password": null,
+   "projects": {
+    "auto-analyzer": "VIEWER",
+    "quality-hub": "VIEWER"
+   },
+   "ref": "user:stakeholder",
+   "role": "Product manager: reads the dashboards, never edits",
+   "team": ""
+  },
+  {
+   "email": "will.byers@example.com",
+   "externalId": "demo-kit:analyzer-engineer",
+   "fullName": "Will Byers",
+   "orgRole": "MEMBER",
+   "password": null,
+   "projects": {
+    "auto-analyzer": "EDITOR"
+   },
+   "ref": "user:analyzer-engineer",
+   "role": "Engineer of the analyzer team, pytest streams",
+   "team": "analyzer"
   }
  ],
  "projects": [
   {
    "createdByGenerator": true,
+   "name": "Quality Hub",
+   "pack": "hero",
+   "slug": "quality-hub"
+  },
+  {
+   "createdByGenerator": true,
    "name": "Getting Started",
    "pack": "start",
    "slug": "getting-started"
+  },
+  {
+   "createdByGenerator": true,
+   "name": "Auto-Analyzer",
+   "pack": "team",
+   "slug": "auto-analyzer"
   }
  ],
  "teams": {

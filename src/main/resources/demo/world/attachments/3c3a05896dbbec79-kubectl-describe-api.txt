@@ -1,0 +1,7 @@
+Name:         api-e3aaa
+Namespace:    staging
+Status:       Running
+Ready:        False
+Events:
+  Warning  Unhealthy  kubelet  Readiness probe failed: context deadline exceeded
+  Normal   Pulled     kubelet  Container image already present on machine

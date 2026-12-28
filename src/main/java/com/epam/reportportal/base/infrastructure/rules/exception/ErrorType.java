@@ -362,6 +362,16 @@ public enum ErrorType {
   USER_ALREADY_ASSIGNED(40912, "User '{}' cannot be assigned to {} twice. You couldn't create the duplicate."),
 
   /**
+   * The demo data, or an object it needs, is in the way; the parameter is a full sentence shown to users as it is
+   */
+  DEMO_DATA_CONFLICT(40913, "{}"),
+
+  /**
+   * Too many demo data jobs are waiting; the parameter is a full sentence shown to users as it is
+   */
+  DEMO_DATA_BUSY(50301, "{}"),
+
+  /**
    * Unable remove resource from favorites
    */
   UNABLE_REMOVE_FROM_FAVORITE(4100, "Unable remove resource from favorites. {}"),

@@ -1,0 +1,7 @@
+Name:         api-67e0a
+Namespace:    staging
+Status:       Running
+Ready:        False
+Events:
+  Warning  Unhealthy  kubelet  Readiness probe failed: context deadline exceeded
+  Normal   Pulled     kubelet  Container image already present on machine

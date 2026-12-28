@@ -56,6 +56,7 @@ class DemoWorldReaderTest {
   private static final String FIRST_LAUNCH = "packs/start/launches/001-api-tests-N11-b243.json";
   private static final String SETTINGS = "packs/start/settings.json";
   private static final String TMS = "packs/start/tms.json";
+  private static final String DASHBOARDS = "packs/start/dashboards.json";
 
   @TempDir
   Path dir;
@@ -76,19 +77,23 @@ class DemoWorldReaderTest {
   }
 
   @Test
-  void shippedWorldIsTheStartPackInFormat2() {
+  void shippedWorldHasTheThreePacksInFormat2() {
     DemoWorldReader reader = shipped();
     DemoManifest manifest = reader.manifest();
     assertThat(manifest.format()).isEqualTo("rp-demo-export/2");
-    assertThat(reader.packs()).containsExactly("start");
-    assertThat(reader.org().projects()).extracting("slug").containsExactly("getting-started");
+    assertThat(reader.packs()).containsExactly("hero", "start", "team");
+    assertThat(reader.org().projects()).extracting("slug")
+        .containsExactly("quality-hub", "getting-started", "auto-analyzer");
+    assertThat(reader.org().projects()).extracting("pack").containsExactly("hero", "start", "team");
     assertThat(reader.org().markers().launchUuidPrefix()).isEqualTo(DemoUuids.PREFIX + "-");
-    DemoPack pack = reader.pack("start");
-    Map<String, Long> counts = manifest.counts().packs().get("start");
-    assertThat(pack.launchFiles()).hasSize(counts.get("launches").intValue()).isSorted();
-    assertThat(reader.launches(pack).mapToLong(l -> l.items().size()).sum()).isEqualTo(counts.get("items"));
-    assertThat(pack.tms().cases()).hasSize(counts.get("cases").intValue());
-    assertThat(pack.dashboards().dashboards()).hasSize(counts.get("dashboards").intValue());
+    for (String name : reader.packs()) {
+      DemoPack pack = reader.pack(name);
+      Map<String, Long> counts = manifest.counts().packs().get(name);
+      assertThat(pack.launchFiles()).hasSize(counts.get("launches").intValue()).isSorted();
+      assertThat(reader.launches(pack).mapToLong(l -> l.items().size()).sum()).isEqualTo(counts.get("items"));
+      assertThat(pack.tms().cases()).hasSize(counts.get("cases").intValue());
+      assertThat(pack.dashboards().dashboards()).hasSize(counts.get("dashboards").intValue());
+    }
     assertThat(reader.calendar().nightStart().anchorBackSeconds()).isEqualTo(2700);
   }
 
@@ -158,7 +163,7 @@ class DemoWorldReaderTest {
 
   @Test
   void unknownPackIsRejected() {
-    assertThatThrownBy(() -> shipped().pack("hero")).isInstanceOf(ReportPortalException.class);
+    assertThatThrownBy(() -> shipped().pack("not-bundled")).isInstanceOf(ReportPortalException.class);
   }
 
   // ------------------------------------------------------------------ broken copies
@@ -188,10 +193,20 @@ class DemoWorldReaderTest {
   }
 
   @Test
-  void projectPackMustBeInTheExport() throws IOException {
+  void projectNeedsAPack() throws IOException {
     copyShipped();
-    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(0)).put("pack", "missing"));
-    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project getting-started: unknown pack missing");
+    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(1)).put("pack", ""));
+    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project getting-started: no pack");
+  }
+
+  /**
+   * A world may name a pack this server does not bundle; that project stays empty.
+   */
+  @Test
+  void projectPackThatIsNotBundledIsAllowed() throws IOException {
+    copyShipped();
+    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(1)).put("pack", "not-bundled"));
+    assertThat(DemoWorldValidator.validate(copy())).isEmpty();
   }
 
   @Test
@@ -413,6 +428,126 @@ class DemoWorldReaderTest {
     copyShipped();
     editLaunch(launch -> launch.remove("items"));
     assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.startsWith(FIRST_LAUNCH + ": "));
+  }
+
+  @Test
+  void immediateAnalysisAttributeUnknownStatusAndMode() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      launch.put("mode", "NIGHTLY");
+      ObjectNode item = (ObjectNode) launch.get("items").get(1);
+      item.put("status", "broken");
+      ((ArrayNode) item.get("attributes")).add(JSON.createObjectNode().put("key", "immediateAutoAnalysis")
+          .put("value", "true").put("system", true));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("unknown launch mode NIGHTLY"))
+        .anyMatch(p -> p.endsWith("i1: unknown status broken"))
+        .anyMatch(p -> p.endsWith("i1: attribute immediateAutoAnalysis would start an analysis on finish"));
+  }
+
+  @Test
+  void textsTheServerWouldTrimOrCutAreRejected() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      launch.put("name", "API Tests ");
+      launch.put("description", "d".repeat(2049));
+      ObjectNode item = (ObjectNode) launch.get("items").get(1);
+      item.put("name", "n".repeat(1025));
+      item.put("description", " leading space");
+      item.put("testCaseId", "t".repeat(1025));
+      item.set("issue", JSON.createObjectNode().put("type", "pb001").put("comment", "comment ")
+          .set("tickets", JSON.createArrayNode()));
+      ArrayNode attributes = (ArrayNode) item.get("attributes");
+      attributes.add(JSON.createObjectNode().put("key", "long").put("value", "v".repeat(513)).put("system", false));
+      attributes.add(JSON.createObjectNode().put("key", "k".repeat(513)).put("value", "v").put("system", false));
+      attributes.add(JSON.createObjectNode().put("key", "tag").putNull("value").put("system", false));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith(": launch name has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith(": launch description has 2049 characters, the server keeps 2048"))
+        .anyMatch(p -> p.endsWith("i1: name has 1025 characters, the server keeps 1024"))
+        .anyMatch(p -> p.endsWith("i1: description has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith("i1: testCaseId longer than 1024"))
+        .anyMatch(p -> p.endsWith("i1: issue comment has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith("i1: attribute long value is longer than 512"))
+        .anyMatch(p -> p.endsWith("i1: attribute key longer than 512"))
+        .anyMatch(p -> p.endsWith("i1: attribute tag has no value"));
+  }
+
+  @Test
+  void settingsOutsideTheRequestLimitsAreRejected() throws IOException {
+    copyShipped();
+    editJson(SETTINGS, settings -> {
+      ArrayNode types = (ArrayNode) settings.get("defectTypes");
+      types.add(JSON.createObjectNode().put("group", "not_issue").put("longName", "Nope").put("shortName", "NOPE")
+          .put("color", "#ffffff"));
+      types.add(JSON.createObjectNode().put("group", "system_issue").put("longName", "Env").put("shortName", "ENVIR")
+          .put("color", "red"));
+      types.add(JSON.createObjectNode().put("group", "system_issue").put("longName", "Env").put("shortName", "ENV")
+          .put("color", "#123456"));
+      ((ArrayNode) settings.get("patterns")).add(JSON.createObjectNode().put("name", "Glob").put("type", "GLOB")
+          .put("value", "x").put("enabled", true));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("sub-type Nope: unknown group not_issue"))
+        .anyMatch(p -> p.endsWith("sub-type Env: short name must have 1..4 characters, has 5"))
+        .anyMatch(p -> p.endsWith("sub-type Env: color red is not a hex color"))
+        .anyMatch(p -> p.endsWith("sub-type Env: long name used twice"))
+        .anyMatch(p -> p.endsWith("pattern Glob: unknown type GLOB"));
+  }
+
+  @Test
+  void dashboardsOutsideTheRequestLimitsAreRejected() throws IOException {
+    copyShipped();
+    editJson(DASHBOARDS, dashboards -> {
+      ObjectNode dashboard = (ObjectNode) dashboards.get("dashboards").get(0);
+      dashboard.put("description", "d".repeat(1490));
+      ObjectNode widget = (ObjectNode) dashboard.get("widgets").get(0);
+      widget.put("type", "pieChart");
+      ((ArrayNode) widget.get("fields")).add("defects.system_issue.@Nope");
+      ((ObjectNode) dashboard.get("widgets").get(1)).put("name", widget.get("name").asString());
+      ObjectNode filter = (ObjectNode) dashboards.get("filters").get(0);
+      filter.put("name", "ab");
+      filter.set("orders", JSON.createArrayNode());
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.contains("description has 1517 characters with the marker, the limit is 1500"))
+        .anyMatch(p -> p.endsWith(": unknown widget type pieChart"))
+        .anyMatch(p -> p.endsWith("Defect sub-type 'Nope' not found in system_issue"))
+        .anyMatch(p -> p.endsWith(": name used twice on the dashboard"))
+        .anyMatch(p -> p.endsWith("filter ab: name must have 3..128 characters, has 2"))
+        .anyMatch(p -> p.endsWith("filter ab: needs at least one order"));
+  }
+
+  @Test
+  void runsOutsideTheTmsRulesAreRejected() throws IOException {
+    copyShipped();
+    editJson(TMS, tms -> {
+      ((ObjectNode) tms.get("milestones").get(0)).put("type", "EPIC");
+      ObjectNode run = firstRun(tms);
+      run.put("kind", "robot");
+      ((ArrayNode) run.get("cases")).add("case:MT-99");
+      ObjectNode result = (ObjectNode) run.get("results").get(0);
+      result.put("status", "PASSED").put("ticket", "BUG-302").put("comment", "c".repeat(1001));
+      ((ObjectNode) run.get("results").get(1)).put("status", "BLOCKED");
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.contains("unknown type EPIC or status"))
+        .anyMatch(p -> p.endsWith(": unknown kind robot"))
+        .anyMatch(p -> p.endsWith(": case case:MT-99 is not in the plan"))
+        .anyMatch(p -> p.endsWith(": ticket on a PASSED result"))
+        .anyMatch(p -> p.endsWith(": comment longer than 1000"))
+        .anyMatch(p -> p.endsWith(": unknown result status BLOCKED"));
+  }
+
+  @Test
+  void placeholdersAreReplaced() {
+    assertThat(DemoCasePlaceholders.replace("Test case `${case:RP-1001}` and ${case:MT-23}.", k -> "TC" + k.length()))
+        .isEqualTo("Test case `TC7` and TC5.");
+    assertThat(DemoCasePlaceholders.replace("no placeholder", k -> "x")).isEqualTo("no placeholder");
+    assertThat(DemoCasePlaceholders.replace(null, k -> "x")).isNull();
+    assertThat(DemoCasePlaceholders.replace("${case:A}", k -> "$1\\")).isEqualTo("$1\\");
   }
 
   // ------------------------------------------------------------------ helpers

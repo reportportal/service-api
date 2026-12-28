@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.bts.Ticket;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +41,9 @@ class TicketRepositoryTest extends BaseMvcTest {
 
   @Autowired
   private TicketRepository repository;
+
+  @PersistenceContext
+  private EntityManager entityManager;
 
   @Test
   void findByTicketId() {
@@ -62,6 +67,27 @@ class TicketRepositoryTest extends BaseMvcTest {
         .collect(Collectors.toList())).containsExactlyInAnyOrder(ids.get(0),
         ids.get(1)
     );
+  }
+
+  @Test
+  void findFirstByTicketIdAndBtsUrlAndBtsProjectReturnsLowestIdOfDuplicates() {
+    entityManager.createNativeQuery(
+        "INSERT INTO ticket (id, ticket_id, submitter, submit_date, bts_url, bts_project, url) "
+            + "VALUES (101, 'DUP-1', 'superadmin', now(), 'https://alpha.example.com', 'PROJ', "
+            + "'https://alpha.example.com/DUP-1'), "
+            + "(100, 'DUP-1', 'superadmin', now(), 'https://alpha.example.com', 'PROJ', "
+            + "'https://alpha.example.com/DUP-1'), "
+            + "(99, 'DUP-1', 'superadmin', now(), 'https://beta.example.com', 'PROJ', "
+            + "'https://beta.example.com/DUP-1')").executeUpdate();
+
+    Optional<Ticket> alpha = repository.findFirstByTicketIdAndBtsUrlAndBtsProjectOrderByIdAsc(
+        "DUP-1", "https://alpha.example.com", "PROJ");
+    Optional<Ticket> other = repository.findFirstByTicketIdAndBtsUrlAndBtsProjectOrderByIdAsc(
+        "DUP-1", "https://alpha.example.com", "OTHER");
+
+    assertTrue(alpha.isPresent());
+    assertEquals(100L, alpha.get().getId());
+    assertTrue(other.isEmpty());
   }
 
   @Test

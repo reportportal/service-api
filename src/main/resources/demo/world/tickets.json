@@ -1,0 +1,565 @@
+[
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "BUG-302",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1013",
+   "L1"
+  ],
+  "title": "Nested step without statistics is counted in launch totals",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-302"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N5",
+  "key": "BUG-305",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-2003"
+  ],
+  "title": "Launches grid: filter by attribute chip keeps rows of other builds",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-305"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "BUG-308",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-2008"
+  ],
+  "title": "Dashboard card keeps the old name after rename",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-308"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N4",
+  "key": "BUG-311",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1004"
+  ],
+  "title": "Finish launch ignores the status sent by the client",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-311"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N7",
+  "key": "BUG-315",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-2015"
+  ],
+  "title": "Flaky test cases widget answers 500 on an empty launch",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-315"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N5",
+  "key": "BUG-316",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-4022"
+  ],
+  "title": "Log view does not highlight fenced code",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-316"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N11",
+  "key": "BUG-318",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1009"
+  ],
+  "title": "Deleting a launch leaves its logs behind",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-318"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N10",
+  "key": "BUG-320",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-2021"
+  ],
+  "title": "Cloned filter tab does not open",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-320"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N6",
+  "key": "BUG-322",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1018"
+  ],
+  "title": "Parameterized items share one testCaseId",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-322"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N8",
+  "key": "BUG-325",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1022"
+  ],
+  "title": "Batch log upload drops the JUnit attachment body",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-325"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N14",
+  "key": "BUG-327",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1027"
+  ],
+  "title": "Log pages overlap in time",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-327"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N9",
+  "key": "BUG-329",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1035"
+  ],
+  "title": "Relative start time filter returns no launches",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-329"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N13",
+  "key": "BUG-333",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1058"
+  ],
+  "title": "Unassigned user keeps project access until re-login",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-333"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N15",
+  "key": "BUG-340",
+  "opened": "N12",
+  "prs": [
+   1190,
+   1203,
+   1207
+  ],
+  "tests": [
+   "RP-1041",
+   "RP-1042",
+   "RP-1043",
+   "RP-1044",
+   "RP-1045",
+   "RP-1046",
+   "RP-3018",
+   "RP-4011",
+   "RP-4013"
+  ],
+  "title": "Widgets: content regression after the widgets refactoring (PR-1190)",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-340"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "b247",
+  "key": "BUG-350",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-78975"
+  ],
+  "title": "Project manager cannot create defect types",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-350"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "BUG-351",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-82970"
+  ],
+  "title": "Defect type abbreviation accepts more than 4 characters",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-351"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "BUG-352",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-16940"
+  ],
+  "title": "Defect type form saves without name and abbreviation",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-352"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "b245",
+  "key": "BUG-353",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-80943"
+  ],
+  "title": "Duplicated notification rule loses the attribute selection",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-353"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "b245",
+  "key": "BUG-354",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-36588"
+  ],
+  "title": "'All notifications' toggle is not saved",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-354"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "b243",
+  "key": "BUG-355",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-79003"
+  ],
+  "title": "Cancel in the delete dialog deletes the defect type",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-355"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "b241",
+  "key": "BUG-356",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-78980"
+  ],
+  "title": "Edit and delete icons shown to members on custom defect types",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-356"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "b241",
+  "key": "BUG-357",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-56687"
+  ],
+  "title": "'Number of log lines' resets after save",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-357"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "BUG-360",
+  "opened": "manual",
+  "prs": [],
+  "tests": [
+   "B5"
+  ],
+  "title": "Firefox: dragged widget snaps back to its old position",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-360"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N9",
+  "key": "BUG-370",
+  "opened": "N6",
+  "prs": [],
+  "tests": [
+   "AA-108"
+  ],
+  "title": "Search by unique error ignores the cluster id",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-370"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1260",
+  "opened": "N7",
+  "prs": [],
+  "tests": [
+   "AA-117"
+  ],
+  "title": "Analyzer: clustering test reads before the merge job ends",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1260"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1262",
+  "opened": "N11",
+  "prs": [],
+  "tests": [
+   "AA-127"
+  ],
+  "title": "Analyzer: label fixtures clash between xdist workers",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1262"
+ },
+ {
+  "btsProject": "BUG",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "BUG-361",
+  "opened": "manual",
+  "prs": [],
+  "tests": [
+   "A2"
+  ],
+  "title": "Screen reader does not announce the launch status",
+  "url": "https://jira.hawkins-lab.dev/browse/BUG-361"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1207",
+  "opened": "N4",
+  "prs": [],
+  "tests": [
+   "RP-3007"
+  ],
+  "title": "Smoke: token probe does not wait for the auth service",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1207"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1209",
+  "opened": "N2",
+  "prs": [],
+  "tests": [
+   "RP-4009"
+  ],
+  "title": "Playwright: drag starts before the toast is gone",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1209"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1211",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-2011"
+  ],
+  "title": "Selenium: duplicate dashboard clicks Save under the toast",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1211"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1215",
+  "opened": "N4",
+  "prs": [],
+  "tests": [
+   "RP-4015"
+  ],
+  "title": "Playwright: save filter clicks under the toast",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1215"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1216",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1016"
+  ],
+  "title": "API: bulk update does not wait for the analyzer job",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1216"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1218",
+  "opened": "N2",
+  "prs": [],
+  "tests": [
+   "RP-1031"
+  ],
+  "title": "API: filter test polls launch statistics too early",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1218"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N11",
+  "key": "AUTO-1220",
+  "opened": "N9",
+  "prs": [],
+  "tests": [
+   "RP-2013",
+   "RP-2014",
+   "RP-2016"
+  ],
+  "title": "Selenium: locators of the dashboard toolbar outdated after its refactoring",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1220"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1226",
+  "opened": "N2",
+  "prs": [],
+  "tests": [
+   "RP-2026"
+  ],
+  "title": "Selenium: wrong-password check reads a stale element",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1226"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1231",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-56692",
+   "EPMRPP-78989"
+  ],
+  "title": "Hero: stale element after settings re-render",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1231"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1237",
+  "opened": "b241",
+  "prs": [],
+  "tests": [
+   "EPMRPP-78988"
+  ],
+  "title": "Hero: defect-types list re-render race",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1237"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1240",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-78985"
+  ],
+  "title": "Hero: defect-type badge locator outdated after DOM refactoring",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1240"
+ },
+ {
+  "btsProject": "AUTO",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "AUTO-1252",
+  "opened": "N1",
+  "prs": [],
+  "tests": [
+   "RP-1052"
+  ],
+  "title": "API: user fixture name is not unique across parallel workers",
+  "url": "https://jira.hawkins-lab.dev/browse/AUTO-1252"
+ },
+ {
+  "btsProject": "INFRA",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": null,
+  "key": "INFRA-4412",
+  "opened": "b239",
+  "prs": [],
+  "tests": [
+   "EPMRPP-80929"
+  ],
+  "title": "Staging proxy times out on notifications-service",
+  "url": "https://jira.hawkins-lab.dev/browse/INFRA-4412"
+ },
+ {
+  "btsProject": "INFRA",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N4",
+  "key": "INFRA-4498",
+  "opened": "N3",
+  "prs": [],
+  "tests": [
+   "RP-2029",
+   "RP-2030"
+  ],
+  "title": "CI browser grid node runs out of memory",
+  "url": "https://jira.hawkins-lab.dev/browse/INFRA-4498"
+ },
+ {
+  "btsProject": "INFRA",
+  "btsUrl": "https://jira.hawkins-lab.dev",
+  "fixed": "N7",
+  "key": "INFRA-4521",
+  "opened": "N6",
+  "prs": [],
+  "tests": [
+   "*"
+  ],
+  "title": "Staging outage: reporting-service unreachable 01:10-03:40 UTC",
+  "url": "https://jira.hawkins-lab.dev/browse/INFRA-4521"
+ }
+]

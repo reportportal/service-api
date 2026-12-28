@@ -1,0 +1,1721 @@
+{
+ "attributes": [
+  {
+   "key": "automation_status",
+   "value": "automated"
+  },
+  {
+   "key": "automation_status",
+   "value": "candidate"
+  },
+  {
+   "key": "automation_status",
+   "value": "manual-only"
+  },
+  {
+   "key": "test_type",
+   "value": "functional"
+  },
+  {
+   "key": "test_type",
+   "value": "exploratory"
+  },
+  {
+   "key": "test_type",
+   "value": "usability"
+  },
+  {
+   "key": "test_type",
+   "value": "installation"
+  },
+  {
+   "key": "test_type",
+   "value": "accessibility"
+  },
+  {
+   "key": "test_type",
+   "value": "compatibility"
+  },
+  {
+   "key": "owner",
+   "value": "core-api"
+  },
+  {
+   "key": "owner",
+   "value": "core-ui"
+  },
+  {
+   "key": "owner",
+   "value": "analyzer"
+  },
+  {
+   "key": "smoke",
+   "value": null
+  },
+  {
+   "key": "regression",
+   "value": null
+  },
+  {
+   "key": "sign-off",
+   "value": null
+  },
+  {
+   "key": "quarantine",
+   "value": null
+  },
+  {
+   "key": "obsolete",
+   "value": null
+  },
+  {
+   "key": "migrating",
+   "value": null
+  }
+ ],
+ "cases": [
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.startLaunchWithMandatoryFieldsOnly",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.startLaunchWithMandatoryFieldsOnly",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1001",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Start launch with mandatory fields only",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "BLOCKER",
+   "ref": "case:RP-1001",
+   "steps": [
+    {
+     "expectedResult": "`201` and a launch `id`",
+     "instructions": "Send `POST /api/v1/{project}/launch` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `201`; `id` is a UUID; launch `#@NUM` is `IN_PROGRESS`",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.startLaunchWithAttributesAndDescription",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.startLaunchWithAttributesAndDescription",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1002",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Start launch with attributes and description",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "CRITICAL",
+   "ref": "case:RP-1002",
+   "steps": [
+    {
+     "expectedResult": "`201`, description and attributes kept",
+     "instructions": "Send `POST /api/v1/{project}/launch` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `201`; description is stored byte for byte; 2 attributes",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.finishLaunchCalculatesFinalStatus",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.finishLaunchCalculatesFinalStatus",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1003",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Finish launch calculates final status",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "BLOCKER",
+   "ref": "case:RP-1003",
+   "steps": [
+    {
+     "expectedResult": "`200` and status `FAILED` from the failed child",
+     "instructions": "Send `PUT /api/v1/{project}/launch/{id}/finish` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `200`; `status` is `FAILED`; `endTime` is set",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.finishLaunchWithExplicitStatusOverride",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.finishLaunchWithExplicitStatusOverride",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1004",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Finish launch with explicit status override",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "HIGH",
+   "ref": "case:RP-1004",
+   "steps": [
+    {
+     "expectedResult": "`200` and the status sent by the client",
+     "instructions": "Send `PUT /api/v1/{project}/launch/{id}/finish` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `200`; `status` is `PASSED` although one child failed",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.mergeTwoLaunchesBasic",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.mergeTwoLaunchesBasic",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1005",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Merge two launches (BASIC)",
+   "preconditions": "two finished launches `merge-src-a` and `merge-src-b`",
+   "priority": "HIGH",
+   "ref": "case:RP-1005",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given two finished launches `merge-src-a` and `merge-src-b`"
+    },
+    {
+     "expectedResult": "Then one launch with 21 items is left",
+     "instructions": "When they are merged with `mergeType` BASIC"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.mergeTwoLaunchesDeepKeepsItem",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.mergeTwoLaunchesDeepKeepsItem",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1006",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Merge two launches (DEEP) keeps item history",
+   "preconditions": "two launches with the same suites",
+   "priority": "HIGH",
+   "ref": "case:RP-1006",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given two launches with the same suites"
+    },
+    {
+     "expectedResult": "Then items keep their history by `testCaseId`",
+     "instructions": "When they are merged DEEP"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.rerunReusesTheLatestLaunchWith",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.rerunReusesTheLatestLaunchWith",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1007",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Rerun reuses the latest launch with the same name",
+   "preconditions": "a finished launch `rerun-fixture`",
+   "priority": "CRITICAL",
+   "ref": "case:RP-1007",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given a finished launch `rerun-fixture`"
+    },
+    {
+     "expectedResult": "Then the old launch is reopened, no new number",
+     "instructions": "When a launch with the same name starts with `rerun`"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.stopLaunchMarksRunningItemsAs",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.stopLaunchMarksRunningItemsAs",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1008",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Stop launch marks running items as interrupted",
+   "preconditions": "a launch with 3 running items",
+   "priority": "HIGH",
+   "ref": "case:RP-1008",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given a launch with 3 running items"
+    },
+    {
+     "expectedResult": "Then the items are `INTERRUPTED`",
+     "instructions": "When the launch is stopped"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.deleteLaunchRemovesLogsAndAttachments",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.deleteLaunchRemovesLogsAndAttachments",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1009",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Delete launch removes logs and attachments",
+   "preconditions": "a launch with logs and 2 attachments",
+   "priority": "LOW",
+   "ref": "case:RP-1009",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given a launch with logs and 2 attachments"
+    },
+    {
+     "expectedResult": "Then its logs and files are gone",
+     "instructions": "When the launch is deleted"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.LaunchesTest.launchInDebugModeIsHidden",
+   "description": "Automated API test: com.epam.ta.api.LaunchesTest.launchInDebugModeIsHidden",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1010",
+   "folder": "folder:Launches",
+   "kind": "automated",
+   "name": "Launch in DEBUG mode is hidden from default list",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "LOW",
+   "ref": "case:RP-1010",
+   "steps": [
+    {
+     "expectedResult": "`200`; the `DEBUG` launch is not listed",
+     "instructions": "Send `GET /api/v1/{project}/launch` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `200`; no launch with `mode` `DEBUG`; 1 launch listed",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.startRootSuiteItem",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.startRootSuiteItem",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1011",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Start root suite item",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "BLOCKER",
+   "ref": "case:RP-1011",
+   "steps": [
+    {
+     "expectedResult": "`201` and a root item",
+     "instructions": "Send `POST /api/v1/{project}/item` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `201`; `parent` is empty; `type` is `SUITE`",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.startChildStepUnderASuite",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.startChildStepUnderASuite",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1012",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Start child step under a suite",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "BLOCKER",
+   "ref": "case:RP-1012",
+   "steps": [
+    {
+     "expectedResult": "`201`; the suite gets `hasChildren`",
+     "instructions": "Send `POST /api/v1/{project}/item/{id}` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `201`; `pathNames` contains the suite; suite `hasChildren` is true",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.nestedStepWithoutStatisticsIsNot",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.nestedStepWithoutStatisticsIsNot",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1013",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Nested step without statistics is not counted",
+   "preconditions": "a launch with one test",
+   "priority": "CRITICAL",
+   "ref": "case:RP-1013",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given a launch with one test"
+    },
+    {
+     "expectedResult": "Then the launch still counts 1 test",
+     "instructions": "When a nested step starts with `hasStats` false"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.retryKeepsOnlyTheLastAttempt",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.retryKeepsOnlyTheLastAttempt",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1014",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Retry keeps only the last attempt in statistics",
+   "preconditions": "a step that failed once",
+   "priority": "CRITICAL",
+   "ref": "case:RP-1014",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given a step that failed once"
+    },
+    {
+     "expectedResult": "Then only the last attempt counts",
+     "instructions": "When it is reported again with `retry`"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.finishItemWithDefectTypeAnd",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.finishItemWithDefectTypeAnd",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1015",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Finish item with defect type and comment",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "CRITICAL",
+   "ref": "case:RP-1015",
+   "steps": [
+    {
+     "expectedResult": "`200`; defect type and comment stored",
+     "instructions": "Send `PUT /api/v1/{project}/item/{id}` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `200`; `issue.issueType` is `pb001`; comment is stored unchanged",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.bulkUpdateOfDefectTypes",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.bulkUpdateOfDefectTypes",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1016",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Bulk update of defect types",
+   "preconditions": "two failed items of a finished launch",
+   "priority": "HIGH",
+   "ref": "case:RP-1016",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given two failed items of a finished launch"
+    },
+    {
+     "expectedResult": "Then both show Automation bug",
+     "instructions": "When their defect type is changed in bulk"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.itemHistoryByTestcaseidAcrossLaunches",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.itemHistoryByTestcaseidAcrossLaunches",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1017",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Item history by testCaseId across launches",
+   "preconditions": "10 launches with the same `testCaseId`",
+   "priority": "HIGH",
+   "ref": "case:RP-1017",
+   "steps": [
+    {
+     "expectedResult": "The fixtures are created through the API",
+     "instructions": "Given 10 launches with the same `testCaseId`"
+    },
+    {
+     "expectedResult": "Then 10 cells come back in time",
+     "instructions": "When the history is requested"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.parameterizedItemGetsADistinctTestcaseid",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.parameterizedItemGetsADistinctTestcaseid",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1018",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Parameterized item gets a distinct testCaseId",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "HIGH",
+   "ref": "case:RP-1018",
+   "steps": [
+    {
+     "expectedResult": "`201`; `testCaseId` differs per parameter set",
+     "instructions": "Send `POST /api/v1/{project}/item/{id}` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `201`; `testCaseId` ends with `[firefox]`; 2 distinct `testCaseId`",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.linkExternalTicketToAFailed",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.linkExternalTicketToAFailed",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1019",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Link external ticket to a failed item",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "LOW",
+   "ref": "case:RP-1019",
+   "steps": [
+    {
+     "expectedResult": "`200`; the ticket shows on the item",
+     "instructions": "Send `PUT /api/v1/{project}/item/issue/link` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `200`; `externalSystemIssues` has 1 entry",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "automated"
+    },
+    {
+     "key": "test_type",
+     "value": "functional"
+    },
+    {
+     "key": "owner",
+     "value": "core-api"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": "com.epam.ta.api.TestItemsTest.unlinkExternalTicketFromAFailed",
+   "description": "Automated API test: com.epam.ta.api.TestItemsTest.unlinkExternalTicketFromAFailed",
+   "estimateMinutes": 1,
+   "externalId": "demo:RP-1020",
+   "folder": "folder:Test Items",
+   "kind": "automated",
+   "name": "Unlink external ticket from a failed item",
+   "preconditions": "API key of a project member; fixtures created per test",
+   "priority": "LOW",
+   "ref": "case:RP-1020",
+   "steps": [
+    {
+     "expectedResult": "`200`; the item has no ticket",
+     "instructions": "Send `PUT /api/v1/{project}/item/issue/unlink` with the fixture body"
+    },
+    {
+     "expectedResult": "HTTP `200`; `externalSystemIssues` is empty",
+     "instructions": "Check the response and the stored state"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "usability"
+    },
+    {
+     "key": "owner",
+     "value": "core-ui"
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, usability.",
+   "estimateMinutes": 20,
+   "externalId": "demo:MT-23",
+   "folder": "folder:Launches",
+   "kind": "manual",
+   "name": "Check the statistics of a launch with nested steps",
+   "preconditions": "Launch reported with three levels of nested steps, some failed.",
+   "priority": "CRITICAL",
+   "ref": "case:MT-23",
+   "steps": [
+    {
+     "expectedResult": "Totals are shown",
+     "instructions": "Open the launch"
+    },
+    {
+     "expectedResult": "Counts per level are shown",
+     "instructions": "Expand the nested steps"
+    },
+    {
+     "expectedResult": "Only counted items are included",
+     "instructions": "Compare the totals with the nested items"
+    },
+    {
+     "expectedResult": "Its parent chain and logs are visible",
+     "instructions": "Open a failed nested step"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "exploratory"
+    },
+    {
+     "key": "owner",
+     "value": "core-ui"
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, exploratory.",
+   "estimateMinutes": 30,
+   "externalId": "demo:MT-24",
+   "folder": "folder:Launches",
+   "kind": "manual",
+   "name": "Explore the launches grid with a long attribute list",
+   "preconditions": "Launches with more than 15 attributes each.",
+   "priority": "LOW",
+   "ref": "case:MT-24",
+   "steps": [
+    {
+     "expectedResult": "Attributes stay readable",
+     "instructions": "Open the grid and read the attribute column"
+    },
+    {
+     "expectedResult": "The grid is filtered",
+     "instructions": "Filter by a rarely used attribute"
+    },
+    {
+     "expectedResult": "No layout breaks",
+     "instructions": "Try unusual attribute values and long names"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "exploratory"
+    },
+    {
+     "key": "owner",
+     "value": "core-ui"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, exploratory.",
+   "estimateMinutes": 30,
+   "externalId": "demo:MT-25",
+   "folder": "folder:Launches",
+   "kind": "manual",
+   "name": "Explore the comparison of launches with mixed statuses",
+   "preconditions": "Three launches with passed, failed and skipped items.",
+   "priority": "MEDIUM",
+   "ref": "case:MT-25",
+   "steps": [
+    {
+     "expectedResult": "A comparison chart appears",
+     "instructions": "Select two launches and compare them"
+    },
+    {
+     "expectedResult": "The chart updates or a limit message appears",
+     "instructions": "Add a third launch"
+    },
+    {
+     "expectedResult": "The result is understandable",
+     "instructions": "Compare launches from different names"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "usability"
+    },
+    {
+     "key": "owner",
+     "value": "core-ui"
+    },
+    {
+     "key": "regression",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, usability.",
+   "estimateMinutes": 15,
+   "externalId": "demo:MT-29",
+   "folder": "folder:Users",
+   "kind": "manual",
+   "name": "Invite a member and assign a project role",
+   "preconditions": "Administrator account and one unassigned user.",
+   "priority": "HIGH",
+   "ref": "case:MT-29",
+   "steps": [
+    {
+     "expectedResult": "The user is listed",
+     "instructions": "Open project members and add the user"
+    },
+    {
+     "expectedResult": "The role is saved",
+     "instructions": "Choose a project role"
+    },
+    {
+     "expectedResult": "Only allowed actions are available",
+     "instructions": "Sign in as that user"
+    }
+   ]
+  },
+  {
+   "attributes": [
+    {
+     "key": "automation_status",
+     "value": "manual-only"
+    },
+    {
+     "key": "test_type",
+     "value": "usability"
+    },
+    {
+     "key": "owner",
+     "value": "core-ui"
+    },
+    {
+     "key": "sign-off",
+     "value": null
+    }
+   ],
+   "codeRef": null,
+   "description": "Manual scenario, usability.",
+   "estimateMinutes": 10,
+   "externalId": "demo:MT-35",
+   "folder": "folder:Login",
+   "kind": "manual",
+   "name": "Sign in and reach the launches page as a new user",
+   "preconditions": "New user with an invitation, no earlier session.",
+   "priority": "CRITICAL",
+   "ref": "case:MT-35",
+   "steps": [
+    {
+     "expectedResult": "The sign-in succeeds",
+     "instructions": "Open the sign-in page and enter the credentials"
+    },
+    {
+     "expectedResult": "The launches page opens",
+     "instructions": "Follow the first-time prompts"
+    },
+    {
+     "expectedResult": "The session starts without prompts",
+     "instructions": "Sign out and sign in again"
+    }
+   ]
+  }
+ ],
+ "folders": [
+  {
+   "description": "Demo library: product area",
+   "name": "Launches",
+   "ref": "folder:Launches"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Test Items",
+   "ref": "folder:Test Items"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Users",
+   "ref": "folder:Users"
+  },
+  {
+   "description": "Demo library: product area",
+   "name": "Login",
+   "ref": "folder:Login"
+  }
+ ],
+ "milestones": [
+  {
+   "autoStatus": false,
+   "endDayOffset": 6,
+   "name": "Sprint 26",
+   "ref": "milestone:Sprint 26",
+   "startDayOffset": -7,
+   "status": "TESTING",
+   "type": "SPRINT"
+  }
+ ],
+ "plans": [
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "version",
+     "value": "5.14.0"
+    }
+   ],
+   "cases": [
+    "case:RP-1001",
+    "case:RP-1002",
+    "case:RP-1003",
+    "case:RP-1004",
+    "case:RP-1005",
+    "case:RP-1006",
+    "case:RP-1007",
+    "case:RP-1008",
+    "case:RP-1009",
+    "case:RP-1010",
+    "case:RP-1011",
+    "case:RP-1012",
+    "case:RP-1013",
+    "case:RP-1014",
+    "case:RP-1015",
+    "case:RP-1016",
+    "case:RP-1017",
+    "case:RP-1018",
+    "case:RP-1019",
+    "case:RP-1020",
+    "case:MT-23",
+    "case:MT-24",
+    "case:MT-25",
+    "case:MT-29",
+    "case:MT-35"
+   ],
+   "description": "Demo plan: the API tests of the sprint and five manual checks",
+   "milestone": "milestone:Sprint 26",
+   "name": "Getting Started - Sprint 26",
+   "ref": "plan:Getting Started - Sprint 26"
+  }
+ ],
+ "runs": [
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "5.14.0-b246"
+    },
+    {
+     "key": "version",
+     "value": "5.14.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "regression"
+    },
+    {
+     "key": "platform",
+     "value": "ci"
+    },
+    {
+     "key": "team",
+     "value": "core-api"
+    },
+    {
+     "key": "trigger",
+     "value": "sync"
+    }
+   ],
+   "build": "5.14.0-b246",
+   "cases": [
+    "case:RP-1001",
+    "case:RP-1002",
+    "case:RP-1003",
+    "case:RP-1004",
+    "case:RP-1005",
+    "case:RP-1006",
+    "case:RP-1007",
+    "case:RP-1008",
+    "case:RP-1009",
+    "case:RP-1010",
+    "case:RP-1011",
+    "case:RP-1012",
+    "case:RP-1013",
+    "case:RP-1014",
+    "case:RP-1015",
+    "case:RP-1016",
+    "case:RP-1017",
+    "case:RP-1018",
+    "case:RP-1019",
+    "case:RP-1020"
+   ],
+   "description": "Nightly automated results of build `5.14.0-b246` recorded in the plan *Getting Started - Sprint 26*: the same outcomes the nightly launches show. Demo data.",
+   "kind": "sync",
+   "name": "Getting Started - Sprint 26 - nightly b246 results",
+   "plan": "plan:Getting Started - Sprint 26",
+   "ref": "run:Getting Started - Sprint 26 - nightly b246 results",
+   "results": [
+    {
+     "case": "case:RP-1001",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1002",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1003",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1004",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1005",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1006",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1007",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1008",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1009",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1010",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1011",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1012",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1013",
+     "comment": "Automated: failed in the nightly `API Regression - Reporting` on `5.14.0-b246` (known product bug). Ticket BUG-302.",
+     "screenshot": null,
+     "status": "FAILED",
+     "ticket": "BUG-302"
+    },
+    {
+     "case": "case:RP-1014",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1015",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1016",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1017",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1018",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1019",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1020",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b246`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -81900000
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "5.14.0-b246"
+    },
+    {
+     "key": "version",
+     "value": "5.14.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "regression"
+    },
+    {
+     "key": "platform",
+     "value": "chrome"
+    },
+    {
+     "key": "team",
+     "value": "core-ui"
+    },
+    {
+     "key": "trigger",
+     "value": "manual"
+    }
+   ],
+   "build": "5.14.0-b246",
+   "cases": [
+    "case:MT-23",
+    "case:MT-24",
+    "case:MT-25",
+    "case:MT-29",
+    "case:MT-35"
+   ],
+   "description": "Manual run of *Getting Started - Sprint 26* on build `5.14.0-b246`. Demo data.",
+   "kind": "manual",
+   "name": "Getting Started - Sprint 26 - run 1",
+   "plan": "plan:Getting Started - Sprint 26",
+   "ref": "run:Getting Started - Sprint 26 - run 1",
+   "results": [
+    {
+     "case": "case:MT-23",
+     "comment": "Step 3: totals count the nested step without statistics. BUG-302",
+     "screenshot": null,
+     "status": "FAILED",
+     "ticket": "BUG-302"
+    },
+    {
+     "case": "case:MT-24",
+     "comment": "",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:MT-25",
+     "comment": "",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:MT-29",
+     "comment": "",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:MT-35",
+     "comment": "BLOCKED: invitation mail not delivered on staging",
+     "screenshot": null,
+     "status": "SKIPPED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -56700000
+  },
+  {
+   "attributes": [
+    {
+     "key": "env",
+     "value": "staging"
+    },
+    {
+     "key": "build",
+     "value": "5.14.0-b247"
+    },
+    {
+     "key": "version",
+     "value": "5.14.0"
+    },
+    {
+     "key": "branch",
+     "value": "main"
+    },
+    {
+     "key": "suite",
+     "value": "regression"
+    },
+    {
+     "key": "platform",
+     "value": "ci"
+    },
+    {
+     "key": "team",
+     "value": "core-api"
+    },
+    {
+     "key": "trigger",
+     "value": "sync"
+    }
+   ],
+   "build": "5.14.0-b247",
+   "cases": [
+    "case:RP-1001",
+    "case:RP-1002",
+    "case:RP-1003",
+    "case:RP-1004",
+    "case:RP-1005",
+    "case:RP-1006",
+    "case:RP-1007",
+    "case:RP-1008",
+    "case:RP-1009",
+    "case:RP-1010",
+    "case:RP-1011",
+    "case:RP-1012",
+    "case:RP-1013",
+    "case:RP-1014",
+    "case:RP-1015",
+    "case:RP-1016",
+    "case:RP-1017",
+    "case:RP-1018",
+    "case:RP-1019",
+    "case:RP-1020"
+   ],
+   "description": "Nightly automated results of build `5.14.0-b247` recorded in the plan *Getting Started - Sprint 26*: the same outcomes the nightly launches show. Demo data.",
+   "kind": "sync",
+   "name": "Getting Started - Sprint 26 - nightly b247 results",
+   "plan": "plan:Getting Started - Sprint 26",
+   "ref": "run:Getting Started - Sprint 26 - nightly b247 results",
+   "results": [
+    {
+     "case": "case:RP-1001",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1002",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1003",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1004",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1005",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1006",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1007",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1008",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1009",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1010",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1011",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1012",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1013",
+     "comment": "Automated: failed in the nightly `API Regression - Reporting` on `5.14.0-b247` (known product bug). Ticket BUG-302.",
+     "screenshot": null,
+     "status": "FAILED",
+     "ticket": "BUG-302"
+    },
+    {
+     "case": "case:RP-1014",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1015",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1016",
+     "comment": "Automated: failed in the nightly `API Regression - Reporting` on `5.14.0-b247` (flaky). Ticket AUTO-1216.",
+     "screenshot": null,
+     "status": "FAILED",
+     "ticket": "AUTO-1216"
+    },
+    {
+     "case": "case:RP-1017",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1018",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1019",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    },
+    {
+     "case": "case:RP-1020",
+     "comment": "Automated: passed in the nightly `API Regression - Reporting` on `5.14.0-b247`.",
+     "screenshot": null,
+     "status": "PASSED",
+     "ticket": null
+    }
+   ],
+   "startDayOffset": null,
+   "startHoursUtc": null,
+   "startOffsetMs": -1620000
+  }
+ ]
+}

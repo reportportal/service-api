@@ -29,6 +29,9 @@ import com.epam.reportportal.base.demodata.world.model.DemoPackSettings;
 import com.epam.reportportal.base.demodata.world.model.DemoTicket;
 import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
+import com.epam.reportportal.base.reporting.ValidationConstraints;
+import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.DigestInputStream;
@@ -40,6 +43,7 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -58,7 +62,10 @@ import org.springframework.core.io.Resource;
  *   <li>no item starts before its parent (or, for a root item, before its launch) and nothing ends before it
  *   starts;</li>
  *   <li>each TMS run has exactly one start form;</li>
- *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis.</li>
+ *   <li>launch modes and item statuses are known, and no item asks for an immediate analysis;</li>
+ *   <li>no text relies on the server's silent trimming or cutting: launch name and description, item name,
+ *   description and test case id, attribute keys and values, issue comments;</li>
+ *   <li>defect sub-types, pattern rules and tickets fit the limits of their request objects and columns.</li>
  * </ul>
  * Launch files are read one at a time. The validator never throws: an unreadable or malformed file is reported as a
  * problem.
@@ -77,9 +84,32 @@ public final class DemoWorldValidator {
    */
   public static final Set<String> IMMEDIATE_ANALYSIS = Set.of("immediateAutoAnalysis", "immediatePatternAnalysis");
 
+  /**
+   * Longest item description {@code TestItemBuilder} keeps; it cuts longer ones silently.
+   */
+  public static final int MAX_ITEM_DESCRIPTION_LENGTH = 2048;
+
+  /**
+   * Longest test case id {@code TestCaseIdEntry} keeps; it replaces the rest with a hash.
+   */
+  public static final int MAX_TEST_CASE_ID_LENGTH = 1024;
+
+  private static final int MIN_SUBTYPE_LONG_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MIN_SUBTYPE_LONG_NAME;
+  private static final int MAX_SUBTYPE_LONG_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_SUBTYPE_LONG_NAME;
+  private static final int MIN_SUBTYPE_SHORT_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MIN_SUBTYPE_SHORT_NAME;
+  private static final int MAX_SUBTYPE_SHORT_NAME =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_SUBTYPE_SHORT_NAME;
+  private static final String HEX_COLOR_REGEXP =
+      com.epam.reportportal.base.infrastructure.model.ValidationConstraints.HEX_COLOR_REGEXP;
+  private static final int MAX_TICKET_KEY_LENGTH = 64;
+  private static final int MAX_TICKET_URL_LENGTH = 256;
   private static final Set<String> LAUNCH_MODES = Set.of("DEFAULT", "DEBUG");
   private static final String ATTACHMENTS = "attachments/";
   private static final String CASE_REF_PREFIX = "case:";
+  private static final String ATTRIBUTE = ": attribute ";
   private static final int BUFFER = 8192;
 
   private DemoWorldValidator() {
@@ -118,6 +148,7 @@ public final class DemoWorldValidator {
     List<DemoTicket> tickets = reader.tickets();
     reader.calendar();
     Set<String> ticketKeys = tickets.stream().map(DemoTicket::key).collect(Collectors.toSet());
+    checkTickets(tickets, problems);
     DemoManifest.Counts counts = manifest.counts();
     if (counts == null) {
       problems.add("manifest has no counts");
@@ -158,14 +189,39 @@ public final class DemoWorldValidator {
   }
 
   /**
+   * Ticket columns: {@code ticket_id} VARCHAR(64); {@code url}, {@code bts_url}, {@code bts_project} VARCHAR(256). The
+   * tracker fields are optional until the kit exports them.
+   */
+  private static void checkTickets(List<DemoTicket> tickets, List<String> problems) {
+    for (DemoTicket ticket : tickets) {
+      String where = "tickets.json " + ticket.key();
+      length(problems, where, "key", ticket.key(), 1, MAX_TICKET_KEY_LENGTH);
+      length(problems, where, "url", ticket.url(), 1, MAX_TICKET_URL_LENGTH);
+      if (ticket.url() != null && !ticket.url().matches("https?://[^/]+(/.*)?")) {
+        problems.add(where + ": url is not an http(s) URL");
+      }
+      if (ticket.btsUrl() != null) {
+        length(problems, where, "btsUrl", ticket.btsUrl(), 1, MAX_TICKET_URL_LENGTH);
+      }
+      if (ticket.btsProject() != null) {
+        length(problems, where, "btsProject", ticket.btsProject(), 1, MAX_TICKET_URL_LENGTH);
+      }
+    }
+  }
+
+  /**
    * The files the reader always opens must be listed in the manifest, so that their checksums are checked.
    */
   private static void checkRequiredFiles(List<String> packs, Set<String> files, List<String> problems) {
     List<String> required = new ArrayList<>(List.of("org.json", "calendar.json", "tickets.json"));
     packs.forEach(p -> List.of("settings.json", "dashboards.json", "tms.json")
-        .forEach(f -> required.add("packs/" + p + "/" + f)));
+        .forEach(f -> required.add(packFile(p, f))));
     required.stream().filter(f -> !files.contains(f))
         .forEach(f -> problems.add(f + ": not listed in the manifest"));
+  }
+
+  private static String packFile(String pack, String file) {
+    return "packs/" + pack + "/" + file;
   }
 
   private static String describe(RuntimeException e) {
@@ -233,6 +289,7 @@ public final class DemoWorldValidator {
     counts.put("launches", (long) pack.launchFiles().size());
     checkTms(pack.name(), tms, files, tickets, casePrefix, problems, counts);
     checkDashboards(pack.name(), pack.dashboards(), problems, counts);
+    checkSettings(pack.name(), pack.settings(), problems);
     counts.put("patterns", (long) pack.settings().patterns().size());
     counts.put("defect subtypes", (long) subtypes.size());
     return counts;
@@ -246,6 +303,10 @@ public final class DemoWorldValidator {
   private static void checkLaunch(String path, DemoLaunchFile launch, LaunchContext ctx, Map<String, Long> counts) {
     placeholders(path, launch.description(), ctx);
     launch.attributes().forEach(a -> placeholders(path, a.value(), ctx));
+    text(ctx.problems(), path, "launch name", launch.name(), ValidationConstraints.MAX_NAME_LENGTH, true);
+    text(ctx.problems(), path, "launch description", launch.description(),
+        ValidationConstraints.MAX_LAUNCH_DESCRIPTION_LENGTH, false);
+    attributes(ctx.problems(), path, launch.attributes());
     if (launch.endOffsetMs() < launch.startOffsetMs()) {
       ctx.problems().add(path + ": launch ends before it starts");
     }
@@ -267,6 +328,7 @@ public final class DemoWorldValidator {
     checkTree(where, launch, item, seen, ctx.problems());
     checkRetry(where, item, seen, ctx.problems());
     checkStatus(where, item, ctx.problems());
+    checkTexts(where, item, ctx.problems());
     checkIssue(where, item.issue(), ctx);
     placeholders(where, item.name(), ctx);
     placeholders(where, item.description(), ctx);
@@ -321,7 +383,23 @@ public final class DemoWorldValidator {
       problems.add(where + ": unknown status " + item.status());
     }
     item.attributes().stream().map(DemoAttribute::key).filter(IMMEDIATE_ANALYSIS::contains)
-        .forEach(k -> problems.add(where + ": attribute " + k + " would start an analysis on finish"));
+        .forEach(k -> problems.add(where + ATTRIBUTE + k + " would start an analysis on finish"));
+  }
+
+  /**
+   * Item texts the server would trim or cut.
+   */
+  private static void checkTexts(String where, DemoItem item, List<String> problems) {
+    text(problems, where, "name", item.name(), ValidationConstraints.MAX_TEST_ITEM_NAME_LENGTH, true);
+    text(problems, where, "description", item.description(), MAX_ITEM_DESCRIPTION_LENGTH, false);
+    if (item.testCaseId() != null && item.testCaseId().length() > MAX_TEST_CASE_ID_LENGTH) {
+      problems.add(where + ": testCaseId longer than " + MAX_TEST_CASE_ID_LENGTH);
+    }
+    attributes(problems, where, item.attributes());
+    if (item.issue() != null) {
+      text(problems, where, "issue comment", item.issue().comment(), ValidationConstraints.MAX_DESCRIPTION_LENGTH,
+          false);
+    }
   }
 
   private static void checkLogs(String where, DemoItem item, LaunchContext ctx, Map<String, Long> counts) {
@@ -367,9 +445,63 @@ public final class DemoWorldValidator {
     placeholders(where, issue.comment(), ctx);
   }
 
+  /**
+   * The generator calls the settings handlers in-process, past the request validation, so the request limits are
+   * checked here.
+   */
+  private static void checkSettings(String pack, DemoPackSettings settings, List<String> problems) {
+    String where = packFile(pack, "settings.json");
+    checkSubtypes(where, settings, problems);
+    checkPatterns(where, settings, problems);
+  }
+
+  private static void checkSubtypes(String where, DemoPackSettings settings, List<String> problems) {
+    Set<String> names = new HashSet<>();
+    for (DemoPackSettings.DefectType type : settings.defectTypes()) {
+      String what = where + " sub-type " + type.longName();
+      if (!names.add(type.longName())) {
+        problems.add(what + ": long name used twice");
+      }
+      if (type.group() == null || TestItemIssueGroup.fromValue(type.group()).filter(
+          g -> g != TestItemIssueGroup.NOT_ISSUE_FLAG).isEmpty()) {
+        problems.add(what + ": unknown group " + type.group());
+      }
+      length(problems, what, "long name", type.longName(), MIN_SUBTYPE_LONG_NAME,
+          MAX_SUBTYPE_LONG_NAME);
+      length(problems, what, "short name", type.shortName(), MIN_SUBTYPE_SHORT_NAME,
+          MAX_SUBTYPE_SHORT_NAME);
+      if (type.color() == null || !type.color().matches(HEX_COLOR_REGEXP)) {
+        problems.add(what + ": color " + type.color() + " is not a hex color");
+      }
+    }
+  }
+
+  private static void checkPatterns(String where, DemoPackSettings settings, List<String> problems) {
+    Set<String> patterns = new HashSet<>();
+    for (DemoPackSettings.Pattern pattern : settings.patterns()) {
+      String what = where + " pattern " + pattern.name();
+      if (pattern.name() == null || !patterns.add(pattern.name().toLowerCase(Locale.ROOT))) {
+        problems.add(what + ": name missing or used twice");
+      }
+      if (!Set.of("STRING", "REGEX").contains(pattern.type())) {
+        problems.add(what + ": unknown type " + pattern.type());
+      }
+      if (pattern.value() == null || pattern.value().isBlank()) {
+        problems.add(what + ": no value");
+      }
+    }
+  }
+
+  private static void length(List<String> problems, String where, String field, String value, int min, int max) {
+    int length = value == null ? 0 : value.length();
+    if (length < min || length > max) {
+      problems.add(where + ": " + field + " must have " + min + ".." + max + " characters, has " + length);
+    }
+  }
+
   private static void checkTms(String pack, DemoTms tms, Set<String> files, Set<String> tickets, String casePrefix,
       List<String> problems, Map<String, Long> counts) {
-    String where = "packs/" + pack + "/tms.json";
+    String where = packFile(pack, "tms.json");
     Set<String> cases = tms.cases().stream().map(DemoTms.Case::ref).collect(Collectors.toSet());
     checkCases(where, tms, casePrefix, problems);
     Set<String> milestones = tms.milestones().stream().map(DemoTms.Milestone::ref).collect(Collectors.toSet());
@@ -429,7 +561,7 @@ public final class DemoWorldValidator {
 
   private static void checkDashboards(String pack, DemoDashboards dashboards, List<String> problems,
       Map<String, Long> counts) {
-    String where = "packs/" + pack + "/dashboards.json";
+    String where = packFile(pack, "dashboards.json");
     Set<String> filters = dashboards.filters().stream().map(DemoDashboards.Filter::name).collect(Collectors.toSet());
     for (DemoDashboards.Dashboard dashboard : dashboards.dashboards()) {
       for (DemoDashboards.Widget widget : dashboard.widgets()) {
@@ -440,6 +572,50 @@ public final class DemoWorldValidator {
     counts.put("filters", (long) dashboards.filters().size());
     counts.put("dashboards", (long) dashboards.dashboards().size());
     counts.put("widgets", dashboards.dashboards().stream().mapToLong(d -> d.widgets().size()).sum());
+  }
+
+  /**
+   * The server trims names, descriptions and issue comments and cuts some of them at a length limit, without an error.
+   * The export must never rely on that: a value that would change is a problem.
+   */
+  private static void text(List<String> problems, String where, String field, String value, int max,
+      boolean required) {
+    if (value == null) {
+      if (required) {
+        problems.add(where + ": " + field + " is missing");
+      }
+      return;
+    }
+    if (required && value.isBlank()) {
+      problems.add(where + ": " + field + " is blank");
+    }
+    if (!value.equals(value.trim())) {
+      problems.add(where + ": " + field + " has leading or trailing whitespace, which the server trims");
+    }
+    if (value.length() > max) {
+      problems.add(where + ": " + field + " has " + value.length() + " characters, the server keeps " + max);
+    }
+  }
+
+  /**
+   * Attribute keys and values longer than {@link AttributeConverter#MAX_ATTRIBUTE_LENGTH} are cut by the converter;
+   * a missing value is refused by the database.
+   */
+  private static void attributes(List<String> problems, String where, List<DemoAttribute> attributes) {
+    if (attributes == null) {
+      return;
+    }
+    for (DemoAttribute a : attributes) {
+      if (a.value() == null || a.value().isBlank()) {
+        problems.add(where + ATTRIBUTE + a.key() + " has no value");
+      } else if (a.value().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {
+        problems.add(where + ATTRIBUTE + a.key() + " value is longer than "
+            + AttributeConverter.MAX_ATTRIBUTE_LENGTH);
+      }
+      if (a.key() != null && a.key().length() > AttributeConverter.MAX_ATTRIBUTE_LENGTH) {
+        problems.add(where + ": attribute key longer than " + AttributeConverter.MAX_ATTRIBUTE_LENGTH);
+      }
+    }
   }
 
   private static void ref(List<String> problems, String where, String owner, String kind, String ref,

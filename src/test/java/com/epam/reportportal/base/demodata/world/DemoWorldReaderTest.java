@@ -432,6 +432,57 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void textsTheServerWouldTrimOrCutAreRejected() throws IOException {
+    copyShipped();
+    editLaunch(launch -> {
+      launch.put("name", "API Tests ");
+      launch.put("description", "d".repeat(2049));
+      ObjectNode item = (ObjectNode) launch.get("items").get(1);
+      item.put("name", "n".repeat(1025));
+      item.put("description", " leading space");
+      item.put("testCaseId", "t".repeat(1025));
+      item.set("issue", JSON.createObjectNode().put("type", "pb001").put("comment", "comment ")
+          .set("tickets", JSON.createArrayNode()));
+      ArrayNode attributes = (ArrayNode) item.get("attributes");
+      attributes.add(JSON.createObjectNode().put("key", "long").put("value", "v".repeat(513)).put("system", false));
+      attributes.add(JSON.createObjectNode().put("key", "k".repeat(513)).put("value", "v").put("system", false));
+      attributes.add(JSON.createObjectNode().put("key", "tag").putNull("value").put("system", false));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith(": launch name has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith(": launch description has 2049 characters, the server keeps 2048"))
+        .anyMatch(p -> p.endsWith("i1: name has 1025 characters, the server keeps 1024"))
+        .anyMatch(p -> p.endsWith("i1: description has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith("i1: testCaseId longer than 1024"))
+        .anyMatch(p -> p.endsWith("i1: issue comment has leading or trailing whitespace, which the server trims"))
+        .anyMatch(p -> p.endsWith("i1: attribute long value is longer than 512"))
+        .anyMatch(p -> p.endsWith("i1: attribute key longer than 512"))
+        .anyMatch(p -> p.endsWith("i1: attribute tag has no value"));
+  }
+
+  @Test
+  void settingsOutsideTheRequestLimitsAreRejected() throws IOException {
+    copyShipped();
+    editJson(SETTINGS, settings -> {
+      ArrayNode types = (ArrayNode) settings.get("defectTypes");
+      types.add(JSON.createObjectNode().put("group", "not_issue").put("longName", "Nope").put("shortName", "NOPE")
+          .put("color", "#ffffff"));
+      types.add(JSON.createObjectNode().put("group", "system_issue").put("longName", "Env").put("shortName", "ENVIR")
+          .put("color", "red"));
+      types.add(JSON.createObjectNode().put("group", "system_issue").put("longName", "Env").put("shortName", "ENV")
+          .put("color", "#123456"));
+      ((ArrayNode) settings.get("patterns")).add(JSON.createObjectNode().put("name", "Glob").put("type", "GLOB")
+          .put("value", "x").put("enabled", true));
+    });
+    assertThat(DemoWorldValidator.validate(copy()))
+        .anyMatch(p -> p.endsWith("sub-type Nope: unknown group not_issue"))
+        .anyMatch(p -> p.endsWith("sub-type Env: short name must have 1..4 characters, has 5"))
+        .anyMatch(p -> p.endsWith("sub-type Env: color red is not a hex color"))
+        .anyMatch(p -> p.endsWith("sub-type Env: long name used twice"))
+        .anyMatch(p -> p.endsWith("pattern Glob: unknown type GLOB"));
+  }
+
+  @Test
   void placeholdersAreReplaced() {
     assertThat(DemoCasePlaceholders.replace("Test case `${case:RP-1001}` and ${case:MT-23}.", k -> "TC" + k.length()))
         .isEqualTo("Test case `TC7` and TC5.");

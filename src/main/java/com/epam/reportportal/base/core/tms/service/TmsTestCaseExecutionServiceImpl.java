@@ -706,7 +706,8 @@ public class TmsTestCaseExecutionServiceImpl implements TmsTestCaseExecutionServ
                 }
                 var finishRq = new FinishTestItemRQ();
                 finishRq.setStatus(targetStatus.name());
-                finishRq.setEndTime(endTime != null ? endTime : Instant.now());
+                finishRq.setEndTime(endTime != null ? endTime
+                    : executionTimeService.endOfUntimedFinish(testItem));
 
                 finishTestItemHandler.finishTestItem(user, membershipDetails, testItem.getUuid(), finishRq);
 

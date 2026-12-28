@@ -77,6 +77,9 @@ public class TmsExecutionTimeService {
     if (request.getStatus() == null) {
       throw badRequest("startTime and endTime can be sent only together with a status");
     }
+    if (testItem == null) {
+      throw badRequest("startTime and endTime need a test item of the execution");
+    }
     var now = clock.instant();
     var latest = now.plus(ALLOWED_CLOCK_SKEW);
     checkNotInFuture("startTime", startTime, latest);
@@ -143,6 +146,11 @@ public class TmsExecutionTimeService {
         return;
       }
       parent.setStartTime(startTime);
+      var parentEnd = parent.getItemResults() != null ? parent.getItemResults().getEndTime() : null;
+      if (parentEnd != null) {
+        // a finished folder that starts earlier lasts longer
+        applyEndTime(parent, parentEnd);
+      }
       testItemRepository.save(parent);
       parentId = parent.getParentId();
     }
@@ -157,6 +165,16 @@ public class TmsExecutionTimeService {
     if (testItem.getStartTime() != null) {
       results.setDuration(ChronoUnit.MILLIS.between(testItem.getStartTime(), endTime) / 1000d);
     }
+  }
+
+  /**
+   * The end of a result finished without endTime: the time of the request, but not before the
+   * start of the item, which may be up to {@link #ALLOWED_CLOCK_SKEW} ahead of the server clock.
+   */
+  public Instant endOfUntimedFinish(TestItem testItem) {
+    var now = clock.instant();
+    var start = testItem.getStartTime();
+    return start != null && start.isAfter(now) ? start : now;
   }
 
   /**

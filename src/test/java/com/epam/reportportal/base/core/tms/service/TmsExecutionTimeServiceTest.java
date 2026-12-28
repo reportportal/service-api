@@ -176,6 +176,39 @@ class TmsExecutionTimeServiceTest {
   }
 
   @Test
+  void timesWithoutATestItemAreRejected() {
+    assertThatThrownBy(() -> sut.validate(request("PASSED", "2026-11-01T10:01:00Z", null), null,
+        LAUNCH_ID)).isInstanceOf(ReportPortalException.class)
+        .hasMessageContaining("need a test item");
+    verifyNoInteractions(launchRepository);
+  }
+
+  @Test
+  void earlierStartOfAFinishedFolderChangesItsDuration() {
+    var start = Instant.parse("2026-11-01T10:01:00Z");
+    var folder = itemWith(StatusEnum.PASSED, ITEM_START, Instant.parse("2026-11-01T10:20:00Z"));
+    folder.getItemResults().setDuration(900d);
+    folder.setItemId(1L);
+    item.setParentId(1L);
+    when(testItemRepository.findById(1L)).thenReturn(Optional.of(folder));
+
+    sut.applyStartTime(item, start);
+
+    assertThat(folder.getStartTime()).isEqualTo(start);
+    assertThat(folder.getItemResults().getDuration()).isEqualTo(1140d);
+    verify(testItemRepository).save(folder);
+  }
+
+  @Test
+  void untimedFinishDoesNotEndBeforeTheStart() {
+    assertThat(sut.endOfUntimedFinish(item)).isEqualTo(NOW);
+
+    var aheadStart = NOW.plusSeconds(30);
+    item.setStartTime(aheadStart);
+    assertThat(sut.endOfUntimedFinish(item)).isEqualTo(aheadStart);
+  }
+
+  @Test
   void endSetsTheDuration() {
     sut.applyEndTime(item, Instant.parse("2026-11-01T10:06:30Z"));
 

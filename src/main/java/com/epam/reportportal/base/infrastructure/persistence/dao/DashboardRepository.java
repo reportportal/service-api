@@ -62,6 +62,16 @@ public interface DashboardRepository extends ReportPortalRepository<Dashboard, L
    */
   boolean existsByNameAndProjectId(String name, Long projectId);
 
+  /**
+   * Finds the {@link Dashboard} with specified name of a user on a project
+   *
+   * @param name      {@code Dashboard#getName()}
+   * @param owner     {@code Dashboard#getOwner()}
+   * @param projectId {@code Project#getId()}
+   * @return the dashboard, if any
+   */
+  Optional<Dashboard> findByNameAndOwnerAndProjectId(String name, String owner, Long projectId);
+
 
   /**
    * Toggles the lock flag for the specified dashboard and all related widgets. Unlocking leaves a widget locked if it

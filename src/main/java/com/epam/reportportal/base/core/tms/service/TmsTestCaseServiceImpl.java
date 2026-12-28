@@ -305,15 +305,17 @@ public class TmsTestCaseServiceImpl implements TmsTestCaseService {
   @Override
   @Transactional
   public void delete(MembershipDetails membershipDetails, ReportPortalUser user, Long testCaseId) {
-    var tmsTestCase = tmsTestCaseRepository.findByProjectIdAndId(
-            membershipDetails.getProjectId(), testCaseId)
-        .orElseThrow(() -> new ReportPortalException(NOT_FOUND,
-            TEST_CASE_NOT_FOUND_BY_ID.formatted(testCaseId, membershipDetails.getProjectId()))
-        );
+    var projectId = membershipDetails.getProjectId();
+    // The case is not loaded: a loaded case keeps its attributes in the persistence context,
+    // and after the bulk delete below they would point to a removed case on flush
+    if (!tmsTestCaseRepository.existsByIdAndProjectId(testCaseId, projectId)) {
+      throw new ReportPortalException(NOT_FOUND,
+          TEST_CASE_NOT_FOUND_BY_ID.formatted(testCaseId, projectId));
+    }
     tmsTestCaseAttributeService.deleteAllByTestCaseId(testCaseId);
     tmsTestCaseVersionService.deleteAllByTestCaseId(testCaseId);
     tmsTestPlanTestCaseRepository.deleteAllByTestCaseId(testCaseId);
-    tmsTestCaseRepository.delete(tmsTestCase);
+    tmsTestCaseRepository.deleteAllByTestCaseIds(projectId, List.of(testCaseId));
 
     eventPublisher.publishEvent(
         tmsTestCaseActivityResourceMapper.buildTestCaseDeletedEvent(membershipDetails, user,

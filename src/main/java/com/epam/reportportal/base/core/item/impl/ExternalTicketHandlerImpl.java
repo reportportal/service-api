@@ -17,8 +17,6 @@
 package com.epam.reportportal.base.core.item.impl;
 
 import static java.util.Optional.ofNullable;
-import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toSet;
 
 import com.epam.reportportal.base.core.item.ExternalTicketHandler;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TicketRepository;
@@ -28,11 +26,11 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.I
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.model.item.UnlinkExternalIssueRQ;
 import com.epam.reportportal.base.reporting.Issue;
-import com.epam.reportportal.base.reporting.Issue.ExternalSystemIssue;
 import com.epam.reportportal.base.ws.converter.converters.TicketConverter;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -54,9 +52,12 @@ public class ExternalTicketHandlerImpl implements ExternalTicketHandler {
   @Override
   public void linkExternalTickets(String submitter, List<IssueEntity> issueEntities,
       List<Issue.ExternalSystemIssue> tickets) {
-    List<Ticket> existedTickets = collectExistedTickets(tickets);
-    Set<Ticket> ticketsFromRq = collectTickets(tickets, submitter);
-    linkTickets(issueEntities, existedTickets, ticketsFromRq);
+    Set<Ticket> ticketsToLink = resolveTickets(tickets, submitter, false);
+    List<Ticket> savedTickets = ticketRepository.saveAll(ticketsToLink);
+    issueEntities.forEach(entity -> {
+      entity.getTickets().addAll(savedTickets);
+      entity.setAutoAnalyzed(false);
+    });
   }
 
   @Override
@@ -73,7 +74,7 @@ public class ExternalTicketHandlerImpl implements ExternalTicketHandler {
   public void updateLinking(String submitter, IssueEntity issueEntity,
       Set<Issue.ExternalSystemIssue> externalTickets) {
     ofNullable(externalTickets).ifPresent(tickets -> {
-      Set<Ticket> existedTickets = collectTickets(tickets, submitter);
+      Set<Ticket> existedTickets = resolveTickets(tickets, submitter, true);
       issueEntity.getTickets().removeIf(it -> !existedTickets.contains(it));
       issueEntity.getTickets().addAll(existedTickets);
       existedTickets.stream().filter(it -> CollectionUtils.isEmpty(it.getIssues()))
@@ -82,62 +83,34 @@ public class ExternalTicketHandlerImpl implements ExternalTicketHandler {
   }
 
   /**
-   * Finds tickets that are existed in db and removes them from request.
+   * Maps the requested tickets to ticket entities. A ticket is identified by its ticket id, bug
+   * tracker URL and bug tracker project: a stored ticket is reused only when all three match,
+   * otherwise a new ticket is created. The URL fields of a reused ticket are never changed, as the
+   * ticket may be linked to other items.
    *
-   * @param externalIssues {@link com.epam.reportportal.base.reporting.Issue.ExternalSystemIssue}
-   * @return List of existed tickets in db.
-   */
-  private List<Ticket> collectExistedTickets(Collection<ExternalSystemIssue> externalIssues) {
-    if (CollectionUtils.isEmpty(externalIssues)) {
-      return Collections.emptyList();
-    }
-    List<Ticket> existedTickets = ticketRepository.findByTicketIdIn(
-        externalIssues.stream().map(Issue.ExternalSystemIssue::getTicketId).collect(toList()));
-    List<String> existedTicketsIds =
-        existedTickets.stream().map(Ticket::getTicketId).collect(toList());
-    externalIssues.removeIf(it -> existedTicketsIds.contains(it.getTicketId()));
-    return existedTickets;
-  }
-
-  /**
-   * TODO document this
-   *
-   * @param externalIssues {@link com.epam.reportportal.base.reporting.Issue.ExternalSystemIssue}
-   * @param username       {@link User#login}
+   * @param externalIssues   {@link com.epam.reportportal.base.reporting.Issue.ExternalSystemIssue}
+   * @param username         {@link User#login}
+   * @param resubmitExisting whether to set the submitter and submit date on reused tickets too
    * @return {@link Set} of the {@link Ticket}
    */
-  private Set<Ticket> collectTickets(Collection<Issue.ExternalSystemIssue> externalIssues,
-      String username) {
+  private Set<Ticket> resolveTickets(Collection<Issue.ExternalSystemIssue> externalIssues,
+      String username, boolean resubmitExisting) {
     if (CollectionUtils.isEmpty(externalIssues)) {
       return Collections.emptySet();
     }
-    return externalIssues.stream().map(it -> {
-      Ticket ticket;
-      Optional<Ticket> ticketOptional =
-          ticketRepository.findByTicketIdAndBtsProject(it.getTicketId(), it.getBtsProject());
-      if (ticketOptional.isPresent()) {
-        ticket = ticketOptional.get();
-        ticket.setUrl(it.getUrl());
-        ticket.setBtsProject(it.getBtsProject());
-        ticket.setBtsUrl(it.getBtsUrl());
-        ticket.setPluginName(it.getPluginName());
-      } else {
-        ticket = TicketConverter.TO_TICKET.apply(it);
+    Set<Ticket> tickets = new LinkedHashSet<>();
+    externalIssues.forEach(it -> {
+      Optional<Ticket> existing =
+          ticketRepository.findFirstByTicketIdAndBtsUrlAndBtsProjectOrderByIdAsc(
+              it.getTicketId(), it.getBtsUrl(), it.getBtsProject());
+      Ticket ticket = existing.orElseGet(() -> TicketConverter.TO_TICKET.apply(it));
+      if (existing.isEmpty() || resubmitExisting) {
+        ticket.setSubmitter(username);
+        ticket.setSubmitDate(ofNullable(it.getSubmitDate()).orElse(Instant.now()));
       }
-      ticket.setSubmitter(username);
-      ticket.setSubmitDate(ofNullable(it.getSubmitDate()).orElse(Instant.now()));
-      return ticket;
-    }).collect(toSet());
-  }
-
-  private void linkTickets(List<IssueEntity> issueEntities, List<Ticket> existedTickets,
-      Set<Ticket> ticketsFromRq) {
-    List<Ticket> tickets = ticketRepository.saveAll(ticketsFromRq);
-    issueEntities.forEach(entity -> {
-      entity.getTickets().addAll(existedTickets);
-      entity.getTickets().addAll(tickets);
-      entity.setAutoAnalyzed(false);
+      tickets.add(ticket);
     });
+    return tickets;
   }
 
 }

@@ -83,6 +83,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlMergeMode;
 import org.springframework.test.context.jdbc.SqlMergeMode.MergeMode;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -4263,5 +4264,79 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
             .param("filter.eq.testFolderIdWithSubfolders", "abc")
             .with(token(oAuthHelper.getSuperadminToken())))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void externalIdIsReturnedByCreateGetAndPatch() throws Exception {
+    createTestCaseWithExternalId("Case with external id", "REQ-1::login")
+        .andExpect(jsonPath("$.externalId").value("REQ-1::login"));
+    var id = findByName("Case with external id").getId();
+    var url = "/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/" + id;
+
+    mockMvc.perform(get(url).with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.externalId").value("REQ-1::login"));
+
+    // PATCH of another field keeps the external id
+    mockMvc.perform(patch(url)
+            .contentType(APPLICATION_JSON)
+            .content("{\"description\": \"New description\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.externalId").value("REQ-1::login"));
+
+    mockMvc.perform(patch(url)
+            .contentType(APPLICATION_JSON)
+            .content("{\"externalId\": \"REQ-2::login\"}")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.externalId").value("REQ-2::login"));
+  }
+
+  @Test
+  void externalIdIsOmittedWhenNotSet() throws Exception {
+    createTestCaseWithExternalId("Case without external id", null)
+        .andExpect(jsonPath("$.externalId").doesNotExist());
+  }
+
+  @Test
+  void getTestCasesFilteredByExternalId() throws Exception {
+    createTestCaseWithExternalId("First case", "REQ-1::login");
+    createTestCaseWithExternalId("Second case", "REQ-1::login, wrong password");
+
+    for (var externalId : List.of("REQ-1::login", "REQ-1::login, wrong password")) {
+      mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+              .param("filter.eq.externalId", externalId)
+              .with(token(oAuthHelper.getSuperadminToken())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.page.totalElements").value(1))
+          .andExpect(jsonPath("$.content[0].externalId").value(externalId));
+    }
+
+    mockMvc.perform(get("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .param("filter.eq.externalId", "REQ-1")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+  }
+
+  private ResultActions createTestCaseWithExternalId(String name, String externalId)
+      throws Exception {
+    var request = new TmsTestCaseRQ();
+    request.setName(name);
+    request.setTestFolderId(3L);
+    request.setExternalId(externalId);
+    return mockMvc.perform(post("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(request))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk());
+  }
+
+  private TmsTestCase findByName(String name) {
+    return testCaseRepository.findAll().stream()
+        .filter(testCase -> name.equals(testCase.getName()))
+        .findFirst()
+        .orElseThrow();
   }
 }

@@ -28,6 +28,7 @@ import static org.jooq.impl.DSL.name;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CriteriaHolder;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder;
 import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -60,6 +61,7 @@ public final class WidgetSortUtils {
         CriteriaHolder criteria;
 
         if (order.getProperty().startsWith(STATISTICS_KEY)) {
+          validateStatisticsCriteria(order.getProperty());
           criteria = new CriteriaHolder(
               order.getProperty(),
               DSL.coalesce(DSL.max(fieldName(STATISTICS_TABLE, STATISTICS_COUNTER))
@@ -121,6 +123,7 @@ public final class WidgetSortUtils {
     String filterCriteria;
 
     if (order.getProperty().startsWith(STATISTICS_KEY)) {
+      validateStatisticsCriteria(order.getProperty());
       filterCriteria = order.getProperty();
     } else {
       filterCriteria = filterTarget.getCriteriaByFilter(order.getProperty())
@@ -130,5 +133,10 @@ public final class WidgetSortUtils {
     }
 
     return field(name(tableName, filterCriteria));
+  }
+
+  private static void validateStatisticsCriteria(String criteria) {
+    BusinessRule.expect(criteria, QueryBuilder::isValidStatisticsCriteria)
+        .verify(ErrorType.INCORRECT_SORTING_PARAMETERS, criteria);
   }
 }

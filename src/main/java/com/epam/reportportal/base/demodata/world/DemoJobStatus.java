@@ -33,12 +33,14 @@ import java.util.UUID;
  * @param launchesDone  launches written so far
  * @param launchesTotal launches of the pack, 0 until the launch step starts
  * @param counts        what the job wrote (when done) or removed again (when rolled back)
+ * @param notes         sentences about the result, e.g. packs that are not bundled
  * @param message       the error message of a failed job
  * @param submittedAt   when the job was submitted
  * @param finishedAt    when it ended, or {@code null}
  */
 public record DemoJobStatus(UUID id, String kind, String projectKey, State state, String step, List<String> steps,
-                            int launchesDone, int launchesTotal, Map<String, Long> counts, String message,
+                            int launchesDone, int launchesTotal, Map<String, Long> counts, List<String> notes,
+                            String message,
                             Instant submittedAt, Instant finishedAt) {
 
   /**

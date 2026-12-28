@@ -78,7 +78,17 @@ public interface ActivityHandler {
   Iterable<ActivityResource> getItemActivities(MembershipDetails membershipDetails,
       Filter filter, Pageable pageable);
 
+  /**
+   * Load list of {@link ActivityEventResource} for specified test case
+   *
+   * @param membershipDetails Membership details {@link MembershipDetails}
+   * @param testCaseId        ID of test case
+   * @param filter            Filter
+   * @param predefinedFilter  Additional filter
+   * @param pageable          Page Details
+   * @return Found activities
+   */
   Page<ActivityEventResource> getTestCaseActivities(
       MembershipDetails membershipDetails, Long testCaseId, Filter filter,
-      Pageable pageable);
+      Queryable predefinedFilter, Pageable pageable);
 }

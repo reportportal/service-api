@@ -24,6 +24,7 @@ import com.epam.reportportal.base.infrastructure.model.ActivityResource;
 import com.epam.reportportal.base.infrastructure.persistence.commons.EntityUtils;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.entity.activity.Activity;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorRS;
@@ -344,12 +345,13 @@ public class ActivityController {
       String projectKey, @PathVariable
       @Parameter(description = "The ID of the test case for which all its activities should be searched") Long testCaseId,
       @FilterFor(Activity.class) Filter filter,
+      @FilterFor(Activity.class) Queryable predefinedFilter,
       @PagingOffset(sortable = Activity.class) OffsetRequest pageable,
       @AuthenticationPrincipal ReportPortalUser user) {
 
     MembershipDetails membershipDetails =
         projectExtractor.extractProjectDetailsAdmin(EntityUtils.normalizeId(projectKey));
 
-    return activityHandler.getTestCaseActivities(membershipDetails, testCaseId, filter, pageable);
+    return activityHandler.getTestCaseActivities(membershipDetails, testCaseId, filter, predefinedFilter, pageable);
   }
 }

@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.CompositeFilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
@@ -82,12 +83,13 @@ class ActivityHandlerImplTest {
     when(activityRepository.findByFilter(any(Queryable.class), any()))
         .thenReturn(Page.empty(pageable));
 
-    handler.getTestCaseActivities(membershipDetails, TEST_CASE_ID, filter, pageable);
+    handler.getTestCaseActivities(membershipDetails, TEST_CASE_ID, filter,
+        new Filter(Activity.class, List.of()), pageable);
 
     var filterCaptor = ArgumentCaptor.forClass(Queryable.class);
     verify(activityRepository).findByFilter(filterCaptor.capture(), any());
 
-    var repositoryFilter = assertInstanceOf(Filter.class, filterCaptor.getValue());
+    var repositoryFilter = assertInstanceOf(CompositeFilter.class, filterCaptor.getValue());
     assertEquals(4, repositoryFilter.getFilterConditions().size());
 
     var searchCondition = assertInstanceOf(CompositeFilterCondition.class,
@@ -132,12 +134,13 @@ class ActivityHandlerImplTest {
     when(activityRepository.findByFilter(any(Queryable.class), any()))
         .thenReturn(Page.empty(pageable));
 
-    handler.getTestCaseActivities(membershipDetails, TEST_CASE_ID, filter, pageable);
+    handler.getTestCaseActivities(membershipDetails, TEST_CASE_ID, filter,
+        new Filter(Activity.class, List.of()), pageable);
 
     var filterCaptor = ArgumentCaptor.forClass(Queryable.class);
     verify(activityRepository).findByFilter(filterCaptor.capture(), any());
 
-    var repositoryFilter = assertInstanceOf(Filter.class, filterCaptor.getValue());
+    var repositoryFilter = assertInstanceOf(CompositeFilter.class, filterCaptor.getValue());
     var searchCondition = assertInstanceOf(CompositeFilterCondition.class,
         repositoryFilter.getFilterConditions().get(0));
     assertEquals(Operator.AND, searchCondition.getOperator());

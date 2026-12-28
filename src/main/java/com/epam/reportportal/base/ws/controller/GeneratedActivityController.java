@@ -105,7 +105,8 @@ public class GeneratedActivityController implements ActivitiesApi {
       Integer limit, String order, String sort) {
     MembershipDetails membershipDetails = extractMembershipDetails(projectKey);
     Pageable pageable = ControllerUtils.getPageable(sort, order, offset, limit);
-    var page = activityHandler.getTestCaseActivities(membershipDetails, testCaseId, emptyActivityFilter(), pageable);
+    var page = activityHandler.getTestCaseActivities(membershipDetails, testCaseId, emptyActivityFilter(),
+        emptyActivityFilter(), pageable);
     return ResponseEntity.ok(toActivitiesPage(page, pageable));
   }
 

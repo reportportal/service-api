@@ -46,9 +46,8 @@ class DemoProjectPacksUnitTest {
 
   private final DemoWorldReader reader = mock(DemoWorldReader.class);
   private final DemoWorldGenerator generator = mock(DemoWorldGenerator.class);
-  private final DemoWorldDeleteService deleteService = mock(DemoWorldDeleteService.class);
   private final DemoWorldJobs jobs = mock(DemoWorldJobs.class);
-  private final DemoProjectPacks packs = new DemoProjectPacks(reader, generator, deleteService, jobs);
+  private final DemoProjectPacks packs = new DemoProjectPacks(reader, generator, jobs);
   private final ReportPortalUser user = mock(ReportPortalUser.class);
   private final MembershipDetails membership = MembershipDetails.builder().withProjectId(7L).withProjectKey("p")
       .build();
@@ -65,15 +64,15 @@ class DemoProjectPacksUnitTest {
 
   @Test
   void theHeroIsCheckedFirstBecauseItHoldsTheStartLibrary() {
-    when(deleteService.isWritten(hero, membership)).thenReturn(true);
-    when(deleteService.isWritten(start, membership)).thenReturn(true);
+    when(generator.isThere("hero", membership)).thenReturn(true);
+    when(generator.isThere("start", membership)).thenReturn(true);
 
     assertThat(packs.writtenPack(membership)).contains("hero");
   }
 
   @Test
   void deletingTheFullDemoNeedsTheRole() {
-    when(deleteService.isWritten(hero, membership)).thenReturn(true);
+    when(generator.isThere("hero", membership)).thenReturn(true);
 
     assertThatThrownBy(() -> packs.delete(false, user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
@@ -83,7 +82,7 @@ class DemoProjectPacksUnitTest {
 
   @Test
   void anEditorDeletesTheQuickSample() {
-    when(deleteService.isWritten(start, membership)).thenReturn(true);
+    when(generator.isThere("start", membership)).thenReturn(true);
     DeleteResult result = DeleteResult.none();
     when(generator.delete(eq("start"), any(), any())).thenReturn(result);
 

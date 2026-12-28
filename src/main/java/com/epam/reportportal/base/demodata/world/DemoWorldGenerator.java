@@ -42,8 +42,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *
  * <p>Every pre-check runs before the first write: the world is valid ({@link DemoWorldValidator}, checked once per
  * instance), no marker launch of the pack exists in the project (409), and no unmarked filter, dashboard or TMS
- * folder has a pack name (409). Then, in the writing order of FORMAT.md: settings, TMS library, launches with their
- * defect decisions, dashboards, TMS plans and runs. Dates are offsets from the moment of the call.
+ * folder has a pack name (409). The names come from {@link DemoNames}: outside the projects of the demo world every
+ * name starts with "Demo ", and a filter, dashboard or top-level folder whose name a user's object has gets a suffix
+ * {@code _1}, {@code _2}, so the name check finds no clash there. Then, in the writing order of FORMAT.md:
+ * settings, TMS library, launches with their defect decisions, dashboards, TMS plans and runs. Dates are offsets from
+ * the moment of the call.
  *
  * <p>When a step fails, what the call wrote is removed through {@link DemoWorldDeleteService} before the error is
  * rethrown. What that cannot undo: project attributes the pack set (pattern analysis stays on), files already queued
@@ -73,6 +76,7 @@ public class DemoWorldGenerator {
   private final DemoWorldDashboardWriter dashboardWriter;
   private final DemoWorldTmsService tmsService;
   private final DemoWorldDeleteService deleteService;
+  private final DemoNames names;
   private final Clock clock = Clock.systemUTC();
   @PersistenceContext
   private EntityManager entityManager;
@@ -103,6 +107,10 @@ public class DemoWorldGenerator {
    */
   public Generated generate(boolean createDashboard, ReportPortalUser user, MembershipDetails membership,
       DemoProgress progress) {
+    if (!names.isWorldProject(membership) && isThere(START_PACK, membership)) {
+      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT,
+          "Demo data is already in the project. Delete it to generate it again.");
+    }
     return generate(START_PACK, createDashboard, user, membership, progress);
   }
 
@@ -118,7 +126,7 @@ public class DemoWorldGenerator {
    */
   public Generated generate(String packName, boolean createDashboard, ReportPortalUser user,
       MembershipDetails membership, DemoProgress progress) {
-    DemoPack pack = reader.pack(packName);
+    DemoPack pack = names.forWriting(reader.pack(packName), membership);
     checkBeforeWriting(pack, createDashboard, user, membership);
     DemoClock demoClock = DemoClock.of(clock.instant(), reader.calendar());
     try {
@@ -146,21 +154,21 @@ public class DemoWorldGenerator {
   }
 
   /**
-   * Deletes the start pack, when it was generated in the project. Without its launches, runs or dashboards nothing is
-   * deleted: the other objects it marks can belong to a bigger demo world in the project.
+   * Deletes the start pack, while anything of it is in the project ({@link DemoWorldDeleteService#anyLeft}). In a
+   * project of the demo world it is deleted only when its launches, runs or dashboards are there: the other objects it
+   * marks belong to the bigger pack of that project too.
    *
    * @param user       the user the deletion is made by
    * @param membership the project
    * @return what was deleted and what was kept
    */
   public DeleteResult delete(ReportPortalUser user, MembershipDetails membership) {
-    DemoPack pack = reader.pack(START_PACK);
-    if (!deleteService.isWritten(pack, membership)) {
-      LOGGER.info("Demo pack '{}' is not generated in project '{}'; nothing deleted", pack.name(),
+    if (!isThere(START_PACK, membership)) {
+      LOGGER.info("Demo pack '{}' is not generated in project '{}'; nothing deleted", START_PACK,
           membership.getProjectKey());
       return DeleteResult.none();
     }
-    return deleteService.delete(pack, user, membership);
+    return delete(START_PACK, user, membership);
   }
 
   /**
@@ -172,7 +180,40 @@ public class DemoWorldGenerator {
    * @return what was deleted and what was kept
    */
   public DeleteResult delete(String packName, ReportPortalUser user, MembershipDetails membership) {
-    return deleteService.delete(reader.pack(packName), user, membership);
+    return deleteService.delete(names.inProject(reader.pack(packName), membership), user, membership);
+  }
+
+  /**
+   * @param packName   the pack
+   * @param membership the project
+   * @return {@code true} when the pack's launches, runs or dashboards are in the project
+   */
+  public boolean isWritten(String packName, MembershipDetails membership) {
+    return deleteService.isWritten(names.inProject(reader.pack(packName), membership), membership);
+  }
+
+  /**
+   * Whether a project pack is in the project, as the project's Demo Data page shows it: the hero pack while its
+   * launches, runs or dashboards are there; the start pack while any of its objects is there, so that its Delete
+   * removes what is left after objects were deleted by hand. In a project of the demo world the start pack counts
+   * like the hero pack: its library belongs to the bigger pack of that project too.
+   *
+   * @param packName   the pack
+   * @param membership the project
+   * @return {@code true} when the pack is in the project
+   */
+  public boolean isThere(String packName, MembershipDetails membership) {
+    return START_PACK.equals(packName) && !names.isWorldProject(membership) ? anyLeft(packName, membership)
+        : isWritten(packName, membership);
+  }
+
+  /**
+   * @param packName   the pack
+   * @param membership the project
+   * @return {@code true} while any object of the pack is in the project
+   */
+  public boolean anyLeft(String packName, MembershipDetails membership) {
+    return deleteService.anyLeft(names.inProject(reader.pack(packName), membership), membership);
   }
 
   /**
@@ -185,7 +226,7 @@ public class DemoWorldGenerator {
    *                               DemoProgress)} would
    */
   public void check(String packName, ReportPortalUser user, MembershipDetails membership) {
-    checkBeforeWriting(reader.pack(packName), true, user, membership);
+    checkBeforeWriting(names.forWriting(reader.pack(packName), membership), true, user, membership);
   }
 
   private void checkBeforeWriting(DemoPack pack, boolean createDashboard, ReportPortalUser user,

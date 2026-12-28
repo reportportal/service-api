@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.tms.sync.dto.RemoteFolder;
+import com.epam.reportportal.base.core.tms.sync.dto.RemoteTestCase;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.IntegrationParams;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
@@ -292,4 +293,150 @@ class QaSpaceSyncConnectorTest {
         testIntegration.setParams(params);
         return testIntegration;
     }
+
+  @Test
+  void fetchTestCases_withNumericIssueIds_preservesFolderOrderAndReturnsTestCases() {
+    var searchResponse = """
+        {
+          "issues": [
+            {
+              "id": "1093568",
+              "key": "EPMRPP-503",
+              "fields": {"summary": "Third", "updated": "2024-01-15T10:30:00.000+0000"}
+            },
+            {
+              "id": "1093566",
+              "key": "EPMRPP-501",
+              "fields": {"summary": "First", "updated": "2024-01-15T10:30:00.000+0000"}
+            },
+            {
+              "id": "1093567",
+              "key": "EPMRPP-502",
+              "fields": {"summary": "Second", "updated": "2024-01-15T10:30:00.000+0000"}
+            }
+          ]
+        }
+        """;
+    var folder = RemoteFolder.builder()
+        .id("27082")
+        .testCaseIds(List.of("1093566", "1093567", "1093568"))
+        .build();
+
+    when(jiraHttpClient.post(eq(BASE_URL), eq("Bearer " + BEARER_PAT), eq("rest/api/2/search"), anyString()))
+        .thenReturn(searchResponse);
+
+    var result = connector.fetchTestCases(integration, folder, null, 0, 50);
+
+    assertEquals(3, result.getTotalCount());
+    assertEquals(
+        List.of("EPMRPP-501", "EPMRPP-502", "EPMRPP-503"),
+        result.getTestCases().stream().map(RemoteTestCase::getId).toList()
+    );
+  }
+
+  @Test
+  void fetchTestCases_preservesFolderTestCaseOrderWhenJiraResponseIsUnordered() {
+    var searchResponse = """
+        {
+          "issues": [
+            {
+              "key": "EPMRPP-103",
+              "fields": {"summary": "Third", "updated": "2024-01-15T10:30:00.000+0000"}
+            },
+            {
+              "key": "EPMRPP-101",
+              "fields": {"summary": "First", "updated": "2024-01-15T10:30:00.000+0000"}
+            },
+            {
+              "key": "EPMRPP-102",
+              "fields": {"summary": "Second", "updated": "2024-01-15T10:30:00.000+0000"}
+            }
+          ]
+        }
+        """;
+    var folder = RemoteFolder.builder()
+        .id("27082")
+        .testCaseIds(List.of("EPMRPP-101", "EPMRPP-102", "EPMRPP-103"))
+        .build();
+
+    when(jiraHttpClient.post(eq(BASE_URL), eq("Bearer " + BEARER_PAT), eq("rest/api/2/search"), anyString()))
+        .thenReturn(searchResponse);
+
+    var result = connector.fetchTestCases(integration, folder, null, 0, 50);
+
+    assertEquals(3, result.getTotalCount());
+    assertEquals(
+        List.of("EPMRPP-101", "EPMRPP-102", "EPMRPP-103"),
+        result.getTestCases().stream().map(RemoteTestCase::getId).toList()
+    );
+  }
+
+  @Test
+  void fetchTestCases_skipsMissingAndDuplicateReferences() {
+    var searchResponse = """
+        {
+          "issues": [
+            {
+              "id": "1093567",
+              "key": "EPMRPP-502",
+              "fields": {"summary": "Second", "updated": "2024-01-15T10:30:00.000+0000"}
+            },
+            {
+              "id": "1093566",
+              "key": "EPMRPP-501",
+              "fields": {"summary": "First", "updated": "2024-01-15T10:30:00.000+0000"}
+            }
+          ]
+        }
+        """;
+    var folder = RemoteFolder.builder()
+        .id("27082")
+        .testCaseIds(List.of("1093566", "1099999", "EPMRPP-502", "1093567", "1093566"))
+        .build();
+
+    when(jiraHttpClient.post(eq(BASE_URL), eq("Bearer " + BEARER_PAT), eq("rest/api/2/search"), anyString()))
+        .thenReturn(searchResponse);
+
+    var result = connector.fetchTestCases(integration, folder, null, 0, 50);
+
+    assertEquals(5, result.getTotalCount());
+    assertEquals(
+        List.of("EPMRPP-501", "EPMRPP-502"),
+        result.getTestCases().stream().map(RemoteTestCase::getId).toList()
+    );
+  }
+
+  @Test
+  void fetchTestCases_whenJiraReturnsSameIssueTwice_keepsLatestRevision() {
+    var searchResponse = """
+        {
+          "issues": [
+            {
+              "id": "1093566",
+              "key": "EPMRPP-501",
+              "fields": {"summary": "Newer", "updated": "2024-01-16T10:30:00.000+0000"}
+            },
+            {
+              "id": "1093566",
+              "key": "EPMRPP-501",
+              "fields": {"summary": "Older", "updated": "2024-01-15T10:30:00.000+0000"}
+            }
+          ]
+        }
+        """;
+    var folder = RemoteFolder.builder()
+        .id("27082")
+        .testCaseIds(List.of("1093566"))
+        .build();
+
+    when(jiraHttpClient.post(eq(BASE_URL), eq("Bearer " + BEARER_PAT), eq("rest/api/2/search"), anyString()))
+        .thenReturn(searchResponse);
+
+    var result = connector.fetchTestCases(integration, folder, null, 0, 50);
+
+    assertEquals(
+        List.of("Newer"),
+        result.getTestCases().stream().map(RemoteTestCase::getName).toList()
+    );
+  }
 }

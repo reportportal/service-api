@@ -166,7 +166,7 @@ class DemoWorldDashboardsTest extends BaseMvcTest {
     long owned = count("SELECT count(*) FROM owned_entity WHERE project_id = ?");
     assertThatThrownBy(() -> dashboardWriter.write(pack.dashboards(), user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
-            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.RESOURCE_ALREADY_EXISTS));
+            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_CONFLICT));
     assertThat(count("SELECT count(*) FROM owned_entity WHERE project_id = ?")).isEqualTo(owned);
   }
 

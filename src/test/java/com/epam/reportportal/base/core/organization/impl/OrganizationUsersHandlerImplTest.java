@@ -32,6 +32,7 @@ import com.epam.reportportal.api.model.OrgUserUpdateRequest;
 import com.epam.reportportal.api.model.ProjectRole;
 import com.epam.reportportal.api.model.UserProjectInfo;
 import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
+import com.epam.reportportal.base.core.events.domain.ChangeRoleEvent;
 import com.epam.reportportal.base.core.organization.OrganizationUserService;
 import com.epam.reportportal.base.core.project.ProjectUserService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -359,7 +360,8 @@ class OrganizationUsersHandlerImplTest {
     when(organizationUserRepository.findByUserIdAndOrganization_Id(USER_ID, ORG_ID))
         .thenReturn(Optional.of(organizationUser));
     when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, existingProjectId))
-        .thenReturn(Optional.of(new ProjectUser()));
+        .thenReturn(Optional.of(projectUser(
+            com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.VIEWER)));
     when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, newProjectId))
         .thenReturn(Optional.empty());
 
@@ -380,6 +382,37 @@ class OrganizationUsersHandlerImplTest {
 
     assertAssignEvent(events.getFirst(), null);
     assertAssignEvent(events.getLast(), projectId);
+  }
+
+  @Test
+  @DisplayName("Changing a project role publishes a change role event for that project only")
+  void updateOrganizationUserDetailsShouldPublishChangeRoleEventForChangedProjectOnly() {
+    Long unchangedProjectId = 10L;
+    Long changedProjectId = 11L;
+    when(organizationUserRepository.findByUserIdAndOrganization_Id(USER_ID, ORG_ID))
+        .thenReturn(Optional.of(organizationUser));
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, unchangedProjectId))
+        .thenReturn(Optional.of(projectUser(
+            com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.VIEWER)));
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, changedProjectId))
+        .thenReturn(Optional.of(projectUser(
+            com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.EDITOR)));
+
+    var events = updateProjectsAndCaptureEvents(1, unchangedProjectId, changedProjectId);
+
+    var event = assertInstanceOf(ChangeRoleEvent.class, events.getFirst());
+    assertEquals(USER_ID, event.getUserActivityResource().getId());
+    assertEquals(USER_LOGIN, event.getUserActivityResource().getFullName());
+    assertEquals(changedProjectId, event.getUserActivityResource().getDefaultProjectId());
+    assertEquals("Editor", event.getOldRole());
+    assertEquals("Viewer", event.getNewRole());
+    assertEquals(ORG_ID, event.getOrganizationId());
+    assertEquals(USER_LOGIN, event.getUserLogin());
+  }
+
+  private static ProjectUser projectUser(
+      com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole role) {
+    return new ProjectUser().withProjectRole(role);
   }
 
   private List<ApplicationEvent> updateProjectsAndCaptureEvents(int expectedEvents, Long... projectIds) {

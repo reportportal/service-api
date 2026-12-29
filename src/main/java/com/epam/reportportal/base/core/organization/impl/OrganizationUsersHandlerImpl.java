@@ -42,6 +42,7 @@ import com.epam.reportportal.api.model.ProjectRole;
 import com.epam.reportportal.api.model.UserAssignmentResponse;
 import com.epam.reportportal.api.model.UserProjectInfo;
 import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
+import com.epam.reportportal.base.core.events.domain.ChangeRoleEvent;
 import com.epam.reportportal.base.core.organization.OrganizationUserService;
 import com.epam.reportportal.base.core.organization.OrganizationUsersHandler;
 import com.epam.reportportal.base.core.project.ProjectUserService;
@@ -291,6 +292,7 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
       Project project = requireProjectInOrganization(userProjectInfo.getId(), orgId);
 
       ProjectUser projectUser = projectUserOptional.orElse(new ProjectUser());
+      var oldRole = projectUser.getProjectRole();
 
       projectUser.setUser(user);
       projectUser.setProject(project);
@@ -300,13 +302,20 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
       if (isManager) {
         userProjectInfo.setProjectRole(ProjectRole.EDITOR);
       }
-      projectUser.setProjectRole(
-          com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.valueOf(
-              userProjectInfo.getProjectRole().getValue()));
+      var newRole = com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.valueOf(
+          userProjectInfo.getProjectRole().getValue());
+      projectUser.setProjectRole(newRole);
       projectUserRepository.save(projectUser);
 
       if (projectUserOptional.isEmpty()) {
         publishAssignUserEvent(getPrincipal(), user, orgId, project.getId());
+      } else if (oldRole != newRole) {
+        var principal = getPrincipal();
+        eventPublisher.publishEvent(new ChangeRoleEvent(
+            UserConverter.TO_ACTIVITY_RESOURCE.apply(user, project.getId()),
+            oldRole.getRoleName(), newRole.getRoleName(),
+            principal.getUserId(), principal.getUsername(), orgId
+        ));
       }
     }
   }

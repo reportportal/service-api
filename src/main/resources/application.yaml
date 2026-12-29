@@ -335,6 +335,9 @@ rp:
       demo:
         # demo profile: queue the demo world again after the nightly flush (DemoWorldReseedService)
         reseed-after-flush: false
+        # slug of the organization the reseed writes into; empty: the personal organization of
+        # default@reportportal.internal (organizations plugin), else my-organization
+        reseed-organization: ""
       executor:
         pool:
           save-logs:

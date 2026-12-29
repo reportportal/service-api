@@ -21,7 +21,6 @@ import com.epam.reportportal.base.core.item.StartTestItemHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
-import com.epam.reportportal.base.reporting.StartTestItemRQ;
 import com.epam.reportportal.base.reporting.async.config.MessageHeaders;
 import com.epam.reportportal.base.reporting.async.message.MessageRetriever;
 import com.epam.reportportal.base.util.ProjectExtractor;
@@ -63,8 +62,8 @@ public class TestItemStartMessageHandler implements ReportingMessageHandler {
 
   @Override
   public void handleMessage(Message message) {
-    Optional<StartTestItemRQ> startTestItemRQ = retriever.retrieveValid(message,
-        StartTestItemRQ.class);
+    Optional<AsyncStartTestItemRQ> startTestItemRQ = retriever.retrieveValid(message,
+        AsyncStartTestItemRQ.class);
     Map<String, Object> headers = message.getMessageProperties().getHeaders();
 
     startTestItemRQ.ifPresent(rq -> {

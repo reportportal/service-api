@@ -48,6 +48,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.reporting.ItemCreatedRS;
 import com.epam.reportportal.base.reporting.StartTestItemRQ;
 import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
+import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -250,15 +251,23 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
     validateLaunch(user, membershipDetails, rq, launch);
     expect(isTrue(BooleanUtils.toBoolean(rq.getRetry())), equalTo(false)).verify(BAD_REQUEST_ERROR,
         "Root test item can't be a retry.");
+    if (rq.acceptsEarlyStart() && rq.getStartTime().isBefore(launch.startTime())) {
+      LOGGER.info("Root item '{}' starts {} ms before its launch '{}', it is stored with this time", rq.getUuid(),
+          ChronoUnit.MILLIS.between(rq.getStartTime(), launch.startTime()), launch.uuid());
+    }
   }
 
   /**
-   * Validates {@link Launch} affiliation to the {@link Project} and the item start time against the launch start time
+   * Validates {@link Launch} affiliation to the {@link Project} and the item start time against the launch start time,
+   * unless the request accepts an early start. A child is then reported by the check of its parent
    */
   private void validateLaunch(ReportPortalUser user, MembershipDetails membershipDetails,
       StartTestItemRQ rq, LaunchRef launch) {
     if (!UserRole.ADMINISTRATOR.equals(user.getUserRole())) {
       expect(membershipDetails.getProjectId(), equalTo(launch.projectId())).verify(ACCESS_DENIED);
+    }
+    if (rq.acceptsEarlyStart()) {
+      return;
     }
     expect(rq.getStartTime(), Preconditions.sameTimeOrLater(launch.startTime())).verify(
         CHILD_START_TIME_EARLIER_THAN_PARENT,

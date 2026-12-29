@@ -40,7 +40,7 @@ import static com.epam.reportportal.base.util.Predicates.ITEM_CAN_BE_INDEXED;
 import static com.epam.reportportal.base.ws.converter.converters.TestItemConverter.TO_ACTIVITY_RESOURCE;
 import static java.util.Optional.ofNullable;
 
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
+import com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit;
 import com.epam.reportportal.base.core.events.domain.item.IssueResolvedEvent;
 import com.epam.reportportal.base.core.events.domain.item.TestItemFinishedEvent;
 import com.epam.reportportal.base.core.events.domain.item.TestItemStatusChangedEvent;
@@ -115,7 +115,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
   private final FinishHierarchyHandler<TestItem> finishHierarchyHandler;
 
-  private final LogIndexer logIndexer;
+  private final ItemIndexAfterCommit itemIndex;
 
   private final Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping;
 
@@ -142,7 +142,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
   @Autowired
   FinishTestItemHandlerImpl(TestItemRepository testItemRepository,
       IssueTypeHandler issueTypeHandler, @Qualifier("finishTestItemHierarchyHandler")
-      FinishHierarchyHandler<TestItem> finishHierarchyHandler, LogIndexer logIndexer,
+      FinishHierarchyHandler<TestItem> finishHierarchyHandler, ItemIndexAfterCommit itemIndex,
       Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping,
       IssueEntityRepository issueEntityRepository, ChangeStatusHandler changeStatusHandler,
       ApplicationEventPublisher eventPublisher, LaunchRepository launchRepository,
@@ -152,7 +152,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
     this.testItemRepository = testItemRepository;
     this.issueTypeHandler = issueTypeHandler;
     this.finishHierarchyHandler = finishHierarchyHandler;
-    this.logIndexer = logIndexer;
+    this.itemIndex = itemIndex;
     this.statusChangingStrategyMapping = statusChangingStrategyMapping;
     this.issueEntityRepository = issueEntityRepository;
     this.launchRepository = launchRepository;
@@ -598,13 +598,16 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
         new TestItemStatusChangedEvent(before, after, user.getUserId(), user.getUsername(), orgId));
   }
 
+  /**
+   * The old issue leaves the analyzer index after the commit. A status change goes through a status strategy, which
+   * removes the item itself, so this is for a finish that keeps the status. The removal is followed by the indexing
+   * of what is committed: it runs beside the indexing of {@link IssueResolvedEvent} and must not undo it.
+   */
   private void deleteOldIssueIndex(StatusEnum actualStatus, TestItem testItem,
       TestItemResults testItemResults, Long projectId) {
-    if (actualStatus == PASSED || ITEM_CAN_BE_INDEXED.test(testItem)) {
-      ofNullable(testItemResults.getIssue()).ifPresent(
-          issue -> logIndexer.indexItemsRemoveAsync(projectId,
-              Collections.singletonList(testItem.getItemId())
-          ));
+    if (testItemResults.getStatus() == actualStatus && testItemResults.getIssue() != null
+        && (actualStatus == PASSED || ITEM_CAN_BE_INDEXED.test(testItem))) {
+      itemIndex.reindex(projectId, testItem.getLaunchId(), Collections.singletonList(testItem.getItemId()));
     }
   }
 

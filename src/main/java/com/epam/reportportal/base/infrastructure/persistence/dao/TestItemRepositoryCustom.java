@@ -99,6 +99,16 @@ public interface TestItemRepositoryCustom extends FilterableRepository<TestItem>
       Pageable pageable);
 
   /**
+   * Loads items with everything that the item resource shows: results, issue with tickets, attributes, parameters,
+   * statistics and pattern names. The items are not managed entities. In contrast to the filtered pages, an attribute
+   * without a key keeps the {@code null} key.
+   *
+   * @param ids ids of the items
+   * @return existing items, the order is not defined
+   */
+  List<TestItem> findAllWithDetailsByIds(Collection<Long> ids);
+
+  /**
    * Loads items {@link TestItemHistory} - {@link TestItem} executions from the whole {@link Project} grouped by
    * {@link TestItem#getTestCaseHash()} and ordered by {@link TestItem#getStartTime()} `DESCENDING` within group. Max
    * group size equals to the provided `historyDepth` value.

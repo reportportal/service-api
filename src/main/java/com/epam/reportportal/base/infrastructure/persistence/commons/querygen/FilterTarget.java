@@ -1062,6 +1062,9 @@ public enum FilterTarget {
         query.addJoin(CLUSTERS_TEST_ITEM, JoinType.LEFT_OUTER_JOIN,
             TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID));
       }
+      if (CRITERIA_LAUNCH_OWNER.equals(criteria.getFilterCriteria())) {
+        query.addJoin(USERS, JoinType.LEFT_OUTER_JOIN, LAUNCH.USER_ID.eq(USERS.ID));
+      }
     }
 
     @Override

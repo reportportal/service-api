@@ -147,19 +147,19 @@
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=name,DESC&page.size=5&page.page=2
 200 total 18 [1001050, 1001022, 1001021, 1001020, 1001019]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=endTime,ASC&page.size=5&page.page=2
-500 errorCode 5000
+200 total 18 [1001014, 1001015, 1001016, 1001017, 1001019]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,ASC&page.size=5&page.page=2
 200 total 18 [1001018, 1001011, 1001014, 1001017, 1001020]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,DESC&page.size=5&page.page=2
 200 total 18 [1001050, 1001051, 1001052, 1001011, 1001014]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=issueType,ASC&page.size=5&page.page=2
-500 errorCode 5000
+200 total 18 [1001003, 1001011, 1001012, 1001013, 1001015]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=ticketId,ASC&page.size=5&page.page=2
 200 total 18 [1001011, 1001012, 1001013, 1001014, 1001015]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=patternName,DESC&page.size=5&page.page=2
 200 total 18 [1001013, 1001015, 1001016, 1001018, 1001019]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=launchOwner,ASC&page.size=5&page.page=2
-500 errorCode 5000
+200 total 18 [1001013, 1001014, 1001015, 1001016, 1001017]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=attributeKey,ASC&page.size=5&page.page=2
 200 total 18 [1001002, 1001013, 1001014, 1001017, 1001019]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$executions$failed,DESC&page.size=5&page.page=2
@@ -179,19 +179,19 @@
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=name,DESC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1001003, 1001002, 1001052, 1001051]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=endTime,ASC&page.size=4&filter.in.status=FAILED,PASSED
-500 errorCode 5000
+200 total 10 [1001002, 1001003, 1001013, 1001014]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,ASC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1001013, 1001016, 1001014, 1001017]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,DESC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1001002, 1001003, 1001021, 1001051]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=issueType,ASC&page.size=4&filter.in.status=FAILED,PASSED
-500 errorCode 5000
+200 total 10 [1001017, 1001021, 1001014, 1001002]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=ticketId,ASC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1001017, 1001021, 1001002, 1001003]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=patternName,DESC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1001002, 1001003, 1001013, 1001016]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=launchOwner,ASC&page.size=4&filter.in.status=FAILED,PASSED
-500 errorCode 5000
+200 total 10 [1001002, 1001003, 1001013, 1001014]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=attributeKey,ASC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1001016, 1001021, 1001051, 1001002]
 /v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$executions$failed,DESC&page.size=4&filter.in.status=FAILED,PASSED
@@ -487,19 +487,19 @@
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=name,DESC&page.size=5&page.page=2
 200 total 18 [1005050, 1005022, 1005021, 1005020, 1005019]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=endTime,ASC&page.size=5&page.page=2
-500 errorCode 5000
+200 total 18 [1005013, 1005015, 1005016, 1005017, 1005018]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,ASC&page.size=5&page.page=2
 200 total 18 [1005018, 1005011, 1005014, 1005017, 1005020]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,DESC&page.size=5&page.page=2
 200 total 18 [1005050, 1005051, 1005052, 1005011, 1005014]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=issueType,ASC&page.size=5&page.page=2
-500 errorCode 5000
+200 total 18 [1005003, 1005011, 1005012, 1005014, 1005015]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=ticketId,ASC&page.size=5&page.page=2
 200 total 18 [1005003, 1005011, 1005012, 1005014, 1005015]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=patternName,DESC&page.size=5&page.page=2
 200 total 18 [1005014, 1005015, 1005016, 1005018, 1005019]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=launchOwner,ASC&page.size=5&page.page=2
-500 errorCode 5000
+200 total 18 [1005013, 1005014, 1005015, 1005016, 1005017]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=attributeKey,ASC&page.size=5&page.page=2
 200 total 18 [1005002, 1005013, 1005014, 1005017, 1005019]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$executions$failed,DESC&page.size=5&page.page=2
@@ -519,19 +519,19 @@
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=name,DESC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1005003, 1005002, 1005052, 1005051]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=endTime,ASC&page.size=4&filter.in.status=FAILED,PASSED
-500 errorCode 5000
+200 total 10 [1005002, 1005003, 1005012, 1005013]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,ASC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1005012, 1005013, 1005016, 1005019]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,DESC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1005002, 1005003, 1005051, 1005052]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=issueType,ASC&page.size=4&filter.in.status=FAILED,PASSED
-500 errorCode 5000
+200 total 10 [1005013, 1005017, 1005020, 1005002]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=ticketId,ASC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1005020, 1005013, 1005017, 1005002]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=patternName,DESC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1005002, 1005003, 1005012, 1005016]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=launchOwner,ASC&page.size=4&filter.in.status=FAILED,PASSED
-500 errorCode 5000
+200 total 10 [1005002, 1005003, 1005012, 1005013]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=attributeKey,ASC&page.size=4&filter.in.status=FAILED,PASSED
 200 total 10 [1005016, 1005051, 1005002, 1005013]
 /v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$executions$failed,DESC&page.size=4&filter.in.status=FAILED,PASSED

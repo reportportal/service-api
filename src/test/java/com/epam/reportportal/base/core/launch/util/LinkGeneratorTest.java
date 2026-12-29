@@ -18,7 +18,6 @@ package com.epam.reportportal.base.core.launch.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +26,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class LinkGeneratorTest {
 
-  private final LinkGenerator linkGenerator = new LinkGenerator(mock(InstanceBaseUrlStore.class));
+  private final LinkGenerator linkGenerator = new LinkGenerator();
 
   @BeforeEach
   void setUp() {

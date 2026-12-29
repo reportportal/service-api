@@ -36,4 +36,14 @@ class AttributeConverterTest {
     assertEquals(itemAttribute.getValue(), resource.getValue());
     assertEquals(itemAttribute.isSystem(), false);
   }
+
+  @Test
+  void nulCharactersAreReplaced() {
+    AttributeResource resource = new AttributeResource("k\0", "v\0");
+
+    assertEquals("k\uFFFD", AttributeConverter.FROM_RESOURCE.apply(resource).getKey());
+    assertEquals("v\uFFFD", AttributeConverter.FROM_RESOURCE.apply(resource).getValue());
+    assertEquals("k\uFFFD", AttributeConverter.FROM_LAUNCH_RESOURCE.apply(resource).getKey());
+    assertEquals("v\uFFFD", AttributeConverter.FROM_LAUNCH_RESOURCE.apply(resource).getValue());
+  }
 }

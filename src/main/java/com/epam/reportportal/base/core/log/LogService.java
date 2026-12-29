@@ -124,8 +124,6 @@ public interface LogService {
 
   Optional<LogFull> findById(Long id);
 
-  Optional<LogFull> findByUuid(String uuid);
-
   /**
    * Select item IDs which log's level is greater than or equal to provided and log's message match to the STRING
    * pattern

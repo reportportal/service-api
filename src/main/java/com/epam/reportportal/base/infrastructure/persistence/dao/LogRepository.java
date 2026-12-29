@@ -33,8 +33,6 @@ import org.springframework.data.repository.query.Param;
  */
 public interface LogRepository extends ReportPortalRepository<Log, Long>, LogRepositoryCustom {
 
-  Optional<Log> findByUuid(String uuid);
-
   /**
    * Selects, in one query, those of the given log IDs that belong to the project.
    *

@@ -55,10 +55,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Fetches auto-analyzer suggestions and applies access checks.
@@ -87,11 +90,25 @@ public class SuggestItemService {
 
   private final List<TestItemValidator> testItemValidators;
 
+  private final PlatformTransactionManager transactionManager;
 
-  @Transactional(readOnly = true)
+
+  /**
+   * Returns the items which the analyzer suggests for the given one. The access checks and the request data are read in
+   * one transaction and the suggested items in another, so no transaction is open while the analyzer works.
+   *
+   * @param testItemId        item to find suggestions for
+   * @param membershipDetails caller membership in the project from the request path
+   * @param user              caller
+   * @return suggested items
+   */
   public List<SuggestedItem> suggestItems(Long testItemId,
       MembershipDetails membershipDetails, ReportPortalUser user) {
+    return getSuggestedItems(() -> prepareItemSuggestRq(testItemId, membershipDetails, user));
+  }
 
+  private SuggestRq prepareItemSuggestRq(Long testItemId, MembershipDetails membershipDetails,
+      ReportPortalUser user) {
     TestItem testItem = testItemRepository.findById(testItemId)
         .orElseThrow(() -> new ReportPortalException(ErrorType.TEST_ITEM_NOT_FOUND, testItemId));
 
@@ -101,8 +118,7 @@ public class SuggestItemService {
     isItemUnderProject(membershipDetails, user, launch);
     Project project = getProjectHandler.get(membershipDetails);
 
-    SuggestRq suggestRq = prepareSuggestRq(testItem, launch, project);
-    return getSuggestedItems(suggestRq);
+    return prepareSuggestRq(testItem, launch, project);
   }
 
   private void validateTestItem(TestItem testItem) {
@@ -122,14 +138,25 @@ public class SuggestItemService {
     }
   }
 
-  @Transactional(readOnly = true)
+  /**
+   * Returns the items which the analyzer suggests for the given cluster, see {@link #suggestItems}.
+   *
+   * @param clusterId         cluster to find suggestions for
+   * @param membershipDetails caller membership in the project from the request path
+   * @param user              caller
+   * @return suggested items
+   */
   public List<SuggestedItem> suggestClusterItems(Long clusterId,
       MembershipDetails membershipDetails, ReportPortalUser user) {
+    return getSuggestedItems(() -> prepareClusterSuggestRq(clusterId, membershipDetails, user));
+  }
+
+  private SuggestRq prepareClusterSuggestRq(Long clusterId, MembershipDetails membershipDetails,
+      ReportPortalUser user) {
     final Cluster cluster = getClusterHandler.getById(clusterId);
     final Launch launch = getLaunch(cluster.getLaunchId(), membershipDetails, user);
     final Project project = getProjectHandler.get(membershipDetails);
-    final SuggestRq suggestRq = prepareSuggestRq(cluster, launch, project);
-    return getSuggestedItems(suggestRq);
+    return prepareSuggestRq(cluster, launch, project);
   }
 
   private Launch getLaunch(Long launchId, MembershipDetails membershipDetails,
@@ -168,12 +195,16 @@ public class SuggestItemService {
     return suggestRq;
   }
 
-  private List<SuggestedItem> getSuggestedItems(SuggestRq suggestRq) {
-    return analyzerServiceClient.searchSuggests(suggestRq)
-        .stream()
+  private List<SuggestedItem> getSuggestedItems(Supplier<SuggestRq> requestSupplier) {
+    final TransactionTemplate readOnlyTransaction = new TransactionTemplate(transactionManager);
+    readOnlyTransaction.setReadOnly(true);
+
+    final SuggestRq suggestRq = readOnlyTransaction.execute(status -> requestSupplier.get());
+    final List<SuggestInfo> suggestInfos = analyzerServiceClient.searchSuggests(suggestRq);
+    return readOnlyTransaction.execute(status -> suggestInfos.stream()
         .map(this::prepareSuggestedItem)
         .filter(Objects::nonNull)
-        .collect(Collectors.toList());
+        .collect(Collectors.toList()));
   }
 
   private SuggestedItem prepareSuggestedItem(SuggestInfo suggestInfo) {

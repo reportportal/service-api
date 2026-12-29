@@ -60,9 +60,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The organization part of the demo world, for administrators: the projects of {@code org.json} in an existing
- * organization (never a new one: creating an organization needs the paid plugin), each project with its pack. It
- * creates, changes and deletes no user.
+ * The organization part of the demo world, for administrators and organization managers: the projects of
+ * {@code org.json} in an existing organization (never a new one: creating an organization needs the paid plugin),
+ * each project with its pack. It creates, changes and deletes no user.
  *
  * <ul>
  *   <li>Projects with {@code createdByGenerator} are created; projects without it must exist. A project is identified
@@ -99,7 +99,7 @@ public class DemoWorldOrgService {
    * Checks that the world is not in the organization yet and queues its generation.
    *
    * @param orgId the organization, or {@code null} for the default one
-   * @param admin the administrator
+   * @param admin the administrator or the manager of the organization; the data is written on their behalf
    * @return the queued job
    * @throws ReportPortalException 409 when demo projects exist already
    */
@@ -243,7 +243,7 @@ public class DemoWorldOrgService {
    * changed while it waited.
    *
    * @param orgId the organization, or {@code null} for the default one
-   * @param admin the administrator
+   * @param admin the administrator or the manager of the organization; the data is written on their behalf
    * @return the queued job; its counts are {@code projects} and {@code existingProjects} deleted, and {@code kept};
    *     its notes say what was kept and why
    * @throws ReportPortalException 409, with nothing deleted, when a generated project holds an object that is not

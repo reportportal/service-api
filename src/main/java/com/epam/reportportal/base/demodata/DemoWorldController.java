@@ -43,14 +43,23 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The demo world of an organization: its projects with their demo data. Administrators only.
+ * The demo data of an organization ("demo world" in the code): its projects with their demo data. For an
+ * administrator, and for a manager of the organization given by {@code orgId}; a call without {@code orgId} means the
+ * default organization and is for administrators only.
  */
 @RestController
 @RequestMapping("/v1/demo/world")
-@PreAuthorize(IS_ADMIN)
+@PreAuthorize(DemoWorldController.ADMIN_OR_ORGANIZATION_MANAGER)
 @Tag(name = "Demo Data", description = "Demo data API collection")
 @RequiredArgsConstructor
 class DemoWorldController {
+
+  /**
+   * An administrator, or a manager of the organization {@code orgId}; the administrator is checked first, since the
+   * manager check refuses a user who is not in the organization.
+   */
+  static final String ADMIN_OR_ORGANIZATION_MANAGER =
+      IS_ADMIN + "||(#orgId != null && hasPermission(#orgId, 'organizationManager'))";
 
   private final DemoWorldOrgService worldService;
 
@@ -60,7 +69,8 @@ class DemoWorldController {
       description = "Its projects (whether each exists and holds its demo data), what would make a generation answer "
           + "409, and the running world job.")
   public DemoWorldStatus status(
-      @Parameter(description = "Organization id; the default organization when omitted")
+      @Parameter(description = "Organization id; required for a manager of the organization. Without it, the "
+          + "default organization, for administrators only")
       @RequestParam(value = "orgId", required = false) Long orgId) {
     return worldService.status(orgId);
   }
@@ -79,7 +89,8 @@ class DemoWorldController {
           @ApiResponse(responseCode = "503", description = "Error code 50301 (DEMO_DATA_BUSY): too many demo data jobs "
               + "are waiting.", content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
   public DemoJobStatus generate(
-      @Parameter(description = "Organization id; the default organization when omitted")
+      @Parameter(description = "Organization id; required for a manager of the organization. Without it, the "
+          + "default organization, for administrators only")
       @RequestParam(value = "orgId", required = false) Long orgId,
       @AuthenticationPrincipal ReportPortalUser user) {
     return worldService.generate(orgId, user);
@@ -99,7 +110,8 @@ class DemoWorldController {
           @ApiResponse(responseCode = "503", description = "Error code 50301 (DEMO_DATA_BUSY): too many demo data jobs "
               + "are waiting.", content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
   public DemoJobStatus delete(
-      @Parameter(description = "Organization id; the default organization when omitted")
+      @Parameter(description = "Organization id; required for a manager of the organization. Without it, the "
+          + "default organization, for administrators only")
       @RequestParam(value = "orgId", required = false) Long orgId,
       @AuthenticationPrincipal ReportPortalUser user) {
     return worldService.delete(orgId, user);

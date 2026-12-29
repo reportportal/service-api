@@ -123,7 +123,7 @@ public class DemoWorldJobs {
    * @param kind       what the job writes
    * @param lockKey    what the job locks: a project id, or a negative organization id for a world job
    * @param projectKey the project shown in the status, or {@code null} for a world job (visible to administrators
-   *                   only)
+   *                   and to the managers of its organization)
    * @param work       the work; it runs with the security context of the caller
    * @return the queued job
    */
@@ -144,7 +144,7 @@ public class DemoWorldJobs {
       activeByProject.remove(projectId, id);
       throw e;
     }
-    Job job = new Job(id, kind, projectKey, clock.instant());
+    Job job = new Job(id, kind, projectKey, lockKey, clock.instant());
     jobs.put(id, job);
     try {
       executor.execute(new DelegatingSecurityContextRunnable(() -> run(job, work, lock, projectId)));
@@ -165,6 +165,15 @@ public class DemoWorldJobs {
    */
   public Optional<DemoJobStatus> get(UUID id) {
     return Optional.ofNullable(jobs.get(id)).map(Job::status);
+  }
+
+  /**
+   * @param id job id
+   * @return the organization of a world job; empty for a project job or an unknown job
+   */
+  public Optional<Long> organizationOf(UUID id) {
+    return Optional.ofNullable(jobs.get(id)).filter(job -> job.projectKey == null && job.lockKey < 0)
+        .map(job -> -job.lockKey);
   }
 
   /**
@@ -246,6 +255,7 @@ public class DemoWorldJobs {
     private final UUID id;
     private final String kind;
     private final String projectKey;
+    private final long lockKey;
     private final Instant submittedAt;
     private final List<String> steps = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
@@ -257,10 +267,11 @@ public class DemoWorldJobs {
     private String message;
     private Instant finishedAt;
 
-    private Job(UUID id, String kind, String projectKey, Instant submittedAt) {
+    private Job(UUID id, String kind, String projectKey, long lockKey, Instant submittedAt) {
       this.id = id;
       this.kind = kind;
       this.projectKey = projectKey;
+      this.lockKey = lockKey;
       this.submittedAt = submittedAt;
     }
 

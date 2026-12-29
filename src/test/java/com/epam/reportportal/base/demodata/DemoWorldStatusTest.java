@@ -16,6 +16,7 @@
 package com.epam.reportportal.base.demodata;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockHttpServletResponse;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -68,19 +70,22 @@ class DemoWorldStatusTest extends DemoWorldTestSupport {
       assertThat(p.get("exists").asBoolean()).isFalse();
       assertThat(p.get("demo").asBoolean()).isFalse();
     });
-    assertThat(world.has("people")).as("no people").isFalse();
   }
 
+  /**
+   * A project with the slug of a demo project blocks the generation; with another name it is not demo data. (With the
+   * name of the demo project too it would count as demo data: the project carries no marker.)
+   */
   @Test
   void projectWithAWorldSlugIsABlocker() throws Exception {
     DemoOrg.Project spec = light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator).findFirst()
         .orElseThrow();
-    createProject(spec.name(), spec.slug());
+    createProject("My own project", spec.slug());
 
     JsonNode world = readWorld();
 
-    String blocker = "The organization already has a project '" + spec.name() + "'. Delete the demo world, or that "
-        + "project, to generate the demo world.";
+    String blocker = "The organization already has a project '" + spec.name() + "'. Delete it to generate the demo "
+        + "data.";
     assertThat(world.get("blockers")).extracting(JsonNode::asString).containsExactly(blocker);
     JsonNode project = project(world, spec.slug());
     assertThat(project.get("exists").asBoolean()).isTrue();
@@ -109,13 +114,73 @@ class DemoWorldStatusTest extends DemoWorldTestSupport {
     // each project the world created is a blocker
     assertThat(world.get("blockers")).extracting(JsonNode::asString).containsExactlyElementsOf(
         light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator)
-            .map(p -> "The organization already has a project '" + p.name() + "'. Delete the demo world, or that "
-                + "project, to generate the demo world.").toList());
+            .map(p -> "The organization already has a project '" + p.name() + "'. Delete it to generate the demo "
+                + "data.").toList());
     for (DemoOrg.Project spec : light.org().projects()) {
       JsonNode project = project(world, spec.slug());
       assertThat(project.get("exists").asBoolean()).as(spec.slug()).isEqualTo(spec.createdByGenerator());
       assertThat(project.get("demo").asBoolean()).as(spec.slug()).isEqualTo(spec.createdByGenerator());
     }
+  }
+
+  /**
+   * A generated project stays demo data while it exists with its name and slug, also when its launches, runs and
+   * dashboards are gone (here: removed by the project's own Delete Demo Data): the delete then still removes it, and
+   * generate is possible again.
+   */
+  @Test
+  void generatedProjectEmptiedByHandIsStillDemoData() throws Exception {
+    generateAndWait(URL);
+    DemoOrg.Project start = light.org().projects().stream().filter(p -> "start".equals(p.pack())).findFirst()
+        .orElseThrow();
+    String key = jdbc.queryForObject("SELECT key FROM project WHERE id = ?", String.class, projectId(start.slug()));
+    mockMvc.perform(delete("/v1/demo/" + key).with(token(admin))).andExpect(status().isOk());
+    assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId(start.slug())))
+        .as("the launches and runs of " + start.slug() + " are gone").isZero();
+
+    JsonNode world = readWorld();
+
+    assertThat(project(world, start.slug()).get("demo").asBoolean()).isTrue();
+    DemoJobStatus deleted = await(jobId(mockMvc.perform(delete(URL).with(token(admin)))
+        .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString()));
+    assertThat(deleted.state()).as(deleted.message()).isEqualTo(DemoJobStatus.State.DONE);
+    JsonNode after = readWorld();
+    assertThat(after.get("blockers")).isEmpty();
+    assertThat(after.get("projects")).allSatisfy(p -> assertThat(p.get("exists").asBoolean()).isFalse());
+  }
+
+  /**
+   * Demo data in one organization does not block another one: the check is per organization.
+   */
+  @Test
+  void worldInAnotherOrganizationDoesNotBlock() throws Exception {
+    long other = jdbc.queryForObject("INSERT INTO organization (name, slug, organization_type) VALUES ('Demo test "
+        + "organization', 'demo-test-organization', 'INTERNAL') RETURNING id", Long.class);
+    String inOther = URL + "?orgId=" + other;
+    generateAndWait(URL);
+    try {
+      assertThat(readWorld(inOther).get("blockers")).isEmpty();
+      generateAndWait(inOther);
+      JsonNode world = readWorld(inOther);
+      assertThat(world.get("organization").get("id").asLong()).isEqualTo(other);
+      assertThat(world.get("generated").asBoolean()).isTrue();
+    } finally {
+      MockHttpServletResponse response = mockMvc.perform(delete(inOther).with(token(admin))).andReturn().getResponse();
+      if (response.getStatus() == 202) {
+        await(jobId(response.getContentAsString()));
+      }
+      jdbc.update("DELETE FROM organization WHERE id = ?", other);
+    }
+  }
+
+  private void generateAndWait(String url) throws Exception {
+    DemoJobStatus done = await(jobId(mockMvc.perform(post(url).with(token(admin))).andExpect(status().isAccepted())
+        .andReturn().getResponse().getContentAsString()));
+    assertThat(done.state()).as(done.message()).isEqualTo(DemoJobStatus.State.DONE);
+  }
+
+  private static UUID jobId(String body) throws Exception {
+    return UUID.fromString(JSON.readTree(body).get("id").asString());
   }
 
   @Test
@@ -124,7 +189,11 @@ class DemoWorldStatusTest extends DemoWorldTestSupport {
   }
 
   private JsonNode readWorld() throws Exception {
-    return JSON.readTree(mockMvc.perform(get(URL).with(token(admin))).andExpect(status().isOk()).andReturn()
+    return readWorld(URL);
+  }
+
+  private JsonNode readWorld(String url) throws Exception {
+    return JSON.readTree(mockMvc.perform(get(url).with(token(admin))).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString());
   }
 

@@ -10,21 +10,21 @@
  "projects": [
   {
    "createdByGenerator": true,
-   "name": "Quality Hub",
+   "name": "Demo Quality Hub",
    "pack": "hero",
-   "slug": "quality-hub"
+   "slug": "demo-quality-hub"
   },
   {
    "createdByGenerator": true,
-   "name": "Getting Started",
+   "name": "Demo Getting Started",
    "pack": "start",
-   "slug": "getting-started"
+   "slug": "demo-getting-started"
   },
   {
    "createdByGenerator": true,
-   "name": "Auto-Analyzer",
+   "name": "Demo Auto-Analyzer",
    "pack": "team",
-   "slug": "auto-analyzer"
+   "slug": "demo-auto-analyzer"
   }
  ],
  "teams": {

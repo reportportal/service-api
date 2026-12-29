@@ -51,6 +51,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.core.io.Resource;
 
@@ -125,6 +126,11 @@ public final class DemoWorldValidator {
   private static final int MAX_PATTERN_NAME_LENGTH =
       com.epam.reportportal.base.infrastructure.model.ValidationConstraints.MAX_ANALYSIS_PATTERN_NAME_LENGTH;
   /**
+   * The rules of a project's name and slug in the organization projects API ({@code ProjectBase}).
+   */
+  private static final Pattern PROJECT_NAME = Pattern.compile("[A-Za-z0-9.'_\\- ]{3,60}");
+  private static final Pattern PROJECT_SLUG = Pattern.compile("(?=.{3,60}$)[a-z0-9]+(?:-[a-z0-9]+)*");
+  /**
    * The {@code name} columns of the TMS folder, case, milestone and plan tables.
    */
   private static final int MAX_TMS_NAME_LENGTH = 255;
@@ -191,6 +197,7 @@ public final class DemoWorldValidator {
     // A pack that is not in the export is allowed: the world then leaves that project empty and says so.
     org.projects().stream().filter(p -> p.pack() == null || p.pack().isBlank())
         .forEach(p -> problems.add("org.json project " + p.slug() + ": no pack"));
+    org.projects().forEach(p -> checkProject(p, problems));
     checkRequiredFiles(reader.packs(), files, problems);
     String casePrefix = org.markers() == null ? null : org.markers().caseExternalIdPrefix();
     if (casePrefix == null || casePrefix.isBlank()) {
@@ -799,6 +806,17 @@ public final class DemoWorldValidator {
       Set<String> known) {
     if (!known.contains(ref)) {
       problems.add(where + " " + owner + ": unknown " + kind + " " + ref);
+    }
+  }
+
+  private static void checkProject(DemoOrg.Project project, List<String> problems) {
+    if (project.name() == null || !PROJECT_NAME.matcher(project.name()).matches()) {
+      problems.add("org.json project " + project.slug() + ": name '" + project.name() + "' is not a valid project "
+          + "name (3-60 letters, digits, spaces, . ' _ -)");
+    }
+    if (project.slug() == null || !PROJECT_SLUG.matcher(project.slug()).matches()) {
+      problems.add("org.json project " + project.slug() + ": not a valid project slug (3-60 lower-case letters, "
+          + "digits and single hyphens)");
     }
   }
 

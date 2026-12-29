@@ -94,7 +94,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Tickets are shared by all projects; the database deletes a ticket when its last issue link goes
  * ({@code after_ticket_delete} on {@code issue_ticket}), so tickets other launches still link survive.
  *
- * <p>A sub-type still in use is kept, not reassigned: deleting it would move other people's defect decisions to the
+ * <p>A sub-type still in use is kept, not reassigned: deleting it would move other users' defect decisions to the
  * group's built-in type and change their statistics and widgets, which a demo cleanup must never do. The kept objects
  * are listed in the result. Unmarked objects are never touched, and no storage container is removed: files go only
  * through the launch deletion's attachment queue.

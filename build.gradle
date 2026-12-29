@@ -249,6 +249,12 @@ javadoc {
 }
 
 tasks.register('updateApiSubmodule', Exec) {
+    // JitPack checks the submodules out itself and then moves the sources, which breaks the submodules' links
+    // to their git dirs: the files are in place, but any `git submodule` command fails.
+    def onJitPack = providers.environmentVariable('JITPACK').map { it.toBoolean() }.orElse(false)
+    // Absent when only the sources are copied, e.g. in the Dockerfile-dev build.
+    def gitDir = file('.git')
+    onlyIf('submodules are managed by the local git checkout') { !onJitPack.get() && gitDir.exists() }
     commandLine 'git', 'submodule', 'update', '--init', "--recursive"
 }
 
@@ -334,8 +340,7 @@ test {
     }
 }
 
-//compileJava.dependsOn 'updateApiSubmodule'
-//tasks.named('openApiGenerate') { dependsOn tasks.named('updateApiSubmodule') }
+tasks.named('openApiGenerate') { dependsOn tasks.named('updateApiSubmodule') }
 compileJava.dependsOn tasks.named('openApiGenerate')
 compileJava.dependsOn tasks.named('downloadManifestSchema')
 publish.dependsOn build

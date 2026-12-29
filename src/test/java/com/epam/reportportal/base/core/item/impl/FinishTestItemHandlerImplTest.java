@@ -35,6 +35,7 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.events.domain.item.IssueResolvedEvent;
 import com.epam.reportportal.base.core.item.attribute.TestItemAttributeHandlerService;
 import com.epam.reportportal.base.core.item.impl.status.ChangeStatusHandler;
+import com.epam.reportportal.base.core.item.impl.status.ItemFinishLock;
 import com.epam.reportportal.base.core.item.impl.status.StatusChangingStrategy;
 import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
@@ -111,6 +112,9 @@ class FinishTestItemHandlerImplTest {
 
   @Mock
   private TestItemStatisticsService statisticsService;
+
+  @Mock
+  private ItemFinishLock itemFinishLock;
 
   @InjectMocks
   private FinishTestItemHandlerImpl handler;

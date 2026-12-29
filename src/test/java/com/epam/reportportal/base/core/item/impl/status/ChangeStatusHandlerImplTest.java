@@ -18,6 +18,7 @@ package com.epam.reportportal.base.core.item.impl.status;
 
 import static com.epam.reportportal.base.ReportPortalUserUtil.getRpUser;
 import static com.epam.reportportal.base.infrastructure.persistence.util.MembershipUtils.rpUserToMembership;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -131,6 +132,9 @@ class ChangeStatusHandlerImplTest {
     handler.changeParentStatusOfFinishedLeaf(child(), rpUserToMembership(user), user);
 
     verify(testItemRepository).hasItemsInStatusByParent(PARENT_ID, 1L, "10", StatusEnum.IN_PROGRESS.name());
+    // a descendant was seen in progress: its finish may be in flight, so it is waited for; here it is still in progress
+    verify(reportingItemQueries).noneInProgressAfterWaiting(PARENT_ID, 1L, "10");
+    assertEquals(parentStatus, parent.getItemResults().getStatus());
   }
 
   @Test

@@ -80,7 +80,7 @@ public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
       return;
     }
     // The projection may only end the method early. Every change is decided by changeParentStatus on the entity.
-    if (reportingItemQueries.findItemState(parentId).filter(this::isNothingToChange).isPresent()) {
+    if (reportingItemQueries.findItemState(parentId).filter(ChangeStatusHandlerImpl::isNothingToChange).isPresent()) {
       return;
     }
     changeParentStatus(childItem, membershipDetails, user);
@@ -90,7 +90,7 @@ public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
    * The cases in which {@link #changeParentStatus(TestItem, MembershipDetails, ReportPortalUser)} does nothing
    * whatever the children are: no issue to delete and a status that is never recalculated.
    */
-  private boolean isNothingToChange(ItemState parent) {
+  static boolean isNothingToChange(ItemState parent) {
     boolean issueToDelete = parent.hasChildren() && parent.hasIssue();
     return !issueToDelete && STATUSES_NOT_RECALCULATED.contains(parent.status());
   }
@@ -122,8 +122,19 @@ public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
 
   private boolean isParentStatusUpdateRequired(TestItem parent) {
     return !STATUSES_NOT_RECALCULATED.contains(parent.getItemResults().getStatus())
-        && !testItemRepository.hasItemsInStatusByParent(parent.getItemId(), parent.getLaunchId(), parent.getPath(),
-        StatusEnum.IN_PROGRESS.name());
+        && hasNoDescendantsInProgress(parent);
+  }
+
+  /**
+   * A descendant that is seen in progress may be a nested step whose finish, which does not take the lock of the
+   * launch, is about to commit. That finish has left the parent alone, so the decision is taken only after it:
+   * see {@link ItemFinishLock}.
+   */
+  private boolean hasNoDescendantsInProgress(TestItem parent) {
+    return !testItemRepository.hasItemsInStatusByParent(parent.getItemId(), parent.getLaunchId(), parent.getPath(),
+        StatusEnum.IN_PROGRESS.name())
+        || reportingItemQueries.noneInProgressAfterWaiting(parent.getItemId(), parent.getLaunchId(),
+        parent.getPath());
   }
 
   private StatusEnum resolveStatus(Long itemId) {
@@ -151,8 +162,10 @@ public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
   @Override
   public void changeLaunchStatus(Launch launch) {
     if (launch.getStatus() != StatusEnum.IN_PROGRESS) {
-      if (!launchRepository.hasItemsInStatuses(launch.getId(),
-          Lists.newArrayList(JStatusEnum.IN_PROGRESS))) {
+      // an item seen in progress may be a nested step that is being finished without the lock of the launch and
+      // has left the launch alone: wait for it, see ItemFinishLock
+      if (!launchRepository.hasItemsInStatuses(launch.getId(), Lists.newArrayList(JStatusEnum.IN_PROGRESS))
+          || reportingItemQueries.noneInProgressAfterWaiting(launch.getId())) {
         StatusEnum launchStatus = launchRepository.hasRootItemsWithStatusNotEqual(launch.getId(),
             StatusEnum.PASSED.name(), INFO.name(), WARN.name()
         ) ? FAILED : PASSED;

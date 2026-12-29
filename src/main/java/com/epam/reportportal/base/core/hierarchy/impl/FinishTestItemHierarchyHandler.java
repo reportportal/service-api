@@ -27,6 +27,7 @@ import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
@@ -47,7 +48,8 @@ public class FinishTestItemHierarchyHandler extends AbstractFinishHierarchyHandl
       LaunchAttributeRepository launchAttributeRepository,
       RetryHandler retryHandler,
       IssueTypeHandler issueTypeHandler, ChangeStatusHandler changeStatusHandler,
-      TestItemStatisticsService statisticsService) {
+      TestItemStatisticsService statisticsService,
+      ReportingItemQueries reportingItemQueries) {
     super(launchRepository,
         testItemRepository,
         issueEntityRepository,
@@ -55,7 +57,8 @@ public class FinishTestItemHierarchyHandler extends AbstractFinishHierarchyHandl
         retryHandler,
         issueTypeHandler,
         changeStatusHandler,
-        statisticsService
+        statisticsService,
+        reportingItemQueries
     );
   }
 

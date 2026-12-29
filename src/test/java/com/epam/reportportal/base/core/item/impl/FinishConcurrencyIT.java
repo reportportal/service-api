@@ -328,12 +328,16 @@ class FinishConcurrencyIT extends BaseMvcTest {
     long nestedStep = addItem("STEP", passedStep, false, false);
     insertItems();
 
-    List<String> nested = statementsOfFinish(nestedStep, PASSED);
-    List<String> passed = statementsOfFinish(passedStep, PASSED);
-    List<String> failed = statementsOfFinish(failedStep, FAILED);
+    List<String> nested = statementsOfFinish(nestedStep, PASSED, 1);
+    List<String> passed = statementsOfFinish(passedStep, PASSED, 1);
+    List<String> failed = statementsOfFinish(failedStep, FAILED, 1);
 
-    // state of the parent, the status of the item
-    assertThat(afterLock(nested)).hasSizeLessThanOrEqualTo(2)
+    // This class runs with the finish without the lock of the launch switched off, which is the default
+    // (NestedFinishConcurrencyIT switches it on). The row lock of a nested step is taken all the same; then the
+    // state of the parent and the status of the item.
+    assertThat(nested).as("%s", nested).noneMatch(s -> s.contains("SAVEPOINT"));
+    assertThat(afterLock(nested)).as("%s", nested).hasSizeLessThanOrEqualTo(3)
+        .anyMatch(s -> s.contains("from test_item_results") && s.contains("for no key update"))
         .anyMatch(s -> s.startsWith("update test_item_results set"))
         .noneMatch(s -> s.contains("statistics"));
     // state of the parent, the status of the item, the counters
@@ -349,22 +353,26 @@ class FinishConcurrencyIT extends BaseMvcTest {
         TO_INVESTIGATE, 1, TO_INVESTIGATE_TOTAL, 1));
   }
 
-  private List<String> statementsOfFinish(long itemId, String status) {
+  private List<String> statementsOfFinish(long itemId, String status, int launchLocks) {
     try (SqlStatements statements = SqlStatements.capture()) {
       finish(itemId, status);
       assertThat(statements.count("pg_advisory_xact_lock")).as("lock statements in %s", statements.list())
-          .isEqualTo(1);
+          .isEqualTo(launchLocks);
       return statements.list();
     }
   }
 
   private static List<String> afterLock(List<String> statements) {
+    return afterFirst(statements, "pg_advisory_xact_lock");
+  }
+
+  private static List<String> afterFirst(List<String> statements, String text) {
     for (int i = 0; i < statements.size(); i++) {
-      if (statements.get(i).contains("pg_advisory_xact_lock")) {
+      if (statements.get(i).contains(text)) {
         return statements.subList(i + 1, statements.size());
       }
     }
-    throw new AssertionError("No lock statement in " + statements);
+    throw new AssertionError("No '" + text + "' statement in " + statements);
   }
 
   private void finish(long itemId, String status) {

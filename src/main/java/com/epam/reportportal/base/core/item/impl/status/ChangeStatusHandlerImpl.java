@@ -29,6 +29,8 @@ import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries.ItemState;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
@@ -38,8 +40,11 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
 import com.epam.reportportal.base.model.activity.TestItemActivityResource;
 import com.google.common.collect.Lists;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -53,12 +58,42 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
 
+  /**
+   * A parent in one of these statuses keeps it when a child finishes.
+   */
+  private static final Set<StatusEnum> STATUSES_NOT_RECALCULATED =
+      Collections.unmodifiableSet(EnumSet.of(StatusEnum.IN_PROGRESS, PASSED, FAILED, SKIPPED));
+
   private final TestItemRepository testItemRepository;
+  private final ReportingItemQueries reportingItemQueries;
   private final IssueEntityRepository issueEntityRepository;
   private final ApplicationEventPublisher eventPublisher;
   private final LaunchRepository launchRepository;
   private final Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping;
   private final LaunchChangesHandler launchChangesHandler;
+
+  @Override
+  public void changeParentStatusOfFinishedLeaf(TestItem childItem, MembershipDetails membershipDetails,
+      ReportPortalUser user) {
+    Long parentId = childItem.getParentId();
+    if (parentId == null) {
+      return;
+    }
+    // The projection may only end the method early. Every change is decided by changeParentStatus on the entity.
+    if (reportingItemQueries.findItemState(parentId).filter(this::isNothingToChange).isPresent()) {
+      return;
+    }
+    changeParentStatus(childItem, membershipDetails, user);
+  }
+
+  /**
+   * The cases in which {@link #changeParentStatus(TestItem, MembershipDetails, ReportPortalUser)} does nothing
+   * whatever the children are: no issue to delete and a status that is never recalculated.
+   */
+  private boolean isNothingToChange(ItemState parent) {
+    boolean issueToDelete = parent.hasChildren() && parent.hasIssue();
+    return !issueToDelete && STATUSES_NOT_RECALCULATED.contains(parent.status());
+  }
 
   @Override
   public void changeParentStatus(TestItem childItem, MembershipDetails membershipDetails,
@@ -86,10 +121,7 @@ public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
   }
 
   private boolean isParentStatusUpdateRequired(TestItem parent) {
-    return parent.getItemResults().getStatus() != StatusEnum.IN_PROGRESS
-        && parent.getItemResults().getStatus() != PASSED
-        && parent.getItemResults().getStatus() != FAILED
-        && parent.getItemResults().getStatus() != SKIPPED
+    return !STATUSES_NOT_RECALCULATED.contains(parent.getItemResults().getStatus())
         && !testItemRepository.hasItemsInStatusByParent(parent.getItemId(), parent.getLaunchId(), parent.getPath(),
         StatusEnum.IN_PROGRESS.name());
   }

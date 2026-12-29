@@ -30,5 +30,22 @@ public interface ChangeStatusHandler {
 
   void changeParentStatus(TestItem childItem, MembershipDetails membershipDetails, ReportPortalUser user);
 
+  /**
+   * {@link #changeParentStatus(TestItem, MembershipDetails, ReportPortalUser)} for the finish of one item that has
+   * no children, where the parent is almost always still in progress and nothing has to change. The state of the
+   * parent is first read with one statement, without loading the entity; the parent is loaded and updated as usual
+   * only when that state says a change is possible.
+   * <p>
+   * That read does not see unflushed changes. The caller must guarantee that the persistence context holds no
+   * unflushed change of the parent, of its results or of its issue, and that the launch advisory lock is held. Do
+   * not call it from a loop that finishes several items of one parent before flushing.
+   *
+   * @param childItem         the finished item
+   * @param membershipDetails project and organization of the request
+   * @param user              the user for the published activities
+   */
+  void changeParentStatusOfFinishedLeaf(TestItem childItem, MembershipDetails membershipDetails,
+      ReportPortalUser user);
+
   void changeLaunchStatus(Launch launch);
 }

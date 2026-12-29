@@ -17,11 +17,13 @@
 package com.epam.reportportal.base.core.organization.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +31,8 @@ import com.epam.reportportal.api.model.OrgRole;
 import com.epam.reportportal.api.model.OrgUserUpdateRequest;
 import com.epam.reportportal.api.model.ProjectRole;
 import com.epam.reportportal.api.model.UserProjectInfo;
+import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
+import com.epam.reportportal.base.core.events.domain.ChangeRoleEvent;
 import com.epam.reportportal.base.core.organization.OrganizationUserService;
 import com.epam.reportportal.base.core.project.ProjectUserService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
@@ -43,12 +47,14 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.Project;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.OrganizationUser;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.ProjectUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.util.SecurityContextUtils;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,10 +63,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 @ExtendWith(MockitoExtension.class)
@@ -86,6 +95,9 @@ class OrganizationUsersHandlerImplTest {
 
   @Mock
   private ProjectUserService projectUserService;
+
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
 
   @InjectMocks
   private OrganizationUsersHandlerImpl organizationUsersHandler;
@@ -338,5 +350,102 @@ class OrganizationUsersHandlerImplTest {
 
       verify(organizationUserRepository).save(organizationUser);
     }
+  }
+
+  @Test
+  @DisplayName("Adding a project to an existing member publishes an assign event for the new project only")
+  void updateOrganizationUserDetailsShouldPublishEventForNewProjectOnly() {
+    Long existingProjectId = 10L;
+    Long newProjectId = 11L;
+    when(organizationUserRepository.findByUserIdAndOrganization_Id(USER_ID, ORG_ID))
+        .thenReturn(Optional.of(organizationUser));
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, existingProjectId))
+        .thenReturn(Optional.of(projectUser(
+            com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.VIEWER)));
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, newProjectId))
+        .thenReturn(Optional.empty());
+
+    var events = updateProjectsAndCaptureEvents(1, existingProjectId, newProjectId);
+
+    assertAssignEvent(events.getFirst(), newProjectId);
+  }
+
+  @Test
+  @DisplayName("Adding a user to an organization with a project publishes organization and project assign events")
+  void updateOrganizationUserDetailsShouldPublishOrganizationAndProjectEventsForNewMember() {
+    Long projectId = 10L;
+    organization.setOrganizationType(OrganizationType.INTERNAL);
+    when(organizationUserRepository.findByUserIdAndOrganization_Id(USER_ID, ORG_ID)).thenReturn(Optional.empty());
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, projectId)).thenReturn(Optional.empty());
+
+    var events = updateProjectsAndCaptureEvents(2, projectId);
+
+    assertAssignEvent(events.getFirst(), null);
+    assertAssignEvent(events.getLast(), projectId);
+  }
+
+  @Test
+  @DisplayName("Changing a project role publishes a change role event for that project only")
+  void updateOrganizationUserDetailsShouldPublishChangeRoleEventForChangedProjectOnly() {
+    Long unchangedProjectId = 10L;
+    Long changedProjectId = 11L;
+    when(organizationUserRepository.findByUserIdAndOrganization_Id(USER_ID, ORG_ID))
+        .thenReturn(Optional.of(organizationUser));
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, unchangedProjectId))
+        .thenReturn(Optional.of(projectUser(
+            com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.VIEWER)));
+    when(projectUserRepository.findProjectUserByUserIdAndProjectId(USER_ID, changedProjectId))
+        .thenReturn(Optional.of(projectUser(
+            com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.EDITOR)));
+
+    var events = updateProjectsAndCaptureEvents(1, unchangedProjectId, changedProjectId);
+
+    var event = assertInstanceOf(ChangeRoleEvent.class, events.getFirst());
+    assertEquals(USER_ID, event.getUserActivityResource().getId());
+    assertEquals(USER_LOGIN, event.getUserActivityResource().getFullName());
+    assertEquals(changedProjectId, event.getUserActivityResource().getDefaultProjectId());
+    assertEquals("Editor", event.getOldRole());
+    assertEquals("Viewer", event.getNewRole());
+    assertEquals(ORG_ID, event.getOrganizationId());
+    assertEquals(USER_LOGIN, event.getUserLogin());
+  }
+
+  private static ProjectUser projectUser(
+      com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole role) {
+    return new ProjectUser().withProjectRole(role);
+  }
+
+  private List<ApplicationEvent> updateProjectsAndCaptureEvents(int expectedEvents, Long... projectIds) {
+    when(organizationRepositoryCustom.findById(ORG_ID)).thenReturn(Optional.of(organization));
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(organizationUser.getUser()));
+    for (Long projectId : projectIds) {
+      var project = new Project();
+      project.setId(projectId);
+      project.setOrganizationId(ORG_ID);
+      when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+    }
+    var request = new OrgUserUpdateRequest()
+        .orgRole(OrgRole.MEMBER)
+        .projects(Arrays.stream(projectIds)
+            .map(id -> new UserProjectInfo().id(id).projectRole(ProjectRole.VIEWER))
+            .toList());
+
+    try (MockedStatic<SecurityContextUtils> mockedSecurityContext = org.mockito.Mockito.mockStatic(
+        SecurityContextUtils.class)) {
+      mockedSecurityContext.when(SecurityContextUtils::getPrincipal).thenReturn(reportPortalUser);
+      organizationUsersHandler.updateOrganizationUserDetails(ORG_ID, USER_ID, request);
+    }
+
+    var captor = ArgumentCaptor.forClass(ApplicationEvent.class);
+    verify(eventPublisher, times(expectedEvents)).publishEvent(captor.capture());
+    return captor.getAllValues();
+  }
+
+  private void assertAssignEvent(ApplicationEvent actual, Long expectedProjectId) {
+    var event = assertInstanceOf(AssignUserEvent.class, actual);
+    assertEquals(USER_ID, event.getUserActivityResource().getId());
+    assertEquals(USER_LOGIN, event.getUserActivityResource().getFullName());
+    assertEquals(expectedProjectId, event.getUserActivityResource().getDefaultProjectId());
+    assertEquals(ORG_ID, event.getOrganizationId());
   }
 }

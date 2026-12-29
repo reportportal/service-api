@@ -42,9 +42,11 @@ import com.epam.reportportal.api.model.ProjectRole;
 import com.epam.reportportal.api.model.UserAssignmentResponse;
 import com.epam.reportportal.api.model.UserProjectInfo;
 import com.epam.reportportal.base.core.events.domain.AssignUserEvent;
+import com.epam.reportportal.base.core.events.domain.ChangeRoleEvent;
 import com.epam.reportportal.base.core.organization.OrganizationUserService;
 import com.epam.reportportal.base.core.organization.OrganizationUsersHandler;
 import com.epam.reportportal.base.core.project.ProjectUserService;
+import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepository;
@@ -139,10 +141,7 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
 
     saveOrganizationUser(organization, assignedUser, request.getOrgRole().getValue());
 
-    eventPublisher.publishEvent(new AssignUserEvent(
-        UserConverter.TO_ACTIVITY_RESOURCE.apply(assignedUser, null),
-        principal.getUserId(), principal.getUsername(), orgId
-    ));
+    publishAssignUserEvent(principal, assignedUser, orgId, null);
 
     var projects = getDeduplicatedProjectList(request);
 
@@ -161,10 +160,7 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
               .valueOf(project.getProjectRole().toString()))
           .withUser(assignedUser));
 
-      eventPublisher.publishEvent(new AssignUserEvent(
-          UserConverter.TO_ACTIVITY_RESOURCE.apply(assignedUser, projectEntity.getId()),
-          principal.getUserId(), principal.getUsername(), orgId
-      ));
+      publishAssignUserEvent(principal, assignedUser, orgId, projectEntity.getId());
     });
 
     return new UserAssignmentResponse()
@@ -296,6 +292,7 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
       Project project = requireProjectInOrganization(userProjectInfo.getId(), orgId);
 
       ProjectUser projectUser = projectUserOptional.orElse(new ProjectUser());
+      var oldRole = projectUser.getProjectRole();
 
       projectUser.setUser(user);
       projectUser.setProject(project);
@@ -305,10 +302,21 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
       if (isManager) {
         userProjectInfo.setProjectRole(ProjectRole.EDITOR);
       }
-      projectUser.setProjectRole(
-          com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.valueOf(
-              userProjectInfo.getProjectRole().getValue()));
+      var newRole = com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.valueOf(
+          userProjectInfo.getProjectRole().getValue());
+      projectUser.setProjectRole(newRole);
       projectUserRepository.save(projectUser);
+
+      if (projectUserOptional.isEmpty()) {
+        publishAssignUserEvent(getPrincipal(), user, orgId, project.getId());
+      } else if (oldRole != newRole) {
+        var principal = getPrincipal();
+        eventPublisher.publishEvent(new ChangeRoleEvent(
+            UserConverter.TO_ACTIVITY_RESOURCE.apply(user, project.getId()),
+            oldRole.getRoleName(), newRole.getRoleName(),
+            principal.getUserId(), principal.getUsername(), orgId
+        ));
+      }
     }
   }
 
@@ -324,6 +332,20 @@ public class OrganizationUsersHandlerImpl implements OrganizationUsersHandler {
     organizationUser.setOrganizationRole(OrganizationRole.valueOf(
         orgUserUpdateRequest.getOrgRole().getValue()));
     organizationUserRepository.save(organizationUser);
+
+    if (userOrganization.isEmpty()) {
+      publishAssignUserEvent(getPrincipal(), assignedUser, organization.getId(), null);
+    }
+  }
+
+  /**
+   * Publishes an assignment event for a project, or for the organization itself if {@code projectId} is null.
+   */
+  private void publishAssignUserEvent(ReportPortalUser principal, User user, Long orgId, Long projectId) {
+    eventPublisher.publishEvent(new AssignUserEvent(
+        UserConverter.TO_ACTIVITY_RESOURCE.apply(user, projectId),
+        principal.getUserId(), principal.getUsername(), orgId
+    ));
   }
 
   private Project requireProjectInOrganization(Long projectId, Long orgId) {

@@ -100,13 +100,21 @@ public interface ProjectUserRepository
   @Query(value = "SELECT pu.user_id FROM project_user pu WHERE pu.project_id = :projectId", nativeQuery = true)
   List<Long> findUserIdsByProjectId(@Param("projectId") Long projectId);
 
+  /**
+   * Deletes the listed users from the project.
+   *
+   * @param projectId The ID of the project.
+   * @param userIds   IDs of the users to remove.
+   * @return IDs of the users whose assignment was actually deleted by this call.
+   */
   @Modifying
-  @Query(value =
-      """
-          DELETE FROM project_user
-          WHERE project_id = :projectId AND user_id IN :userIds
-          """, nativeQuery = true)
-  void deleteByProjectIdAndUserIds(@Param("projectId") Long projectId, @Param("userIds") List<Long> userIds);
+  @Query(value = """
+      DELETE FROM project_user
+      WHERE project_id = :projectId AND user_id IN (:userIds)
+      RETURNING user_id
+      """, nativeQuery = true)
+  List<Long> deleteByProjectIdAndUserIdsReturningUserIds(@Param("projectId") Long projectId,
+      @Param("userIds") List<Long> userIds);
 
   @Query(value = """
       SELECT pu.project_id, pu.user_id

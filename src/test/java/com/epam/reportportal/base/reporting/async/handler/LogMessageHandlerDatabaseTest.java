@@ -18,9 +18,15 @@ package com.epam.reportportal.base.reporting.async.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.configs.rabbit.DeserializablePair;
 import com.epam.reportportal.base.infrastructure.commons.ContentTypeResolver;
@@ -38,18 +44,33 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
 import com.epam.reportportal.base.reporting.async.config.MessageHeaders;
+import com.epam.reportportal.base.reporting.async.config.ReportingTopologyConfiguration;
+import com.epam.reportportal.base.reporting.async.config.RequestType;
+import com.epam.reportportal.base.reporting.async.consumer.ReportingConsumer;
+import com.epam.reportportal.base.reporting.async.exception.ReportingErrorHandler;
+import com.epam.reportportal.base.reporting.async.handler.provider.ReportingHandlerProvider;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import com.rabbitmq.client.Channel;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.AmqpIOException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -78,6 +99,10 @@ class LogMessageHandlerDatabaseTest extends BaseMvcTest {
   private JsonMapper jsonMapper;
   @Autowired
   private JdbcTemplate jdbcTemplate;
+  @Autowired
+  private DSLContext dsl;
+  @Autowired
+  private PlatformTransactionManager transactionManager;
 
   private DataStoreService dataStoreService;
 
@@ -86,10 +111,14 @@ class LogMessageHandlerDatabaseTest extends BaseMvcTest {
   @BeforeEach
   void setUp() {
     dataStoreService = mock(DataStoreService.class);
-    handler = new LogMessageHandler(logTargetResolver, logBatchWriter,
+    handler = handler(logBatchWriter);
+  }
+
+  private LogMessageHandler handler(LogBatchWriter writer) {
+    return new LogMessageHandler(logTargetResolver, writer,
         new AttachmentBinaryDataServiceImpl(mock(ContentTypeResolver.class),
             mock(FilePathGenerator.class), dataStoreService, attachmentRepository,
-            createLogAttachmentService, logBatchWriter, mock(FeatureFlagHandler.class)),
+            createLogAttachmentService, writer, mock(FeatureFlagHandler.class)),
         jsonMapper, logTypeResolver);
   }
 
@@ -170,6 +199,224 @@ class LogMessageHandlerDatabaseTest extends BaseMvcTest {
     assertThat(logs()).isEmpty();
     verify(dataStoreService).delete("file-id");
     verify(dataStoreService).delete("thumb-id");
+  }
+
+  @Test
+  void consecutiveLogsAreSavedWithOneStatementAndWrongOnesDoNotAffectThem() {
+    var messages = List.of(plain("log-batch-step", "1"), plain("log-batch-retry", "2"),
+        plain(null, "3"), plain("unknown", "4"), plain("log-batch-foreign-step", "5"),
+        plain("log-batch-step", "6"), plain("log-batch-step", "7"));
+
+    var results = handleTogether(messages);
+
+    assertThat(results).containsExactly("3 null", "1 ReportPortalException", "1 null", "2 null");
+    assertThat(logs()).containsExactly("9801 0 1 40000 0", "9802 0 2 40000 0", "0 9800 3 40000 0",
+        "9801 0 6 40000 0", "9801 0 7 40000 0");
+    assertThat(statements()).containsExactly("1 2 3", "6 7");
+  }
+
+  @Test
+  void logWithAttachmentKeepsItsPlaceInTheGroup() {
+    var request = request("log-batch-step");
+    request.setMessage("3");
+    request.setFile(file("report.txt"));
+
+    var results = handleTogether(List.of(plain("log-batch-step", "1"), plain("log-batch-step", "2"),
+        message(request, binary()), plain("log-batch-step", "4"), plain("log-batch-step", "5")));
+
+    assertThat(results).containsExactly("2 null", "1 null", "2 null");
+    assertThat(statements()).containsExactly("1 2", "3", "4 5");
+    assertThat(jdbcTemplate.queryForObject("""
+        SELECT l.log_message FROM log l JOIN attachment a ON a.id = l.attachment_id
+        WHERE l.item_id = 9801
+        """, String.class)).isEqualTo("3");
+  }
+
+  @Test
+  void logTheDatabaseRefusesFailsAlone() {
+    var results = handleTogether(List.of(plain("log-batch-step", "1"),
+        plain("log-batch-step", "nul \u0000"), plain("log-batch-step", "3")));
+
+    assertThat(results).hasSize(3);
+    assertThat(results.get(0)).isEqualTo("1 null");
+    assertThat(results.get(1)).startsWith("1 ").isNotEqualTo("1 null");
+    assertThat(results.get(2)).isEqualTo("1 null");
+    assertThat(logs()).containsExactly("9801 0 1 40000 0", "9801 0 3 40000 0");
+  }
+
+  @Test
+  void wrongMessageIsDiscardedInTheGroup() {
+    var wrong = new Message("not a json".getBytes(StandardCharsets.UTF_8),
+        plain("log-batch-step", "2").getMessageProperties());
+
+    assertThat(handleTogether(List.of(plain("log-batch-step", "1"), wrong,
+        plain("log-batch-step", "3")))).containsExactly("1 null", "1 null", "1 null");
+
+    assertThat(logs()).containsExactly("9801 0 1 40000 0", "9801 0 3 40000 0");
+  }
+
+  /**
+   * START, LOG x5, FINISH, LOG x3 with an unknown item in the middle, through the consumer.
+   */
+  @Test
+  void mixedSequenceKeepsItsOrder() throws Exception {
+    List<Integer> logsSeen = new ArrayList<>();
+    ReportingMessageHandler countLogs = message -> logsSeen.add(logs().size());
+    var rabbitTemplate = mock(RabbitTemplate.class);
+    var channel = openChannel();
+    var messages = delivered(List.of(plain(null, "start"), plain("log-batch-step", "1"),
+        plain("log-batch-step", "2"), plain("log-batch-step", "3"), plain("log-batch-step", "4"),
+        plain("log-batch-step", "5"), plain(null, "finish"), plain("log-batch-step", "6"),
+        plain("unknown", "7"), plain("log-batch-step", "8")));
+    messages.get(0).getMessageProperties()
+        .setHeader(MessageHeaders.REQUEST_TYPE, RequestType.START_TEST.name());
+    messages.get(6).getMessageProperties()
+        .setHeader(MessageHeaders.REQUEST_TYPE, RequestType.FINISH_TEST.name());
+
+    consumer(countLogs, rabbitTemplate).onMessageBatch(messages, channel);
+
+    assertThat(logsSeen).containsExactly(0, 5);
+    assertThat(statements()).containsExactly("1 2 3 4 5", "6", "8");
+    verify(rabbitTemplate).send(ReportingTopologyConfiguration.RETRY_EXCHANGE,
+        ReportingTopologyConfiguration.TTL_QUEUE_MS, messages.get(8));
+    verifyNoMoreInteractions(rabbitTemplate);
+    var order = inOrder(channel);
+    order.verify(channel).basicAck(1, true);
+    order.verify(channel).basicAck(6, true);
+    order.verify(channel).basicAck(7, true);
+    order.verify(channel).basicAck(8, true);
+    order.verify(channel).basicReject(9, false);
+    order.verify(channel).basicAck(10, true);
+  }
+
+  /**
+   * The ack of the first group is lost, so the broker delivers everything again.
+   */
+  @Test
+  void storedLogsAreNotSavedAgainAfterRedelivery() throws Exception {
+    var rabbitTemplate = mock(RabbitTemplate.class);
+    List<Integer> logsSeen = new ArrayList<>();
+    var consumer = consumer(message -> logsSeen.add(logs().size()), rabbitTemplate);
+    var messages = delivered(List.of(plain("log-batch-step", "1"), plain("log-batch-step", "2"),
+        plain(null, "finish"), plain("log-batch-step", "3"), plain("log-batch-step", "4")));
+    messages.get(2).getMessageProperties()
+        .setHeader(MessageHeaders.REQUEST_TYPE, RequestType.FINISH_TEST.name());
+    var closedChannel = openChannel();
+    doThrow(new IOException("connection lost")).when(closedChannel).basicAck(2, true);
+
+    assertThatThrownBy(() -> consumer.onMessageBatch(messages, closedChannel))
+        .isInstanceOf(AmqpIOException.class);
+    assertThat(statements()).containsExactly("1 2");
+    assertThat(logsSeen).isEmpty();
+
+    messages.forEach(message -> message.getMessageProperties().setRedelivered(true));
+    consumer.onMessageBatch(messages, openChannel());
+
+    assertThat(statements()).containsExactly("1 2", "3", "4");
+    assertThat(logsSeen).containsExactly(2);
+    verifyNoInteractions(rabbitTemplate);
+  }
+
+  /**
+   * The rows are committed, but the answer to the commit is lost.
+   */
+  @Test
+  void logsAreNotLostOrRepeatedAfterUnknownCommitOutcome() throws Exception {
+    var rabbitTemplate = mock(RabbitTemplate.class);
+    var brokenTransactions = mock(PlatformTransactionManager.class);
+    when(brokenTransactions.getTransaction(any()))
+        .thenAnswer(call -> transactionManager.getTransaction(call.getArgument(0)));
+    doAnswer(call -> {
+      transactionManager.commit(call.getArgument(0));
+      throw new TransactionSystemException("connection lost");
+    }).when(brokenTransactions).commit(any());
+    var normalHandler = handler;
+    var messages = delivered(List.of(plain("log-batch-step", "1"), plain("log-batch-step", "2")));
+    var channel = openChannel();
+
+    handler = handler(new LogBatchWriter(dsl, brokenTransactions));
+    consumer(null, rabbitTemplate).onMessageBatch(messages, channel);
+    verify(channel).basicReject(1, true);
+    verify(channel).basicReject(2, true);
+
+    handler = normalHandler;
+    messages.forEach(message -> message.getMessageProperties().setRedelivered(true));
+    consumer(null, rabbitTemplate).onMessageBatch(messages, channel);
+
+    verify(channel).basicAck(1, true);
+    verify(channel).basicAck(2, true);
+    assertThat(statements()).containsExactly("1 2");
+    verifyNoInteractions(rabbitTemplate);
+  }
+
+  @Test
+  void redeliveredLogIsComparedWithLogsOfItsOwner() {
+    var withAttachment = request("log-batch-step");
+    withAttachment.setFile(file("report.txt"));
+    // all the logs have the same UUID and different owners
+    var messages = List.of(message(withAttachment, binary()),
+        message(request("log-batch-retry"), null), message(request(null), null));
+    messages.forEach(message -> message.getMessageProperties().setRedelivered(true));
+
+    handler.handleMessages(messages, (handled, failure) -> assertThat(failure).isNull());
+    handler.handleMessages(messages, (handled, failure) -> assertThat(failure).isNull());
+
+    assertThat(logs()).hasSize(3);
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM attachment WHERE item_id = 9801", Integer.class)).isOne();
+    verifyNoInteractions(dataStoreService);
+  }
+
+  private Channel openChannel() {
+    var channel = mock(Channel.class);
+    when(channel.isOpen()).thenReturn(true);
+    return channel;
+  }
+
+  private ReportingConsumer consumer(ReportingMessageHandler itemHandler,
+      RabbitTemplate rabbitTemplate) {
+    var errorHandler = new ReportingErrorHandler(rabbitTemplate);
+    ReflectionTestUtils.setField(errorHandler, "maxRetryCount", 20);
+    ReportingMessageHandler items = itemHandler == null ? message -> { } : itemHandler;
+    return new ReportingConsumer(new ReportingHandlerProvider(Map.of(RequestType.LOG, handler,
+        RequestType.START_TEST, items, RequestType.FINISH_TEST, items)), errorHandler);
+  }
+
+  private List<Message> delivered(List<Message> messages) {
+    for (int i = 0; i < messages.size(); i++) {
+      var properties = messages.get(i).getMessageProperties();
+      properties.setDeliveryTag(i + 1L);
+      properties.setHeader(MessageHeaders.REQUEST_TYPE, RequestType.LOG.name());
+    }
+    return messages;
+  }
+
+  /**
+   * Returns the number of messages and the error of each call back.
+   */
+  private List<String> handleTogether(List<Message> messages) {
+    List<String> results = new ArrayList<>();
+    handler.handleMessages(messages, (handled, failure) -> results.add(handled.size() + " "
+        + (failure == null ? null : failure.getClass().getSimpleName())));
+    return results;
+  }
+
+  private Message plain(String itemUuid, String text) {
+    var request = request(itemUuid);
+    request.setMessage(text);
+    request.setUuid("log-uuid-" + text);
+    return message(request, null);
+  }
+
+  /**
+   * Returns the messages of the logs saved by each transaction.
+   */
+  private List<String> statements() {
+    return jdbcTemplate.queryForList("""
+        SELECT string_agg(log_message, ' ' ORDER BY id)
+        FROM log WHERE item_id BETWEEN 9800 AND 9805 OR launch_id IN (9800, 9801)
+        GROUP BY xmin::text, cmin::text ORDER BY min(id)
+        """, String.class);
   }
 
   private List<String> logs() {

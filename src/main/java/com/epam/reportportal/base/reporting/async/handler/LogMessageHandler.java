@@ -24,6 +24,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataM
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver.LogTarget;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver.LogTargets;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -36,11 +37,14 @@ import com.epam.reportportal.base.reporting.async.config.MessageHeaders;
 import com.epam.reportportal.base.ws.converter.builders.LogFullBuilder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -77,18 +81,115 @@ public class LogMessageHandler implements ReportingMessageHandler {
       Long projectId = (Long) headers.get(MessageHeaders.PROJECT_ID);
       SaveLogRQ rq = p.getLeft();
       BinaryDataMetaInfo metaInfo = p.getRight();
-      handleLog(rq, metaInfo, projectId);
+      handleLog(rq, metaInfo, projectId, isRedelivered(message));
     });
+  }
+
+  /**
+   * Saves consecutive logs with one statement. Only plain logs with a known target are saved together. Any other
+   * message (redelivered, with an attachment, with an unknown item, wrong) is handled alone at its place in the order, and so is
+   * each log of a group which the database has not accepted.
+   */
+  @Override
+  public void handleMessages(List<Message> messages,
+      BiConsumer<List<Message>, Exception> onHandled) {
+    List<Log> logs = messages.size() > 1 ? toPlainLogs(messages) : Collections.singletonList(null);
+    int from = 0;
+    while (from < messages.size()) {
+      int to = from;
+      while (to < messages.size() && logs.get(to) != null) {
+        to++;
+      }
+      if (to - from > 1) {
+        saveTogether(messages.subList(from, to), logs.subList(from, to), onHandled);
+      } else {
+        to = from + 1;
+        ReportingMessageHandler.super.handleMessages(messages.subList(from, to), onHandled);
+      }
+      from = to;
+    }
+  }
+
+  private void saveTogether(List<Message> messages, List<Log> logs,
+      BiConsumer<List<Message>, Exception> onHandled) {
+    boolean saved = false;
+    Exception failure = null;
+    try {
+      saved = logBatchWriter.saveAtOnce(logs);
+    } catch (RuntimeException e) {
+      failure = e;
+    }
+    if (saved || failure != null) {
+      onHandled.accept(messages, failure);
+    } else {
+      ReportingMessageHandler.super.handleMessages(messages, onHandled);
+    }
+  }
+
+  /**
+   * Returns a log for each message, {@code null} if the message must be handled alone.
+   */
+  private List<Log> toPlainLogs(List<Message> messages) {
+    List<SaveLogRQ> requests = messages.stream().map(this::readPlainRequest).toList();
+    LogTargets items = logTargetResolver.findItems(uuids(requests, SaveLogRQ::getItemUuid));
+    LogTargets launches = logTargetResolver.findLaunches(uuids(requests,
+        request -> StringUtils.isEmpty(request.getItemUuid()) ? request.getLaunchUuid() : null));
+    List<Log> logs = new ArrayList<>(messages.size());
+    for (int i = 0; i < messages.size(); i++) {
+      logs.add(requests.get(i) == null ? null
+          : toPlainLog(requests.get(i), messages.get(i), items, launches));
+    }
+    return logs;
+  }
+
+  private List<String> uuids(List<SaveLogRQ> requests, Function<SaveLogRQ, String> uuid) {
+    return requests.stream().filter(Objects::nonNull).map(uuid).filter(StringUtils::isNotEmpty)
+        .toList();
+  }
+
+  private SaveLogRQ readPlainRequest(Message message) {
+    if (isRedelivered(message)) {
+      return null;
+    }
+    try {
+      var payload = readMessage(new String(message.getBody(), StandardCharsets.UTF_8));
+      SaveLogRQ request = payload.getLeft();
+      return hasAttachment(request, payload.getRight()) ? null : request;
+    } catch (RuntimeException e) {
+      // the same error is reported when the message is handled alone
+      return null;
+    }
+  }
+
+  private Log toPlainLog(SaveLogRQ request, Message message, LogTargets items,
+      LogTargets launches) {
+    try {
+      Long projectId = (Long) message.getMessageProperties().getHeaders()
+          .get(MessageHeaders.PROJECT_ID);
+      LogTarget target = (StringUtils.isNotEmpty(request.getItemUuid())
+          ? items.get(request.getItemUuid()) : launches.get(request.getLaunchUuid())).orElse(null);
+      if (target == null || target.launchId() == null
+          || !Objects.equals(target.projectId(), projectId)) {
+        return null;
+      }
+      return toLog(request, target, projectId);
+    } catch (RuntimeException e) {
+      // the same error is reported when the message is handled alone
+      return null;
+    }
+  }
+
+  private DeserializablePair<SaveLogRQ, BinaryDataMetaInfo> readMessage(String message) {
+    JavaType javaType = objectMapper.getTypeFactory()
+        .constructParametricType(DeserializablePair.class, SaveLogRQ.class,
+            BinaryDataMetaInfo.class);
+    return objectMapper.readValue(message, javaType);
   }
 
   private Optional<DeserializablePair<SaveLogRQ, BinaryDataMetaInfo>> retrieveMessage(
       String message) {
-    JavaType javaType = objectMapper.getTypeFactory()
-        .constructParametricType(DeserializablePair.class, SaveLogRQ.class,
-            BinaryDataMetaInfo.class);
     try {
-      return Optional.of(objectMapper.readValue(
-          message, javaType));
+      return Optional.of(readMessage(message));
     } catch (JacksonException e) {
       LOGGER.error("Incorrect json format of incoming message. Discarded message: {}",
           message);
@@ -96,13 +197,18 @@ public class LogMessageHandler implements ReportingMessageHandler {
     return Optional.empty();
   }
 
-  private void handleLog(SaveLogRQ request, BinaryDataMetaInfo metaInfo, Long projectId) {
+  private boolean isRedelivered(Message message) {
+    return Boolean.TRUE.equals(message.getMessageProperties().getRedelivered());
+  }
+
+  private void handleLog(SaveLogRQ request, BinaryDataMetaInfo metaInfo, Long projectId,
+      boolean redelivered) {
     LogTarget target = getTarget(request);
     if (!Objects.equals(target.projectId(), projectId)) {
       dropForeignLog(request, metaInfo, projectId, target);
       return;
     }
-    createLog(request, target, metaInfo, projectId);
+    createLog(request, target, metaInfo, projectId, redelivered);
   }
 
   /**
@@ -144,8 +250,11 @@ public class LogMessageHandler implements ReportingMessageHandler {
     }
   }
 
-  private void createLog(SaveLogRQ request, LogTarget target, BinaryDataMetaInfo metaInfo,
-      Long projectId) {
+  private boolean hasAttachment(SaveLogRQ request, BinaryDataMetaInfo metaInfo) {
+    return request.getFile() != null && metaInfo != null;
+  }
+
+  private Log toLog(SaveLogRQ request, LogTarget target, Long projectId) {
     LogFullBuilder builder = new LogFullBuilder()
         .addSaveLogRq(request)
         .addProjectId(projectId)
@@ -155,9 +264,20 @@ public class LogMessageHandler implements ReportingMessageHandler {
     } else {
       builder.addLaunch(new Launch(target.launchId()));
     }
-    Log log = LOG_FULL_TO_LOG.apply(builder.get());
+    return LOG_FULL_TO_LOG.apply(builder.get());
+  }
 
-    if (request.getFile() == null || metaInfo == null) {
+  /**
+   * A redelivered message can be already handled: only its acknowledgement was lost.
+   */
+  private void createLog(SaveLogRQ request, LogTarget target, BinaryDataMetaInfo metaInfo,
+      Long projectId, boolean redelivered) {
+    Log log = toLog(request, target, projectId);
+    if (redelivered && logBatchWriter.isStored(log)) {
+      LOGGER.info("Log '{}' is already stored, the redelivered message is skipped", log.getUuid());
+      return;
+    }
+    if (!hasAttachment(request, metaInfo)) {
       logBatchWriter.save(log);
       return;
     }

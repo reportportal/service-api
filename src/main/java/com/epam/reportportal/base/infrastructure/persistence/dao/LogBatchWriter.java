@@ -37,11 +37,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -50,6 +56,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Writes reported logs with one statement for many rows. Of the related entities only the IDs are used, so they can be
  * plain references. The cluster is not written: it is assigned later, by the analysis.
  */
+@Slf4j
 @Repository
 public class LogBatchWriter {
 
@@ -70,9 +77,10 @@ public class LogBatchWriter {
   }
 
   /**
-   * Saves logs in new transactions and sets their IDs. If the database refuses the values of a statement, its rows are
-   * saved one by one, so that only the wrong ones are lost. After any other error the rows are not sent again: the
-   * outcome of the transaction can be unknown, and {@code log.uuid} is not unique, so they could be stored twice.
+   * Saves logs in new transactions and sets their IDs. If a statement fails before the commit, nothing of it is saved,
+   * and its rows are sent again one by one, so that only the wrong ones are lost. When a row cannot even get a
+   * transaction, the rest of its statement is not tried: each row would wait for a connection. After a failed commit
+   * the rows are not sent again: {@code log.uuid} is not unique, so they could be stored twice.
    *
    * @param logs      logs to save
    * @param onFailure called for each log that was not saved; the ID of such a log is not set
@@ -80,14 +88,53 @@ public class LogBatchWriter {
   public void saveAll(List<Log> logs, BiConsumer<Log, RuntimeException> onFailure) {
     for (List<Log> chunk : Lists.partition(logs, MAX_ROWS)) {
       try {
-        save(chunk);
+        if (chunk.size() == 1) {
+          save(chunk);
+        } else if (!saveAtOnce(chunk)) {
+          saveOneByOne(chunk, onFailure);
+        }
       } catch (RuntimeException e) {
-        if (chunk.size() > 1 && SqlStates.isDataError(e)) {
-          chunk.forEach(log -> saveSingle(log, onFailure));
-        } else {
-          chunk.forEach(log -> onFailure.accept(log, e));
+        chunk.forEach(log -> onFailure.accept(log, e));
+      }
+    }
+  }
+
+  private void saveOneByOne(List<Log> logs, BiConsumer<Log, RuntimeException> onFailure) {
+    CannotCreateTransactionException noTransaction = null;
+    for (Log log : logs) {
+      if (noTransaction != null) {
+        onFailure.accept(log, noTransaction);
+        continue;
+      }
+      try {
+        save(log);
+      } catch (RuntimeException e) {
+        onFailure.accept(log, e);
+        if (e instanceof CannotCreateTransactionException exception) {
+          noTransaction = exception;
         }
       }
+    }
+  }
+
+  /**
+   * Saves all the logs or none of them with one statement in a new transaction, and sets their IDs.
+   *
+   * @param logs logs to save, not more than {@link #MAX_ROWS}
+   * @return {@code false} if an error happened before the commit: certainly nothing is saved, the logs can be sent again
+   * @throws UnknownCommitOutcomeException if the commit failed: the logs can be saved or not
+   */
+  public boolean saveAtOnce(List<Log> logs) {
+    try {
+      save(logs);
+      return true;
+    } catch (UnknownCommitOutcomeException e) {
+      throw e;
+    } catch (RuntimeException e) {
+      // the root cause does not contain the text of the statement, which grows with the number of rows
+      log.warn("Unable to save {} logs with one statement: {}", logs.size(),
+          ExceptionUtils.getRootCauseMessage(e));
+      return false;
     }
   }
 
@@ -95,21 +142,29 @@ public class LogBatchWriter {
    * Saves one log in a new transaction and sets its ID.
    *
    * @param log log to save
+   * @throws UnknownCommitOutcomeException if the commit failed: the log can be saved or not
    */
   public void save(Log log) {
     save(List.of(log));
   }
 
-  private void saveSingle(Log log, BiConsumer<Log, RuntimeException> onFailure) {
+  private void save(List<Log> logs) {
+    AtomicBoolean inserted = new AtomicBoolean();
     try {
-      save(log);
+      setIds(logs, newTransaction.execute(status -> {
+        List<Long> ids = insert(logs);
+        inserted.set(true);
+        return ids;
+      }));
     } catch (RuntimeException e) {
-      onFailure.accept(log, e);
+      if (inserted.get() && !SqlStates.isDataError(e)) {
+        throw new UnknownCommitOutcomeException(e);
+      }
+      throw e;
     }
   }
 
-  private void save(List<Log> logs) {
-    List<Long> ids = newTransaction.execute(status -> insert(logs));
+  private void setIds(List<Log> logs, List<Long> ids) {
     for (int i = 0; i < logs.size(); i++) {
       logs.get(i).setId(ids.get(i));
     }
@@ -140,15 +195,34 @@ public class LogBatchWriter {
           val(log.getProjectId(), LOG.PROJECT_ID));
     }
     // The order of the returned rows is not guaranteed, so the IDs are found by UUID. Clients can send equal UUIDs:
-    // such logs get their IDs in the order of the logs.
+    // such logs get their IDs in the order of the logs. The column cuts the spaces above its length.
     Map<String, Deque<Long>> idsByUuid = new HashMap<>();
     insert.returningResult(LOG.ID, LOG.UUID).fetch().stream()
         .sorted(Comparator.comparing(row -> row.get(LOG.ID)))
-        .forEach(row -> idsByUuid.computeIfAbsent(row.get(LOG.UUID), uuid -> new ArrayDeque<>())
+        .forEach(row -> idsByUuid.computeIfAbsent(trimEnd(row.get(LOG.UUID)), uuid -> new ArrayDeque<>())
             .add(row.get(LOG.ID)));
     List<Long> ids = new ArrayList<>(logs.size());
-    logs.forEach(log -> ids.add(idsByUuid.get(log.getUuid()).remove()));
+    logs.forEach(log -> ids.add(idsByUuid.get(trimEnd(log.getUuid())).remove()));
     return ids;
+  }
+
+  private static String trimEnd(String uuid) {
+    return StringUtils.stripEnd(uuid, " ");
+  }
+
+  /**
+   * Checks whether a log with the same UUID is already stored for the same test item, or for the same launch if it is a
+   * launch log. Reads the logs of the item or launch: the UUID may have no index.
+   *
+   * @param log log to look for
+   * @return {@code true} if there is such a log
+   */
+  public boolean isStored(Log log) {
+    Condition owner = log.getTestItem() != null
+        ? LOG.ITEM_ID.eq(log.getTestItem().getItemId())
+        : LOG.LAUNCH_ID.eq(log.getLaunch().getId()).and(LOG.ITEM_ID.isNull());
+    return dsl.fetchExists(DSL.selectOne().from(LOG)
+        .where(owner.and(DSL.rtrim(LOG.UUID).eq(trimEnd(log.getUuid())))));
   }
 
   /**

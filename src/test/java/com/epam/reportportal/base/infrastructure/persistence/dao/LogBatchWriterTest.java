@@ -17,6 +17,10 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -26,16 +30,23 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jooq.DSLContext;
+import org.jooq.ExecuteContext;
+import org.jooq.exception.DataAccessException;
+import org.jooq.impl.DefaultExecuteListener;
+import org.jooq.impl.DefaultExecuteListenerProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -98,25 +109,72 @@ class LogBatchWriterTest extends BaseMvcTest {
   }
 
   @Test
-  void rowsAreNotSentAgainAfterUnknownCommitOutcome() {
-    var brokenWriter = new LogBatchWriter(dsl, new PlatformTransactionManager() {
-      @Override
-      public TransactionStatus getTransaction(TransactionDefinition definition) {
-        return transactionManager.getTransaction(definition);
-      }
+  void allLogsOrNoneAreSavedAtOnce() {
+    var wrong = List.of(itemLog("a"), itemLog("nul \u0000"), itemLog("b"));
+    var right = List.of(itemLog("c"), itemLog("d"));
 
-      @Override
-      public void commit(TransactionStatus status) {
-        transactionManager.commit(status);
-        throw new TransactionSystemException("Could not commit",
-            new SQLException("connection lost", "08006"));
-      }
+    assertThat(writer.saveAtOnce(wrong)).isFalse();
+    assertThat(writer.saveAtOnce(right)).isTrue();
 
-      @Override
-      public void rollback(TransactionStatus status) {
-        transactionManager.rollback(status);
-      }
+    assertThat(wrong).extracting(Log::getId).containsOnlyNulls();
+    assertThat(right).extracting(Log::getId).doesNotContainNull().isSorted();
+    assertThat(jdbcTemplate.queryForList(
+        "SELECT log_message FROM log WHERE item_id = 9801 ORDER BY id", String.class))
+        .containsExactly("c", "d");
+    assertThat(jdbcTemplate.queryForObject(STATEMENTS, Integer.class)).isOne();
+  }
+
+  @Test
+  void saveAtOnceThrowsWhenCommitOutcomeIsUnknown() {
+    var logs = List.of(itemLog("a"), itemLog("b"));
+
+    assertThatThrownBy(() -> writerWithBrokenCommit().saveAtOnce(logs))
+        .isInstanceOf(UnknownCommitOutcomeException.class);
+  }
+
+  @Test
+  void uuidWithTrailingSpacesIsAccepted() {
+    var logs = List.of(itemLog("a"), itemLog("b"), itemLog("c"));
+    logs.get(1).setUuid(logs.get(1).getUuid() + "  ");
+    logs.get(2).setUuid("short ");
+
+    assertThat(saveAll(writer, logs)).isEmpty();
+
+    logs.forEach(log -> assertThat(message(log.getId())).isEqualTo(log.getLogMessage()));
+    assertThat(jdbcTemplate.queryForObject(STATEMENTS, Integer.class)).isOne();
+  }
+
+  @Test
+  void logsAreSavedOneByOneAfterDeadlock() {
+    var logs = List.of(itemLog("a"), itemLog("b"), itemLog("c"));
+
+    // the statement of the chunk and the one of the second row are the victims
+    assertThat(saveAll(writerWithDeadlocks(Set.of(1, 3)), logs)).containsExactly(logs.get(1));
+
+    assertThat(jdbcTemplate.queryForList(
+        "SELECT log_message FROM log WHERE item_id = 9801 ORDER BY id", String.class))
+        .containsExactly("a", "c");
+  }
+
+  @Test
+  void rowsDoNotWaitForConnectionOneByOne() {
+    var attempts = new AtomicInteger();
+    var transactions = mock(PlatformTransactionManager.class);
+    when(transactions.getTransaction(any())).thenAnswer(invocation -> {
+      attempts.incrementAndGet();
+      throw new CannotCreateTransactionException("no connection");
     });
+    var logs = List.of(itemLog("a"), itemLog("b"), itemLog("c"));
+
+    assertThat(saveAll(new LogBatchWriter(dsl, transactions), logs))
+        .containsExactlyElementsOf(logs);
+
+    assertThat(attempts).hasValue(2);
+  }
+
+  @Test
+  void rowsAreNotSentAgainAfterUnknownCommitOutcome() {
+    var brokenWriter = writerWithBrokenCommit();
     var logs = List.of(itemLog("a"), itemLog("b"));
 
     assertThat(saveAll(brokenWriter, logs)).containsExactlyElementsOf(logs);
@@ -217,5 +275,41 @@ class LogBatchWriterTest extends BaseMvcTest {
     log.setProjectId(2L);
     log.setTestItem(new TestItem(9801L));
     return log;
+  }
+
+  private LogBatchWriter writerWithDeadlocks(Set<Integer> victims) {
+    var statements = new AtomicInteger();
+    var listener = new DefaultExecuteListener() {
+      @Override
+      public void executeStart(ExecuteContext ctx) {
+        if (victims.contains(statements.incrementAndGet())) {
+          throw new DataAccessException("SQL [...]", new SQLException("deadlock detected", "40P01"));
+        }
+      }
+    };
+    return new LogBatchWriter(
+        dsl.configuration().derive(new DefaultExecuteListenerProvider(listener)).dsl(),
+        transactionManager);
+  }
+
+  private LogBatchWriter writerWithBrokenCommit() {
+    return new LogBatchWriter(dsl, new PlatformTransactionManager() {
+      @Override
+      public TransactionStatus getTransaction(TransactionDefinition definition) {
+        return transactionManager.getTransaction(definition);
+      }
+
+      @Override
+      public void commit(TransactionStatus status) {
+        transactionManager.commit(status);
+        throw new TransactionSystemException("Could not commit",
+            new SQLException("connection lost", "08006"));
+      }
+
+      @Override
+      public void rollback(TransactionStatus status) {
+        transactionManager.rollback(status);
+      }
+    });
   }
 }

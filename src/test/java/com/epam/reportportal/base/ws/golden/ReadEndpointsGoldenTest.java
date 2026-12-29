@@ -264,7 +264,7 @@ class ReadEndpointsGoldenTest extends BaseMvcTest {
   @Sql({"/db/golden/golden-read-fill.sql", "/db/golden/golden-attributes-fill.sql"})
   void attributeFilters() throws Exception {
     List<String> values = List.of("env:qa", "env:", "env", "qa", "Env:QA", "smoke", ":smoke", "missing", "agent:golden",
-        "hidden", "nul:sys", "sys", "", ":", "x", ":x", "x:y", ":x:y", "a:", "a:b", "a:b:c", "b:c", "a:b:", "NULL",
+        "hidden", "nul:sys", "sys", "", ":", "x", ":x", "x:y", ":x:y", "a:", "a:b", "a:b:c", "b:c", "a:b:", "null",
         "http://h:80/p?q=1", "url:http://h:80/p?q=1", "it's {a}\\,b\\c", "quote\"q:it's {a}\\,b\\c", " env:qa ",
         "env:qa,smoke", "env:qa,env:dev", "env:qa,build:", "env:qa,missing", "env,build", "qa,b2", ",env:qa");
     List<String> operators = List.of("has", "!has", "any", "!any");

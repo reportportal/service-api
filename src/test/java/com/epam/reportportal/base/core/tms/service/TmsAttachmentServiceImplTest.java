@@ -95,6 +95,7 @@ class TmsAttachmentServiceImplTest {
     attachment.setPathToFile(fileId);
     attachment.setFileType("text/plain");
     attachment.setFileSize(100L);
+    attachment.setProjectId(PROJECT_ID);
 
     file = new MockMultipartFile(
         "attachment",
@@ -660,6 +661,34 @@ class TmsAttachmentServiceImplTest {
     // Then both loaded streams are closed once
     verify(originalFileStream, times(1)).close();
     verify(thumbnailStream, times(1)).close();
+  }
+
+  @Test
+  void duplicateTmsAttachment_ShouldStoreFileAndThumbnailUnderProjectScopedKeys() {
+    // Given an attachment with a thumbnail
+    attachment.setThumbnailPath("thumbnail-id");
+    var duplicatedAttachment = new TmsAttachment();
+    when(tmsAttachmentDataStoreService.load(fileId))
+        .thenReturn(Optional.of(new ByteArrayInputStream("test content".getBytes())));
+    when(tmsAttachmentDataStoreService.load("thumbnail-id"))
+        .thenReturn(Optional.of(new ByteArrayInputStream("thumbnail".getBytes())));
+    when(tmsAttachmentDataStoreService.save(anyString(), any(InputStream.class)))
+        .thenReturn("new-file-id", "new-thumbnail-id");
+    when(tmsAttachmentMapper.duplicateAttachment(attachment, "new-file-id", "new-thumbnail-id"))
+        .thenReturn(duplicatedAttachment);
+    when(tmsAttachmentRepository.save(duplicatedAttachment)).thenReturn(duplicatedAttachment);
+
+    // When duplicating attachment
+    sut.duplicateTmsAttachment(attachment);
+
+    // Then both copies are stored in the project container, which is removed with the project
+    var storageKeyCaptor = ArgumentCaptor.forClass(String.class);
+    verify(tmsAttachmentDataStoreService, times(2))
+        .save(storageKeyCaptor.capture(), any(InputStream.class));
+    var storageKeys = storageKeyCaptor.getAllValues();
+    assertTrue(storageKeys.get(0).matches(PROJECT_ID + "/[0-9a-f-]{36}_test\\.txt"), storageKeys.get(0));
+    assertTrue(storageKeys.get(1).matches(PROJECT_ID + "/thumbnail_[0-9a-f-]{36}_test\\.txt"),
+        storageKeys.get(1));
   }
 
   @Test

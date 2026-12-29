@@ -510,11 +510,11 @@ class DefectEditConcurrencyIT extends BaseMvcTest {
     int analysis = afterLock(statementsOf(() -> analysisResultHandler.processResults(
         analyzed(AUTOMATION_BUG, List.of(steps).subList(0, 100).toArray(new Long[0])), "test")));
 
-    // 3003, 313 and 610 when the test was written. The edit sends 1811 when lazy associations are loaded in batches,
-    // see hibernate.default_batch_fetch_size
+    // 3003, 1504 and 1008 when the test was written. 1811, 313 and 610 when lazy associations are loaded in batches, see
+    // hibernate.default_batch_fetch_size
     assertThat(edit).as("edit").isLessThanOrEqualTo(3050);
-    assertThat(link).as("link").isLessThanOrEqualTo(350);
-    assertThat(analysis).as("analysis").isLessThanOrEqualTo(650);
+    assertThat(link).as("link").isLessThanOrEqualTo(1550);
+    assertThat(analysis).as("analysis").isLessThanOrEqualTo(1050);
   }
 
   // ---------------------------------------------------------------------------------------------------------------

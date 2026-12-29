@@ -40,6 +40,7 @@ import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -346,13 +347,14 @@ class DemoDataControllerTest extends BaseMvcTest {
   }
 
   @Test
-  void statusShowsThePackAndWhatTheCallerMayGenerate() throws Exception {
+  void statusShowsThePackAndThePacksOfAProject() throws Exception {
     JsonNode editor = body(mockMvc.perform(get(URL).with(token(editorToken))).andExpect(status().isOk()));
     assertThat(editor.path("pack").isMissingNode()).as("no pack").isTrue();
     assertThat(editor.path("job").isMissingNode()).as("no job").isTrue();
-    assertThat(allowed(editor)).containsExactly(Map.entry("start", true), Map.entry("hero", false));
+    assertThat(names(editor)).containsExactly("start", "hero");
+    editor.get("packs").forEach(p -> assertThat(p.has("allowed")).as("no role flag").isFalse());
     JsonNode manager = body(mockMvc.perform(get(URL).with(token(managerToken))).andExpect(status().isOk()));
-    assertThat(allowed(manager)).containsExactly(Map.entry("start", true), Map.entry("hero", true));
+    assertThat(names(manager)).containsExactly("start", "hero");
     mockMvc.perform(get(URL).with(token(viewerToken))).andExpect(status().isForbidden());
 
     generate(editorToken).andExpect(status().isOk());
@@ -362,13 +364,13 @@ class DemoDataControllerTest extends BaseMvcTest {
   }
 
   @Test
-  void onlyAManagerMayGenerateTheFullDemo() throws Exception {
-    String body = mockMvc.perform(post(URL + "/packs/hero").with(token(editorToken))).andExpect(status().isForbidden())
-        .andReturn().getResponse().getContentAsString();
-    assertThat(JSON.readTree(body).get("message").asString())
-        .contains("Only an organization manager or an administrator may generate the Full demo.");
-    assertThat(jobs.active(PROJECT_ID)).isEmpty();
+  void aViewerMayNotUseThePacks() throws Exception {
     mockMvc.perform(post(URL + "/packs/start").with(token(viewerToken))).andExpect(status().isForbidden());
+    mockMvc.perform(post(URL + "/packs/hero").with(token(viewerToken))).andExpect(status().isForbidden());
+    mockMvc.perform(post(URL + "/packs/hero?replace=true").with(token(viewerToken)))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(delete(URL).with(token(viewerToken))).andExpect(status().isForbidden());
+    assertThat(jobs.active(PROJECT_ID)).isEmpty();
   }
 
   @Test
@@ -386,7 +388,7 @@ class DemoDataControllerTest extends BaseMvcTest {
         .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
     assertThat(JSON.readTree(same).get("message").asString())
         .isEqualTo("Demo data is already in the project. Delete it to generate it again.");
-    String other = mockMvc.perform(post(URL + "/packs/hero").with(token(managerToken)))
+    String other = mockMvc.perform(post(URL + "/packs/hero").with(token(editorToken)))
         .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
     assertThat(JSON.readTree(other).get("message").asString())
         .isEqualTo("Quick sample is in the project. Replace it, or delete it first.");
@@ -406,7 +408,7 @@ class DemoDataControllerTest extends BaseMvcTest {
     }
     nextRequest();
 
-    String body = mockMvc.perform(post(URL + "/packs/hero").with(token(managerToken)))
+    String body = mockMvc.perform(post(URL + "/packs/hero").with(token(editorToken)))
         .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
 
     long added = reader.pack("hero").settings().defectTypes().size();
@@ -418,10 +420,10 @@ class DemoDataControllerTest extends BaseMvcTest {
     assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?")).isZero();
   }
 
-  private static Map<String, Boolean> allowed(JsonNode status) {
-    Map<String, Boolean> allowed = new java.util.LinkedHashMap<>();
-    status.get("packs").forEach(p -> allowed.put(p.get("name").asString(), p.get("allowed").asBoolean()));
-    return allowed;
+  private static List<String> names(JsonNode status) {
+    List<String> names = new ArrayList<>();
+    status.get("packs").forEach(p -> names.add(p.get("name").asString()));
+    return names;
   }
 
   private ResultActions generate(String token) throws Exception {

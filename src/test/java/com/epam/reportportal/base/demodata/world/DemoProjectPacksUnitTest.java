@@ -40,7 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The rules of {@link DemoProjectPacks} that need no database: which pack counts as written, and who may delete it.
+ * The rules of {@link DemoProjectPacks} that need no database: which pack counts as written, and what is deleted.
  */
 class DemoProjectPacksUnitTest {
 
@@ -71,13 +71,12 @@ class DemoProjectPacksUnitTest {
   }
 
   @Test
-  void deletingTheFullDemoNeedsTheRole() {
+  void anEditorDeletesTheFullDemo() {
     when(generator.isThere("hero", membership)).thenReturn(true);
+    DeleteResult result = DeleteResult.none();
+    when(generator.delete(eq("hero"), any(), any())).thenReturn(result);
 
-    assertThatThrownBy(() -> packs.delete(false, user, membership))
-        .isInstanceOfSatisfying(ReportPortalException.class,
-            e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.ACCESS_DENIED));
-    verify(generator, never()).delete(anyString(), any(), any());
+    assertThat(packs.delete(user, membership)).isSameAs(result);
   }
 
   @Test
@@ -86,12 +85,12 @@ class DemoProjectPacksUnitTest {
     DeleteResult result = DeleteResult.none();
     when(generator.delete(eq("start"), any(), any())).thenReturn(result);
 
-    assertThat(packs.delete(false, user, membership)).isSameAs(result);
+    assertThat(packs.delete(user, membership)).isSameAs(result);
   }
 
   @Test
   void nothingWrittenDeletesNothing() {
-    DeleteResult result = packs.delete(true, user, membership);
+    DeleteResult result = packs.delete(user, membership);
 
     assertThat(result.launches()).isZero();
     assertThat(result.kept()).isEmpty();
@@ -103,7 +102,7 @@ class DemoProjectPacksUnitTest {
     when(jobs.active(7L)).thenReturn(Optional.of(new DemoJobStatus(UUID.randomUUID(), "start-pack", "p",
         DemoJobStatus.State.RUNNING, "launches", List.of("settings"), 1, 5, Map.of(), List.of(), null, Instant.now(), null)));
 
-    assertThatThrownBy(() -> packs.delete(true, user, membership))
+    assertThatThrownBy(() -> packs.delete(user, membership))
         .isInstanceOfSatisfying(ReportPortalException.class,
             e -> assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_CONFLICT));
   }

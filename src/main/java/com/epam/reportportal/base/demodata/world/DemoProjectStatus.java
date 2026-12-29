@@ -22,15 +22,14 @@ import java.util.List;
  *
  * @param pack  the pack written in the project, or {@code null}
  * @param job   the queued or running demo data job of the project, or {@code null}
- * @param packs the packs a project can have, and whether the caller may write each
+ * @param packs the packs a project can have
  */
 public record DemoProjectStatus(String pack, DemoJobStatus job, List<Pack> packs) {
 
   /**
-   * @param name    the pack: {@code start} (Quick sample) or {@code hero} (Full demo)
-   * @param allowed {@code true} when the caller may generate and delete it
+   * @param name the pack: {@code start} (Quick sample) or {@code hero} (Full demo)
    */
-  public record Pack(String name, boolean allowed) {
+  public record Pack(String name) {
 
   }
 }

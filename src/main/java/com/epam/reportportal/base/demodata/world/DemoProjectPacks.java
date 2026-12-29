@@ -54,13 +54,12 @@ public class DemoProjectPacks {
   private final DemoWorldJobs jobs;
 
   /**
-   * @param membership     the project
-   * @param mayWriteHero   {@code true} when the caller may write the hero pack
-   * @return the pack in the project, its running job and what the caller may do
+   * @param membership the project
+   * @return the pack in the project, its running job and the packs a project can have
    */
-  public DemoProjectStatus status(MembershipDetails membership, boolean mayWriteHero) {
+  public DemoProjectStatus status(MembershipDetails membership) {
     List<DemoProjectStatus.Pack> packs = PROJECT_PACKS.stream().filter(reader.packs()::contains)
-        .map(name -> new DemoProjectStatus.Pack(name, !HERO_PACK.equals(name) || mayWriteHero)).toList();
+        .map(DemoProjectStatus.Pack::new).toList();
     return new DemoProjectStatus(writtenPack(membership).orElse(null),
         jobs.active(membership.getProjectId()).orElse(null), packs);
   }
@@ -81,17 +80,15 @@ public class DemoProjectPacks {
    *
    * @param packName     the pack
    * @param replace      {@code true} to replace the other pack when it is in the project
-   * @param mayWriteHero {@code true} when the caller may write the hero pack
    * @param user         the user the data is made by
    * @param membership   the project, with the membership the writers need
    * @return the queued job
-   * @throws ReportPortalException 400 for a pack that a project cannot have, 403 for the hero pack without the role,
-   *                               409 when this pack is there, when the other one is there and {@code replace} is
+   * @throws ReportPortalException 400 for a pack that a project cannot have, 409 when this pack is there, when the other one is there and {@code replace} is
    *                               not set, when a job of the project runs, or when the pack's defect types do not fit
    */
-  public DemoJobStatus submit(String packName, boolean replace, boolean mayWriteHero, ReportPortalUser user,
+  public DemoJobStatus submit(String packName, boolean replace, ReportPortalUser user,
       MembershipDetails membership) {
-    checkPack(packName, mayWriteHero);
+    checkPack(packName);
     checkWritable(packName, replace, membership);
     generator.check(packName, user, membership);
     return jobs.submit(packName + "-pack", membership, progress -> {
@@ -112,13 +109,12 @@ public class DemoProjectPacks {
   /**
    * Deletes the pack written in the project.
    *
-   * @param mayWriteHero {@code true} when the caller may write the hero pack
-   * @param user         the user the deletion is made by
-   * @param membership   the project
+   * @param user       the user the deletion is made by
+   * @param membership the project
    * @return what was deleted and kept; zeros when no pack is in the project
-   * @throws ReportPortalException 403 for the hero pack without the role, 409 while a job of the project runs
+   * @throws ReportPortalException 409 while a job of the project runs
    */
-  public DeleteResult delete(boolean mayWriteHero, ReportPortalUser user, MembershipDetails membership) {
+  public DeleteResult delete(ReportPortalUser user, MembershipDetails membership) {
     if (jobs.active(membership.getProjectId()).isPresent()) {
       throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT,
           "Demo data is being generated in this project. Wait until it is done.");
@@ -128,22 +124,14 @@ public class DemoProjectPacks {
       LOGGER.info("No demo pack is generated in project '{}'; nothing deleted", membership.getProjectKey());
       return DeleteResult.none();
     }
-    if (HERO_PACK.equals(written.get()) && !mayWriteHero) {
-      throw new ReportPortalException(ErrorType.ACCESS_DENIED,
-          "Only an organization manager or an administrator may delete the Full demo.");
-    }
     return generator.delete(written.get(), user, membership);
   }
 
-  private void checkPack(String packName, boolean mayWriteHero) {
+  private void checkPack(String packName) {
     if (!PROJECT_PACKS.contains(packName) || !reader.packs().contains(packName)) {
       throw new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
           "Demo data '" + packName + "' is not available for a project; use one of " + PROJECT_PACKS.stream()
               .filter(reader.packs()::contains).toList() + ".");
-    }
-    if (HERO_PACK.equals(packName) && !mayWriteHero) {
-      throw new ReportPortalException(ErrorType.ACCESS_DENIED,
-          "Only an organization manager or an administrator may generate the Full demo.");
     }
   }
 

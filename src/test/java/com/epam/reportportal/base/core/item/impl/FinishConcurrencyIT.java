@@ -238,8 +238,9 @@ class FinishConcurrencyIT extends BaseMvcTest {
 
   /**
    * A suite is finished while its steps are being finished. The suite interrupts the steps that are still in
-   * progress, a step finish that waited for the lock then writes its own status over it: which status wins depends
-   * on the timing (as before), but the step is counted once and nothing deadlocks.
+   * progress; a step finish that waited for the lock then comes after the suite, as if it had been sent later: the
+   * step gets the status of its own request and the counters move with it. Every step is counted once, under the
+   * status and the issue it has in the end, and nothing deadlocks. See LateFinishConcurrencyIT for the details.
    */
   @Test
   void parentFinishedWhileChildrenFinish() throws Exception {
@@ -263,6 +264,7 @@ class FinishConcurrencyIT extends BaseMvcTest {
 
     assertThat(itemsInProgress()).isZero();
     assertThat(launchCounters()).containsEntry(TOTAL, suites * stepsPerSuite);
+    assertThat(countersThatDifferFromLeaves()).isEmpty();
     assertThat(leavesNotCountedOnce()).isEmpty();
     assertThat(parentsThatDifferFromChildren()).isEmpty();
     assertThat(launchCountersThatDifferFromRoots()).isEmpty();
@@ -310,6 +312,7 @@ class FinishConcurrencyIT extends BaseMvcTest {
 
     assertThat(itemsInProgress()).isZero();
     assertThat(launchCounters()).containsEntry(TOTAL, suites * stepsPerSuite);
+    assertThat(countersThatDifferFromLeaves()).isEmpty();
     assertThat(leavesNotCountedOnce()).isEmpty();
     assertThat(parentsThatDifferFromChildren()).isEmpty();
     assertThat(launchCountersThatDifferFromRoots()).isEmpty();
@@ -490,7 +493,7 @@ class FinishConcurrencyIT extends BaseMvcTest {
 
   /**
    * Compares the counters of every item of the launch and of the launch itself with a count of the finished leaves
-   * below it. Valid only when no status was overwritten by a racing parent finish.
+   * below it.
    */
   private List<Map<String, Object>> countersThatDifferFromLeaves() {
     List<Map<String, Object>> differences = new ArrayList<>(jdbc.queryForList(COUNTED_LEAVES + """

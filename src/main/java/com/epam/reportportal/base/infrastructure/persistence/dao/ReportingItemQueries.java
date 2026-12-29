@@ -24,6 +24,9 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
+import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JIssue;
+import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem;
+import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItemResults;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -165,6 +168,45 @@ public class ReportingItemQueries {
   }
 
   /**
+   * The committed state of an item without children that is about to be finished, together with the state of its
+   * parent: one statement in place of {@link #findItemState(Long)} for the parent. A plain read that locks nothing.
+   * <p>
+   * The item was loaded before the lock of the launch was waited for. Called as a statement of its own after the
+   * lock, this shows what the transactions that held the lock meanwhile have committed: every writer of the status of
+   * a counted item, and the retry that takes an item out of the launch, hold that lock.
+   * <p>
+   * The caller must have no unflushed change of the item, the parent, their results or the issue of the parent in
+   * the persistence context.
+   *
+   * @param itemId   {@link TestItem#getItemId()}
+   * @param parentId {@link TestItem#getParentId()}, {@code null} for a root item
+   * @return the state, or empty if there is no such item
+   */
+  public Optional<FinishedLeafState> findStateOfLeafAndParent(Long itemId, @Nullable Long parentId) {
+    JTestItem parent = TEST_ITEM.as("parent");
+    JTestItemResults parentResults = TEST_ITEM_RESULTS.as("parent_results");
+    JIssue parentIssue = ISSUE.as("parent_issue");
+    return dsl.select(TEST_ITEM_RESULTS.STATUS, TEST_ITEM.RETRY_OF, TEST_ITEM.LAUNCH_ID, TEST_ITEM.HAS_RETRIES,
+            parent.ITEM_ID, parent.HAS_CHILDREN, parentResults.STATUS, parentIssue.ISSUE_ID)
+        .from(TEST_ITEM)
+        .leftJoin(TEST_ITEM_RESULTS).on(TEST_ITEM_RESULTS.RESULT_ID.eq(TEST_ITEM.ITEM_ID))
+        .leftJoin(parent).on(parentId == null ? DSL.falseCondition() : parent.ITEM_ID.eq(parentId))
+        .leftJoin(parentResults).on(parentResults.RESULT_ID.eq(parent.ITEM_ID))
+        .leftJoin(parentIssue).on(parentIssue.ISSUE_ID.eq(parent.ITEM_ID))
+        .where(TEST_ITEM.ITEM_ID.eq(itemId))
+        .fetchOptional(r -> new FinishedLeafState(toStatus(r.get(TEST_ITEM_RESULTS.STATUS)),
+            r.get(TEST_ITEM.RETRY_OF), r.get(TEST_ITEM.LAUNCH_ID), Boolean.TRUE.equals(r.get(TEST_ITEM.HAS_RETRIES)),
+            r.get(parent.ITEM_ID) == null ? null
+                : new ItemState(Boolean.TRUE.equals(r.get(parent.HAS_CHILDREN)),
+                    toStatus(r.get(parentResults.STATUS)), r.get(parentIssue.ISSUE_ID) != null)));
+  }
+
+  @Nullable
+  private static StatusEnum toStatus(@Nullable JStatusEnum status) {
+    return status == null ? null : StatusEnum.valueOf(status.getLiteral());
+  }
+
+  /**
    * Tells whether the descendants of an item have all left {@link StatusEnum#IN_PROGRESS}, for a caller that has just
    * seen one in progress. A descendant may be finishing right now in a transaction that does not hold the lock of
    * the launch: such a transaction holds the results row, so this query waits for it and checks the row again. If a
@@ -219,6 +261,21 @@ public class ReportingItemQueries {
    * @param parent       state of the parent, {@code null} if the item has none or the parent does not exist
    */
   public record LeafFinishState(StatusEnum launchStatus, @Nullable ItemState parent) {
+
+  }
+
+  /**
+   * The committed state of an item without children and of its parent, as the finish of the item sees them under the
+   * lock of the launch.
+   *
+   * @param status     status of the item, {@code null} if the item has no results row
+   * @param retryOf    {@link TestItem#getRetryOf()}
+   * @param launchId   {@link TestItem#getLaunchId()}
+   * @param hasRetries {@link TestItem#isHasRetries()}
+   * @param parent     state of the parent, {@code null} if the item has none or the parent does not exist
+   */
+  public record FinishedLeafState(@Nullable StatusEnum status, @Nullable Long retryOf, @Nullable Long launchId,
+                                  boolean hasRetries, @Nullable ItemState parent) {
 
   }
 

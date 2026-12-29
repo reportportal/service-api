@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.item.impl.status;
 
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries.FinishedLeafState;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries.LeafFinishState;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import java.util.Optional;
@@ -153,6 +154,22 @@ public class ItemFinishLock {
   @Nullable
   public StatusEnum lockResults(Long itemId) {
     return reportingItemQueries.lockResults(itemId).orElse(null);
+  }
+
+  /**
+   * The second look at an item that is finished under the lock of the launch and has no row lock of its own (an item
+   * that is counted in the statistics). The item was read before the lock was waited for; this is what the
+   * transactions that held the lock meanwhile have committed. The state of the parent comes with it, so the finish
+   * needs no statement more than before.
+   * <p>
+   * Must be called after the lock of the launch is taken and before the finish changes the item.
+   *
+   * @param itemId   id of the item to finish
+   * @param parentId id of its parent, {@code null} for a root item
+   * @return the committed state, or empty if there is no such item
+   */
+  public Optional<FinishedLeafState> committedStateUnderLaunchLock(Long itemId, @Nullable Long parentId) {
+    return reportingItemQueries.findStateOfLeafAndParent(itemId, parentId);
   }
 
   private boolean isUnchangedByLeafFinish(LeafFinishState state, @Nullable Long parentId) {

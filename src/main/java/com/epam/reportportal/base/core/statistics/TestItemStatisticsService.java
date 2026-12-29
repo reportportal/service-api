@@ -20,6 +20,7 @@ package com.epam.reportportal.base.core.statistics;
 import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
+import java.util.Collection;
 
 /**
  * Service for managing test item statistics directly via SQL, bypassing Hibernate. All operations use advisory locks on
@@ -66,4 +67,16 @@ public interface TestItemStatisticsService {
   void deleteItemStatistics(TestItemPathContext item);
 
   void acquireAdvisoryLock(Long launchId);
+
+  /**
+   * Acquires the locks of several launches, each launch once, in ascending order of the ids: two transactions that need
+   * the same launches cannot wait for each other.
+   * <p>
+   * Call it before the first write and before any item of these launches is loaded into the persistence context. With
+   * open-in-view the context lives for the whole HTTP request, so an item loaded earlier in the request stays as it was
+   * before the wait for the lock. Find the launches with a projection, see {@code ItemLaunchRepository}.
+   *
+   * @param launchIds launch ids in any order, may repeat
+   */
+  void acquireAdvisoryLocks(Collection<Long> launchIds);
 }

@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.configs.security;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -39,31 +40,54 @@ class MultiIdentityProviderConfigTest {
         .build();
   }
 
-  private static JwtIssuer provider(String audience) {
+  private static JwtIssuer provider(String... audiences) {
     var config = new JwtIssuer();
     config.setIssuerUri(ISSUER);
-    config.setAudience(audience);
+    config.setAudiences(List.of(audiences));
     return config;
   }
 
   @Test
   void tokenForAnotherAudienceIsRejected() {
-    var validator = MultiIdentityProviderConfig.createJwtValidator(provider("reportportal"));
+    var validator = MultiIdentityProviderConfig.createJwtValidator("idp", provider("reportportal"));
 
     assertTrue(validator.validate(jwt(ISSUER, List.of("other-app"))).hasErrors());
     assertFalse(validator.validate(jwt(ISSUER, List.of("other-app", "reportportal"))).hasErrors());
   }
 
   @Test
-  void audienceIsNotCheckedWhenNotConfigured() {
-    var validator = MultiIdentityProviderConfig.createJwtValidator(provider(null));
+  void tokenMatchingAnyAllowedAudienceIsAccepted() {
+    var validator = MultiIdentityProviderConfig.createJwtValidator("idp", provider("rp-ui", "rp-api"));
 
-    assertFalse(validator.validate(jwt(ISSUER, List.of("other-app"))).hasErrors());
+    assertFalse(validator.validate(jwt(ISSUER, List.of("rp-api"))).hasErrors());
+    assertTrue(validator.validate(jwt(ISSUER, List.of("other-app"))).hasErrors());
+  }
+
+  @Test
+  void tokenWithoutAudienceIsRejected() {
+    var validator = MultiIdentityProviderConfig.createJwtValidator("idp", provider("reportportal"));
+    var token = Jwt.withTokenValue("token")
+        .header("alg", "RS256")
+        .subject("user")
+        .issuer(ISSUER)
+        .issuedAt(Instant.now())
+        .expiresAt(Instant.now().plusSeconds(60))
+        .build();
+
+    assertTrue(validator.validate(token).hasErrors());
+  }
+
+  @Test
+  void providerWithoutAudiencesIsRejectedAtStartup() {
+    assertThrows(IllegalStateException.class,
+        () -> MultiIdentityProviderConfig.createJwtValidator("idp", provider()));
+    assertThrows(IllegalStateException.class,
+        () -> MultiIdentityProviderConfig.createJwtValidator("idp", provider(" ")));
   }
 
   @Test
   void tokenFromAnotherIssuerIsRejected() {
-    var validator = MultiIdentityProviderConfig.createJwtValidator(provider(null));
+    var validator = MultiIdentityProviderConfig.createJwtValidator("idp", provider("reportportal"));
 
     assertTrue(validator.validate(jwt("https://evil.example.com", List.of("reportportal"))).hasErrors());
   }

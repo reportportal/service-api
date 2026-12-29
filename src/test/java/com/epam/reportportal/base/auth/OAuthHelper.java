@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.List;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -75,6 +76,7 @@ public class OAuthHelper {
     var claims = JwtClaimsSet.builder()
         .subject(username)
         .issuer(issuerUri)
+        .audience(List.of("reportportal"))
         .claim("user_name", username)
         .claim("scope", "ui")
         .claim("authorities", authorities)

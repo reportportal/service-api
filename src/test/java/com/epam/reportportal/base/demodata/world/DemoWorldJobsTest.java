@@ -190,10 +190,14 @@ class DemoWorldJobsTest extends BaseMvcTest {
     for (long project = 990_101L; project <= 990_104L; project++) {
       accepted.add(jobs.submit("test", fakeProject(project), progress -> Map.of()));
     }
+    for (DemoJobStatus waiting : accepted.subList(1, accepted.size())) {
+      assertThat(jobs.get(waiting.id())).hasValueSatisfying(job -> assertThat(job.state()).isEqualTo(State.QUEUED));
+    }
     assertThatThrownBy(() -> jobs.submit("test", fakeProject(990_105L), progress -> Map.of()))
         .isInstanceOfSatisfying(ReportPortalException.class, e -> {
           assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_BUSY);
-          assertThat(e.getMessage()).isEqualTo("Too many demo data requests are waiting. Try again in a few minutes.");
+          assertThat(e.getMessage())
+              .isEqualTo("Demo data is being generated elsewhere on this server. Try again in a few minutes.");
         });
     assertThat(projectLock.tryLock(990_105L)).hasValueSatisfying(DemoProjectLock.Held::close);
     latches.forEach(CountDownLatch::countDown);

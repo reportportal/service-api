@@ -91,6 +91,7 @@ micrometer = { group = "io.micrometer", name = "micrometer-registry-prometheus" 
 opencsv = { group = "com.opencsv", name = "opencsv", version.ref = "opencsv" }
 opendal = { group = "org.apache.opendal", name = "opendal", version.ref = "opendal" }
 jooq = { group = "org.jooq", name = "jooq", version.ref = "jooq" }
+jooq-meta = { group = "org.jooq", name = "jooq-meta", version.ref = "jooq" }
 jooq-jpa-extensions = { group = "org.jooq", name = "jooq-jpa-extensions", version.ref = "jooq" }
 slugify = { group = "com.github.slugify", name = "slugify", version.ref = "slugify" }
 rabbitmq-http-client = { group = "com.rabbitmq", name = "http-client", version.ref = "rabbitmq-http" }

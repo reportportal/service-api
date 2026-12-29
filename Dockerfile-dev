@@ -20,6 +20,8 @@ RUN --mount=type=cache,id=service-api-gradle,target=/home/gradle/.gradle,uid=100
     gradle --no-daemon --build-cache dependencies -Dorg.gradle.project.version=${APP_VERSION} || true
 
 COPY --chown=gradle:gradle api-registry/api/openapi/ api-registry/api/openapi/
+COPY --chown=gradle:gradle migrations/migrations/ migrations/migrations/
+COPY --chown=gradle:gradle src/jooqCodegen/ src/jooqCodegen/
 COPY --chown=gradle:gradle src/main/ src/main/
 
 RUN --mount=type=cache,id=service-api-gradle,target=/home/gradle/.gradle,uid=1000,gid=1000 \
@@ -27,7 +29,6 @@ RUN --mount=type=cache,id=service-api-gradle,target=/home/gradle/.gradle,uid=100
     gradle --no-daemon --build-cache bootJar \
       -x test \
       -x javadoc \
-      -x jooqCodegen \
       -x dependencyCheckAnalyze \
       -Dorg.gradle.project.version=${APP_VERSION} \
     && cp /usr/app/build/libs/service-api-*exec.jar /usr/app/service-api-exec.jar

@@ -25,7 +25,7 @@ import com.epam.reportportal.base.core.log.CreateLogHandler;
 import com.epam.reportportal.base.core.log.CreateLogResult;
 import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
-import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver.LogTarget;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver.LogTargets;
@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nonnull;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,9 +68,14 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(CreateLogHandlerImpl.class);
 
+  /**
+   * Printed characters of a UUID: a client can send a string of any length.
+   */
+  private static final int MAX_UUID_LENGTH = 50;
+
   private final LogTargetResolver logTargetResolver;
 
-  private final LogRepository logRepository;
+  private final LogBatchWriter logBatchWriter;
 
   private final AttachmentBinaryDataService attachmentBinaryDataService;
 
@@ -78,18 +84,18 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
   private final TaskExecutor taskExecutor;
 
   @Autowired
-  public CreateLogHandlerImpl(LogTargetResolver logTargetResolver, LogRepository logRepository,
+  public CreateLogHandlerImpl(LogTargetResolver logTargetResolver, LogBatchWriter logBatchWriter,
       AttachmentBinaryDataService attachmentBinaryDataService, LogTypeResolver logTypeResolver,
       @Qualifier("saveLogsTaskExecutor") TaskExecutor taskExecutor) {
     this.logTargetResolver = logTargetResolver;
-    this.logRepository = logRepository;
+    this.logBatchWriter = logBatchWriter;
     this.attachmentBinaryDataService = attachmentBinaryDataService;
     this.logTypeResolver = logTypeResolver;
     this.taskExecutor = taskExecutor;
   }
 
   /**
-   * Accepted log that is not saved yet.
+   * Accepted log with what is needed to store its file.
    */
   private record NewLog(Log log, LogTarget target, MultipartFile file) {
 
@@ -107,6 +113,10 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
     return new EntryCreatedAsyncRS(result.id());
   }
 
+  /**
+   * The accepted logs are saved before the method returns. A log the database refuses is written to the server log only
+   * and is still reported as accepted: clients do not expect an error for it.
+   */
   @Override
   @Nonnull
   public List<CreateLogResult> createLogs(@Nonnull List<CreateLogEntry> entries,
@@ -132,8 +142,30 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
         results.add(CreateLogResult.failed(e));
       }
     }
-    newLogs.forEach(this::saveAsync);
+    saveLogs(newLogs.stream().map(NewLog::log).toList());
+    newLogs.stream()
+        .filter(newLog -> newLog.file() != null && newLog.log().getId() != null)
+        .forEach(this::saveBinaryDataAsync);
     return results;
+  }
+
+  /**
+   * Only the first error is printed: the others are usually the same. Its root cause does not contain the text of the
+   * statement, which grows with the number of logs.
+   */
+  private void saveLogs(List<Log> logs) {
+    final List<String> failedUuids = new ArrayList<>();
+    final List<RuntimeException> errors = new ArrayList<>(1);
+    logBatchWriter.saveAll(logs, (log, e) -> {
+      failedUuids.add(StringUtils.abbreviate(log.getUuid(), MAX_UUID_LENGTH));
+      if (errors.isEmpty()) {
+        errors.add(e);
+      }
+    });
+    if (!failedUuids.isEmpty()) {
+      LOGGER.error("Failed to save {} of {} logs: {}. The first error:", failedUuids.size(),
+          logs.size(), failedUuids, ExceptionUtils.getRootCause(errors.getFirst()));
+    }
   }
 
   /**
@@ -172,15 +204,11 @@ public class CreateLogHandlerImpl implements CreateLogHandler {
     return LOG_FULL_TO_LOG.apply(builder.get());
   }
 
-  private void saveAsync(NewLog newLog) {
-    CompletableFuture.supplyAsync(() -> logRepository.saveAndFlush(newLog.log()), taskExecutor)
-        .thenAcceptAsync(savedLog -> {
-          if (newLog.file() != null) {
-            saveBinaryData(newLog.file(), newLog.target(), savedLog);
-          }
-        }, taskExecutor)
+  private void saveBinaryDataAsync(NewLog newLog) {
+    CompletableFuture.runAsync(
+            () -> saveBinaryData(newLog.file(), newLog.target(), newLog.log()), taskExecutor)
         .exceptionally(e -> {
-          LOGGER.error("Failed to save log with attachments", e);
+          LOGGER.error("Failed to save attachment of log '{}'", newLog.log().getUuid(), e);
           return null;
         });
   }

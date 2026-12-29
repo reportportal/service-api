@@ -7,7 +7,7 @@
 /v1/golden/launch?filter.has.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 12 [9110, 9026, 9024, 9022, 9020, 9016, 9012, 9010, 9008, 9006, 9004, 9002]
 /v1/golden/launch?filter.has.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 1 [9110]
+200 total 0 []
 /v1/golden/launch?filter.has.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 7 [9114, 9024, 9021, 9015, 9012, 9006, 9003]
 /v1/golden/launch?filter.has.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -44,7 +44,7 @@
 200 total 1 [9106]
 /v1/golden/launch?filter.has.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 1 [9106]
-/v1/golden/launch?filter.has.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.has.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 1 [9109]
 /v1/golden/launch?filter.has.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 1 [9107]
@@ -79,7 +79,7 @@
 /v1/golden/launch?filter.!has.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 23 [9114, 9113, 9111, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9025, 9023, 9021, 9019, 9017]
 /v1/golden/launch?filter.!has.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 34 [9114, 9113, 9111, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
+200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
 /v1/golden/launch?filter.!has.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 28 [9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9023, 9022, 9020]
 /v1/golden/launch?filter.!has.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -116,7 +116,7 @@
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!has.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
-/v1/golden/launch?filter.!has.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.!has.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!has.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
@@ -151,7 +151,7 @@
 /v1/golden/launch?filter.any.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 12 [9110, 9026, 9024, 9022, 9020, 9016, 9012, 9010, 9008, 9006, 9004, 9002]
 /v1/golden/launch?filter.any.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 1 [9110]
+200 total 0 []
 /v1/golden/launch?filter.any.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 7 [9114, 9024, 9021, 9015, 9012, 9006, 9003]
 /v1/golden/launch?filter.any.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -188,7 +188,7 @@
 200 total 1 [9106]
 /v1/golden/launch?filter.any.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 1 [9106]
-/v1/golden/launch?filter.any.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.any.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 1 [9109]
 /v1/golden/launch?filter.any.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 1 [9107]
@@ -223,7 +223,7 @@
 /v1/golden/launch?filter.!any.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 23 [9114, 9113, 9111, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9025, 9023, 9021, 9019, 9017]
 /v1/golden/launch?filter.!any.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 34 [9114, 9113, 9111, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
+200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
 /v1/golden/launch?filter.!any.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 28 [9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9023, 9022, 9020]
 /v1/golden/launch?filter.!any.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -260,7 +260,7 @@
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!any.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
-/v1/golden/launch?filter.!any.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.!any.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!any.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
@@ -364,7 +364,7 @@
 200 total 0 []
 /v1/golden/launch?filter.has.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/launch?filter.has.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.has.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 1 [9109]
 /v1/golden/launch?filter.has.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 0 []
@@ -436,7 +436,7 @@
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
 /v1/golden/launch?filter.!has.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
-/v1/golden/launch?filter.!has.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.!has.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!has.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
@@ -508,7 +508,7 @@
 200 total 0 []
 /v1/golden/launch?filter.any.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/launch?filter.any.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.any.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 1 [9109]
 /v1/golden/launch?filter.any.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 0 []
@@ -580,7 +580,7 @@
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
 /v1/golden/launch?filter.!any.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
-/v1/golden/launch?filter.!any.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.!any.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!any.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
@@ -684,7 +684,7 @@
 200 total 1 [9106]
 /v1/golden/launch?filter.has.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/launch?filter.has.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.has.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 1 [9109]
 /v1/golden/launch?filter.has.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 1 [9107]
@@ -756,7 +756,7 @@
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!has.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
-/v1/golden/launch?filter.!has.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.!has.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!has.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
@@ -828,7 +828,7 @@
 200 total 1 [9106]
 /v1/golden/launch?filter.any.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/launch?filter.any.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.any.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 1 [9109]
 /v1/golden/launch?filter.any.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 1 [9107]
@@ -900,7 +900,7 @@
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!any.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 35 [9114, 9113, 9111, 9110, 9109, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023]
-/v1/golden/launch?filter.!any.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/launch?filter.!any.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9108, 9107, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
 /v1/golden/launch?filter.!any.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 34 [9114, 9113, 9111, 9110, 9109, 9108, 9106, 9105, 9104, 9028, 9026, 9025, 9024, 9023, 9022]
@@ -1091,7 +1091,7 @@
 /v1/golden/launch/mode?filter.!has.compositeAttribute=env:qa&page.size=4&page.sort=attributeKey,ASC
 200 total 2 [9009, 9027]
 /v1/golden/launch?filter.!has.compositeAttribute=env:qa&page.size=4&page.page=2&page.sort=attributeValue,DESC&page.sort=attributeKey,DESC
-200 total 22 [9003, 9015, 9011, 9019]
+200 total 22 [9003, 9015, 9011, 9106]
 /v1/golden/launch?filter.!has.compositeAttribute=env:qa&page.size=4&page.sort=attributeValue,DESC&page.sort=attributeKey,DESC
 200 total 22 [9108, 9114, 9113, 9109]
 /v1/golden/launch/latest?filter.!has.compositeAttribute=env:qa&page.size=4&page.page=2&page.sort=attributeValue,DESC&page.sort=attributeKey,DESC
@@ -1255,7 +1255,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001410, 2001310, 2001210, 2001110, 2001014, 2001013, 2001012, 2001011, 2001010, 2001009, 2001008, 2001007, 2001006, 2001005, 2001004]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 27 [2001410, 2001310, 2001210, 2001110, 2001014, 2001013, 2001012, 2001011, 2001010, 2001009, 2001008, 2001007, 2001006, 2001005, 2001004]
+200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1292,7 +1292,7 @@
 200 total 27 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000614, 2000613, 2000612, 2000611, 2000610, 2000609, 2000608]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000614, 2000613, 2000612, 2000611, 2000610, 2000609, 2000608]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001409, 2001309, 2001209, 2001109, 2001009, 2000914, 2000913, 2000912, 2000911, 2000910, 2000909, 2000908, 2000907, 2000906, 2000905]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001407, 2001307, 2001207, 2001107, 2001007, 2000907, 2000807, 2000714, 2000713, 2000712, 2000711, 2000710, 2000709, 2000708, 2000707]
@@ -1327,7 +1327,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 153 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
+200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001313, 2001312, 2001311, 2001310, 2001309, 2001308, 2001307, 2001306, 2001305, 2001304, 2001303, 2001302, 2001301, 2001213, 2001211]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1364,7 +1364,7 @@
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
@@ -1399,7 +1399,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001410, 2001310, 2001210, 2001110, 2001014, 2001013, 2001012, 2001011, 2001010, 2001009, 2001008, 2001007, 2001006, 2001005, 2001004]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 27 [2001410, 2001310, 2001210, 2001110, 2001014, 2001013, 2001012, 2001011, 2001010, 2001009, 2001008, 2001007, 2001006, 2001005, 2001004]
+200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1436,7 +1436,7 @@
 200 total 27 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000614, 2000613, 2000612, 2000611, 2000610, 2000609, 2000608]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000614, 2000613, 2000612, 2000611, 2000610, 2000609, 2000608]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001409, 2001309, 2001209, 2001109, 2001009, 2000914, 2000913, 2000912, 2000911, 2000910, 2000909, 2000908, 2000907, 2000906, 2000905]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 27 [2001407, 2001307, 2001207, 2001107, 2001007, 2000907, 2000807, 2000714, 2000713, 2000712, 2000711, 2000710, 2000709, 2000708, 2000707]
@@ -1471,7 +1471,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 153 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
+200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001313, 2001312, 2001311, 2001310, 2001309, 2001308, 2001307, 2001306, 2001305, 2001304, 2001303, 2001302, 2001301, 2001213, 2001211]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1508,7 +1508,7 @@
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 153 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
@@ -1703,7 +1703,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 52 [2001413, 2001410, 2001314, 2001313, 2001312, 2001311, 2001310, 2001309, 2001308, 2001307, 2001306, 2001305, 2001304, 2001303, 2001302]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 14 [2001410, 2001310, 2001210, 2001110, 2001010, 2000910, 2000810, 2000710, 2000610, 2000510, 2000410, 2000310, 2000210, 2000110]
+200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001414, 2001314, 2001214, 2001114, 2001014, 2000914, 2000814, 2000714, 2000614, 2000514, 2000414, 2000314, 2000214, 2000114]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1740,7 +1740,7 @@
 200 total 14 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000606, 2000506, 2000406, 2000306, 2000206, 2000106]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000606, 2000506, 2000406, 2000306, 2000206, 2000106]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001409, 2001309, 2001209, 2001109, 2001009, 2000909, 2000809, 2000709, 2000609, 2000509, 2000409, 2000309, 2000209, 2000109]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.compositeSystemAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001407, 2001307, 2001207, 2001107, 2001007, 2000907, 2000807, 2000707, 2000607, 2000507, 2000407, 2000307, 2000207, 2000107]
@@ -1775,7 +1775,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 144 [2001414, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001214, 2001212, 2001211]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 182 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
+200 total 196 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001313, 2001312]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1812,7 +1812,7 @@
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.compositeSystemAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
@@ -1847,7 +1847,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 52 [2001413, 2001410, 2001314, 2001313, 2001312, 2001311, 2001310, 2001309, 2001308, 2001307, 2001306, 2001305, 2001304, 2001303, 2001302]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 14 [2001410, 2001310, 2001210, 2001110, 2001010, 2000910, 2000810, 2000710, 2000610, 2000510, 2000410, 2000310, 2000210, 2000110]
+200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001414, 2001314, 2001214, 2001114, 2001014, 2000914, 2000814, 2000714, 2000614, 2000514, 2000414, 2000314, 2000214, 2000114]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1884,7 +1884,7 @@
 200 total 14 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000606, 2000506, 2000406, 2000306, 2000206, 2000106]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000606, 2000506, 2000406, 2000306, 2000206, 2000106]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001409, 2001309, 2001209, 2001109, 2001009, 2000909, 2000809, 2000709, 2000609, 2000509, 2000409, 2000309, 2000209, 2000109]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.compositeSystemAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001407, 2001307, 2001207, 2001107, 2001007, 2000907, 2000807, 2000707, 2000607, 2000507, 2000407, 2000307, 2000207, 2000107]
@@ -1919,7 +1919,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 144 [2001414, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001214, 2001212, 2001211]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 182 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
+200 total 196 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001313, 2001312]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -1956,7 +1956,7 @@
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.compositeSystemAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 182 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
@@ -2151,7 +2151,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 27 [2001410, 2001310, 2001210, 2001110, 2001014, 2001013, 2001012, 2001011, 2001010, 2001009, 2001008, 2001007, 2001006, 2001005, 2001004]
+200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -2188,7 +2188,7 @@
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.levelAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 0 []
@@ -2223,7 +2223,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 153 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
+200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -2260,7 +2260,7 @@
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.levelAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
@@ -2295,7 +2295,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 27 [2001410, 2001310, 2001210, 2001110, 2001014, 2001013, 2001012, 2001011, 2001010, 2001009, 2001008, 2001007, 2001006, 2001005, 2001004]
+200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -2332,7 +2332,7 @@
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.levelAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 0 []
@@ -2367,7 +2367,7 @@
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=qa&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=Env:QA&page.size=15&page.sort=startTime,DESC
-200 total 153 [2001414, 2001413, 2001412, 2001411, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314, 2001313]
+200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=smoke&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=:smoke&page.size=15&page.sort=startTime,DESC
@@ -2404,7 +2404,7 @@
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=null&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.levelAttribute=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 180 [2001414, 2001413, 2001412, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001402, 2001401, 2001314]
@@ -2636,7 +2636,7 @@
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001409, 2001309, 2001209, 2001109, 2001009, 2000909, 2000809, 2000709, 2000609, 2000509, 2000409, 2000309, 2000209, 2000109]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 0 []
@@ -2708,7 +2708,7 @@
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
@@ -2780,7 +2780,7 @@
 200 total 0 []
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001409, 2001309, 2001209, 2001109, 2001009, 2000909, 2000809, 2000709, 2000609, 2000509, 2000409, 2000309, 2000209, 2000109]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 0 []
@@ -2852,7 +2852,7 @@
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeKey=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeKey=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeKey=null&page.size=15&page.sort=startTime,DESC
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeKey=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
@@ -3084,7 +3084,7 @@
 200 total 14 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000606, 2000506, 2000406, 2000306, 2000206, 2000106]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001409, 2001309, 2001209, 2001109, 2001009, 2000909, 2000809, 2000709, 2000609, 2000509, 2000409, 2000309, 2000209, 2000109]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.has.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001407, 2001307, 2001207, 2001107, 2001007, 2000907, 2000807, 2000707, 2000607, 2000507, 2000407, 2000307, 2000207, 2000107]
@@ -3156,7 +3156,7 @@
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!has.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
@@ -3228,7 +3228,7 @@
 200 total 14 [2001406, 2001306, 2001206, 2001106, 2001006, 2000906, 2000806, 2000706, 2000606, 2000506, 2000406, 2000306, 2000206, 2000106]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 0 []
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001409, 2001309, 2001209, 2001109, 2001009, 2000909, 2000809, 2000709, 2000609, 2000509, 2000409, 2000309, 2000209, 2000109]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.any.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 14 [2001407, 2001307, 2001207, 2001107, 2001007, 2000907, 2000807, 2000707, 2000607, 2000507, 2000407, 2000307, 2000207, 2000107]
@@ -3300,7 +3300,7 @@
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeValue=a:b:&page.size=15&page.sort=startTime,DESC
 200 total 168 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311]
-/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeValue=NULL&page.size=15&page.sort=startTime,DESC
+/v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeValue=null&page.size=15&page.sort=startTime,DESC
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001408, 2001407, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]
 /v1/golden/item?filterId=9006&isLatest=false&launchesLimit=50&filter.!any.attributeValue=http://h:80/p?q=1&page.size=15&page.sort=startTime,DESC
 200 total 154 [2001414, 2001413, 2001411, 2001410, 2001409, 2001408, 2001406, 2001405, 2001404, 2001403, 2001401, 2001314, 2001313, 2001311, 2001310]

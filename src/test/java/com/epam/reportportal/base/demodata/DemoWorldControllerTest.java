@@ -80,31 +80,21 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
   }
 
   @Test
-  void generatesPeopleProjectsRolesAndDemoDataWithoutMail() throws Exception {
+  void generatesProjectsAndDemoDataWithoutUsersOrMail() throws Exception {
+    long users = count("SELECT count(*) FROM users");
+    long orgMembers = count("SELECT count(*) FROM organization_user WHERE organization_id = ?", orgId);
     DemoJobStatus done = generate();
-    assertThat(done.steps()).startsWith("projects", "people");
+    assertThat(done.steps()).startsWith("projects").doesNotContain("people");
 
     DemoOrg world = light.org();
     List<DemoOrg.Project> generated = world.projects().stream().filter(DemoOrg.Project::createdByGenerator).toList();
-    assertThat(done.counts()).containsEntry("users", (long) world.people().size())
-        .containsEntry("projects", (long) generated.size()).containsEntry("packs", (long) generated.size());
+    assertThat(done.counts()).containsEntry("projects", (long) generated.size())
+        .containsEntry("packs", (long) generated.size()).doesNotContainKey("users");
     assertThat(done.notes()).containsExactly("Project 'Quality Hub' does not exist in the organization; it was "
         + "skipped.");
-    for (DemoOrg.Person person : world.people()) {
-      Map<String, Object> user = jdbc.queryForMap("SELECT id, external_id, password, full_name FROM users "
-          + "WHERE email = ?", person.email());
-      assertThat(user.get("external_id")).isEqualTo(person.externalId());
-      assertThat(user.get("password")).isNull();
-      assertThat(user.get("full_name")).isEqualTo(person.fullName());
-      Long userId = ((Number) user.get("id")).longValue();
-      assertThat(jdbc.queryForObject("SELECT organization_role::text FROM organization_user WHERE user_id = ? "
-          + "AND organization_id = ?", String.class, userId, orgId)).isEqualTo(person.orgRole());
-      person.projects().entrySet().stream().filter(e -> generated.stream().anyMatch(p -> p.slug().equals(e.getKey())))
-          .forEach(e -> assertThat(jdbc.queryForObject("SELECT pu.project_role::text FROM project_user pu "
-              + "JOIN project p ON p.id = pu.project_id WHERE pu.user_id = ? AND p.slug = ? AND p.organization_id = ?",
-              String.class, userId, e.getKey(), orgId)).as(person.email() + " in " + e.getKey())
-              .isEqualTo(e.getValue()));
-    }
+    assertThat(count("SELECT count(*) FROM users")).as("no user is created").isEqualTo(users);
+    assertThat(count("SELECT count(*) FROM organization_user WHERE organization_id = ?", orgId))
+        .as("no one joins the organization").isEqualTo(orgMembers);
     for (DemoOrg.Project project : generated) {
       Long projectId = jdbc.queryForObject("SELECT id FROM project WHERE slug = ? AND organization_id = ? "
           + "AND name = ?", Long.class, project.slug(), orgId, project.name());
@@ -120,22 +110,24 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     generate();
     String body = mockMvc.perform(post(URL).with(token(admin))).andExpect(status().isConflict()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(JSON.readTree(body).get("message").asString())
-        .isEqualTo("The demo world is already in the instance. Delete it to generate it again.");
+    DemoOrg.Project first = light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator).findFirst()
+        .orElseThrow();
+    assertThat(JSON.readTree(body).get("message").asString()).isEqualTo("The organization already has a project '"
+        + first.name() + "'. Delete the demo world, or that project, to generate the demo world.");
   }
 
   @Test
   void deleteRemovesTheWorld() throws Exception {
+    long users = count("SELECT count(*) FROM users");
     generate();
     DemoJobStatus deleted = deleteWorld();
     DemoOrg world = light.org();
     assertThat(deleted.kind()).isEqualTo("world-delete");
-    assertThat(deleted.steps()).containsExactly("existing projects", "projects", "people");
-    assertThat(deleted.counts()).containsEntry("users", (long) world.people().size())
+    assertThat(deleted.steps()).containsExactly("existing projects", "projects");
+    assertThat(deleted.counts()).doesNotContainKey("users")
         .containsEntry("projects", 2L).containsEntry("existingProjects", 0L).containsEntry("kept", 0L);
     assertThat(deleted.notes()).isEmpty();
-    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        world.markers().userExternalIdPrefix() + "%")).isZero();
+    assertThat(count("SELECT count(*) FROM users")).as("no user is deleted").isEqualTo(users);
     for (DemoOrg.Project project : world.projects()) {
       assertThat(count("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?", project.slug(),
           orgId)).isZero();
@@ -159,8 +151,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     assertThat(JSON.readTree(body).get("message").asString()).startsWith("Nothing was deleted: project '"
         + project.name() + "' holds 1 object(s) that are not demo data, e.g. filter 'hand-made filter'");
     assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isEqualTo(launches);
-    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        light.org().markers().userExternalIdPrefix() + "%")).isEqualTo(light.org().people().size());
+    assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).isOne();
   }
 
   /**
@@ -179,8 +170,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
       addHandMadeFilter(projectId);
 
       DemoJobStatus deleted = deleteWorld();
-      assertThat(deleted.counts()).containsEntry("projects", 1L).containsEntry("existingProjects", 1L)
-          .containsEntry("users", (long) light.org().people().size());
+      assertThat(deleted.counts()).containsEntry("projects", 1L).containsEntry("existingProjects", 1L);
       assertThat(deleted.notes()).contains("Project '" + spec.name() + "' keeps its other data; its demo data was "
           + "deleted.");
       assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).isOne();
@@ -192,7 +182,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
 
   /**
    * The team pack fails after the start pack was written into an existing project: the job removes that demo data
-   * too, with the project and the people it created, and the project stays.
+   * too, with the project it created, and the project stays.
    */
   @Test
   void failedPackRemovesWhatTheWorldWroteIntoExistingProjects() throws Exception {
@@ -212,6 +202,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     });
     withWorld(worldCopy(dir.resolve("edited"), existing("hero").andThen(existing(spec.pack()))), () -> {
       Long projectId = createProject(spec.name(), spec.slug());
+      long users = count("SELECT count(*) FROM users");
       ReflectionTestUtils.setField(target, "tmsService", failing);
       DemoJobStatus failed;
       try {
@@ -230,8 +221,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
               orgId)).as(created.slug()).isZero();
         }
       }
-      assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-          light.org().markers().userExternalIdPrefix() + "%")).isZero();
+      assertThat(count("SELECT count(*) FROM users")).isEqualTo(users);
 
       assertThat(generate().state()).isEqualTo(DemoJobStatus.State.DONE);
     });
@@ -239,13 +229,13 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
 
   /**
    * The world jobs run on their own thread, without the transaction and the open session of a request: each project
-   * and user create or delete must still run in a transaction, as behind its endpoint.
+   * create or delete must still run in a transaction, as behind its endpoint.
    */
   @Test
-  void projectAndUserChangesOfTheWorldJobsRunInATransaction() throws Exception {
+  void projectChangesOfTheWorldJobsRunInATransaction() throws Exception {
     DemoWorldOrgService target = AopTestUtils.getUltimateTargetObject(worldService);
     Map<String, Boolean> calls = new java.util.concurrent.ConcurrentHashMap<>();
-    List<String> fields = List.of("projectHandler", "createUserHandler", "deleteUserHandler");
+    List<String> fields = List.of("projectHandler");
     Map<String, Object> real = new java.util.HashMap<>();
     for (String field : fields) {
       Object handler = ReflectionTestUtils.getField(target, field);
@@ -267,8 +257,7 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     } finally {
       real.forEach((field, handler) -> ReflectionTestUtils.setField(target, field, handler));
     }
-    assertThat(calls).containsOnlyKeys("createProject", "createUserWithoutNotification", "deleteProject",
-        "deleteUserWithoutNotification").allSatisfy((method, inTransaction) -> assertThat(inTransaction).as(method)
+    assertThat(calls).containsOnlyKeys("createProject", "deleteProject").allSatisfy((method, inTransaction) -> assertThat(inTransaction).as(method)
         .isTrue());
   }
 
@@ -291,7 +280,6 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
       Long projectId = projectId(spec.slug());
       assertThat(count("SELECT count(*) FROM launch WHERE project_id = ?", projectId)).isZero();
       assertThat(count("SELECT count(*) FROM tms_test_case WHERE project_id = ?", projectId)).isZero();
-      assertThat(count("SELECT count(*) FROM project_user WHERE project_id = ?", projectId)).isPositive();
 
       DemoJobStatus deleted = deleteWorld();
       assertThat(deleted.counts()).containsEntry("projects", 2L);
@@ -304,7 +292,9 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     String user = oAuthHelper.getDefaultToken();
     mockMvc.perform(post(URL).with(token(user))).andExpect(status().isForbidden());
     mockMvc.perform(delete(URL).with(token(user))).andExpect(status().isForbidden());
-    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        light.org().markers().userExternalIdPrefix() + "%")).isZero();
+    for (DemoOrg.Project project : light.org().projects()) {
+      assertThat(count("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?", project.slug(),
+          orgId)).as(project.slug()).isZero();
+    }
   }
 }

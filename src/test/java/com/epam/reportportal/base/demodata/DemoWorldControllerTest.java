@@ -118,8 +118,24 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
 
   @Test
   void deleteRemovesTheWorld() throws Exception {
+    String login = "joyce.byers@example.com";
+    String externalId = "demo-kit:qa-lead";
+    jdbc.update("INSERT INTO users (login, email, role, type, full_name, expired, external_id) VALUES (?, ?, 'USER', "
+        + "'INTERNAL', 'Joyce Byers', FALSE, ?)", login, login, externalId);
+    try {
+      Long earlier = jdbc.queryForObject("SELECT id FROM users WHERE login = ?", Long.class, login);
+      deleteRemovesTheWorldAndNoUser();
+      assertThat(jdbc.queryForObject("SELECT external_id FROM users WHERE id = ?", String.class, earlier))
+          .as("a user that an earlier build created survives delete unchanged").isEqualTo(externalId);
+    } finally {
+      jdbc.update("DELETE FROM users WHERE login = ?", login);
+    }
+  }
+
+  private void deleteRemovesTheWorldAndNoUser() throws Exception {
     long users = count("SELECT count(*) FROM users");
-    generate();
+    assertThat(generate().state()).as("a user from an earlier build does not block generate")
+        .isEqualTo(DemoJobStatus.State.DONE);
     DemoJobStatus deleted = deleteWorld();
     DemoOrg world = light.org();
     assertThat(deleted.kind()).isEqualTo("world-delete");

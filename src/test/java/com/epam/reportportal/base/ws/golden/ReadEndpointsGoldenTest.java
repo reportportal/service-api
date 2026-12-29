@@ -487,9 +487,9 @@ class ReadEndpointsGoldenTest extends BaseMvcTest {
     PageRequest page = PageRequest.of(0, 20, Sort.by(CRITERIA_START_TIME));
 
     List<List<Long>> byHash = itemIds(
-        testItemRepository.loadItemsHistoryPage(filter, page, 9001L, "Alpha suite", 5, true));
+        testItemRepository.loadItemsHistoryPage(filter, page, 9001L, "an Alpha suite", 5, true));
     List<List<Long>> byUniqueId = itemIds(
-        testItemRepository.loadItemsHistoryPage(filter, page, 9001L, "Alpha suite", 5, false));
+        testItemRepository.loadItemsHistoryPage(filter, page, 9001L, "an Alpha suite", 5, false));
 
     assertEquals(15, byHash.size());
     assertEquals(byHash, byUniqueId);

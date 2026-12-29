@@ -334,7 +334,8 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
   boolean hasChildren(@Param("itemId") Long itemId, @Param("itemPath") String itemPath);
 
   /**
-   * Check for existence of descendants with statuses NOT EQUAL to provided status
+   * Check for existence of descendants with statuses NOT EQUAL to provided status. The statuses are compared as enum
+   * values (one array parameter), not as text.
    *
    * @param parentId {@link TestItem#getParentId()} ()} ID
    * @param statuses {@link StatusEnum#name()} Array
@@ -342,12 +343,19 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
    */
   @Query(value =
       "SELECT EXISTS(SELECT 1 FROM test_item ti JOIN test_item_results tir ON ti.item_id = tir.result_id"
-          + " WHERE ti.parent_id = :parentId AND ti.retry_of IS NULL AND CAST(tir.status AS VARCHAR) NOT IN (:statuses))", nativeQuery = true)
+          + " WHERE ti.parent_id = :parentId AND ti.retry_of IS NULL"
+          + " AND tir.status <> ALL(CAST(:statuses AS status_enum[])))", nativeQuery = true)
   boolean hasDescendantsNotInStatus(@Param("parentId") Long parentId,
       @Param("statuses") String... statuses);
 
   /**
    * True if the parent item has any child items with provided status.
+   * <p>
+   * The descendants are selected by a range of the path text instead of {@code LIKE parentPath || '.%'}: a path
+   * holds only digits and dots, so "starts with {@code parentPath.}" is the same as "not less than
+   * {@code parentPath.} and less than {@code parentPath/}" in byte order ({@code '/'} follows {@code '.'}). Unlike a
+   * pattern in a parameter, the range can use the index on {@code path::text} with a prepared statement. The
+   * statuses are compared as enum values.
    *
    * @param parentId   parent item {@link TestItem#getItemId()}
    * @param parentPath parent item {@link TestItem#getPath()}
@@ -363,9 +371,10 @@ public interface TestItemRepository extends ReportPortalRepository<TestItem, Lon
                   join   test_item_results tir
                   ON     ti.item_id = tir.result_id
                   WHERE  ti.launch_id = :launchId
-                  AND    ti.path::text LIKE :parentPath || '.%'
+                  AND    ti.path::text ~>=~ (:parentPath || '.')
+                  AND    ti.path::text ~<~ (:parentPath || '/')
                   AND    ti.item_id != :parentId
-                  AND    Cast(tir.status AS VARCHAR) IN (:statuses))
+                  AND    tir.status = ANY(CAST(:statuses AS status_enum[])))
           """, nativeQuery = true)
   boolean hasItemsInStatusByParent(@Param("parentId") Long parentId,
       @Param("launchId") Long launchId,

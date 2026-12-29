@@ -22,9 +22,13 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -58,6 +62,24 @@ public class ReportingItemQueries {
             Optional.ofNullable(r.get(TEST_ITEM_RESULTS.STATUS))
                 .map(status -> StatusEnum.valueOf(status.getLiteral())).orElse(null),
             r.get(ISSUE.ISSUE_ID) != null));
+  }
+
+  /**
+   * Names of the items with the given ids, for the unique id and the test case hash of a new item. An id without an
+   * item is absent from the result; an item without a name is present with a {@code null} value.
+   * <p>
+   * The caller must have no unflushed new item or name change among the ids in the persistence context.
+   *
+   * @param itemIds ids of {@link TestItem}
+   * @return {@link TestItem#getName()} by {@link TestItem#getItemId()}
+   */
+  public Map<Long, String> findNamesByIds(Collection<Long> itemIds) {
+    Map<Long, String> names = new HashMap<>();
+    dsl.select(TEST_ITEM.ITEM_ID, TEST_ITEM.NAME)
+        .from(TEST_ITEM)
+        .where(TEST_ITEM.ITEM_ID.eq(DSL.any(itemIds.toArray(new Long[0]))))
+        .forEach(r -> names.put(r.get(TEST_ITEM.ITEM_ID), r.get(TEST_ITEM.NAME)));
+    return names;
   }
 
   /**

@@ -23,14 +23,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.events.MessageBus;
 import com.epam.reportportal.base.core.launch.attribute.LaunchAttributeHandlerService;
 import com.epam.reportportal.base.core.launch.rerun.RerunHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository.LaunchGeneratedValues;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
@@ -42,9 +46,11 @@ import com.epam.reportportal.base.reporting.StartLaunchRQ;
 import com.epam.reportportal.base.reporting.StartLaunchRS;
 import com.epam.reportportal.base.ws.converter.builders.LaunchBuilder;
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -98,14 +104,33 @@ class StartLaunchHandlerImplTest {
       return l;
     }).when(launchRepository).save(any(Launch.class));
 
+    when(launchRepository.findGeneratedValuesById(1L)).thenReturn(Optional.of(new LaunchGeneratedValues() {
+      @Override
+      public Long getNumber() {
+        return 7L;
+      }
+
+      @Override
+      public double getApproximateDuration() {
+        return 12.5;
+      }
+    }));
+
     final StartLaunchRS startLaunchRS =
         startLaunchHandlerImpl.startLaunch(rpUser, rpUserToMembership(rpUser),
             startLaunchRQ
         );
 
-    verify(launchRepository, times(1)).refresh(any(Launch.class));
+    // the generated values are read after the insert, the launch is detached before they are set on it
+    InOrder order = inOrder(launchRepository);
+    order.verify(launchRepository).save(any(Launch.class));
+    order.verify(launchRepository).flush();
+    order.verify(launchRepository).findGeneratedValuesById(1L);
+    order.verify(launchRepository).detach(any(Launch.class));
+    verify(launchRepository, never()).refresh(any(Launch.class));
     verify(eventPublisher, times(1)).publishEvent(any());
     assertNotNull(startLaunchRS);
+    assertEquals(7L, startLaunchRS.getNumber());
   }
 
   @Test

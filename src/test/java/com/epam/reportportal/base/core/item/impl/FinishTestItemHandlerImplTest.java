@@ -40,6 +40,8 @@ import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRef;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -82,6 +84,9 @@ class FinishTestItemHandlerImplTest {
 
   @Mock
   private LaunchRepository launchRepository;
+
+  @Mock
+  private LaunchRefRepository launchRefRepository;
 
   @Mock
   private IssueTypeHandler issueTypeHandler;
@@ -164,7 +169,7 @@ class FinishTestItemHandlerImplTest {
     results.setStatus(StatusEnum.IN_PROGRESS);
     item.setItemResults(results);
     item.setItemId(1L);
-    when(launchRepository.findById(any())).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefById(any())).thenReturn(Optional.of(ref(launch)));
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> handler.finishTestItem(rpUser, rpUserToMembership(rpUser), "1",
@@ -187,7 +192,7 @@ class FinishTestItemHandlerImplTest {
     launch.setUserId(1L);
     launch.setProjectId(1L);
     launch.setStatus(StatusEnum.IN_PROGRESS);
-    when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(item));
     IssueType toInvestigate = new IssueType();
     toInvestigate.setLocator("ti001");
@@ -216,7 +221,7 @@ class FinishTestItemHandlerImplTest {
     launch.setId(1L);
     launch.setUserId(1L);
     launch.setProjectId(1L);
-    when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(inProgressStep()));
     when(issueTypeHandler.defineIssueType(1L, "unknown")).thenThrow(
         new ReportPortalException(ErrorType.FAILED_TEST_ITEM_ISSUE_TYPE_DEFINITION, "unknown"));
@@ -242,7 +247,7 @@ class FinishTestItemHandlerImplTest {
     launch.setUserId(1L);
     launch.setProjectId(1L);
     launch.setStatus(StatusEnum.IN_PROGRESS);
-    when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
     TestItem failedNotIssue = inProgressStep();
     TestItem passed = inProgressStep();
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(failedNotIssue));
@@ -265,6 +270,79 @@ class FinishTestItemHandlerImplTest {
     verify(issueEntityRepository, never()).save(any());
     assertNull(failedNotIssue.getItemResults().getIssue());
     assertNull(passed.getItemResults().getIssue());
+  }
+
+  @Test
+  void launchInProgressIsNotLoadedAndItsStatusIsNotRecalculated() {
+    final ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER,
+        ProjectRole.EDITOR, 1L);
+    Launch launch = new Launch();
+    launch.setId(1L);
+    launch.setUserId(1L);
+    launch.setProjectId(1L);
+    launch.setStatus(StatusEnum.IN_PROGRESS);
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
+    when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(inProgressStep()));
+
+    FinishTestItemRQ rq = new FinishTestItemRQ();
+    rq.setStatus("PASSED");
+    rq.setEndTime(Instant.now());
+    handler.finishTestItem(rpUser, rpUserToMembership(rpUser), "1", rq);
+
+    verifyNoInteractions(launchRepository);
+    verify(changeStatusHandler, never()).changeLaunchStatus(any());
+    verify(statisticsService).acquireAdvisoryLock(1L);
+  }
+
+  @Test
+  void launchThatIsNotInProgressIsLoadedBeforeTheLockAndItsStatusIsRecalculated() {
+    final ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER,
+        ProjectRole.EDITOR, 1L);
+    Launch launch = new Launch();
+    launch.setId(1L);
+    launch.setUserId(1L);
+    launch.setProjectId(1L);
+    launch.setStatus(StatusEnum.INTERRUPTED);
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
+    when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
+    when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(inProgressStep()));
+
+    FinishTestItemRQ rq = new FinishTestItemRQ();
+    rq.setStatus("PASSED");
+    rq.setEndTime(Instant.now());
+    handler.finishTestItem(rpUser, rpUserToMembership(rpUser), "1", rq);
+
+    InOrder order = inOrder(launchRepository, statisticsService, changeStatusHandler);
+    order.verify(launchRepository).findById(1L);
+    order.verify(statisticsService).acquireAdvisoryLock(1L);
+    order.verify(changeStatusHandler).changeLaunchStatus(launch);
+  }
+
+  @Test
+  void pendingChangesAreFlushedBeforeTheLaunchIsRead() {
+    final ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER,
+        ProjectRole.EDITOR, 1L);
+    Launch launch = new Launch();
+    launch.setId(1L);
+    launch.setUserId(1L);
+    launch.setProjectId(1L);
+    launch.setStatus(StatusEnum.IN_PROGRESS);
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
+    when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(inProgressStep()));
+
+    FinishTestItemRQ rq = new FinishTestItemRQ();
+    rq.setStatus("PASSED");
+    rq.setEndTime(Instant.now());
+    handler.finishTestItem(rpUser, rpUserToMembership(rpUser), "1", rq);
+
+    InOrder order = inOrder(testItemRepository, launchRefRepository);
+    order.verify(testItemRepository).flush();
+    order.verify(launchRefRepository).findRefById(1L);
+  }
+
+  private static LaunchRef ref(Launch launch) {
+    return new LaunchRef(launch.getId(), launch.getUuid(), launch.getProjectId(), launch.getUserId(),
+        launch.getStatus(), launch.isRerun(), launch.getName(), launch.getStartTime());
   }
 
   private static TestItem inProgressStep() {
@@ -300,6 +378,7 @@ class FinishTestItemHandlerImplTest {
     item.setLaunchId(launch.getId());
     item.setHasChildren(false);
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(item));
+    when(launchRefRepository.findRefById(any())).thenReturn(Optional.of(ref(launch)));
     when(launchRepository.findById(any())).thenReturn(Optional.of(launch));
     doNothing().when(changeStatusHandler).changeLaunchStatus(any());
     doNothing().when(changeStatusHandler).changeParentStatus(any(), any(), any());
@@ -329,6 +408,7 @@ class FinishTestItemHandlerImplTest {
     item.setType(TestItemTypeEnum.STEP);
     item.setHasStats(true);
     item.setHasChildren(false);
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
     when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(item));
 
@@ -379,6 +459,7 @@ class FinishTestItemHandlerImplTest {
     item.setType(TestItemTypeEnum.STEP);
     item.setHasStats(true);
     item.setHasChildren(false);
+    when(launchRefRepository.findRefById(1L)).thenReturn(Optional.of(ref(launch)));
     when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(item));
 

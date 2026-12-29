@@ -55,16 +55,7 @@ public class TestItemUniqueIdGenerator implements UniqueIdGenerator {
     return TRAIT + DigestUtils.md5Hex(forEncoding);
   }
 
-  /**
-   * Generates unique id from already resolved values without loading test item entities
-   *
-   * @param projectId  {@link Launch#getProjectId()}
-   * @param launchName {@link Launch#getName()}
-   * @param pathNames  names of parent items ordered by their ids
-   * @param itemName   {@link TestItem#getName()}
-   * @param parameters {@link TestItem#getParameters()}
-   * @return unique id
-   */
+  @Override
   public String generate(Long projectId, String launchName, List<String> pathNames,
       String itemName, Collection<Parameter> parameters) {
     String forEncoding = prepareForEncoding(projectId, launchName, pathNames, itemName, parameters);

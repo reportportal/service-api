@@ -90,6 +90,26 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
   void mergeLaunchTestItems(Long launchId);
 
   /**
+   * Reads the two columns the insert triggers of the launch table fill in, see {@link LaunchGeneratedValues}.
+   *
+   * @param id {@link Launch#getId()}
+   * @return the generated values, or empty if there is no such launch
+   */
+  @Query("SELECT l.number AS number, l.approximateDuration AS approximateDuration FROM Launch l WHERE l.id = :id")
+  Optional<LaunchGeneratedValues> findGeneratedValuesById(@Param("id") Long id);
+
+  /**
+   * The values the database assigns to a new launch: the insert triggers set the next number of the launch name in
+   * the project and the average duration of the previous launches with this name.
+   */
+  interface LaunchGeneratedValues {
+
+    Long getNumber();
+
+    double getApproximateDuration();
+  }
+
+  /**
    * Checks if a {@link Launch} has items with retries.
    *
    * @param launchId Current {@link Launch#id}
@@ -109,7 +129,7 @@ public interface LaunchRepository extends ReportPortalRepository<Launch, Long>,
   @Query(value =
       "SELECT exists(SELECT 1 FROM test_item ti JOIN test_item_results tir ON ti.item_id = tir.result_id "
           + " WHERE ti.launch_id = :launchId AND ti.parent_id IS NULL AND ti.has_stats = TRUE "
-          + " AND CAST(tir.status AS VARCHAR) NOT IN (:statuses))", nativeQuery = true)
+          + " AND tir.status <> ALL(CAST(:statuses AS status_enum[])))", nativeQuery = true)
   boolean hasRootItemsWithStatusNotEqual(@Param("launchId") Long launchId,
       @Param("statuses") String... statuses);
 

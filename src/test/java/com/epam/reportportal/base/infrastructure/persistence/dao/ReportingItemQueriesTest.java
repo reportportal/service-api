@@ -22,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries.ItemState;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,6 +88,22 @@ class ReportingItemQueriesTest extends BaseMvcTest {
   @Test
   void noStateOfMissingItem() {
     assertTrue(reportingItemQueries.findItemState(-1L).isEmpty());
+  }
+
+  @Test
+  void namesByIdsWithMissingItemAndMissingName() {
+    Map<Long, String> names = reportingItemQueries.findNamesByIds(List.of(SUITE, TEST, WITHOUT_RESULTS, -1L));
+
+    Map<Long, String> expected = new HashMap<>();
+    expected.put(SUITE, "suite");
+    expected.put(TEST, "test");
+    expected.put(WITHOUT_RESULTS, null);
+    assertEquals(expected, names);
+  }
+
+  @Test
+  void namesOfNoIds() {
+    assertTrue(reportingItemQueries.findNamesByIds(List.of()).isEmpty());
   }
 
   private void item(long id, String type, String name, String path, Long parentId, boolean hasChildren) {

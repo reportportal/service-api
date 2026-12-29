@@ -56,6 +56,8 @@ import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRef;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -119,6 +121,8 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
   private final LaunchRepository launchRepository;
 
+  private final LaunchRefRepository launchRefRepository;
+
   private final ChangeStatusHandler changeStatusHandler;
 
   private final RetryHandler retryHandler;
@@ -137,7 +141,8 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
       FinishHierarchyHandler<TestItem> finishHierarchyHandler, LogIndexer logIndexer,
       Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping,
       IssueEntityRepository issueEntityRepository, ChangeStatusHandler changeStatusHandler,
-      ApplicationEventPublisher eventPublisher, LaunchRepository launchRepository, RetryHandler retryHandler,
+      ApplicationEventPublisher eventPublisher, LaunchRepository launchRepository,
+      LaunchRefRepository launchRefRepository, RetryHandler retryHandler,
       ExternalTicketHandler externalTicketHandler, TestItemAttributeHandlerService testItemAttributeHandlerService,
       TestItemStatisticsService testItemStatisticsService) {
     this.testItemRepository = testItemRepository;
@@ -147,6 +152,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
     this.statusChangingStrategyMapping = statusChangingStrategyMapping;
     this.issueEntityRepository = issueEntityRepository;
     this.launchRepository = launchRepository;
+    this.launchRefRepository = launchRefRepository;
     this.changeStatusHandler = changeStatusHandler;
     this.eventPublisher = eventPublisher;
     this.retryHandler = retryHandler;
@@ -162,16 +168,27 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
     final TestItem testItem = testItemRepository.findByUuid(testItemId)
         .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, testItemId));
 
-    final Launch launch = retrieveLaunch(testItem);
+    // The launch and, later, the parent are read with jOOQ, which does not see entity changes that are not flushed
+    // yet. A request of its own has none here; a caller that runs in a wider transaction gets its changes written
+    // at this point, where the lock statement flushed them before.
+    testItemRepository.flush();
+
+    final LaunchRef launchRef = retrieveLaunch(testItem);
 
     // Checks and reads that write nothing go before the lock, so that it is held for a shorter time. Everything
     // after it may write: the lock must be taken before the first write to a row other transactions can see.
-    validateRoles(user, membershipDetails, launch);
+    validateRoles(user, membershipDetails, launchRef);
     verifyTestItem(testItem, fromValue(finishExecutionRQ.getStatus()));
     final IssueType issueType = isFinishedAsParent(testItem) ? null
         : resolveIssueType(testItem, finishExecutionRQ, membershipDetails.getProjectId());
+    final boolean retry = BooleanUtils.toBoolean(finishExecutionRQ.getRetry()) || StringUtils.isNotBlank(
+        finishExecutionRQ.getRetryOf());
+    // The entity, with its attributes and statistics, is loaded only when the finish may write the launch: its
+    // status is recalculated when it is not in progress, a retry marks it. Otherwise it stays null.
+    final Launch launch = retry || launchRef.status() != IN_PROGRESS ? launchRepository.findById(launchRef.id())
+        .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, launchRef.id())) : null;
 
-    testItemStatisticsService.acquireAdvisoryLock(launch.getId());
+    testItemStatisticsService.acquireAdvisoryLock(launchRef.id());
 
     final TestItemResults testItemResults =
         processItemResults(user, membershipDetails, launch, testItem, finishExecutionRQ, issueType);
@@ -186,8 +203,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
     testItemAttributeHandlerService.handleTestItemFinish(itemForUpdate);
 
-    if (BooleanUtils.toBoolean(finishExecutionRQ.getRetry()) || StringUtils.isNotBlank(
-        finishExecutionRQ.getRetryOf())) {
+    if (retry) {
       processRetryOnFinish(launch, itemForUpdate, finishExecutionRQ);
     }
 
@@ -204,13 +220,14 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
    * If test item has descendants, it's status is resolved from statistics When status provided, no matter test item has
    * or not descendants, test item status is resolved to provided
    *
+   * @param launch           launch entity, {@code null} if the launch is in progress and is not written
    * @param testItem         {@link TestItem}
    * @param finishTestItemRQ {@link FinishTestItemRQ}
    * @param issueType        issue type resolved by {@link #resolveIssueType}, {@code null} if the item gets no issue
    * @return TestItemResults {@link TestItemResults}
    */
   private TestItemResults processItemResults(ReportPortalUser user,
-      MembershipDetails membershipDetails, Launch launch, TestItem testItem,
+      MembershipDetails membershipDetails, @Nullable Launch launch, TestItem testItem,
       FinishTestItemRQ finishTestItemRQ, @Nullable IssueType issueType) {
 
     TestItemResults testItemResults;
@@ -229,7 +246,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
     return testItem.isHasChildren() || testItem.getType().higherThan(TestItemTypeEnum.STEP);
   }
 
-  private Launch retrieveLaunch(TestItem testItem) {
+  private LaunchRef retrieveLaunch(TestItem testItem) {
 
     return ofNullable(testItem.getRetryOf()).map(retryParentId -> {
           TestItem retryParent = testItemRepository.findById(retryParentId)
@@ -239,11 +256,23 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
         .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND));
   }
 
-  private Optional<Launch> getLaunch(TestItem testItem) {
-    return ofNullable(testItem.getLaunchId()).map(launchRepository::findById).orElseGet(
+  private Optional<LaunchRef> getLaunch(TestItem testItem) {
+    return ofNullable(testItem.getLaunchId()).map(launchRefRepository::findRefById).orElseGet(
         () -> ofNullable(testItem.getParentId()).flatMap(testItemRepository::findById)
-            .map(TestItem::getLaunchId).map(launchRepository::findById)
+            .map(TestItem::getLaunchId).map(launchRefRepository::findRefById)
             .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND)));
+  }
+
+  /**
+   * Recalculates the status of the launch. A launch in progress keeps its status, so the entity is not even loaded
+   * for it.
+   *
+   * @param launch launch entity, {@code null} if the launch is in progress
+   */
+  private void changeLaunchStatus(@Nullable Launch launch) {
+    if (launch != null) {
+      changeStatusHandler.changeLaunchStatus(launch);
+    }
   }
 
   /**
@@ -262,24 +291,24 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
   }
 
   private void validateRoles(ReportPortalUser user, MembershipDetails membershipDetails,
-      Launch launch) {
+      LaunchRef launch) {
     if (user.getUserRole() != UserRole.ADMINISTRATOR) {
-      expect(launch.getProjectId(), equalTo(membershipDetails.getProjectId())).verify(
+      expect(launch.projectId(), equalTo(membershipDetails.getProjectId())).verify(
           ACCESS_DENIED);
 
-      if (!launch.isRerun()
+      if (!launch.rerun()
           // TODO revert equals to avoid nullpointers
           && (membershipDetails.getOrgRole().lowerThan(OrganizationRole.MANAGER)
           && membershipDetails.getProjectRole()
           .equals(ProjectRole.VIEWER))) {
-        expect(user.getUserId(), Predicate.isEqual(launch.getUserId())).verify(
+        expect(user.getUserId(), Predicate.isEqual(launch.userId())).verify(
             FINISH_ITEM_NOT_ALLOWED, "You are not a launch owner.");
       }
     }
   }
 
   private TestItemResults processParentItemResult(TestItem testItem,
-      FinishTestItemRQ finishTestItemRQ, Launch launch, ReportPortalUser user,
+      FinishTestItemRQ finishTestItemRQ, @Nullable Launch launch, ReportPortalUser user,
       MembershipDetails membershipDetails) {
 
     TestItemResults testItemResults = testItem.getItemResults();
@@ -305,14 +334,14 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
             && ATTRIBUTE_VALUE_INTERRUPTED.equalsIgnoreCase(attribute.getValue()));
 
     changeStatusHandler.changeParentStatus(testItem, membershipDetails, user);
-    changeStatusHandler.changeLaunchStatus(launch);
+    changeLaunchStatus(launch);
 
     return testItemResults;
   }
 
   private TestItemResults processChildItemResult(TestItem testItem,
       FinishTestItemRQ finishTestItemRQ, ReportPortalUser user,
-      MembershipDetails membershipDetails, Launch launch, @Nullable IssueType issueType) {
+      MembershipDetails membershipDetails, @Nullable Launch launch, @Nullable IssueType issueType) {
     TestItemResults testItemResults = testItem.getItemResults();
     StatusEnum actualStatus = finishStatusOfLeaf(finishTestItemRQ);
     Optional<IssueEntity> resolvedIssue = resolveIssue(user, finishTestItemRQ.getIssue(), issueType);
@@ -323,7 +352,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
       if (testItem.getRetryOf() == null) {
         // nothing in this transaction has touched the parent yet, so its committed state may be read directly
         changeStatusHandler.changeParentStatusOfFinishedLeaf(testItem, membershipDetails, user);
-        changeStatusHandler.changeLaunchStatus(launch);
+        changeLaunchStatus(launch);
         if (testItem.isHasRetries()) {
           retryHandler.finishRetries(testItem, JStatusEnum.valueOf(actualStatus.name()),
               finishTestItemRQ.getEndTime()

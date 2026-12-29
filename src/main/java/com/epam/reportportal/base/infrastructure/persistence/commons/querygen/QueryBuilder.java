@@ -140,6 +140,11 @@ public class QueryBuilder {
    */
   private final Set<String> joinedStatistics = new HashSet<>();
 
+  /**
+   * Criteria of the filter whose tables are not joined, because the filter does not need them
+   */
+  private final Set<String> notJoinedCriteria = new HashSet<>();
+
   private QueryBuilder(FilterTarget target) {
     filterTarget = target;
     query = target.getQuery();
@@ -159,7 +164,10 @@ public class QueryBuilder {
   private QueryBuilder(Queryable queryable, Set<String> fields) {
     filterTarget = queryable.getTarget();
     this.query = queryable.toQuery();
-    addJoinsToQuery(this.query, filterTarget, fields);
+    queryable.getFilterConditions().stream().flatMap(condition -> condition.getAllConditions().stream())
+        .map(FilterCondition::getSearchCriteria).forEach(notJoinedCriteria::add);
+    notJoinedCriteria.removeAll(queryable.getJoinedCriteria(true));
+    addJoinsToQuery(this.query, filterTarget, Sets.difference(fields, notJoinedCriteria));
   }
 
   public static QueryBuilder newBuilder(FilterTarget target) {
@@ -312,6 +320,9 @@ public class QueryBuilder {
       if (order.getProperty().startsWith(STATISTICS_KEY)
           || !criteria.getAggregateCriteria().equals(criteria.getQueryCriteria())) {
         query.withAggregates();
+      }
+      if (notJoinedCriteria.remove(order.getProperty())) {
+        criteria.getJoinChain().forEach(query::addJoinIfAbsent);
       }
       Field<?> sortField = field(criteria.getAggregateCriteria());
 

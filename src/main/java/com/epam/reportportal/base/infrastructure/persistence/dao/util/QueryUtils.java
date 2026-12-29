@@ -29,6 +29,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Fi
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Set;
 import org.jooq.SortOrder;
 import org.jooq.impl.DSL;
@@ -61,8 +62,10 @@ public final class QueryUtils {
       return QueryBuilder.newBuilder(filter, joinFields);
     }
 
-    // The latest launches already satisfy the filter, so its expensive HAVING part is not repeated for them.
-    // The WHERE part is redundant too, it is here only to let the planner start from the launches of the project.
+    // The latest launches already satisfy the filter, so its expensive parts are not repeated for them: only the WHERE
+    // part is, it is redundant too and is here only to let the planner start from the launches of the project.
+    joinFields = new HashSet<>(filter.getJoinedCriteria(true));
+    joinFields.addAll(collectJoinFields(sort));
     return QueryBuilder.newBuilder(filter.getTarget(), joinFields)
         .addCondition(filter.toCondition().get(ConditionType.WHERE))
         .with(LAUNCH.NUMBER, SortOrder.DESC)

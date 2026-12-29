@@ -93,6 +93,8 @@ public class CriteriaHolder {
 
   private boolean singleValued;
 
+  private transient ToManyCriteria toManyCriteria;
+
   public CriteriaHolder() {
     // added for deserialization from DB
   }
@@ -190,6 +192,17 @@ public class CriteriaHolder {
 
   public void setSingleValued(boolean singleValued) {
     this.singleValued = singleValued;
+  }
+
+  /**
+   * @return the way to check the criteria without joining its tables, empty if there is none
+   */
+  public Optional<ToManyCriteria> getToManyCriteria() {
+    return Optional.ofNullable(toManyCriteria);
+  }
+
+  public void setToManyCriteria(ToManyCriteria toManyCriteria) {
+    this.toManyCriteria = toManyCriteria;
   }
 
   /**

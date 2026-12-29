@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.jooq.Condition;
 import org.jooq.Operator;
@@ -59,6 +60,7 @@ public class CompositeFilter implements Queryable {
     QueryBuilder query = QueryBuilder.newBuilder(this.target);
     Map<ConditionType, Condition> conditions = toCondition();
     return query.addCondition(conditions.get(ConditionType.WHERE))
+        .addCondition(conditions.get(ConditionType.SEMI_JOIN))
         .addHavingCondition(conditions.get(ConditionType.HAVING))
         .getQuerySupplier();
   }
@@ -80,6 +82,13 @@ public class CompositeFilter implements Queryable {
       });
     }
     return resultedConditions;
+  }
+
+  @Override
+  public Set<String> getJoinedCriteria(boolean conjunction) {
+    return filters.stream()
+        .flatMap(filter -> filter.getJoinedCriteria(conjunction && operator == Operator.AND).stream())
+        .collect(Collectors.toSet());
   }
 
   @Override

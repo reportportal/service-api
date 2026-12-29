@@ -159,11 +159,11 @@ public class FilterCondition implements ConvertibleCondition, Serializable {
 
   @Override
   public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget) {
-    return toCondition(filterTarget, false);
+    return toCondition(filterTarget, ConditionScope.GROUPED);
   }
 
   @Override
-  public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget, boolean conjunction) {
+  public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget, ConditionScope scope) {
 
     Optional<CriteriaHolder> criteriaHolder = filterTarget.getCriteriaByFilter(searchCriteria);
 
@@ -176,7 +176,13 @@ public class FilterCondition implements ConvertibleCondition, Serializable {
     CriteriaHolder holder = criteriaHolder.get();
     holder.validateCondition(this.condition, ErrorType.INCORRECT_FILTER_PARAMETERS);
 
-    boolean rowLevel = conjunction && holder.isSingleValued() && ROW_LEVEL_CONDITIONS.contains(this.condition);
+    Optional<org.jooq.Condition> semiJoin = toSemiJoin(holder, scope);
+    if (semiJoin.isPresent()) {
+      return Collections.singletonMap(ConditionType.SEMI_JOIN, semiJoin.get());
+    }
+
+    boolean rowLevel = scope == ConditionScope.CONJUNCTION && holder.isSingleValued()
+        && ROW_LEVEL_CONDITIONS.contains(this.condition);
     org.jooq.Condition condition = this.condition.toCondition(this, rowLevel ? holder.withoutAggregate() : holder);
 
     /* Does FilterCondition contains negative=true? */
@@ -188,6 +194,17 @@ public class FilterCondition implements ConvertibleCondition, Serializable {
     } else {
       return Collections.singletonMap(ConditionType.WHERE, condition);
     }
+  }
+
+  @Override
+  public Set<String> getJoinedCriteria(FilterTarget filterTarget, ConditionScope scope) {
+    return filterTarget.getCriteriaByFilter(searchCriteria).flatMap(holder -> toSemiJoin(holder, scope)).isPresent()
+        ? Set.of() : Set.of(searchCriteria);
+  }
+
+  private Optional<org.jooq.Condition> toSemiJoin(CriteriaHolder holder, ConditionScope scope) {
+    return scope == ConditionScope.GROUPED ? Optional.empty()
+        : holder.getToManyCriteria().flatMap(criteria -> criteria.toCondition(this, holder));
   }
 
   @Override

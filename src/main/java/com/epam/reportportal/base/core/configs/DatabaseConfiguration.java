@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.configs;
 
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportPortalRepositoryImpl;
+import com.epam.reportportal.base.infrastructure.persistence.dao.util.CustomPlanListener;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.io.Serializable;
@@ -136,6 +137,7 @@ public class DatabaseConfiguration {
     jooqConfiguration.set(SQLDialect.POSTGRES);
     jooqConfiguration.set(new DefaultAnnotatedPojoMemberProvider());
     jooqConfiguration.setConnectionProvider(connectionProvider());
+    jooqConfiguration.set(new CustomPlanListener());
     return jooqConfiguration;
   }
 

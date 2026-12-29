@@ -271,8 +271,10 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
     log.debug("Duplicating TMS attachment with ID: {}", originalAttachment.getId());
 
     try {
-      // Step 1: Generate new unique filename to avoid conflicts
-      var newFileName = generateDuplicateFileName(originalAttachment.getFileName());
+      // Step 1: Build a unique storage key scoped to the project. The data store resolves the project container from
+      // the first key segment, so a key without it would put the copy into the shared default bucket
+      var projectId = originalAttachment.getProjectId();
+      var newStorageKey = buildStorageKey(projectId, originalAttachment.getFileName());
 
       // Step 2: Load original file from data store and save its copy
       String newFileId;
@@ -280,7 +282,7 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
           .load(originalAttachment.getPathToFile())
           .orElseThrow(() -> new ReportPortalException(ErrorType.NOT_FOUND,
               "Original attachment file not found: " + originalAttachment.getPathToFile()))) {
-        newFileId = tmsAttachmentDataStoreService.save(newFileName, originalFileStream);
+        newFileId = tmsAttachmentDataStoreService.save(newStorageKey, originalFileStream);
       }
 
       // Step 3: Duplicate thumbnail if exists
@@ -290,8 +292,8 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
             .load(originalAttachment.getThumbnailPath())
             .orElse(null)) {
           if (thumbnailStream != null) {
-            String newThumbnailName = "thumbnail_" + newFileName;
-            newThumbnailId = tmsAttachmentDataStoreService.save(newThumbnailName, thumbnailStream);
+            var newThumbnailKey = buildThumbnailStorageKey(projectId, originalAttachment.getFileName());
+            newThumbnailId = tmsAttachmentDataStoreService.save(newThumbnailKey, thumbnailStream);
           }
         } catch (Exception e) {
           log.warn("Failed to duplicate thumbnail for attachment {}", originalAttachment.getId(), e);
@@ -310,7 +312,7 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
       var savedDuplicate = tmsAttachmentRepository.save(duplicatedAttachment);
 
       log.debug("Successfully duplicated TMS attachment {} to new attachment {} with file: {}",
-          originalAttachment.getId(), savedDuplicate.getId(), newFileName);
+          originalAttachment.getId(), savedDuplicate.getId(), newStorageKey);
 
       return savedDuplicate;
 
@@ -360,29 +362,6 @@ public class TmsAttachmentServiceImpl implements TmsAttachmentService {
     } else {
       AfterCommit.run("delete the TMS attachment container of project " + projectId,
           () -> tmsAttachmentDataStoreService.deleteContainer(projectId.toString()));
-    }
-  }
-
-  /**
-   * Generates a unique filename for duplicated attachment. * Adds timestamp and UUID to avoid filename conflicts. * *
-   *
-   * @param originalFileName the original filename * @return new unique filename
-   */
-  private String generateDuplicateFileName(String originalFileName) {
-    if (originalFileName == null || originalFileName.trim().isEmpty()) {
-      return "duplicated_attachment_" + System.currentTimeMillis() + "_" + UUID.randomUUID()
-          .toString().substring(0, 8);
-    }
-
-    var baseName = FilenameUtils.getBaseName(originalFileName);
-    var extension = FilenameUtils.getExtension(originalFileName);
-    var timestamp = System.currentTimeMillis();
-    var uniqueId = UUID.randomUUID().toString().substring(0, 8);
-
-    if (!extension.isEmpty()) {
-      return String.format("%s_copy_%d_%s.%s", baseName, timestamp, uniqueId, extension);
-    } else {
-      return String.format("%s_copy_%d_%s", baseName, timestamp, uniqueId);
     }
   }
 

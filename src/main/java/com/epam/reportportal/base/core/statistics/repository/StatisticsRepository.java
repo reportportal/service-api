@@ -114,7 +114,7 @@ public interface StatisticsRepository extends ReportPortalRepository<Statistics,
 
   /**
    * Increments statistics fields by 1 for the launch. Uses UPSERT (INSERT ... ON CONFLICT DO
-   * UPDATE) for efficient operations.
+   * UPDATE) for efficient operations. The rows are written in the order of the field IDs.
    *
    * @param launchId launch ID
    * @param fieldIds array of statistics field IDs to increment
@@ -125,11 +125,73 @@ public interface StatisticsRepository extends ReportPortalRepository<Statistics,
       INSERT INTO launch_statistics (s_counter, statistics_field_id, launch_id)
       SELECT 1, f.fid, :launchId
       FROM fields f
+      ORDER BY f.fid
       ON CONFLICT (statistics_field_id, launch_id)
           DO UPDATE SET s_counter = launch_statistics.s_counter + 1
       """, nativeQuery = true)
   void incrementForLaunch(@Param("launchId") Long launchId,
       @Param("fieldIds") Long[] fieldIds);
+
+  /**
+   * Counts a finished item in one statement: checks that the item can be counted and, if so, increments the given
+   * fields by 1 for all items in the path (ancestors + self) and for the launch.
+   * <p>
+   * The item is counted when it has no children, has statistics enabled, is not a retry and has no statistics rows
+   * yet. The execution fields are incremented only for a {@code STEP}; the defect fields do not depend on the type
+   * (a failed {@code BEFORE_METHOD} is counted as a defect only). The check is done once ({@code elig} is
+   * materialized and sees no row written by this statement), so the rows the statement adds for the item itself do
+   * not switch off the defect fields.
+   * <p>
+   * The check reads committed data with the snapshot taken when the statement starts. The caller must hold the
+   * advisory lock of the launch (see {@link #performAdvisoryLock(Long)}), taken by an <b>earlier</b> statement:
+   * that is what makes the check and the increments atomic against another finish of the same item. Both inserts
+   * write their rows in a fixed order: {@code statistics} by (field ID, item ID), {@code launch_statistics} by field
+   * ID. The insert into {@code launch_statistics} is a data-modifying {@code WITH} part: PostgreSQL always runs it
+   * to completion, although the main statement does not read it.
+   *
+   * @param itemId         ID of the finished item
+   * @param launchId       launch ID
+   * @param pathIds        array of item IDs (ancestors path including self)
+   * @param execFieldIds   execution fields to increment for a {@code STEP}, may be empty
+   * @param defectFieldIds defect fields to increment, may be empty
+   * @return number of {@code statistics} rows written, 0 if the item is not counted
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(value = """
+      WITH elig AS MATERIALIZED (
+             SELECT (ti.type = 'STEP') AS exec_ok
+             FROM   test_item ti
+             WHERE  ti.item_id = :itemId
+               AND  ti.has_children = false
+               AND  ti.has_stats = true
+               AND  ti.retry_of IS NULL
+               AND  NOT EXISTS (SELECT 1 FROM statistics s WHERE s.item_id = :itemId)),
+           f AS MATERIALIZED (
+             SELECT e.fid
+             FROM   elig CROSS JOIN unnest(CAST(:execFieldIds AS bigint[])) AS e(fid)
+             WHERE  elig.exec_ok
+             UNION ALL
+             SELECT d.fid
+             FROM   elig CROSS JOIN unnest(CAST(:defectFieldIds AS bigint[])) AS d(fid)),
+           l AS (
+             INSERT INTO launch_statistics (s_counter, statistics_field_id, launch_id)
+             SELECT 1, f.fid, :launchId
+             FROM f
+             ORDER BY f.fid
+             ON CONFLICT (statistics_field_id, launch_id)
+                 DO UPDATE SET s_counter = launch_statistics.s_counter + 1)
+      INSERT INTO statistics (s_counter, statistics_field_id, item_id)
+      SELECT 1, f.fid, p.item_id
+      FROM f CROSS JOIN unnest(CAST(:pathIds AS bigint[])) AS p(item_id)
+      ORDER BY f.fid, p.item_id
+      ON CONFLICT (statistics_field_id, item_id)
+          DO UPDATE SET s_counter = statistics.s_counter + 1
+      """, nativeQuery = true)
+  int incrementIfEligible(@Param("itemId") Long itemId,
+      @Param("launchId") Long launchId,
+      @Param("pathIds") Long[] pathIds,
+      @Param("execFieldIds") Long[] execFieldIds,
+      @Param("defectFieldIds") Long[] defectFieldIds);
 
   /**
    * Decrements statistics fields by the given amount for all items in the path. Uses GREATEST(0,

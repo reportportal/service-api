@@ -1,0 +1,1726 @@
+{
+ "attributes": [
+  {
+   "key": "env",
+   "system": false,
+   "value": "staging"
+  },
+  {
+   "key": "build",
+   "system": false,
+   "value": "5.14.0-b238"
+  },
+  {
+   "key": "version",
+   "system": false,
+   "value": "5.14.0"
+  },
+  {
+   "key": "branch",
+   "system": false,
+   "value": "main"
+  },
+  {
+   "key": "suite",
+   "system": false,
+   "value": "api-smoke"
+  },
+  {
+   "key": "platform",
+   "system": false,
+   "value": "rest"
+  },
+  {
+   "key": "team",
+   "system": false,
+   "value": "core-api"
+  },
+  {
+   "key": "trigger",
+   "system": false,
+   "value": "nightly"
+  }
+ ],
+ "description": "**API Smoke - Post Deploy** - nightly on `main`, build `5.14.0-b238`\n\n[CI job #238](https://ci.hawkins-lab.dev/job/api-smoke/238/) - [changes](https://git.hawkins-lab.dev/rp/service-api/compare/b237...b238) - [Staging env](https://staging.hawkins-lab.dev)\n\nScope: 20 cases, team `core-api`\n\n## Incident: staging outage\n\n> reporting-service was unreachable 01:10-03:40 UTC, during this run. Failures of this run are tracked in [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521).\n\n| Framework | Platform | Workers |\n|:-:|:-:|:-:|\n| rest-assured | rest | 4 |\n\nMerged since `b237`:\n- service-ui\n  - [#1118](https://git.hawkins-lab.dev/rp/service-ui/pull/1118) Dashboards: lazy-load widget previews\n  - [#1119](https://git.hawkins-lab.dev/rp/service-ui/pull/1119) Log view: remember the log level filter\n\n---\n\nReported by the CI job https://ci.hawkins-lab.dev/job/api-smoke/238/ with `agent-java-junit5 5.4.3`",
+ "endOffsetMs": -780040171,
+ "items": [
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Health** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical |\n|:-:|:-:|\n| 3 | 2 |\n\nCode: [`HealthTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/HealthTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.HealthTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -780244090,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Health",
+   "parent": null,
+   "ref": "i0",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780299000,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3001}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.apiHealthEndpointReturnsUp",
+   "description": "Test case `${case:RP-3001}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/health`",
+   "endOffsetMs": -780297930,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] API health endpoint returns UP",
+     "offsetMs": -780298846
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Triggered by the Jenkins stage\n\n```groovy\nstage('Smoke') {\n    steps {\n        sh './gradlew :smoke:test -Denv=staging'\n    }\n}\n```",
+     "offsetMs": -780298694
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/health'\n```",
+     "offsetMs": -780298542
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Actuator health\n\n```json\n{\n  \"status\": \"UP\",\n  \"components\": {\n    \"db\": {\n      \"status\": \"UP\"\n    },\n    \"rabbit\": {\n      \"status\": \"UP\"\n    },\n    \"diskSpace\": {\n      \"status\": \"UP\"\n    }\n  }\n}\n```",
+     "offsetMs": -780298389
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Smoke report written by `SmokeReportExtension`\n\n### Post-deploy smoke, `staging`\n| api | ui | analyzer |\n|:-:|:-:|:-:|\n| UP | UP | UP |",
+     "offsetMs": -780298237
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| API health endpoint returns UP | 237 |",
+     "offsetMs": -780298085
+    }
+   ],
+   "name": "API health endpoint returns UP",
+   "parent": "i0",
+   "ref": "i1",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780299000,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.apiHealthEndpointReturnsUp",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3002}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.uiIndexPageIsServed",
+   "description": "Test case `${case:RP-3002}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -sI https://<env>.hawkins-lab.dev/ui/`",
+   "endOffsetMs": -780294590,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] UI index page is served",
+     "offsetMs": -780296941
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -sI 'https://staging.hawkins-lab.dev/ui/'\n```",
+     "offsetMs": -780296354
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Head of the served index page\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Report Portal</title>\n  <script defer src=\"app.67620c35.js\"></script>\n</head>\n```",
+     "offsetMs": -780295767
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 122 ms\n- [x] body as expected",
+     "offsetMs": -780295180
+    }
+   ],
+   "name": "UI index page is served",
+   "parent": "i0",
+   "ref": "i2",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780297530,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.uiIndexPageIsServed",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3003}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.authorizationServiceIsReachable",
+   "description": "Test case `${case:RP-3003}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/uat/actuator/info`",
+   "endOffsetMs": -780280830,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Authorization service is reachable",
+     "offsetMs": -780292344
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/uat/actuator/info'\n```",
+     "offsetMs": -780290699
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780289055
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780287410
+    },
+    {
+     "attachment": "attachments/ecc31c06c16f2932-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780285766
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780284121
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.net.ConnectException: Connection refused (Connection refused)\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.epam.ta.smoke.HealthTest.authorizationServiceIsReachable(HealthTest.java:160)",
+     "offsetMs": -780282477
+    }
+   ],
+   "name": "Authorization service is reachable",
+   "parent": "i0",
+   "ref": "i3",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780293990,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.authorizationServiceIsReachable",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3004}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.databaseMigrationVersionMatchesTheBuild",
+   "description": "Test case `${case:RP-3004}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `kubectl -n <env> exec deploy/api -- curl -fsS localhost:8585/info`",
+   "endOffsetMs": -780263970,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Database migration version matches the build",
+     "offsetMs": -780278459
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\nkubectl -n staging exec deploy/api -- curl -fsS 'localhost:8585/info'\n```",
+     "offsetMs": -780276389
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780274320
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780272250
+    },
+    {
+     "attachment": "attachments/6d8841018374c602-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780270181
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780268111
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.net.ConnectException: Connection refused (Connection refused)\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.epam.ta.smoke.HealthTest.databaseMigrationVersionMatchesTheBuild(HealthTest.java:99)",
+     "offsetMs": -780266042
+    }
+   ],
+   "name": "Database migration version matches the build",
+   "parent": "i0",
+   "ref": "i4",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780280530,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.databaseMigrationVersionMatchesTheBuild",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Health"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3005}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.HealthTest.messageBrokerQueuesAreDeclared",
+   "description": "Test case `${case:RP-3005}` - Health\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `kubectl -n <env> exec rabbitmq-0 -- rabbitmqctl list_queues name messages | grep -v '^amq'`",
+   "endOffsetMs": -780245590,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Message broker queues are declared",
+     "offsetMs": -780261059
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\nkubectl -n staging exec rabbitmq-0 -- rabbitmqctl list_queues name messages | grep -v '^amq'\n```",
+     "offsetMs": -780258849
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780256640
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780254430
+    },
+    {
+     "attachment": "attachments/d914c55dbfef5d74-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780252221
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780250011
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.io.IOException: Read timed out\nUpstream api-gateway responded: 504 Gateway Time-out for https://staging.hawkins-lab.dev/api/v1 after 30000 ms\n\tat com.epam.ta.smoke.HealthTest.messageBrokerQueuesAreDeclared(HealthTest.java:117)",
+     "offsetMs": -780247802
+    }
+   ],
+   "name": "Message broker queues are declared",
+   "parent": "i0",
+   "ref": "i5",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780263270,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.HealthTest.messageBrokerQueuesAreDeclared",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Auth** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical | major |\n|:-:|:-:|:-:|\n| 2 | 2 | 1 |\n\nCode: [`AuthTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/AuthTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.AuthTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -780153080,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Auth",
+   "parent": null,
+   "ref": "i6",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780243090,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3006}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.obtainTokenWithApiKey",
+   "description": "Test case `${case:RP-3006}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -sS -X POST https://<env>.hawkins-lab.dev/uat/sso/oauth/token -d 'grant_type=password'`",
+   "endOffsetMs": -780223290,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Obtain token with API key",
+     "offsetMs": -780240614
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -sS -X POST 'https://staging.hawkins-lab.dev/uat/sso/oauth/token' -d 'grant_type=password'\n```",
+     "offsetMs": -780238139
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780235665
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780233190
+    },
+    {
+     "attachment": "attachments/74ff7d5320fce637-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780230716
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780228241
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.io.IOException: Read timed out\nUpstream api-gateway responded: 504 Gateway Time-out for https://staging.hawkins-lab.dev/api/v1 after 30000 ms\n\tat com.epam.ta.smoke.AuthTest.obtainTokenWithApiKey(AuthTest.java:63)",
+     "offsetMs": -780225767
+    }
+   ],
+   "name": "Obtain token with API key",
+   "parent": "i6",
+   "ref": "i7",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780243090,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.obtainTokenWithApiKey",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3007}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.tokenGivesAccessToProjectInfo",
+   "description": "Test case `${case:RP-3007}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/user -H 'Authorization: Bearer ****'`",
+   "endOffsetMs": -780203500,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Token gives access to project info",
+     "offsetMs": -780220290
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/user' -H 'Authorization: Bearer ****'\n```",
+     "offsetMs": -780217892
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780215494
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780213095
+    },
+    {
+     "attachment": "attachments/2fc520eea86d1753-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780210697
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780208299
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.io.IOException: Read timed out\nUpstream api-gateway responded: 504 Gateway Time-out for https://staging.hawkins-lab.dev/api/v1 after 30000 ms\n\tat com.epam.ta.smoke.AuthTest.tokenGivesAccessToProjectInfo(AuthTest.java:169)",
+     "offsetMs": -780205901
+    }
+   ],
+   "name": "Token gives access to project info",
+   "parent": "i6",
+   "ref": "i8",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780222690,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.tokenGivesAccessToProjectInfo",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3008}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.invalidTokenReturns401",
+   "description": "Test case `${case:RP-3008}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -s -o /dev/null -w '%{http_code}' https://<env>.hawkins-lab.dev/api/v1/user -H 'Authorization: Bearer x'`",
+   "endOffsetMs": -780191030,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Invalid token returns 401",
+     "offsetMs": -780201328
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -s -o /dev/null -w '%{http_code}' 'https://staging.hawkins-lab.dev/api/v1/user' -H 'Authorization: Bearer x'\n```",
+     "offsetMs": -780199857
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780198386
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780196915
+    },
+    {
+     "attachment": "attachments/285c12f6fd0c1b8b-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780195445
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780193974
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.net.ConnectException: Connection refused (Connection refused)\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.epam.ta.smoke.AuthTest.invalidTokenReturns401(AuthTest.java:56)",
+     "offsetMs": -780192503
+    }
+   ],
+   "name": "Invalid token returns 401",
+   "parent": "i6",
+   "ref": "i9",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780202800,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.invalidTokenReturns401",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3009}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.projectListIsReturnedForThe",
+   "description": "Test case `${case:RP-3009}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/project/list`",
+   "endOffsetMs": -780176070,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Project list is returned for the user",
+     "offsetMs": -780188809
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/project/list'\n```",
+     "offsetMs": -780186989
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780185170
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780183350
+    },
+    {
+     "attachment": "attachments/5887d0ccc44d80e7-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780181531
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780179711
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "io.restassured.internal.http.HttpResponseException: Unexpected status code 503 Service Unavailable from https://staging.hawkins-lab.dev/api/v1\n\tat com.epam.ta.smoke.AuthTest.projectListIsReturnedForThe(AuthTest.java:78)",
+     "offsetMs": -780177892
+    }
+   ],
+   "name": "Project list is returned for the user",
+   "parent": "i6",
+   "ref": "i10",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780190630,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.projectListIsReturnedForThe",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Auth"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3010}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.AuthTest.userInfoEndpointReturnsRoles",
+   "description": "Test case `${case:RP-3010}` - Auth\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/users`",
+   "endOffsetMs": -780154680,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] User info endpoint returns roles",
+     "offsetMs": -780172870
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/users'\n```",
+     "offsetMs": -780170272
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780167674
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780165075
+    },
+    {
+     "attachment": "attachments/b1968f7c0156ce54-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780162477
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780159879
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "io.restassured.internal.http.HttpResponseException: Unexpected status code 503 Service Unavailable from https://staging.hawkins-lab.dev/api/v1\n\tat com.epam.ta.smoke.AuthTest.userInfoEndpointReturnsRoles(AuthTest.java:43)",
+     "offsetMs": -780157281
+    }
+   ],
+   "name": "User info endpoint returns roles",
+   "parent": "i6",
+   "ref": "i11",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780175470,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.AuthTest.userInfoEndpointReturnsRoles",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Launches** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical | major |\n|:-:|:-:|:-:|\n| 2 | 1 | 2 |\n\nCode: [`LaunchesTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/LaunchesTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.LaunchesTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -780069181,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Launches",
+   "parent": null,
+   "ref": "i12",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780152080,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3011}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.reportMinimalLaunchEndToEnd",
+   "description": "Test case `${case:RP-3011}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `./gradlew :smoke:reportMinimal -Denv=<env>  # reports 1 launch, 1 item`",
+   "endOffsetMs": -780134800,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Report minimal launch end to end",
+     "offsetMs": -780149919
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\n./gradlew :smoke:reportMinimal -Denv=staging  # reports 1 launch, 1 item\n```",
+     "offsetMs": -780147759
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780145600
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780143440
+    },
+    {
+     "attachment": "attachments/54600540d9969456-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780141281
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780139121
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "io.restassured.internal.http.HttpResponseException: Unexpected status code 503 Service Unavailable from https://staging.hawkins-lab.dev/api/v1\n\tat com.epam.ta.smoke.LaunchesTest.reportMinimalLaunchEndToEnd(LaunchesTest.java:93)",
+     "offsetMs": -780136962
+    }
+   ],
+   "name": "Report minimal launch end to end",
+   "parent": "i12",
+   "ref": "i13",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780152080,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.reportMinimalLaunchEndToEnd",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3012}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.reportedLaunchAppearsInTheList",
+   "description": "Test case `${case:RP-3012}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS 'https://<env>.hawkins-lab.dev/api/v1/quality-hub/launch?page.size=1'`",
+   "endOffsetMs": -780115200,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Reported launch appears in the list",
+     "offsetMs": -780131824
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch?page.size=1'\n```",
+     "offsetMs": -780129449
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780127075
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780124700
+    },
+    {
+     "attachment": "attachments/a02fb5a77bd193a8-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780122326
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780119951
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "io.restassured.internal.http.HttpResponseException: Unexpected status code 503 Service Unavailable from https://staging.hawkins-lab.dev/api/v1\n\tat com.epam.ta.smoke.LaunchesTest.reportedLaunchAppearsInTheList(LaunchesTest.java:87)",
+     "offsetMs": -780117577
+    }
+   ],
+   "name": "Reported launch appears in the list",
+   "parent": "i12",
+   "ref": "i14",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780134200,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.reportedLaunchAppearsInTheList",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3013}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.launchStatisticsAreCalculated",
+   "description": "Test case `${case:RP-3013}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/launch/<id>`",
+   "endOffsetMs": -780099340,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Launch statistics are calculated",
+     "offsetMs": -780112779
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/2604'\n```",
+     "offsetMs": -780110859
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780108940
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780107020
+    },
+    {
+     "attachment": "attachments/429928d65cc79138-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780105101
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780103181
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.net.ConnectException: Connection refused (Connection refused)\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.epam.ta.smoke.LaunchesTest.launchStatisticsAreCalculated(LaunchesTest.java:65)",
+     "offsetMs": -780101262
+    }
+   ],
+   "name": "Launch statistics are calculated",
+   "parent": "i12",
+   "ref": "i15",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780114700,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.launchStatisticsAreCalculated",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3014}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.attachmentCanBeDownloaded",
+   "description": "Test case `${case:RP-3014}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS -o Smallpdf.pdf https://<env>.hawkins-lab.dev/api/v1/data/quality-hub/<id>`",
+   "endOffsetMs": -780083201,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Attachment can be downloaded",
+     "offsetMs": -780097059
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS -o Smallpdf.pdf 'https://staging.hawkins-lab.dev/api/v1/data/quality-hub/2666'\n```",
+     "offsetMs": -780095079
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780093100
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780091120
+    },
+    {
+     "attachment": "attachments/357c99ccf1a83102-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780089142
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780087161
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.net.ConnectException: Connection refused (Connection refused)\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.epam.ta.smoke.LaunchesTest.attachmentCanBeDownloaded(LaunchesTest.java:130)",
+     "offsetMs": -780085182
+    }
+   ],
+   "name": "Attachment can be downloaded",
+   "parent": "i12",
+   "ref": "i16",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780099040,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.attachmentCanBeDownloaded",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Launches"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3015}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.LaunchesTest.launchCanBeDeleted",
+   "description": "Test case `${case:RP-3015}` - Launches\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -sS -X DELETE https://<env>.hawkins-lab.dev/api/v1/quality-hub/launch/<id>`",
+   "endOffsetMs": -780070681,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Launch can be deleted",
+     "offsetMs": -780081372
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -sS -X DELETE 'https://staging.hawkins-lab.dev/api/v1/quality-hub/launch/2414'\n```",
+     "offsetMs": -780079845
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780078318
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780076791
+    },
+    {
+     "attachment": "attachments/3c3a05896dbbec79-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780075263
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780073737
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "io.restassured.internal.http.HttpResponseException: Unexpected status code 503 Service Unavailable from https://staging.hawkins-lab.dev/api/v1\n\tat com.epam.ta.smoke.LaunchesTest.launchCanBeDeleted(LaunchesTest.java:52)",
+     "offsetMs": -780072210
+    }
+   ],
+   "name": "Launch can be deleted",
+   "parent": "i12",
+   "ref": "i17",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780082901,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.LaunchesTest.launchCanBeDeleted",
+   "type": "STEP"
+  },
+  {
+   "attributes": [],
+   "codeRef": null,
+   "description": "**Reporting** - post-deploy probes, team `core-api`, 5 cases by priority:\n\n| blocker | critical | major | minor |\n|:-:|:-:|:-:|:-:|\n| 1 | 2 | 1 | 1 |\n\nCode: [`ReportingTest`](https://git.hawkins-lab.dev/rp/qa-automation/blob/main/src/test/java/com/epam/ta/smoke/ReportingTest.java). Run locally:\n\n```bash\n./gradlew :smoke:test --tests 'com.epam.ta.smoke.ReportingTest'\n```\n\n> Runs after every Helm upgrade; a red probe stops the rollout.",
+   "endOffsetMs": -780042171,
+   "hasStats": true,
+   "issue": null,
+   "logs": [],
+   "name": "Reporting",
+   "parent": null,
+   "ref": "i18",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780068181,
+   "status": null,
+   "testCaseId": null,
+   "type": "SUITE"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3016}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.savedFilterReturnsLaunches",
+   "description": "Test case `${case:RP-3016}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/filter/1`",
+   "endOffsetMs": -780053621,
+   "hasStats": true,
+   "issue": {
+    "comment": "Staging outage 01:10-03:40 UTC, reporting-service unreachable. Infra ticket [INFRA-4521](https://jira.hawkins-lab.dev/browse/INFRA-4521). *Not a product problem.*\n\n> status.hawkins-lab.dev, **staging**:\n> > 01:12 UTC Investigating: reporting-service does not answer health checks\n> > 03:40 UTC Resolved: node pool replaced, all pods ready\n\n---\n\nUpdate: re-run of the affected tests on the next build is green.",
+    "tickets": [],
+    "type": "subtype:Environment Down"
+   },
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Saved filter returns launches",
+     "offsetMs": -780066359
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/filter/1'\n```",
+     "offsetMs": -780064540
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 1/3 in 2 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780062721
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 2/3 in 4 s: no answer for `staging.hawkins-lab.dev` within 10 s",
+     "offsetMs": -780060901
+    },
+    {
+     "attachment": "attachments/61007a74d3725eea-kubectl-describe-api.txt",
+     "level": "info",
+     "message": "Pod state attached as `kubectl-describe-api.txt`\n\nStatus page: https://status.hawkins-lab.dev (**staging**)",
+     "offsetMs": -780059082
+    },
+    {
+     "attachment": null,
+     "level": "warn",
+     "message": "Request failed, retry 3/3 exhausted",
+     "offsetMs": -780057262
+    },
+    {
+     "attachment": null,
+     "level": "error",
+     "message": "java.net.ConnectException: Connection refused (Connection refused)\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.epam.ta.smoke.ReportingTest.savedFilterReturnsLaunches(ReportingTest.java:190)",
+     "offsetMs": -780055443
+    }
+   ],
+   "name": "Saved filter returns launches",
+   "parent": "i18",
+   "ref": "i19",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780068181,
+   "status": "failed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.savedFilterReturnsLaunches",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "critical"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3017}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.dashboardListIsReturned",
+   "description": "Test case `${case:RP-3017}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/dashboard`",
+   "endOffsetMs": -780052261,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Dashboard list is returned",
+     "offsetMs": -780053108
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/dashboard'\n```",
+     "offsetMs": -780052897
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Dashboards\n\n```json\n{\n  \"content\": [\n    {\n      \"name\": \"Product Quality Overview\"\n    },\n    {\n      \"name\": \"Triage - On Duty\"\n    }\n  ],\n  \"page\": {\n    \"totalElements\": 6\n  }\n}\n```",
+     "offsetMs": -780052686
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Dashboard list is returned | 121 |",
+     "offsetMs": -780052475
+    }
+   ],
+   "name": "Dashboard list is returned",
+   "parent": "i18",
+   "ref": "i20",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780053321,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.dashboardListIsReturned",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "blocker"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3018}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.widgetContentIsReturnedForA",
+   "description": "Test case `${case:RP-3018}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/widget/42`",
+   "endOffsetMs": -780049601,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Widget content is returned for a saved filter",
+     "offsetMs": -780051168
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```sh\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/widget/42'\n```",
+     "offsetMs": -780050777
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Widget content\n\n```json\n{\n  \"widgetType\": \"overallStatistics\",\n  \"content\": {\n    \"result\": [\n      {\n        \"values\": {\n          \"statistics$executions$total\": \"60\"\n        }\n      }\n    ]\n  }\n}\n```",
+     "offsetMs": -780050386
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Timing\n\n| probe | ms |\n|:--|--:|\n| Widget content is returned for a saved filter | 178 |",
+     "offsetMs": -780049995
+    }
+   ],
+   "name": "Widget content is returned for a saved filter",
+   "parent": "i18",
+   "ref": "i21",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780051561,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.widgetContentIsReturnedForA",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "major"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3019}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.patternAnalysisJobIsScheduled",
+   "description": "Test case `${case:RP-3019}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `curl -fsS https://<env>.hawkins-lab.dev/api/v1/quality-hub/settings`",
+   "endOffsetMs": -780045101,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Pattern analysis job is scheduled",
+     "offsetMs": -780048300
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\ncurl -fsS 'https://staging.hawkins-lab.dev/api/v1/quality-hub/settings'\n```",
+     "offsetMs": -780047501
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Pattern analysis settings\n\n```properties\nanalyzer.isAutoPatternAnalyzerEnabled=true\npattern.rules.enabled=8\n```",
+     "offsetMs": -780046702
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "**UP** on `staging` in 158 ms",
+     "offsetMs": -780045903
+    }
+   ],
+   "name": "Pattern analysis job is scheduled",
+   "parent": "i18",
+   "ref": "i22",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780049101,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.patternAnalysisJobIsScheduled",
+   "type": "STEP"
+  },
+  {
+   "attributes": [
+    {
+     "key": "feature",
+     "system": false,
+     "value": "Reporting"
+    },
+    {
+     "key": "priority",
+     "system": false,
+     "value": "minor"
+    },
+    {
+     "key": "owner",
+     "system": false,
+     "value": "core-api"
+    },
+    {
+     "key": "tms_id",
+     "system": false,
+     "value": "${case:RP-3020}"
+    }
+   ],
+   "codeRef": "com.epam.ta.smoke.ReportingTest.uniqueErrorAnalysisJobIsScheduled",
+   "description": "Test case `${case:RP-3020}` - Reporting\n\nPost-deploy probe, runs right after the Helm upgrade (timeout *30 s*): `kubectl -n <env> logs deploy/analyzer --tail=200 | grep 'analyzer.unique'`",
+   "endOffsetMs": -780043471,
+   "hasStats": true,
+   "issue": null,
+   "logs": [
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "[STEP] Unique error analysis job is scheduled",
+     "offsetMs": -780044214
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Probe\n\n```bash\nkubectl -n staging logs deploy/analyzer --tail=200 | grep 'analyzer.unique'\n```",
+     "offsetMs": -780044029
+    },
+    {
+     "attachment": null,
+     "level": "debug",
+     "message": "Consumer that takes the job\n\n```python\n@app.task(queue=\"analyzer.unique\")\ndef unique_errors(launch_id: int) -> None:\n    clusters = find_clusters(launch_id, min_should_match=0.95)\n    save(clusters)\n```",
+     "offsetMs": -780043844
+    },
+    {
+     "attachment": null,
+     "level": "info",
+     "message": "Checks:\n\n- [x] answered in 94 ms\n- [x] body as expected",
+     "offsetMs": -780043658
+    }
+   ],
+   "name": "Unique error analysis job is scheduled",
+   "parent": "i18",
+   "ref": "i23",
+   "retry": false,
+   "retryOf": null,
+   "startOffsetMs": -780044401,
+   "status": "passed",
+   "testCaseId": "com.epam.ta.smoke.ReportingTest.uniqueErrorAnalysisJobIsScheduled",
+   "type": "STEP"
+  }
+ ],
+ "marker": "uuid with prefix de30da7a- (derive from project, name, build)",
+ "mode": "DEFAULT",
+ "name": "API Smoke - Post Deploy",
+ "ref": "launch:hero/api-smoke/N06 b238",
+ "startOffsetMs": -780300000,
+ "stream": "api-smoke"
+}

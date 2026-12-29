@@ -42,6 +42,15 @@ public record DemoLaunchFile(String ref, String stream, String name, String mode
   public static final String BUILD_KEY = "build";
 
   /**
+   * @param newName the launch name
+   * @return this launch file with another name
+   */
+  public DemoLaunchFile withName(String newName) {
+    return new DemoLaunchFile(ref, stream, newName, mode, marker, description, attributes, startOffsetMs, endOffsetMs,
+        items);
+  }
+
+  /**
    * @return the value of the single {@code build} attribute, or {@code null} when there is none or more than one
    */
   public String build() {

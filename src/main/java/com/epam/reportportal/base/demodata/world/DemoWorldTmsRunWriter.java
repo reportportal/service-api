@@ -25,10 +25,12 @@ import com.epam.reportportal.base.core.tms.dto.TmsMilestonePatchRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneRS;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneStatus;
 import com.epam.reportportal.base.core.tms.dto.TmsMilestoneType;
+import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentAttachmentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionCommentRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRQ;
 import com.epam.reportportal.base.core.tms.dto.TmsTestCaseExecutionRS;
 import com.epam.reportportal.base.core.tms.dto.TmsTestPlanAttributeRQ;
+import com.epam.reportportal.base.core.tms.service.TmsAttachmentService;
 import com.epam.reportportal.base.core.tms.service.TmsManualLaunchService;
 import com.epam.reportportal.base.core.tms.service.TmsMilestoneService;
 import com.epam.reportportal.base.core.tms.service.TmsTestCaseExecutionService;
@@ -47,6 +49,8 @@ import com.epam.reportportal.base.model.issue.IssueDefinition;
 import com.epam.reportportal.base.reporting.Issue;
 import com.epam.reportportal.base.reporting.ItemAttributesRQ;
 import com.epam.reportportal.base.reporting.Mode;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,6 +60,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,7 +73,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>test plans in their milestone, with their cases (automated ones included);</li>
  *   <li>runs: one manual launch per run, started at the run's start in either form
  *   ({@link DemoClock#runStart}), with the marker uuid {@code demo_uuid(project, "manual", name, T0)} like the kit;
- *   the results are written through the execution patch, with their comments; a result's ticket is linked through
+ *   the results are written through the execution patch, with their comments and screenshots (uploaded through
+ *   {@link TmsAttachmentService} and attached to the execution comment); a result's ticket is linked through
  *   the defect update ({@link UpdateTestItemHandler#defineTestItemsIssues}), never through the link endpoint.</li>
  * </ol>
  * The TMS services stamp the run's items and their finish with "now" (EPMRPP-124787: {@code TestCaseItemBuilder},
@@ -84,6 +92,8 @@ public class DemoWorldTmsRunWriter {
   private final TmsTestPlanService planService;
   private final TmsManualLaunchService manualLaunchService;
   private final TmsTestCaseExecutionService executionService;
+  private final TmsAttachmentService attachmentService;
+  private final DemoWorldReader reader;
   private final UpdateTestItemHandler updateTestItemHandler;
   private final LaunchRepository launchRepository;
   private final DSLContext dsl;
@@ -176,11 +186,7 @@ public class DemoWorldTmsRunWriter {
             "Run " + run.ref() + " has no execution for " + result.testCase());
       }
       TmsTestCaseExecutionRQ rq = TmsTestCaseExecutionRQ.builder().status(result.status()).build();
-      if (result.comment() != null && !result.comment().isEmpty()) {
-        rq.setExecutionComment(TmsTestCaseExecutionCommentRQ.builder()
-            .comment(DemoCasePlaceholders.replace(result.comment(), library.displayIdOf()))
-            .build());
-      }
+      rq.setExecutionComment(comment(result, library, projectId));
       TmsTestCaseExecutionRS patched = manualLaunchService.patchTestCaseExecution(membership, launchId,
           execution.getId(), rq, user);
       if (result.ticket() != null) {
@@ -189,6 +195,31 @@ public class DemoWorldTmsRunWriter {
     }
     rebase(launchId, stampedFrom, start);
     return launchId;
+  }
+
+  /**
+   * The result's comment and screenshot, or {@code null} when it has neither (an empty comment is no comment).
+   */
+  private TmsTestCaseExecutionCommentRQ comment(DemoTms.Result result, TmsLibrary library, long projectId) {
+    String text = result.comment() == null || result.comment().isEmpty() ? null
+        : DemoCasePlaceholders.replace(result.comment(), library.displayIdOf());
+    if (text == null && result.screenshot() == null) {
+      return null;
+    }
+    List<TmsTestCaseExecutionCommentAttachmentRQ> attachments = result.screenshot() == null ? null
+        : List.of(new TmsTestCaseExecutionCommentAttachmentRQ(
+            String.valueOf(attachmentService.uploadAttachment(projectId, screenshot(result.screenshot())).getId())));
+    return TmsTestCaseExecutionCommentRQ.builder().comment(text).attachments(attachments).build();
+  }
+
+  private MockMultipartFile screenshot(String path) {
+    String name = DemoWorldLogWriter.fileName(path);
+    String contentType = MediaTypeFactory.getMediaType(name).orElse(MediaType.APPLICATION_OCTET_STREAM).toString();
+    try (InputStream in = reader.resource(path).getInputStream()) {
+      return new MockMultipartFile(name, name, contentType, in.readAllBytes());
+    } catch (IOException e) {
+      throw new ReportPortalException("Unable to read demo screenshot " + path, e);
+    }
   }
 
   /**

@@ -104,14 +104,24 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
   @Override
   @Transactional
   public OperationCompletionRS deleteUser(Long userId, ReportPortalUser loggedInUser) {
-    User deletedUser = deleteUserWithAssociatedData(userId, loggedInUser);
+    User deletedUser = deleteUserWithAssociatedData(userId, loggedInUser, true);
 
     publishUserDeletedEvent(deletedUser, loggedInUser);
 
     return new OperationCompletionRS("User with ID = '" + userId + "' successfully deleted.");
   }
 
-  private User deleteUserWithAssociatedData(Long userId, ReportPortalUser loggedInUser) {
+  @Override
+  @Transactional
+  public OperationCompletionRS deleteUserWithoutNotification(Long userId, ReportPortalUser loggedInUser) {
+    User deletedUser = deleteUserWithAssociatedData(userId, loggedInUser, false);
+
+    publishUserDeletedEvent(deletedUser, loggedInUser);
+
+    return new OperationCompletionRS("User with ID = '" + userId + "' successfully deleted.");
+  }
+
+  private User deleteUserWithAssociatedData(Long userId, ReportPortalUser loggedInUser, boolean notify) {
     User user = userRepository.findById(userId)
         .orElseThrow(() -> new ReportPortalException(ErrorType.USER_NOT_FOUND, userId));
     validateUserDeletion(userId, loggedInUser);
@@ -136,7 +146,9 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
     AfterCommit.run("delete the photo of user " + user.getId(),
         () -> userBinaryDataService.deleteUserPhoto(user));
     tokenBlacklistService.revokeUserTokens(user);
-    sendEmailAboutDeletion(user, loggedInUser);
+    if (notify) {
+      sendEmailAboutDeletion(user, loggedInUser);
+    }
 
     return user;
   }
@@ -156,7 +168,7 @@ public class DeleteUserHandlerImpl implements DeleteUserHandler {
     List<Long> deleted = Lists.newArrayList();
     ids.forEach(userId -> {
       try {
-        deleteUserWithAssociatedData(userId, currentUser);
+        deleteUserWithAssociatedData(userId, currentUser, true);
         deleted.add(userId);
       } catch (ReportPortalException rp) {
         exceptions.add(rp);

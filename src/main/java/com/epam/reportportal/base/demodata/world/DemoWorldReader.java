@@ -166,13 +166,15 @@ public class DemoWorldReader {
 
   /**
    * Launch files of a pack in creation order. The stream is lazy: each file is read when the stream reaches it, so
-   * only one launch is held in memory at a time.
+   * only one launch is held in memory at a time. Launch names carry the pack's {@link DemoPack#namePrefix()}.
    *
    * @param pack the pack
    * @return launch files
    */
   public Stream<DemoLaunchFile> launches(DemoPack pack) {
-    return pack.launchFiles().stream().map(this::launch);
+    Stream<DemoLaunchFile> files = pack.launchFiles().stream().map(this::launch);
+    String prefix = pack.namePrefix();
+    return prefix == null || prefix.isEmpty() ? files : files.map(file -> file.withName(prefix + file.name()));
   }
 
   /**

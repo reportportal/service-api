@@ -27,8 +27,16 @@ import java.util.List;
  * @param dashboards  filters and dashboards
  * @param tms         TMS data
  * @param launchFiles paths of the launch files, in creation order
+ * @param namePrefix  put before the name of every launch read through the reader; empty for the pack as bundled
  */
 public record DemoPack(String name, DemoPackSettings settings, DemoDashboards dashboards, DemoTms tms,
-                       List<String> launchFiles) {
+                       List<String> launchFiles, String namePrefix) {
 
+  /**
+   * The pack as bundled, with its own names.
+   */
+  public DemoPack(String name, DemoPackSettings settings, DemoDashboards dashboards, DemoTms tms,
+      List<String> launchFiles) {
+    this(name, settings, dashboards, tms, launchFiles, "");
+  }
 }

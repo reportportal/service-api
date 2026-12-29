@@ -115,6 +115,17 @@ public class DemoWorldTmsLibraryWriter {
   }
 
   /**
+   * The pre-check of {@link #write}, for a caller that checks everything before its first write.
+   *
+   * @param tms       the pack's TMS data
+   * @param projectId the target project
+   * @throws ReportPortalException 409 on a name clash with an unmarked top-level folder
+   */
+  void checkFolders(DemoTms tms, long projectId) {
+    existingFolders(tms, projectId);
+  }
+
+  /**
    * Top-level folders with a pack name: a marked one is reused, any other one refuses the write.
    */
   private Map<String, Long> existingFolders(DemoTms tms, long projectId) {

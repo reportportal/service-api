@@ -115,6 +115,18 @@ public class CreateUserHandlerImpl implements CreateUserHandler {
   }
 
   @Override
+  public InstanceUser createUserWithoutNotification(NewUserRequest request, ReportPortalUser creator) {
+    var email = userMutationService.normalizeAndValidateEmail(request.getEmail());
+    request.setEmail(email);
+    ofNullable(request.getPassword()).ifPresent(passwordPolicyService::validate);
+
+    var savedUser = saveUser(request);
+    eventPublisher.publishEvent(new UserCreatedEvent(TO_ACTIVITY_RESOURCE.apply(savedUser, null),
+        creator.getUserId(), creator.getEmail()));
+    return UserConverter.TO_INSTANCE_USER.apply(savedUser);
+  }
+
+  @Override
   public OperationCompletionRS createRestorePasswordBid(RestorePasswordRQ rq, String baseUrl) {
     var email = NORMALIZE_EMAIL.apply(rq.getEmail());
 

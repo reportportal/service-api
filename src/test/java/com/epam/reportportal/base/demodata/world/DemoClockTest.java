@@ -151,4 +151,41 @@ class DemoClockTest {
     assertThatThrownBy(() -> clock.runStart(run(0L, -18, 10d))).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> clock.runStart(run(null, -18, null))).isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void generationClockPutsTheLatestLaunchEndOrRunStartAtNow() {
+    DemoWorldReader reader = new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    Instant now = Instant.ofEpochMilli(1_800_000_000_250L);
+
+    DemoClock launchLatest = DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(-90_000L, -5_000L),
+        List.of(run(-60_000L, null, null)));
+    assertThat(launchLatest.at(-5_000L)).isEqualTo(Instant.ofEpochSecond(1_800_000_000L));
+
+    DemoClock runLatest = DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(-90_000L),
+        List.of(run(-2_000L, null, null), run(null, -18, 10d)));
+    assertThat(runLatest.runStart(run(-2_000L, null, null))).isEqualTo(Instant.ofEpochSecond(1_800_000_000L));
+    assertThat(runLatest.at(-90_000L)).isEqualTo(Instant.ofEpochMilli(1_800_000_000_000L - 88_000L));
+
+    assertThat(DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(), List.of()).t0())
+        .isEqualTo(Instant.ofEpochSecond(1_800_000_000L));
+  }
+
+  @Test
+  void shippedPacksEndNotAfterTheGenerationTime() {
+    DemoWorldReader reader = new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    Instant now = Instant.parse("2026-12-29T12:34:56.789Z");
+    for (String name : reader.packs()) {
+      var pack = reader.pack(name);
+      List<Long> ends = pack.launchFiles().stream().map(reader::launchEndOffsetMs).toList();
+      assertThat(ends).as(name).isEqualTo(pack.launchFiles().stream().map(f -> reader.launch(f).endOffsetMs())
+          .toList());
+      DemoClock clock = DemoWorldGenerator.clockFor(now, reader.calendar(), ends, pack.tms().runs());
+      Instant latest = ends.stream().map(clock::at).max(Instant::compareTo).orElseThrow();
+      for (DemoTms.Run run : pack.tms().runs()) {
+        Instant start = clock.runStart(run);
+        latest = start.isAfter(latest) ? start : latest;
+      }
+      assertThat(latest).as(name).isBetween(now.minusSeconds(1), now);
+    }
+  }
 }

@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.reportportal.base.core.events.domain.LaunchFinishedEvent;
+import com.epam.reportportal.base.demodata.world.DemoClock;
 import com.epam.reportportal.base.demodata.world.DemoNames;
 import com.epam.reportportal.base.demodata.world.DemoUuids;
 import com.epam.reportportal.base.demodata.world.DemoWorldGenerator;
@@ -40,9 +41,13 @@ import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.DefaultResourceLoader;
@@ -113,6 +118,53 @@ class DemoDataControllerTest extends BaseMvcTest {
     assertThat(count("SELECT count(*) FROM dashboard d JOIN owned_entity o ON o.id = d.id WHERE o.project_id = ? "
         + "AND o.owner = 'user-member-editor@example.com'")).isEqualTo(counts.get("dashboards"));
     assertThat(count("SELECT count(*) FROM pattern_template WHERE project_id = ?")).isEqualTo(counts.get("patterns"));
+  }
+
+  @Test
+  void theLatestEventOfThePackIsTheGenerationTimeAndTheTimesKeepTheirDistances() throws Exception {
+    Instant before = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+    generate(editorToken).andExpect(status().isOk());
+    Instant after = Instant.now();
+
+    DemoPack pack = reader.pack("start");
+    List<DemoLaunchFile> files = reader.launches(pack)
+        .sorted(Comparator.comparingLong(DemoLaunchFile::startOffsetMs)).toList();
+    List<Map<String, Object>> launches = jdbc.queryForList("SELECT id, " + millis("start_time") + " AS s, "
+        + millis("end_time") + " AS e FROM launch WHERE project_id = ? AND test_plan_id IS NULL ORDER BY start_time",
+        PROJECT_ID);
+    assertThat(launches).hasSize(files.size());
+    long t0 = ((Number) launches.getFirst().get("s")).longValue() - files.getFirst().startOffsetMs();
+    assertThat(t0 % 1000).as("T0 is whole seconds").isZero();
+
+    for (int i = 0; i < files.size(); i++) {
+      DemoLaunchFile file = files.get(i);
+      Map<String, Object> launch = launches.get(i);
+      assertThat(((Number) launch.get("s")).longValue()).isEqualTo(t0 + file.startOffsetMs());
+      assertThat(((Number) launch.get("e")).longValue()).isEqualTo(t0 + file.endOffsetMs());
+      long launchId = ((Number) launch.get("id")).longValue();
+      assertThat(jdbc.queryForList("SELECT " + millis("start_time") + " FROM test_item WHERE launch_id = ? "
+          + "ORDER BY 1", Long.class, launchId))
+          .containsExactlyElementsOf(file.items().stream().map(item -> t0 + item.startOffsetMs()).sorted().toList());
+      assertThat(jdbc.queryForList("SELECT " + millis("l.log_time") + " FROM log l JOIN test_item ti "
+          + "ON ti.item_id = l.item_id WHERE ti.launch_id = ? ORDER BY 1", Long.class, launchId))
+          .containsExactlyElementsOf(file.items().stream().flatMap(item -> item.logs() == null ? Stream.empty()
+              : item.logs().stream()).map(log -> t0 + log.offsetMs()).sorted().toList());
+    }
+
+    DemoClock clock = new DemoClock(Instant.ofEpochMilli(t0), reader.calendar().nightStart().anchorBackSeconds(),
+        reader.calendar().nightStart().nights());
+    List<Long> runStarts = pack.tms().runs().stream().map(run -> clock.runStart(run).toEpochMilli()).sorted()
+        .toList();
+    assertThat(jdbc.queryForList("SELECT " + millis("start_time") + " FROM launch WHERE project_id = ? "
+        + "AND test_plan_id IS NOT NULL ORDER BY 1", Long.class, PROJECT_ID)).containsExactlyElementsOf(runStarts);
+    long latest = Math.max(files.stream().mapToLong(f -> t0 + f.endOffsetMs()).max().orElseThrow(),
+        runStarts.getLast());
+    assertThat(Instant.ofEpochMilli(latest)).as("the latest event of the pack is the generation time")
+        .isBetween(before.minusSeconds(1), after);
+  }
+
+  private static String millis(String column) {
+    return "round(extract(epoch FROM " + column + ") * 1000)::bigint";
   }
 
   @Test

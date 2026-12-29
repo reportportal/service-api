@@ -309,6 +309,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jooq.Field;
@@ -316,6 +317,7 @@ import org.jooq.JoinType;
 import org.jooq.Record;
 import org.jooq.SelectField;
 import org.jooq.SelectQuery;
+import org.jooq.TableLike;
 import org.jooq.impl.DSL;
 
 public enum FilterTarget {
@@ -569,7 +571,7 @@ public enum FilterTarget {
           String.class,
           Lists.newArrayList(
               JoinEntity.of(USERS, JoinType.LEFT_OUTER_JOIN, LAUNCH.USER_ID.eq(USERS.ID)))
-      ).withAggregateCriteria(DSL.max(USERS.LOGIN).toString()).get(),
+      ).withSingleValueAggregate(DSL.max(USERS.LOGIN).toString()).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_LAUNCH_TYPE, LAUNCH.LAUNCH_TYPE,
           JLaunchTypeEnum.class).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_RETENTION_POLICY, LAUNCH.RETENTION_POLICY,
@@ -602,6 +604,11 @@ public enum FilterTarget {
 
     @Override
     protected void joinTablesForFilter(QuerySupplier query) {
+    }
+
+    @Override
+    protected Set<TableLike<?>> toOneTables() {
+      return Set.of(USERS);
     }
 
     @Override
@@ -670,7 +677,7 @@ public enum FilterTarget {
           new CriteriaHolderBuilder().newBuilder(CRITERIA_NAME, TEST_ITEM.NAME, String.class).get(),
           new CriteriaHolderBuilder().newBuilder(TestItemCriteriaConstant.CRITERIA_TYPE,
                   TEST_ITEM.TYPE, JTestItemTypeEnum.class)
-              .withAggregateCriteria(DSL.max(TEST_ITEM.TYPE).toString())
+              .withSingleValueAggregate(DSL.max(TEST_ITEM.TYPE).toString())
               .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_START_TIME, TEST_ITEM.START_TIME,
               Timestamp.class).get(),
@@ -703,7 +710,7 @@ public enum FilterTarget {
                   JoinType.LEFT_OUTER_JOIN,
                   TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID)
               ))
-          ).withAggregateCriteria(DSL.max(TEST_ITEM_RESULTS.STATUS).toString()).get(),
+          ).withSingleValueAggregate(DSL.max(TEST_ITEM_RESULTS.STATUS).toString()).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_END_TIME,
               TEST_ITEM_RESULTS.END_TIME,
               Timestamp.class,
@@ -996,6 +1003,11 @@ public enum FilterTarget {
     }
 
     @Override
+    protected Set<TableLike<?>> toOneTables() {
+      return Set.of(LAUNCH, USERS, TEST_ITEM_RESULTS, ISSUE, ISSUE_TYPE);
+    }
+
+    @Override
     protected Field<Long> idField() {
       return TEST_ITEM.ITEM_ID;
     }
@@ -1222,6 +1234,11 @@ public enum FilterTarget {
     @Override
     protected void joinTablesForFilter(QuerySupplier query) {
 
+    }
+
+    @Override
+    protected Set<TableLike<?>> toOneTables() {
+      return Set.of(ATTACHMENT, TEST_ITEM, TEST_ITEM.as(RETRY_PARENT), TEST_ITEM_RESULTS, ISSUE);
     }
 
     @Override
@@ -2565,9 +2582,8 @@ public enum FilterTarget {
   public QuerySupplier getQuery() {
     SelectQuery<? extends Record> query = DSL.select(idField().as(FILTERED_ID)).getQuery();
     addFrom(query);
-    query.addGroupBy(idField());
 
-    QuerySupplier querySupplier = new QuerySupplier(query);
+    QuerySupplier querySupplier = QuerySupplier.groupedBy(query, idField());
     joinTablesForFilter(querySupplier);
     return querySupplier;
   }
@@ -2589,6 +2605,16 @@ public enum FilterTarget {
    * @param criteria criteria of the sort
    */
   protected void joinTablesForWrapperSort(QuerySupplier query, CriteriaHolder criteria) {
+  }
+
+  /**
+   * Tables that are joined to the filter query and have at most one row for an entity of the target. The grouping by
+   * the entity id is redundant when only these tables are joined.
+   *
+   * @return joined tables
+   */
+  protected Set<TableLike<?>> toOneTables() {
+    return Set.of();
   }
 
   protected void addGroupBy(QuerySupplier query) {

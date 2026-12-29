@@ -63,6 +63,19 @@ public class CriteriaHolderBuilder implements Supplier<CriteriaHolder> {
     return this;
   }
 
+  /**
+   * Sets an aggregate function that only unwraps the one value that a row of the target has. Such an aggregate is
+   * needed for the select and the sort of the grouped query, filters are applied before the grouping.
+   *
+   * @param aggregateCriteria aggregate function
+   * @return {@link CriteriaHolderBuilder}
+   */
+  public CriteriaHolderBuilder withSingleValueAggregate(String aggregateCriteria) {
+    this.criteriaHolder.setAggregateCriteria(aggregateCriteria);
+    this.criteriaHolder.setSingleValued(true);
+    return this;
+  }
+
   public CriteriaHolderBuilder withValueConverter(Function<String, Object> valueConverter) {
     this.criteriaHolder.setValueConverter(valueConverter);
     return this;

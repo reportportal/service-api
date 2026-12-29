@@ -48,12 +48,17 @@ public class CompositeFilterCondition implements ConvertibleCondition {
 
   @Override
   public Map<ConditionType, Condition> toCondition(FilterTarget filterTarget) {
+    return toCondition(filterTarget, false);
+  }
+
+  @Override
+  public Map<ConditionType, Condition> toCondition(FilterTarget filterTarget, boolean conjunction) {
 
     Map<ConditionType, Condition> result = Maps.newHashMapWithExpectedSize(
         ConditionType.values().length);
 
     conditions.forEach(c -> {
-      Map<ConditionType, Condition> conditionMap = c.toCondition(filterTarget);
+      Map<ConditionType, Condition> conditionMap = c.toCondition(filterTarget, conjunction);
       conditionMap.forEach((key, value) -> {
         Condition condition = result.getOrDefault(key, DSL.noCondition());
         result.put(key, DSL.condition(c.getOperator(), condition, value));

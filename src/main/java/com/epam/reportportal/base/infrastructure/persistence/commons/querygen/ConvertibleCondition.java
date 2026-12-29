@@ -30,6 +30,18 @@ public interface ConvertibleCondition {
 
   Map<ConditionType, Condition> toCondition(FilterTarget filterTarget);
 
+  /**
+   * Converts the condition for a query of the target.
+   *
+   * @param filterTarget {@link FilterTarget}
+   * @param conjunction  {@code true} if all conditions of the query are joined by AND. Only then a condition may move
+   *                     from HAVING to WHERE: the two parts are always joined by AND.
+   * @return conditions by the clause they belong to
+   */
+  default Map<ConditionType, Condition> toCondition(FilterTarget filterTarget, boolean conjunction) {
+    return toCondition(filterTarget);
+  }
+
   Operator getOperator();
 
   List<FilterCondition> getAllConditions();

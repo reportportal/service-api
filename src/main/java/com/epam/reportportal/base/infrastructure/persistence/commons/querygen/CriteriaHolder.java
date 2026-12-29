@@ -91,6 +91,8 @@ public class CriteriaHolder {
    */
   private boolean sortingDisabled;
 
+  private boolean singleValued;
+
   public CriteriaHolder() {
     // added for deserialization from DB
   }
@@ -174,6 +176,31 @@ public class CriteriaHolder {
 
   public void setSortingDisabled(boolean sortingDisabled) {
     this.sortingDisabled = sortingDisabled;
+  }
+
+  /**
+   * Tells that the aggregate criteria only unwraps the one value that a row of the target has, e.g.
+   * {@code max(status)} over a one-to-one join.
+   *
+   * @return {@code true} if filtering by the query criteria before the grouping gives the same result
+   */
+  public boolean isSingleValued() {
+    return singleValued;
+  }
+
+  public void setSingleValued(boolean singleValued) {
+    this.singleValued = singleValued;
+  }
+
+  /**
+   * @return the same criteria without the aggregate function
+   */
+  CriteriaHolder withoutAggregate() {
+    CriteriaHolder holder = new CriteriaHolder(filterCriteria, queryCriteria, dataType, joinChain);
+    holder.valueConverter = valueConverter;
+    holder.allowedConditions = allowedConditions;
+    holder.sortingDisabled = sortingDisabled;
+    return holder;
   }
 
   public void validateCondition(Condition condition, ErrorType errorType) {

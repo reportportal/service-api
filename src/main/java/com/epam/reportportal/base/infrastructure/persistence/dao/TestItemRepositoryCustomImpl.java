@@ -992,7 +992,9 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
                 .build()));
 
     return PageableExecutionUtils.getPage(items, pageable,
-        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, joinFields).build()));
+        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
+            .withoutRedundantGrouping()
+            .build()));
   }
 
   @Override

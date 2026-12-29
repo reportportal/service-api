@@ -32,10 +32,12 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.io.Serializable;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -49,6 +51,13 @@ import org.jooq.Operator;
 public class FilterCondition implements ConvertibleCondition, Serializable {
 
   private static final long serialVersionUID = 1L;
+
+  /**
+   * Conditions that compare the plain value, so they give the same result before and after the grouping. EXISTS is not
+   * here, it reads its value in another way for aggregated criteria.
+   */
+  private static final Set<Condition> ROW_LEVEL_CONDITIONS = EnumSet.of(Condition.EQUALS, Condition.NOT_EQUALS,
+      Condition.IN, Condition.EQUALS_ANY, Condition.CONTAINS);
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -150,6 +159,11 @@ public class FilterCondition implements ConvertibleCondition, Serializable {
 
   @Override
   public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget) {
+    return toCondition(filterTarget, false);
+  }
+
+  @Override
+  public Map<ConditionType, org.jooq.Condition> toCondition(FilterTarget filterTarget, boolean conjunction) {
 
     Optional<CriteriaHolder> criteriaHolder = filterTarget.getCriteriaByFilter(searchCriteria);
 
@@ -162,13 +176,14 @@ public class FilterCondition implements ConvertibleCondition, Serializable {
     CriteriaHolder holder = criteriaHolder.get();
     holder.validateCondition(this.condition, ErrorType.INCORRECT_FILTER_PARAMETERS);
 
-    org.jooq.Condition condition = this.condition.toCondition(this, holder);
+    boolean rowLevel = conjunction && holder.isSingleValued() && ROW_LEVEL_CONDITIONS.contains(this.condition);
+    org.jooq.Condition condition = this.condition.toCondition(this, rowLevel ? holder.withoutAggregate() : holder);
 
     /* Does FilterCondition contains negative=true? */
     if (negative) {
       condition = condition.not();
     }
-    if (HAVING_CONDITION.test(this, filterTarget)) {
+    if (!rowLevel && HAVING_CONDITION.test(this, filterTarget)) {
       return Collections.singletonMap(ConditionType.HAVING, condition);
     } else {
       return Collections.singletonMap(ConditionType.WHERE, condition);

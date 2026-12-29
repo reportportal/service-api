@@ -45,6 +45,16 @@ public interface Queryable {
   Map<ConditionType, Condition> toCondition();
 
   /**
+   * The same as {@link #toCondition()} for a filter that is a part of another one.
+   *
+   * @param conjunction {@code true} if the outer filter joins its parts by AND
+   * @return Resulted map
+   */
+  default Map<ConditionType, Condition> toCondition(boolean conjunction) {
+    return toCondition();
+  }
+
+  /**
    * @return {@link FilterTarget}
    */
   FilterTarget getTarget();

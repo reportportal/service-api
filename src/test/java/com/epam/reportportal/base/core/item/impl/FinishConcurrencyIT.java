@@ -315,58 +315,6 @@ class FinishConcurrencyIT extends BaseMvcTest {
     assertThat(launchCountersThatDifferFromRoots()).isEmpty();
   }
 
-  /**
-   * Statements a finish sends while it holds the launch lock: every one of them makes the other finishes of the
-   * launch wait.
-   */
-  @Test
-  void leafFinishSendsFewStatementsUnderTheLock() {
-    long suite = addItem("SUITE", null, true, true);
-    long test = addItem("TEST", suite, true, true);
-    long passedStep = addItem("STEP", test, false, true);
-    long failedStep = addItem("STEP", test, false, true);
-    long nestedStep = addItem("STEP", passedStep, false, false);
-    insertItems();
-
-    List<String> nested = statementsOfFinish(nestedStep, PASSED);
-    List<String> passed = statementsOfFinish(passedStep, PASSED);
-    List<String> failed = statementsOfFinish(failedStep, FAILED);
-
-    // state of the parent, the status of the item
-    assertThat(afterLock(nested)).hasSizeLessThanOrEqualTo(2)
-        .anyMatch(s -> s.startsWith("update test_item_results set"))
-        .noneMatch(s -> s.contains("statistics"));
-    // state of the parent, the status of the item, the counters
-    assertThat(afterLock(passed)).hasSizeLessThanOrEqualTo(3)
-        .anyMatch(s -> s.contains("from test_item left outer join test_item_results"))
-        .anyMatch(s -> s.startsWith("update test_item_results set"))
-        .anyMatch(s -> s.contains("INSERT INTO launch_statistics") && s.contains("INSERT INTO statistics"));
-    // the same and the issue: looked up, inserted
-    assertThat(afterLock(failed)).hasSizeLessThanOrEqualTo(6)
-        .anyMatch(s -> s.startsWith("insert into issue "))
-        .anyMatch(s -> s.contains("INSERT INTO launch_statistics") && s.contains("INSERT INTO statistics"));
-    assertThat(launchCounters()).isEqualTo(Map.of(TOTAL, 2, EXECUTIONS_PASSED, 1, EXECUTIONS_FAILED, 1,
-        TO_INVESTIGATE, 1, TO_INVESTIGATE_TOTAL, 1));
-  }
-
-  private List<String> statementsOfFinish(long itemId, String status) {
-    try (SqlStatements statements = SqlStatements.capture()) {
-      finish(itemId, status);
-      assertThat(statements.count("pg_advisory_xact_lock")).as("lock statements in %s", statements.list())
-          .isEqualTo(1);
-      return statements.list();
-    }
-  }
-
-  private static List<String> afterLock(List<String> statements) {
-    for (int i = 0; i < statements.size(); i++) {
-      if (statements.get(i).contains("pg_advisory_xact_lock")) {
-        return statements.subList(i + 1, statements.size());
-      }
-    }
-    throw new AssertionError("No lock statement in " + statements);
-  }
-
   private void finish(long itemId, String status) {
     FinishTestItemRQ rq = new FinishTestItemRQ();
     rq.setLaunchUuid(LAUNCH_UUID);

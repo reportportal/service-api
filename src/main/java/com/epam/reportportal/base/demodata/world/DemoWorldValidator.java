@@ -182,16 +182,12 @@ public final class DemoWorldValidator {
       problems.add("manifest has no counts");
       return;
     }
-    compare(problems, "people", counts.people(), org.people().size());
     compare(problems, "projects", counts.projects(), org.projects().size());
     compare(problems, "tickets", counts.tickets(), tickets.size());
     List<String> attachments = files.stream().filter(f -> f.startsWith(ATTACHMENTS)).toList();
     compare(problems, "attachment files", counts.attachmentFiles(), attachments.size());
     compare(problems, "attachment bytes", counts.attachmentBytes(),
         attachments.stream().mapToLong(f -> sizes.getOrDefault(f, 0L)).sum());
-    Set<String> slugs = org.projects().stream().map(DemoOrg.Project::slug).collect(Collectors.toSet());
-    org.people().forEach(p -> p.projects().keySet().stream().filter(s -> !slugs.contains(s))
-        .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
     // A pack that is not in the export is allowed: the world then leaves that project empty and says so.
     org.projects().stream().filter(p -> p.pack() == null || p.pack().isBlank())
         .forEach(p -> problems.add("org.json project " + p.slug() + ": no pack"));

@@ -149,14 +149,9 @@ public class GetLogHandlerImpl implements GetLogHandler {
   }
 
   @Override
-  public LogResource getLog(String logId, MembershipDetails membershipDetails,
+  public LogResource getLog(Long logId, MembershipDetails membershipDetails,
       ReportPortalUser user) {
-    LogFull logFull;
-    try {
-      logFull = findById(Long.parseLong(logId));
-    } catch (NumberFormatException e) {
-      logFull = findByUuid(logId);
-    }
+    LogFull logFull = findById(logId);
     validate(logFull, membershipDetails);
     return logConverter.toResource(logFull);
   }
@@ -377,17 +372,6 @@ public class GetLogHandlerImpl implements GetLogHandler {
    */
   private LogFull findById(Long logId) {
     return logService.findById(logId)
-        .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
-  }
-
-  /**
-   * Find logFull item by uuid
-   *
-   * @param logId - log UUID
-   * @return - log item
-   */
-  private LogFull findByUuid(String logId) {
-    return logService.findByUuid(logId)
         .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
   }
 

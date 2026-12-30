@@ -164,10 +164,17 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
     final Launch launch = retrieveLaunch(testItem);
 
+    // Checks and reads that write nothing go before the lock, so that it is held for a shorter time. Everything
+    // after it may write: the lock must be taken before the first write to a row other transactions can see.
+    validateRoles(user, membershipDetails, launch);
+    verifyTestItem(testItem, fromValue(finishExecutionRQ.getStatus()));
+    final IssueType issueType = isFinishedAsParent(testItem) ? null
+        : resolveIssueType(testItem, finishExecutionRQ, membershipDetails.getProjectId());
+
     testItemStatisticsService.acquireAdvisoryLock(launch.getId());
 
     final TestItemResults testItemResults =
-        processItemResults(user, membershipDetails, launch, testItem, finishExecutionRQ);
+        processItemResults(user, membershipDetails, launch, testItem, finishExecutionRQ, issueType);
 
     final TestItem itemForUpdate =
         new TestItemBuilder(testItem).addDescription(finishExecutionRQ.getDescription())
@@ -199,25 +206,27 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
    *
    * @param testItem         {@link TestItem}
    * @param finishTestItemRQ {@link FinishTestItemRQ}
+   * @param issueType        issue type resolved by {@link #resolveIssueType}, {@code null} if the item gets no issue
    * @return TestItemResults {@link TestItemResults}
    */
   private TestItemResults processItemResults(ReportPortalUser user,
       MembershipDetails membershipDetails, Launch launch, TestItem testItem,
-      FinishTestItemRQ finishTestItemRQ) {
-
-    validateRoles(user, membershipDetails, launch);
-    verifyTestItem(testItem, fromValue(finishTestItemRQ.getStatus()));
+      FinishTestItemRQ finishTestItemRQ, @Nullable IssueType issueType) {
 
     TestItemResults testItemResults;
-    if (testItem.isHasChildren() || testItem.getType().higherThan(TestItemTypeEnum.STEP)) {
+    if (isFinishedAsParent(testItem)) {
       testItemResults =
           processParentItemResult(testItem, finishTestItemRQ, launch, user, membershipDetails);
     } else {
       testItemResults =
-          processChildItemResult(testItem, finishTestItemRQ, user, membershipDetails, launch);
+          processChildItemResult(testItem, finishTestItemRQ, user, membershipDetails, launch, issueType);
     }
     testItemResults.setEndTime(finishTestItemRQ.getEndTime());
     return testItemResults;
+  }
+
+  private boolean isFinishedAsParent(TestItem testItem) {
+    return testItem.isHasChildren() || testItem.getType().higherThan(TestItemTypeEnum.STEP);
   }
 
   private Launch retrieveLaunch(TestItem testItem) {
@@ -303,19 +312,17 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
   private TestItemResults processChildItemResult(TestItem testItem,
       FinishTestItemRQ finishTestItemRQ, ReportPortalUser user,
-      MembershipDetails membershipDetails, Launch launch) {
+      MembershipDetails membershipDetails, Launch launch, @Nullable IssueType issueType) {
     TestItemResults testItemResults = testItem.getItemResults();
-    StatusEnum actualStatus = fromValue(finishTestItemRQ.getStatus()).orElse(INTERRUPTED);
-    Optional<IssueEntity> resolvedIssue =
-        resolveIssue(user, actualStatus, testItem, finishTestItemRQ.getIssue(),
-            membershipDetails.getProjectId()
-        );
+    StatusEnum actualStatus = finishStatusOfLeaf(finishTestItemRQ);
+    Optional<IssueEntity> resolvedIssue = resolveIssue(user, finishTestItemRQ.getIssue(), issueType);
 
     if (testItemResults.getStatus() == IN_PROGRESS) {
       testItemResults.setStatus(actualStatus);
       resolvedIssue.ifPresent(issue -> updateItemIssue(testItemResults, issue));
       if (testItem.getRetryOf() == null) {
-        changeStatusHandler.changeParentStatus(testItem, membershipDetails, user);
+        // nothing in this transaction has touched the parent yet, so its committed state may be read directly
+        changeStatusHandler.changeParentStatusOfFinishedLeaf(testItem, membershipDetails, user);
         changeStatusHandler.changeLaunchStatus(launch);
         if (testItem.isHasRetries()) {
           retryHandler.finishRetries(testItem, JStatusEnum.valueOf(actualStatus.name()),
@@ -347,34 +354,56 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
         testItem.getRetryOf()).isEmpty() && testItem.isHasStats();
   }
 
-  private Optional<IssueEntity> resolveIssue(ReportPortalUser user, StatusEnum status,
-      TestItem testItem, @Nullable Issue issue, Long projectId) {
+  private StatusEnum finishStatusOfLeaf(FinishTestItemRQ finishTestItemRQ) {
+    return fromValue(finishTestItemRQ.getStatus()).orElse(INTERRUPTED);
+  }
 
-    if (isIssueRequired(testItem, status)) {
-      return ofNullable(issue).map(is -> {
-        //in provided issue should be locator id or NOT_ISSUE value
-        String locator = is.getIssueType();
-        if (!NOT_ISSUE_FLAG.getValue().equalsIgnoreCase(locator)) {
-          IssueType issueType = issueTypeHandler.defineIssueType(projectId, locator);
-          IssueEntity issueEntity = IssueConverter.TO_ISSUE.apply(is);
-          issueEntity.setIssueType(issueType);
-          if (!CollectionUtils.isEmpty(issue.getExternalSystemIssues())) {
-            externalTicketHandler.linkExternalTickets(user.getUsername(),
-                Lists.newArrayList(issueEntity), new ArrayList<>(issue.getExternalSystemIssues())
-            );
-          }
-          return Optional.of(issueEntity);
-        }
-        return Optional.<IssueEntity>empty();
-      }).orElseGet(() -> {
-        IssueEntity issueEntity = new IssueEntity();
-        IssueType toInvestigate =
-            issueTypeHandler.defineIssueType(projectId, TO_INVESTIGATE.getLocator());
-        issueEntity.setIssueType(toInvestigate);
-        return Optional.of(issueEntity);
-      });
+  /**
+   * The read-only part of the issue resolving, done before the launch lock is taken: finds the issue type a finished
+   * item without children gets.
+   *
+   * @return the issue type from the request, "To Investigate" if the request has no issue, or {@code null} if the
+   * item gets no issue (no issue is required, or the request says "not an issue")
+   */
+  @Nullable
+  private IssueType resolveIssueType(TestItem testItem, FinishTestItemRQ finishTestItemRQ, Long projectId) {
+    if (!isIssueRequired(testItem, finishStatusOfLeaf(finishTestItemRQ))) {
+      return null;
     }
-    return Optional.empty();
+    Issue issue = finishTestItemRQ.getIssue();
+    if (issue == null) {
+      return issueTypeHandler.defineIssueType(projectId, TO_INVESTIGATE.getLocator());
+    }
+    //in provided issue should be locator id or NOT_ISSUE value
+    String locator = issue.getIssueType();
+    if (NOT_ISSUE_FLAG.getValue().equalsIgnoreCase(locator)) {
+      return null;
+    }
+    return issueTypeHandler.defineIssueType(projectId, locator);
+  }
+
+  /**
+   * Builds the issue of the finished item for the issue type found by {@link #resolveIssueType}. Links the external
+   * tickets of the request, which may write, so it runs under the launch lock.
+   */
+  private Optional<IssueEntity> resolveIssue(ReportPortalUser user, @Nullable Issue issue,
+      @Nullable IssueType issueType) {
+    if (issueType == null) {
+      return Optional.empty();
+    }
+    if (issue == null) {
+      IssueEntity issueEntity = new IssueEntity();
+      issueEntity.setIssueType(issueType);
+      return Optional.of(issueEntity);
+    }
+    IssueEntity issueEntity = IssueConverter.TO_ISSUE.apply(issue);
+    issueEntity.setIssueType(issueType);
+    if (!CollectionUtils.isEmpty(issue.getExternalSystemIssues())) {
+      externalTicketHandler.linkExternalTickets(user.getUsername(),
+          Lists.newArrayList(issueEntity), new ArrayList<>(issue.getExternalSystemIssues())
+      );
+    }
+    return Optional.of(issueEntity);
   }
 
   private void updateFinishedItem(TestItemResults testItemResults, StatusEnum actualStatus,

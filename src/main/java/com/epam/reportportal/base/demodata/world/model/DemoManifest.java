@@ -37,14 +37,13 @@ public record DemoManifest(String format, List<String> packs, Counts counts, lon
   /**
    * Counts of the export.
    *
-   * @param people           people in {@code org.json}
    * @param projects         projects in {@code org.json}
    * @param tickets          tickets in {@code tickets.json}
    * @param attachmentFiles  files under {@code attachments/}
    * @param attachmentBytes  their total size
    * @param packs            pack name to its counts ({@code launches}, {@code items}, {@code nested steps}, ...)
    */
-  public record Counts(Integer people, Integer projects, Integer tickets,
+  public record Counts(Integer projects, Integer tickets,
                        @JsonProperty("attachment files") Integer attachmentFiles,
                        @JsonProperty("attachment bytes") Long attachmentBytes,
                        Map<String, Map<String, Long>> packs) {

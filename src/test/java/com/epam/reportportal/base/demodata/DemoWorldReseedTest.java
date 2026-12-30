@@ -48,22 +48,26 @@ class DemoWorldReseedTest extends DemoWorldTestSupport {
 
   @Test
   void offByDefault() throws Exception {
+    long users = count("SELECT count(*) FROM users");
     assertThat(onSchedulerThread(configured)).isEmpty();
-    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        reader.org().markers().userExternalIdPrefix() + "%")).isZero();
+    for (DemoOrg.Project project : reader.org().projects()) {
+      assertThat(count("SELECT count(*) FROM project WHERE slug = ? AND organization_id = ?", project.slug(), orgId))
+          .as(project.slug()).isZero();
+    }
+    assertThat(count("SELECT count(*) FROM users")).isEqualTo(users);
   }
 
   @Test
   void switchedOnItGeneratesTheWorldIntoTheDefaultOrganization() throws Exception {
     DemoWorldReseedService reseed = new DemoWorldReseedService(worldService, userRepository, featureFlagHandler,
         true);
+    long users = count("SELECT count(*) FROM users");
     DemoJobStatus queued = onSchedulerThread(reseed).orElseThrow();
     DemoJobStatus done = await(queued.id());
     assertThat(done.state()).as(done.message()).isEqualTo(DemoJobStatus.State.DONE);
 
     DemoOrg world = reader.org();
-    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        world.markers().userExternalIdPrefix() + "%")).isEqualTo(world.people().size());
+    assertThat(count("SELECT count(*) FROM users")).as("the reseed creates no user").isEqualTo(users);
     assertThat(done.counts()).containsEntry("projects", (long) world.projects().size())
         .containsEntry("packs", (long) world.projects().size());
     assertThat(world.projects()).extracting(DemoOrg.Project::pack).contains("hero");

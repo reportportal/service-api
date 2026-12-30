@@ -63,6 +63,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class DemoWorldGenerator {
 
   /**
+   * How many days T0 may move back for runs pinned to a day; a world that needs more is broken.
+   */
+  private static final int MAX_DAYS_BACK = 366;
+
+  /**
    * The pack the per-project button writes.
    */
   public static final String START_PACK = "start";
@@ -160,9 +165,10 @@ public class DemoWorldGenerator {
 
   /**
    * The clock of one generation of a pack: T0 is moved so that the latest event of the pack (the end of its newest
-   * launch, or the start of a TMS run after it) is the generation moment. The pack then looks fresh, with its newest
-   * launch at the top of the launches, and nothing of it is in the future. Every time of the pack moves by the same
-   * amount, so the times keep their order and distances.
+   * launch, or the start of a TMS run on a night after it) is the generation moment. The pack then looks fresh, with
+   * its newest launch at the top of the launches, and nothing of it is in the future. Offsets from T0 move by the same
+   * amount, so those times keep their order and distances; runs and milestones pinned to a calendar day move by whole
+   * days, with day zero of T0.
    */
   private DemoClock clockFor(DemoPack pack, MembershipDetails membership) {
     Instant now = clock.instant();
@@ -175,23 +181,41 @@ public class DemoWorldGenerator {
   }
 
   /**
+   * Two rules decide T0, and the first one wins when they conflict:
+   * <ol>
+   *   <li>nothing of the pack starts or ends after {@code now};</li>
+   *   <li>the latest launch end or start of a run on a night is at {@code now}.</li>
+   * </ol>
+   * A run pinned to a day always starts at day zero of T0 plus its days and hours, so {@code compare --t0} with the
+   * logged T0 gives the same start. When such a run would start after {@code now}, T0 is moved back to the last
+   * second of the previous day zero (day zero changes at {@code anchorBackSeconds} after midnight UTC), until no run
+   * is in the future; the other times of the pack then end before {@code now}.
+   *
    * @param now        the generation moment
    * @param calendar   the world's calendar
    * @param launchEnds {@code endOffsetMs} of every launch of the pack
    * @param runs       the TMS runs of the pack
-   * @return a clock whose T0 puts the latest of the launch ends and run starts at {@code now} (not after it: T0 is
-   *     truncated to seconds); a clock at {@code now} when the pack has neither
+   * @return the clock of the generation; T0 is truncated to seconds, so it is never after {@code now}
    */
   static DemoClock clockFor(Instant now, DemoCalendar calendar, List<Long> launchEnds, List<DemoTms.Run> runs) {
-    DemoClock atNow = DemoClock.of(now, calendar);
-    OptionalLong latest = LongStream.concat(launchEnds.stream().mapToLong(Long::longValue),
-            runs == null ? LongStream.empty() : runs.stream()
-                .mapToLong(run -> atNow.runStart(run).toEpochMilli() - atNow.t0().toEpochMilli()))
+    List<DemoTms.Run> allRuns = runs == null ? List.of() : runs;
+    OptionalLong latestOffset = LongStream.concat(launchEnds.stream().mapToLong(Long::longValue),
+            allRuns.stream().filter(run -> run.startOffsetMs() != null).mapToLong(DemoTms.Run::startOffsetMs))
         .max();
-    if (latest.isEmpty()) {
-      return atNow;
+    DemoClock demoClock = DemoClock.of(latestOffset.isPresent() ? now.minusMillis(latestOffset.getAsLong()) : now,
+        calendar);
+    List<DemoTms.Run> pinned = allRuns.stream().filter(run -> run.startOffsetMs() == null).toList();
+    for (int days = 0; days <= MAX_DAYS_BACK; days++) {
+      DemoClock current = demoClock;
+      if (pinned.stream().noneMatch(run -> current.runStart(run).isAfter(now))) {
+        return demoClock;
+      }
+      Instant lastSecondOfPreviousDay = demoClock.dayZero().plusSeconds(calendar.nightStart().anchorBackSeconds())
+          .minusSeconds(1);
+      demoClock = DemoClock.of(lastSecondOfPreviousDay, calendar);
     }
-    return DemoClock.of(now.minusMillis(latest.getAsLong()), calendar);
+    throw new IllegalStateException("A TMS run of the demo world starts more than " + MAX_DAYS_BACK
+        + " days after day zero");
   }
 
   /**

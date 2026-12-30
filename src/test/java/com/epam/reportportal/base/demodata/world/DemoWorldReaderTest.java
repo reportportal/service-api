@@ -62,11 +62,13 @@ class DemoWorldReaderTest {
   Path dir;
 
   private static DemoWorldReader shipped() {
-    return new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    return new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
   }
 
   private DemoWorldReader copy() {
-    return new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
+    return new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
   }
 
   // ------------------------------------------------------------------ the shipped world
@@ -144,7 +146,8 @@ class DemoWorldReaderTest {
         return super.getResource(location);
       }
     };
-    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), counting, DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(),
+        counting, DemoWorldReader.DEFAULT_LOCATION);
     DemoPack pack = reader.pack("start");
     assertThat(launchReads).hasValue(0);
     assertThat(reader.launches(pack).findFirst()).isPresent();

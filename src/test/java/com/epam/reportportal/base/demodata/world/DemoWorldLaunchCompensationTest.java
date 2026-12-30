@@ -214,6 +214,7 @@ class DemoWorldLaunchCompensationTest extends BaseMvcTest {
     DemoLaunchFile parsed = shipped.launch(BROKEN);
     ((ObjectNode) launch.get("items").get(0)).put("startOffsetMs", parsed.startOffsetMs() - 1000);
     Files.writeString(path, json.writeValueAsString(launch));
-    return new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
+    return new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
   }
 }

@@ -108,7 +108,8 @@ class DemoClockTest {
 
   @Test
   void fixtureLaunchStartsAtItsNight() {
-    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
     DemoClock clock = DemoClock.of(Instant.ofEpochSecond(1_800_000_000L), reader.calendar());
     var pack = reader.pack("start");
     // launch files are named NNN-<stream>-N<night>-<build>.json
@@ -155,7 +156,8 @@ class DemoClockTest {
 
   @Test
   void generationClockPutsTheLatestLaunchEndOrRunStartAtNow() {
-    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
     Instant now = Instant.ofEpochMilli(1_800_000_000_250L);
 
     DemoClock launchLatest = DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(-90_000L, -5_000L),
@@ -172,8 +174,45 @@ class DemoClockTest {
   }
 
   @Test
+  void runPinnedToADayLaterThanNowMovesT0BackToThePreviousDayZero() {
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(),
+        DemoWorldReader.DEFAULT_LOCATION);
+    DemoTms.Run lateEvening = run(null, 0, 23d);
+    // 00:35 UTC: before the 00:45 day change of a T0 at now, but the T0 of the launch end (00:50) is after it
+    // 12:00 UTC: day zero is today, the run would start at 23:00 today
+    for (String generatedAt : List.of("2026-12-29T00:35:00Z", "2026-12-29T12:00:00Z")) {
+      Instant now = Instant.parse(generatedAt);
+      DemoClock clock = DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(-900_000L), List.of(lateEvening));
+      assertThat(clock.t0()).as(generatedAt).isEqualTo(Instant.parse("2026-12-29T00:44:59Z"));
+      assertThat(clock.runStart(lateEvening)).as(generatedAt).isEqualTo(Instant.parse("2026-12-28T23:00:00Z"));
+      assertThat(clock.at(-900_000L)).as(generatedAt).isBefore(now);
+      DemoClock replayed = DemoClock.of(clock.t0(), reader.calendar());
+      assertThat(replayed.runStart(lateEvening)).as(generatedAt).isEqualTo(clock.runStart(lateEvening));
+    }
+    DemoClock onlyPinned = DemoWorldGenerator.clockFor(Instant.parse("2026-12-29T12:00:00Z"), reader.calendar(),
+        List.of(), List.of(lateEvening));
+    assertThat(onlyPinned.runStart(lateEvening)).isEqualTo(Instant.parse("2026-12-28T23:00:00Z"));
+  }
+
+  @Test
+  void runPinnedToADayBeforeNowKeepsTheLatestLaunchEndAtNow() {
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(),
+        DemoWorldReader.DEFAULT_LOCATION);
+    DemoTms.Run halfPastMidnight = run(null, 0, 0.5);
+    // the T0 of the launch end on both sides of the 00:45 day change, and the run before now in both cases
+    for (String generatedAt : List.of("2026-12-29T00:20:00Z", "2026-12-29T00:40:00Z", "2026-12-29T00:50:00Z")) {
+      Instant now = Instant.parse(generatedAt);
+      DemoClock clock = DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(-900_000L),
+          List.of(halfPastMidnight));
+      assertThat(clock.at(-900_000L)).as(generatedAt).isEqualTo(now);
+      assertThat(clock.runStart(halfPastMidnight)).as(generatedAt).isBeforeOrEqualTo(now);
+    }
+  }
+
+  @Test
   void shippedPacksEndNotAfterTheGenerationTime() {
-    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
     Instant now = Instant.parse("2026-12-29T12:34:56.789Z");
     for (String name : reader.packs()) {
       var pack = reader.pack(name);

@@ -1023,10 +1023,14 @@ public enum FilterTarget {
           ISSUE.ISSUE_ID.eq(ISSUE_TICKET.ISSUE_ID));
       query.addJoin(TICKET, JoinType.LEFT_OUTER_JOIN, ISSUE_TICKET.TICKET_ID.eq(TICKET.ID));
       query.addJoin(PARAMETER, JoinType.LEFT_OUTER_JOIN, TEST_ITEM.ITEM_ID.eq(PARAMETER.ITEM_ID));
-      query.addJoin(LAUNCH_ATTRIBUTE, JoinType.LEFT_OUTER_JOIN,
-          LAUNCH.ID.eq(LAUNCH_ATTRIBUTE.LAUNCH_ID));
-      query.addJoin(CLUSTERS_TEST_ITEM, JoinType.LEFT_OUTER_JOIN,
-          TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID));
+    }
+
+    @Override
+    protected void joinTablesForWrapperSort(QuerySupplier query, CriteriaHolder criteria) {
+      if (CRITERIA_CLUSTER_ID.equals(criteria.getFilterCriteria())) {
+        query.addJoin(CLUSTERS_TEST_ITEM, JoinType.LEFT_OUTER_JOIN,
+            TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID));
+      }
     }
 
     @Override
@@ -2576,6 +2580,15 @@ public enum FilterTarget {
 
   protected void joinTablesForFilter(QuerySupplier query) {
     joinTables(query);
+  }
+
+  /**
+   * Adds the tables that the wrapper query needs only to sort by the given criteria.
+   *
+   * @param query    wrapper query
+   * @param criteria criteria of the sort
+   */
+  protected void joinTablesForWrapperSort(QuerySupplier query, CriteriaHolder criteria) {
   }
 
   protected void addGroupBy(QuerySupplier query) {

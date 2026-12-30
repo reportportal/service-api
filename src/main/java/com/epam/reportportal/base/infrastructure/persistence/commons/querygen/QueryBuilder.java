@@ -36,6 +36,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Sets;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -337,6 +338,7 @@ public class QueryBuilder {
   }
 
   public QueryBuilder withWrapperSort(Sort sort) {
+    Set<String> joinedCriteria = new HashSet<>();
     ofNullable(sort).ifPresent(s -> StreamSupport.stream(s.spliterator(), false).forEach(order -> {
       CriteriaHolder criteria = filterTarget.getCriteriaByFilter(order.getProperty())
           .filter(it -> !it.isSortingDisabled())
@@ -352,6 +354,9 @@ public class QueryBuilder {
                 SortOrder.DESC :
                 SortOrder.ASC));
       } else {
+        if (joinedCriteria.add(criteria.getFilterCriteria())) {
+          filterTarget.joinTablesForWrapperSort(query, criteria);
+        }
         if (filterTarget.withGrouping()) {
           query.addGroupBy(field(criteria.getQueryCriteria()));
         }

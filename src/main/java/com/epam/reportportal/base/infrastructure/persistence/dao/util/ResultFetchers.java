@@ -183,10 +183,11 @@ public class ResultFetchers {
       Launch launch;
       if (!launches.containsKey(id)) {
         launch = RecordMappers.LAUNCH_RECORD_MAPPER.map(row);
+        // every row of a launch carries the same array with all its attributes
+        LAUNCH_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> launch.getAttributes().addAll(it));
       } else {
         launch = launches.get(id);
       }
-      LAUNCH_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> launch.getAttributes().addAll(it));
       launch.getStatistics().add(RecordMappers.LAUNCH_STATISTICS_RECORD_MAPPER.map(row));
       launches.put(id, launch);
     });
@@ -203,10 +204,11 @@ public class ResultFetchers {
       TestItem testItem;
       if (!testItems.containsKey(id)) {
         testItem = RecordMappers.TEST_ITEM_RECORD_MAPPER.map(row);
+        // every row of an item carries the same array with all its attributes
+        ITEM_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> testItem.getAttributes().addAll(it));
       } else {
         testItem = testItems.get(id);
       }
-      ITEM_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> testItem.getAttributes().addAll(it));
       ofNullable(row.get(PARAMETER.ITEM_ID)).ifPresent(
           it -> testItem.getParameters().add(row.into(Parameter.class)));
       testItem.getItemResults().getStatistics()

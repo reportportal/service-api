@@ -18,6 +18,7 @@ package com.epam.reportportal.base.core.analyzer.auto.impl;
 
 import static com.epam.reportportal.base.core.analyzer.auto.strategy.search.SearchLogsMode.CURRENT_LAUNCH;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -56,6 +57,8 @@ import java.util.Collections;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * @author <a href="mailto:ivan_budayeu@epam.com">Ivan Budayeu</a>
@@ -87,9 +90,11 @@ class SearchLogServiceImplTest {
 
   private LogConverter logConverter = mock(LogConverter.class);
 
+  private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+
   private final SearchLogServiceImpl searchLogService =
       new SearchLogServiceImpl(projectRepository, launchRepository, testItemRepository, logService,
-          analyzerServiceClient, searchCollectorFactory, logConverter);
+          analyzerServiceClient, searchCollectorFactory, logConverter, transactionManager);
 
   @Test
   void searchTest() {
@@ -165,6 +170,13 @@ class SearchLogServiceImplTest {
     Iterable<SearchLogRs> responses = searchLogService.search(1L, searchLogRq, membershipDetails);
     Assertions.assertNotNull(responses);
     Assertions.assertEquals(1, Lists.newArrayList(responses).size());
+
+    InOrder order = inOrder(transactionManager, analyzerServiceClient);
+    order.verify(transactionManager).getTransaction(any());
+    order.verify(transactionManager).commit(any());
+    order.verify(analyzerServiceClient).searchLogs(any());
+    order.verify(transactionManager).getTransaction(any());
+    order.verify(transactionManager).commit(any());
 
   }
 

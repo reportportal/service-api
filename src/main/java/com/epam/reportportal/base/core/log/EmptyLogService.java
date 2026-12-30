@@ -113,11 +113,6 @@ public class EmptyLogService implements LogService {
     return logRepository.findById(id).map(this::getLogFull);
   }
 
-  @Override
-  public Optional<LogFull> findByUuid(String uuid) {
-    return logRepository.findByUuid(uuid).map(this::getLogFull);
-  }
-
   private List<LogFull> wrapLogsWithLogMessages(List<Log> logList) {
     List<LogFull> logFullList = new ArrayList<>();
     // TODO: check for empty and add log message - tmp

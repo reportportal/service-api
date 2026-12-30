@@ -5,6 +5,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.entity.enums
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.anyList;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -44,6 +45,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class SuggestItemServiceTest {
 
@@ -64,6 +67,8 @@ class SuggestItemServiceTest {
   private final LogConverter logConverter = mock(LogConverter.class);
   private final List<TestItemValidator> validators = List.of(testItemValidator);
 
+  private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+
   private final SuggestItemService suggestItemService = new SuggestItemService(
       analyzerServiceClient,
       getProjectHandler,
@@ -75,7 +80,8 @@ class SuggestItemServiceTest {
       logRepository,
       logService,
       logConverter,
-      validators
+      validators,
+      transactionManager
   );
 
   @Test
@@ -122,6 +128,13 @@ class SuggestItemServiceTest {
     );
 
     Assertions.assertEquals(1, suggestedItems.size());
+
+    InOrder order = inOrder(transactionManager, analyzerServiceClient);
+    order.verify(transactionManager).getTransaction(any());
+    order.verify(transactionManager).commit(any());
+    order.verify(analyzerServiceClient).searchSuggests(any(SuggestRq.class));
+    order.verify(transactionManager).getTransaction(any());
+    order.verify(transactionManager).commit(any());
 
   }
 

@@ -43,8 +43,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The demo world of an organization: its people and projects with their demo data. Administrators only, since it
- * creates users.
+ * The demo world of an organization: its projects with their demo data. Administrators only.
  */
 @RestController
 @RequestMapping("/v1/demo/world")
@@ -58,8 +57,8 @@ class DemoWorldController {
   @GetMapping
   @ResponseStatus(OK)
   @Operation(summary = "Get the demo world of an organization",
-      description = "Its projects (whether each exists and holds its demo data), the demo people (whether each "
-          + "exists and is the demo person), what would make a generation answer 409, and the running world job.")
+      description = "Its projects (whether each exists and holds its demo data), what would make a generation answer "
+          + "409, and the running world job.")
   public DemoWorldStatus status(
       @Parameter(description = "Organization id; the default organization when omitted")
       @RequestParam(value = "orgId", required = false) Long orgId) {
@@ -69,13 +68,13 @@ class DemoWorldController {
   @PostMapping
   @ResponseStatus(ACCEPTED)
   @Operation(summary = "Generate the demo world of an organization",
-      description = "Creates the demo people (no password, no e-mail) and projects in an existing organization, the "
-          + "default one unless an id is given, and writes each project's demo data. Runs as a job: follow it with "
+      description = "Creates the demo projects in an existing organization, the default one unless an id is given, "
+          + "and writes each project's demo data; it creates no user. Runs as a job: follow it with "
           + "GET /v1/demo/jobs/{id}.",
       responses = {
           @ApiResponse(responseCode = "202", description = "The job is queued"),
-          @ApiResponse(responseCode = "409", description = "Error code 40913 (DEMO_DATA_CONFLICT): the demo world, a "
-              + "demo person's e-mail or a demo project exists already, or a world job is running. The message is a "
+          @ApiResponse(responseCode = "409", description = "Error code 40913 (DEMO_DATA_CONFLICT): a demo project "
+              + "exists already, or a world job is running. The message is a "
               + "sentence for the user.", content = @Content(schema = @Schema(implementation = ErrorRS.class))),
           @ApiResponse(responseCode = "503", description = "Error code 50301 (DEMO_DATA_BUSY): too many demo data jobs "
               + "are waiting.", content = @Content(schema = @Schema(implementation = ErrorRS.class)))})
@@ -90,7 +89,7 @@ class DemoWorldController {
   @ResponseStatus(ACCEPTED)
   @Operation(summary = "Delete the demo world of an organization",
       description = "Checks everything first; then deletes the demo data of the existing projects (the projects stay), "
-          + "the generated projects, and the demo people that own nothing outside them. Runs as a job: follow it "
+          + "and the generated projects; no user is deleted. Runs as a job: follow it "
           + "with GET /v1/demo/jobs/{id}; its notes list what was kept and why.",
       responses = {
           @ApiResponse(responseCode = "202", description = "The job is queued"),

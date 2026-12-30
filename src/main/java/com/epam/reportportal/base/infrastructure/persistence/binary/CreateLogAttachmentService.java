@@ -16,11 +16,13 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.binary;
 
-import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.Attachment;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,17 +36,38 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class CreateLogAttachmentService {
 
-  private final LogRepository logRepository;
+  private final AttachmentRepository attachmentRepository;
+  private final LogBatchWriter logBatchWriter;
 
   @Autowired
-  public CreateLogAttachmentService(LogRepository logRepository) {
-    this.logRepository = logRepository;
+  public CreateLogAttachmentService(AttachmentRepository attachmentRepository,
+      LogBatchWriter logBatchWriter) {
+    this.attachmentRepository = attachmentRepository;
+    this.logBatchWriter = logBatchWriter;
   }
 
+  /**
+   * Saves the attachment and links it to an existing log.
+   *
+   * @param attachment new attachment
+   * @param logId      ID of the log
+   */
   public void create(Attachment attachment, Long logId) {
-    Log log = logRepository.findById(logId)
-        .orElseThrow(() -> new ReportPortalException(ErrorType.LOG_NOT_FOUND, logId));
+    attachmentRepository.save(attachment);
+    if (!logBatchWriter.linkAttachment(logId, attachment.getId())) {
+      throw new ReportPortalException(ErrorType.LOG_NOT_FOUND, logId);
+    }
+  }
+
+  /**
+   * Saves the attachment together with its log.
+   *
+   * @param attachment new attachment
+   * @param log        new log
+   */
+  public void createWithLog(Attachment attachment, Log log) {
+    attachmentRepository.save(attachment);
     log.setAttachment(attachment);
-    logRepository.save(log);
+    logBatchWriter.insert(List.of(log));
   }
 }

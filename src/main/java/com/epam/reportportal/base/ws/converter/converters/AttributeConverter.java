@@ -20,6 +20,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribut
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.LaunchAttribute;
 import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.reporting.ItemAttributesRQ;
+import com.epam.reportportal.base.util.DbText;
 import java.util.function.Function;
 
 /**
@@ -41,8 +42,8 @@ public class AttributeConverter {
     if (value != null && value.length() > MAX_ATTRIBUTE_LENGTH) {
       value = value.substring(0, MAX_ATTRIBUTE_LENGTH);
     }
-    itemAttribute.setKey(key);
-    itemAttribute.setValue(value);
+    itemAttribute.setKey(DbText.clean(key));
+    itemAttribute.setValue(DbText.clean(value));
 
     if (it instanceof ItemAttributesRQ itemAttributesRQ) {
       itemAttribute.setSystem(itemAttributesRQ.isSystem());
@@ -62,8 +63,8 @@ public class AttributeConverter {
     if (value != null && value.length() > MAX_ATTRIBUTE_LENGTH) {
       value = value.substring(0, MAX_ATTRIBUTE_LENGTH);
     }
-    launchAttribute.setKey(key);
-    launchAttribute.setValue(value);
+    launchAttribute.setKey(DbText.clean(key));
+    launchAttribute.setValue(DbText.clean(value));
 
     if (it instanceof ItemAttributesRQ itemAttributesRQ) {
       launchAttribute.setSystem(itemAttributesRQ.isSystem());

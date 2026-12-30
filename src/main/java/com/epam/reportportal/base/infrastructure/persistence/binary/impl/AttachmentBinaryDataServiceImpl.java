@@ -28,16 +28,20 @@ import com.epam.reportportal.base.infrastructure.persistence.binary.CreateLogAtt
 import com.epam.reportportal.base.infrastructure.persistence.binary.DataStoreService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.util.SqlStates;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.Attachment;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentStreamMetadata;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.BinaryData;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.FeatureFlag;
+import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.filesystem.FilePathGenerator;
 import com.epam.reportportal.base.infrastructure.persistence.util.FeatureFlagHandler;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import com.epam.reportportal.base.util.DbText;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
@@ -73,6 +77,8 @@ public class AttachmentBinaryDataServiceImpl implements AttachmentBinaryDataServ
 
   private final CreateLogAttachmentService createLogAttachmentService;
 
+  private final LogBatchWriter logBatchWriter;
+
   private final FeatureFlagHandler featureFlagHandler;
 
   /**
@@ -83,6 +89,7 @@ public class AttachmentBinaryDataServiceImpl implements AttachmentBinaryDataServ
    * @param dataStoreService           {@link DataStoreService}
    * @param attachmentRepository       {@link AttachmentRepository}
    * @param createLogAttachmentService {@link CreateLogAttachmentService}
+   * @param logBatchWriter             {@link LogBatchWriter}
    * @param featureFlagHandler         {@link FeatureFlagHandler}
    */
   @Autowired
@@ -90,13 +97,14 @@ public class AttachmentBinaryDataServiceImpl implements AttachmentBinaryDataServ
       FilePathGenerator filePathGenerator,
       @Qualifier("attachmentDataStoreService") DataStoreService dataStoreService,
       AttachmentRepository attachmentRepository,
-      CreateLogAttachmentService createLogAttachmentService,
+      CreateLogAttachmentService createLogAttachmentService, LogBatchWriter logBatchWriter,
       FeatureFlagHandler featureFlagHandler) {
     this.contentTypeResolver = contentTypeResolver;
     this.filePathGenerator = filePathGenerator;
     this.dataStoreService = dataStoreService;
     this.attachmentRepository = attachmentRepository;
     this.createLogAttachmentService = createLogAttachmentService;
+    this.logBatchWriter = logBatchWriter;
     this.featureFlagHandler = featureFlagHandler;
   }
 
@@ -145,20 +153,31 @@ public class AttachmentBinaryDataServiceImpl implements AttachmentBinaryDataServ
   @Override
   public void attachToLog(BinaryDataMetaInfo binaryDataMetaInfo,
       AttachmentMetaInfo attachmentMetaInfo) {
+    attachToLog(binaryDataMetaInfo, attachmentMetaInfo, attachmentMetaInfo.getLogId());
+  }
+
+  @Override
+  public void saveLogWithAttachment(Log log, BinaryDataMetaInfo binaryDataMetaInfo,
+      AttachmentMetaInfo attachmentMetaInfo) {
     try {
-      Attachment attachment = new Attachment();
-      attachment.setFileId(binaryDataMetaInfo.getFileId());
-      attachment.setFileName(attachmentMetaInfo.getFileName());
-      attachment.setThumbnailId(binaryDataMetaInfo.getThumbnailFileId());
-      attachment.setContentType(binaryDataMetaInfo.getContentType());
-      attachment.setFileSize(binaryDataMetaInfo.getFileSize());
+      createLogAttachmentService.createWithLog(
+          toAttachment(binaryDataMetaInfo, attachmentMetaInfo), log);
+    } catch (RuntimeException exception) {
+      // after any other error the rows may be committed, so neither they nor the file can be touched
+      if (!SqlStates.isDataError(exception)) {
+        throw exception;
+      }
+      log.setAttachment(null);
+      logBatchWriter.save(log);
+      attachToLog(binaryDataMetaInfo, attachmentMetaInfo, log.getId());
+    }
+  }
 
-      attachment.setProjectId(attachmentMetaInfo.getProjectId());
-      attachment.setLaunchId(attachmentMetaInfo.getLaunchId());
-      attachment.setItemId(attachmentMetaInfo.getItemId());
-      attachment.setCreationDate(attachmentMetaInfo.getCreationDate());
-
-      createLogAttachmentService.create(attachment, attachmentMetaInfo.getLogId());
+  private void attachToLog(BinaryDataMetaInfo binaryDataMetaInfo,
+      AttachmentMetaInfo attachmentMetaInfo, Long logId) {
+    try {
+      createLogAttachmentService.create(toAttachment(binaryDataMetaInfo, attachmentMetaInfo),
+          logId);
     } catch (Exception exception) {
       LOGGER.error("Cannot save log to database, remove files ", exception);
 
@@ -166,6 +185,22 @@ public class AttachmentBinaryDataServiceImpl implements AttachmentBinaryDataServ
       dataStoreService.delete(binaryDataMetaInfo.getThumbnailFileId());
       throw exception;
     }
+  }
+
+  private Attachment toAttachment(BinaryDataMetaInfo binaryDataMetaInfo,
+      AttachmentMetaInfo attachmentMetaInfo) {
+    Attachment attachment = new Attachment();
+    attachment.setFileId(binaryDataMetaInfo.getFileId());
+    attachment.setFileName(DbText.clean(attachmentMetaInfo.getFileName()));
+    attachment.setThumbnailId(binaryDataMetaInfo.getThumbnailFileId());
+    attachment.setContentType(binaryDataMetaInfo.getContentType());
+    attachment.setFileSize(binaryDataMetaInfo.getFileSize());
+
+    attachment.setProjectId(attachmentMetaInfo.getProjectId());
+    attachment.setLaunchId(attachmentMetaInfo.getLaunchId());
+    attachment.setItemId(attachmentMetaInfo.getItemId());
+    attachment.setCreationDate(attachmentMetaInfo.getCreationDate());
+    return attachment;
   }
 
   @Override

@@ -18,18 +18,15 @@ package com.epam.reportportal.base.reporting.async.controller;
 
 
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_EDIT_PROJECT;
-import static com.epam.reportportal.base.util.ControllerUtils.findByFileName;
 import static com.epam.reportportal.base.util.ControllerUtils.getUploadedFiles;
 import static com.epam.reportportal.base.util.ControllerUtils.validateSaveRQ;
 import static org.springframework.http.HttpStatus.CREATED;
 
 import com.epam.reportportal.base.core.log.CreateLogHandler;
+import com.epam.reportportal.base.core.log.CreateLogResult;
+import com.epam.reportportal.base.core.log.LogBatchRequest;
 import com.epam.reportportal.base.core.logging.HttpLogging;
-import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
-import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppliers;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.reporting.BatchElementCreatedRS;
 import com.epam.reportportal.base.reporting.BatchSaveOperatingRS;
 import com.epam.reportportal.base.reporting.Constants;
@@ -47,7 +44,6 @@ import jakarta.servlet.http.Part;
 import jakarta.validation.Validator;
 import org.apache.commons.collections4.MultiValuedMap;
 import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -148,38 +144,16 @@ public class LogAsyncController {
      */
     MultiValuedMap<String, MultipartFile> uploadedFiles = getUploadedFiles(request);
     BatchSaveOperatingRS response = new BatchSaveOperatingRS();
-    EntryCreatedAsyncRS responseItem;
-    /* Go through all provided save log request items */
-    for (SaveLogRQ createLogRq : createLogRqs) {
-      try {
-        validateSaveRQ(validator, createLogRq);
-        String filename = createLogRq.getFile() == null ? null : createLogRq.getFile().getName();
-        if (StringUtils.isEmpty(filename)) {
-          /*
-           * There is no filename in request. Use simple save
-           * method
-           */
-          responseItem = createLogHandler.createLog(createLogRq, null, membershipDetails);
-        } else {
-          /* Find by request part */
-          MultipartFile data = findByFileName(filename, uploadedFiles);
-          BusinessRule.expect(data, Predicates.notNull()).verify(
-              ErrorType.BINARY_DATA_CANNOT_BE_SAVED,
-              Suppliers.formattedSupplier("There is no request part or file with name {}", filename)
-          );
-          /*
-           * If provided content type is null or this is octet
-           * stream, try to detect real content type of binary
-           * data
-           */
-          responseItem = createLogHandler.createLog(createLogRq, data, membershipDetails);
-        }
-        response.addResponse(new BatchElementCreatedRS(responseItem.getId()));
-      } catch (Exception e) {
+    for (CreateLogResult result : new LogBatchRequest(validator, createLogHandler)
+        .save(createLogRqs, uploadedFiles, membershipDetails)) {
+      if (result.isFailed()) {
         // The exception text can carry raw request values: log it with CR and LF escaped, stack trace included.
         LOGGER.error("Unable to save log from the batch request: {}",
-            LogSanitizer.singleLine(ExceptionUtils.getStackTrace(e)));
-        response.addResponse(new BatchElementCreatedRS(ExceptionUtils.getMessage(e), null));
+            LogSanitizer.singleLine(ExceptionUtils.getStackTrace(result.error())));
+        response.addResponse(
+            new BatchElementCreatedRS(ExceptionUtils.getMessage(result.error()), null));
+      } else {
+        response.addResponse(new BatchElementCreatedRS(result.id()));
       }
     }
     return new ResponseEntity<>(response, CREATED);

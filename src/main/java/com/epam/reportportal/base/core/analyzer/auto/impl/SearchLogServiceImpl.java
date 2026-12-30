@@ -66,15 +66,16 @@ import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Loads logs for search using analyzer and DB collectors.
+ * Loads logs for search using analyzer and DB collectors. The request data and the found logs are read in two
+ * transactions, so no transaction is open while the analyzer works.
  *
  * @author <a href="mailto:ihar_kahadouski@epam.com">Ihar Kahadouski</a>
  */
 @Service
-@Transactional
 @RequiredArgsConstructor
 public class SearchLogServiceImpl implements SearchLogService {
 
@@ -92,8 +93,22 @@ public class SearchLogServiceImpl implements SearchLogService {
 
   private final LogConverter logConverter;
 
+  private final PlatformTransactionManager transactionManager;
+
   @Override
   public Iterable<SearchLogRs> search(Long itemId, SearchLogRq request,
+      MembershipDetails membershipDetails) {
+    TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+    Optional<SearchRq> searchRq = transaction.execute(
+        status -> prepareRequest(itemId, request, membershipDetails));
+    if (searchRq.isEmpty()) {
+      return Collections.emptyList();
+    }
+    List<SearchRs> found = analyzerServiceClient.searchLogs(searchRq.get());
+    return transaction.execute(status -> composeResponses(membershipDetails.getProjectId(), found));
+  }
+
+  private Optional<SearchRq> prepareRequest(Long itemId, SearchLogRq request,
       MembershipDetails membershipDetails) {
     Project project = projectRepository.findById(membershipDetails.getProjectId())
         .orElseThrow(() -> new ReportPortalException(NOT_FOUND, "Project " + membershipDetails.getProjectId()));
@@ -113,9 +128,7 @@ public class SearchLogServiceImpl implements SearchLogService {
     expect(item.getItemResults().getStatus(), not(statusIn(StatusEnum.IN_PROGRESS))).verify(
         ErrorType.TEST_ITEM_IS_NOT_FINISHED);
 
-    return composeRequest(request, project, item, launch).map(
-            searchRq -> processRequest(project.getId(), searchRq))
-        .orElse(Collections.emptyList());
+    return composeRequest(request, project, item, launch);
   }
 
   private Optional<SearchRq> composeRequest(SearchLogRq request, Project project, TestItem item,
@@ -151,8 +164,7 @@ public class SearchLogServiceImpl implements SearchLogService {
     return Optional.of(searchRq);
   }
 
-  private Collection<SearchLogRs> processRequest(Long projectId, SearchRq request) {
-    List<SearchRs> searchRs = analyzerServiceClient.searchLogs(request);
+  private Collection<SearchLogRs> composeResponses(Long projectId, List<SearchRs> searchRs) {
     Map<Long, Long> logIdMapping = searchRs.stream()
         .collect(HashMap::new, (m, rs) -> m.put(rs.getLogId(), rs.getTestItemId()), Map::putAll);
     Map<Long, TestItem> testItemMapping = testItemRepository.findAllById(logIdMapping.values())

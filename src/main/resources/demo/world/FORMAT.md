@@ -16,7 +16,7 @@ write; no Python model, no randomness, no hashing at runtime.
   depend on it.
 - **References.** No server id appears. Objects are referred to by symbolic refs:
   `launch:<pack>/<stream>/<label>`, items `i0..in` inside their launch file (`parent`, `retryOf`),
-  `case:<key>`, `folder:<name>`, `milestone:<name>`, `plan:<name>`, `run:<name>`, `user:<key>`,
+  `case:<key>`, `folder:<name>`, `milestone:<name>`, `plan:<name>`, `run:<name>`,
   tickets by key (`tickets.json`), filters by name (widgets refer to filters by name).
 - **Attributes** are `{key, value, system}`. System attributes (`retentionPolicy: regular` on
   the hero launches) are written like the others; the API stores them but does not return them
@@ -31,7 +31,7 @@ write; no Python model, no randomness, no hashing at runtime.
   created before the launches. `issue: null` on a failed item = left To Investigate.
 - **Markers** (`org.json` `markers`): launch uuid prefix `de30da7a-` (the generator derives the
   rest from project, launch name and build), case externalId `demo:`, folder and plan
-  description prefixes, user external_id `demo-kit:`, `managed-by: rp_dashboards` on filters and
+  description prefixes, `managed-by: rp_dashboards` on filters and
   dashboards. "Remove demo data" deletes by these markers.
 - **Attachments** are files under `attachments/<sha256-16>-<name>`, referenced from the log
   entry (`logs[].attachment`) or the TMS result (`screenshot`). Shared files are stored once.
@@ -43,7 +43,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | Path | Content |
 |---|---|
 | `manifest.json` | format, `packs` (all three, or the one of `--pack`), counts per pack, total bytes, file -> sha256 |
-| `org.json` | teams, projects (slug, name, pack, `createdByGenerator`: true for every project; the generator creates all of them, the hero's Quality Hub included), people (no password; org and project roles), markers |
+| `org.json` | teams, projects (slug, name, pack, `createdByGenerator`: true for every project; the generator creates all of them, the hero's Quality Hub included), markers. No people: the generator creates no user |
 | `calendar.json` | night rule (`N(k) = T0 - anchorBackSeconds - (15-k) days`), all milestones with day offsets |
 | `tickets.json` | the ticket registry: key, title, url, `btsUrl`, `btsProject` (the key prefix: BUG, AUTO, INFRA; the same values on every link the kit writes, items and TMS executions alike), tests, opened, fixed, PRs |
 | `packs/<pack>/settings.json` | project attributes, defect sub-types, pattern rules |
@@ -56,9 +56,8 @@ write; no Python model, no randomness, no hashing at runtime.
 Packs: `hero` -> project `quality-hub`, `start` -> `getting-started` (what the
 per-project button should give), `team` -> `auto-analyzer`.
 
-A single-pack export (`--pack start`) holds only that pack's project, the people with a role in
-it (roles of other projects dropped), its milestones, the tickets and the files it references:
-the start pack is 17 files, about 0.4 MB.
+A single-pack export (`--pack start`) holds only that pack's project, its milestones, the tickets
+and the files it references: the start pack is 17 files, about 0.4 MB.
 
 ## Plan coverage
 
@@ -95,7 +94,7 @@ an error; the export never relies on that. Every value must already satisfy:
 
 ## Writing order (what the import in `export_world.py import` does, and the Java side must do)
 
-1. Project (if created by the generator), people and roles.
+1. Project (if created by the generator).
 2. `settings.json`: project attributes, sub-types (remember their locators), pattern rules.
    Turn auto-analysis off (`analyzer.isAutoAnalyzerEnabled=false`) before any launch, or do
    not publish the launch-finished event: decisions are written once and never overwritten.
@@ -127,7 +126,7 @@ names, dashboards with widget names and types. Between two exports also system a
 
 May differ: ids, uuids, launch numbers, owners, absolute times, system attributes on a live side,
 attachment ids/thumbnails/creation dates, unique-error clusters, pattern-rule tags, the analyzer
-index, suite statuses, TMS (checked by `seed_tms.py verify`), people and projects.
+index, suite statuses, TMS (checked by `seed_tms.py verify`) and projects.
 
 Checked 2026-12-23: the /2 export against the stand's quality-hub (73 launches, 7,579 listed
 items, 19,514 logs, attachments downloaded), getting-started and auto-analyzer: identical. The

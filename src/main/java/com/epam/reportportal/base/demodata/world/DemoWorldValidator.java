@@ -366,13 +366,14 @@ public final class DemoWorldValidator {
     placeholders(where, item.name(), ctx);
     placeholders(where, item.description(), ctx);
     item.attributes().forEach(a -> placeholders(where, a.value(), ctx));
-    checkLogs(where, item, ctx, counts);
+    checkLogs(where, launch, item, ctx, counts);
     countItem(item, counts);
   }
 
   /**
-   * The parent is an earlier item, no item starts before its parent (a root item before its launch), and nothing ends
-   * before it starts.
+   * The parent is an earlier item, no item starts before its parent (a root item before its launch), nothing ends
+   * before it starts, and no item ends after its launch: the generator puts the latest launch end at the generation
+   * moment, so a later item end would be in the future.
    */
   private static void checkTree(String where, DemoLaunchFile launch, DemoItem item, Map<String, DemoItem> seen,
       List<String> problems) {
@@ -390,6 +391,9 @@ public final class DemoWorldValidator {
     }
     if (item.endOffsetMs() < item.startOffsetMs()) {
       problems.add(where + ": ends before it starts");
+    }
+    if (item.endOffsetMs() > launch.endOffsetMs()) {
+      problems.add(where + ": ends " + (item.endOffsetMs() - launch.endOffsetMs()) + " ms after its launch");
     }
   }
 
@@ -435,9 +439,16 @@ public final class DemoWorldValidator {
     }
   }
 
-  private static void checkLogs(String where, DemoItem item, LaunchContext ctx, Map<String, Long> counts) {
+  /**
+   * Placeholders and attachments of the logs, and no log after the end of its launch (it would be in the future).
+   */
+  private static void checkLogs(String where, DemoLaunchFile launch, DemoItem item, LaunchContext ctx,
+      Map<String, Long> counts) {
     for (DemoLogEntry log : item.logs()) {
       placeholders(where, log.message(), ctx);
+      if (log.offsetMs() > launch.endOffsetMs()) {
+        ctx.problems().add(where + ": log at " + (log.offsetMs() - launch.endOffsetMs()) + " ms after its launch");
+      }
       if (log.attachment() != null) {
         increment(counts, "attachments");
         if (!ctx.files().contains(log.attachment())) {

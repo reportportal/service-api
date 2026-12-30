@@ -33,6 +33,7 @@ import com.epam.reportportal.base.infrastructure.persistence.binary.CreateLogAtt
 import com.epam.reportportal.base.infrastructure.persistence.binary.DataStoreService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.Attachment;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentStreamMetadata;
@@ -71,6 +72,9 @@ class AttachmentBinaryDataServiceImplTest {
   private CreateLogAttachmentService createLogAttachmentService;
 
   @Mock
+  private LogBatchWriter logBatchWriter;
+
+  @Mock
   private FeatureFlagHandler featureFlagHandler;
 
   @Mock
@@ -81,7 +85,8 @@ class AttachmentBinaryDataServiceImplTest {
   @BeforeEach
   void setUp() {
     service = new AttachmentBinaryDataServiceImpl(contentTypeResolver, filePathGenerator,
-        dataStoreService, attachmentRepository, createLogAttachmentService, featureFlagHandler);
+        dataStoreService, attachmentRepository, createLogAttachmentService, logBatchWriter,
+        featureFlagHandler);
   }
 
   @Test

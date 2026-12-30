@@ -68,8 +68,13 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
     grafanaSessionService.revokeForSubject(user.getLogin());
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Runs on every JWT request. It is one SELECT, so it has no transaction of its own: that would only add a COMMIT
+   * round trip. The answer always comes from the database.
+   */
   @Override
-  @Transactional(readOnly = true)
   public boolean isRevoked(String jti, String subject, Instant issuedAt) {
     return revokedTokenRepository.isRevoked(jti, subject, issuedAt);
   }

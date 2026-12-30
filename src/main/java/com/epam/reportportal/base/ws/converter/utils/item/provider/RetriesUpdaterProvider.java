@@ -49,9 +49,12 @@ public class RetriesUpdaterProvider
 
   @Override
   public ResourceUpdater<TestItemResource> retrieve(TestItemUpdaterContent updaterContent) {
-    Map<Long, List<TestItem>> retriesMapping = testItemRepository.selectRetries(
-            updaterContent.getTestItems().stream().filter(TestItem::isHasRetries)
-                .map(TestItem::getItemId).collect(Collectors.toList())).stream()
+    List<Long> retryOfIds = updaterContent.getTestItems().stream().filter(TestItem::isHasRetries)
+        .map(TestItem::getItemId).collect(Collectors.toList());
+    if (retryOfIds.isEmpty()) {
+      return RetriesUpdater.of(Map.of());
+    }
+    Map<Long, List<TestItem>> retriesMapping = testItemRepository.selectRetries(retryOfIds).stream()
         .collect(groupingBy(TestItem::getRetryOf));
     return RetriesUpdater.of(retriesMapping);
   }

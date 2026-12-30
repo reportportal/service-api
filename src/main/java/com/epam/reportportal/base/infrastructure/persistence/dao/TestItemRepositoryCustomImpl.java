@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition.IN;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget.FILTERED_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget.FILTERED_QUERY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder.retrieveOffsetAndApplyBoundaries;
@@ -72,6 +73,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Qu
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.QueryUtils;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.TimestampUtils;
+import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -79,6 +81,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestIt
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.ItemPathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.LaunchPathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedStep;
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.Parameter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.PathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.history.TestItemHistory;
@@ -116,6 +119,7 @@ import org.jooq.Field;
 import org.jooq.JoinType;
 import org.jooq.Log;
 import org.jooq.Record;
+import org.jooq.Record3;
 import org.jooq.Record4;
 import org.jooq.Result;
 import org.jooq.SelectQuery;
@@ -305,6 +309,45 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
                     Integer.class))
         )
         .addHavingCondition(baselineHashIsNull);
+  }
+
+  @Override
+  public List<TestItem> findAllWithDetailsByIds(Collection<Long> ids) {
+    if (CollectionUtils.isEmpty(ids)) {
+      return new ArrayList<>();
+    }
+    List<TestItem> items = findByFilter(Filter.builder()
+        .withTarget(TestItem.class)
+        .withCondition(FilterCondition.builder()
+            .withCondition(IN)
+            .withSearchCriteria(CRITERIA_ID)
+            .withValue(ids.stream().map(String::valueOf).collect(Collectors.joining(",")))
+            .build())
+        .build());
+
+    Long[] itemIds = ids.toArray(Long[]::new);
+    // the page query replaces a missing key with an empty one, so the attributes are read separately
+    Map<Long, Set<ItemAttribute>> attributes = dsl.select(ITEM_ATTRIBUTE.ITEM_ID, ITEM_ATTRIBUTE.KEY,
+            ITEM_ATTRIBUTE.VALUE, ITEM_ATTRIBUTE.SYSTEM)
+        .from(ITEM_ATTRIBUTE)
+        .where(ITEM_ATTRIBUTE.ITEM_ID.eq(DSL.any(itemIds)))
+        .fetch()
+        .stream()
+        .collect(Collectors.groupingBy(Record4::value1,
+            Collectors.mapping(r -> new ItemAttribute(r.value2(), r.value3(), r.value4()), Collectors.toSet())));
+    // the grouping of the page query changes the order of the parameters
+    Map<Long, Set<Parameter>> parameters = dsl.select(PARAMETER.ITEM_ID, PARAMETER.KEY, PARAMETER.VALUE)
+        .from(PARAMETER)
+        .where(PARAMETER.ITEM_ID.eq(DSL.any(itemIds)))
+        .fetch()
+        .stream()
+        .collect(Collectors.groupingBy(Record3::value1,
+            Collectors.mapping(r -> r.into(Parameter.class), Collectors.toSet())));
+    items.forEach(item -> {
+      item.setAttributes(attributes.getOrDefault(item.getItemId(), Set.of()));
+      item.setParameters(parameters.getOrDefault(item.getItemId(), Set.of()));
+    });
+    return items;
   }
 
   @Override

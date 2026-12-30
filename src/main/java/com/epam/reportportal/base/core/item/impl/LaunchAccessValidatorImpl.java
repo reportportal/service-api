@@ -23,7 +23,7 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.LAUNCH_NOT_FOUND;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAccessQueries;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
@@ -38,34 +38,39 @@ import org.springframework.stereotype.Service;
 @Service
 public class LaunchAccessValidatorImpl implements LaunchAccessValidator {
 
-  private final LaunchRepository launchRepository;
+  private final LaunchAccessQueries launchAccessQueries;
 
-  public LaunchAccessValidatorImpl(LaunchRepository launchRepository) {
-    this.launchRepository = launchRepository;
+  public LaunchAccessValidatorImpl(LaunchAccessQueries launchAccessQueries) {
+    this.launchAccessQueries = launchAccessQueries;
   }
 
   @Override
   //TODO separate project validation from launch state validation (mode)
   public void validate(Launch launch, MembershipDetails membershipDetails,
       ReportPortalUser user) {
-    if (user.getUserRole() != UserRole.ADMINISTRATOR) {
-      expect(launch.getProjectId(), equalTo(membershipDetails.getProjectId())).verify(
-          FORBIDDEN_OPERATION,
-          formattedSupplier(
-              "Specified launch with id '{}' not referenced to specified project with id '{}'",
-              launch.getId(),
-              membershipDetails.getProjectId()
-          )
-      );
-    }
+    validate(launch.getId(), launch.getProjectId(), membershipDetails, user);
   }
 
   @Override
   public void validate(Long launchId, MembershipDetails membershipDetails,
       ReportPortalUser user) {
-    Launch launch = launchRepository.findById(launchId)
+    Long launchProjectId = launchAccessQueries.findProjectId(launchId)
         .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, launchId));
-    validate(launch, membershipDetails, user);
+    validate(launchId, launchProjectId, membershipDetails, user);
+  }
+
+  private void validate(Long launchId, Long launchProjectId, MembershipDetails membershipDetails,
+      ReportPortalUser user) {
+    if (user.getUserRole() != UserRole.ADMINISTRATOR) {
+      expect(launchProjectId, equalTo(membershipDetails.getProjectId())).verify(
+          FORBIDDEN_OPERATION,
+          formattedSupplier(
+              "Specified launch with id '{}' not referenced to specified project with id '{}'",
+              launchId,
+              membershipDetails.getProjectId()
+          )
+      );
+    }
   }
 
 }

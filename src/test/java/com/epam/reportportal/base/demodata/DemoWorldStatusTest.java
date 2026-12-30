@@ -68,8 +68,7 @@ class DemoWorldStatusTest extends DemoWorldTestSupport {
       assertThat(p.get("exists").asBoolean()).isFalse();
       assertThat(p.get("demo").asBoolean()).isFalse();
     });
-    assertThat(world.get("people")).hasSize(org.people().size())
-        .allSatisfy(p -> assertThat(p.get("exists").asBoolean()).isFalse());
+    assertThat(world.has("people")).as("no people").isFalse();
   }
 
   @Test
@@ -107,15 +106,16 @@ class DemoWorldStatusTest extends DemoWorldTestSupport {
 
     assertThat(world.get("generated").asBoolean()).isTrue();
     assertThat(world.path("job").isMissingNode()).as("no job").isTrue();
-    // the world's own projects and people are not listed again
-    assertThat(world.get("blockers")).extracting(JsonNode::asString)
-        .containsExactly("The demo world is already in the instance. Delete it to generate it again.");
+    // each project the world created is a blocker
+    assertThat(world.get("blockers")).extracting(JsonNode::asString).containsExactlyElementsOf(
+        light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator)
+            .map(p -> "The organization already has a project '" + p.name() + "'. Delete the demo world, or that "
+                + "project, to generate the demo world.").toList());
     for (DemoOrg.Project spec : light.org().projects()) {
       JsonNode project = project(world, spec.slug());
       assertThat(project.get("exists").asBoolean()).as(spec.slug()).isEqualTo(spec.createdByGenerator());
       assertThat(project.get("demo").asBoolean()).as(spec.slug()).isEqualTo(spec.createdByGenerator());
     }
-    assertThat(world.get("people")).allSatisfy(p -> assertThat(p.get("demo").asBoolean()).isTrue());
   }
 
   @Test

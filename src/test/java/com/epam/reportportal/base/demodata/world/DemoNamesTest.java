@@ -21,11 +21,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
+import tools.jackson.databind.json.JsonMapper;
 
 class DemoNamesTest {
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   @Test
   void aNameMatchesWithOrWithoutANumberSuffix() {

@@ -47,10 +47,17 @@ final class PublisherConfirms {
    */
   static void waitForConfirms(RabbitOperations operations, RequestType requestType, String uuid) {
     if (!operations.waitForConfirms(REPLY_TIMEOUT_MS)) {
-      String details = rejectedMessageDetails(requestType, uuid);
-      LOGGER.error(details);
-      throw new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, details);
+      throw rejectedMessage(requestType, uuid);
     }
+  }
+
+  /**
+   * Error for a message the broker refused.
+   */
+  static ReportPortalException rejectedMessage(RequestType requestType, String uuid) {
+    String details = rejectedMessageDetails(requestType, uuid);
+    LOGGER.error(details);
+    return new ReportPortalException(ErrorType.UNCLASSIFIED_REPORT_PORTAL_ERROR, details);
   }
 
   /**

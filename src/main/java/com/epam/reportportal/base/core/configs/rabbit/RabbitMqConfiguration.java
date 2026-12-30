@@ -51,6 +51,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Conditional(Conditions.NotTestCondition.class)
 public class RabbitMqConfiguration {
 
+  /**
+   * Idle channels kept open. Every request has its own virtual thread, so far more than the default 25 may publish at
+   * once, and each one above the limit opens and closes a channel for one message.
+   */
+  private static final int CHANNEL_CACHE_SIZE = 100;
+
   @Autowired
   private JsonMapper objectMapper;
 
@@ -89,6 +95,7 @@ public class RabbitMqConfiguration {
     final CachingConnectionFactory cachingConnectionFactory = new CachingConnectionFactory(addresses);
     cachingConnectionFactory.setVirtualHost(virtualHost);
     cachingConnectionFactory.setPublisherConfirmType(ConfirmType.SIMPLE);
+    cachingConnectionFactory.setChannelCacheSize(CHANNEL_CACHE_SIZE);
     return cachingConnectionFactory;
   }
 

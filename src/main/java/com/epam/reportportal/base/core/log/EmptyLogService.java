@@ -104,6 +104,11 @@ public class EmptyLogService implements LogService {
   }
 
   @Override
+  public List<LogFull> findAllWithAttachmentsById(Collection<Long> ids) {
+    return wrapLogsWithLogMessages(logRepository.findAllWithAttachmentsByIds(ids));
+  }
+
+  @Override
   public List<LogFull> findAllById(Iterable<Long> ids) {
     return wrapLogsWithLogMessages(logRepository.findAllById(ids));
   }
@@ -111,11 +116,6 @@ public class EmptyLogService implements LogService {
   @Override
   public Optional<LogFull> findById(Long id) {
     return logRepository.findById(id).map(this::getLogFull);
-  }
-
-  @Override
-  public Optional<LogFull> findByUuid(String uuid) {
-    return logRepository.findByUuid(uuid).map(this::getLogFull);
   }
 
   private List<LogFull> wrapLogsWithLogMessages(List<Log> logList) {

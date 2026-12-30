@@ -171,6 +171,11 @@ public class RecordMappers {
 
   private static final JsonMapper objectMapper;
 
+  private static final Gson GSON = new Gson();
+
+  private static final Type STRING_LIST_TYPE = new TypeToken<List<String>>() {
+  }.getType();
+
   static {
     objectMapper = JsonMapper.builder().build();
   }
@@ -637,15 +642,12 @@ public class RecordMappers {
 
     if (r.get(ATTRIBUTE_ALIAS) != null) {
       List<JSON> attributesArray = r.get(ATTRIBUTE_ALIAS, List.class);
-      Gson gson = new Gson();
-      Type listType = new TypeToken<List<String>>() {
-      }.getType();
 
       for (JSON attributeEntry : attributesArray) {
         if (attributeEntry == null) {
           continue;
         }
-        String[] attributes = gson.<List<String>>fromJson(attributeEntry.data(), listType)
+        String[] attributes = GSON.<List<String>>fromJson(attributeEntry.data(), STRING_LIST_TYPE)
             .toArray(new String[0]);
 
         if (attributes.length > 1 && (Strings.isNotEmpty(attributes[0])
@@ -676,15 +678,12 @@ public class RecordMappers {
 
     if (r.get(ATTRIBUTE_ALIAS) != null) {
       List<JSON> attributesArray = r.get(ATTRIBUTE_ALIAS, List.class);
-      Gson gson = new Gson();
-      Type listType = new TypeToken<List<String>>() {
-      }.getType();
 
       for (JSON attributeEntry : attributesArray) {
         if (attributeEntry == null) {
           continue;
         }
-        String[] attributes = gson.<List<String>>fromJson(attributeEntry.data(), listType)
+        String[] attributes = GSON.<List<String>>fromJson(attributeEntry.data(), STRING_LIST_TYPE)
             .toArray(new String[0]);
 
         if (attributes.length > 1 && (Strings.isNotEmpty(attributes[0])

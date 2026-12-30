@@ -29,6 +29,7 @@ import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.reporting.ItemAttributesRQ;
 import com.epam.reportportal.base.reporting.Mode;
 import com.epam.reportportal.base.reporting.StartLaunchRQ;
+import com.epam.reportportal.base.util.DbText;
 import com.google.common.base.Preconditions;
 import java.time.Instant;
 import java.util.Optional;
@@ -56,7 +57,7 @@ public class LaunchBuilder implements Supplier<Launch> {
   public LaunchBuilder addStartRQ(StartLaunchRQ request) {
     Preconditions.checkNotNull(request, ErrorType.BAD_REQUEST_ERROR);
     launch.setStartTime(request.getStartTime());
-    launch.setName(request.getName().trim());
+    launch.setName(DbText.clean(request.getName().trim()));
     launch.setStatus(StatusEnum.IN_PROGRESS);
     launch.setUuid(Optional.ofNullable(request.getUuid()).orElse(UUID.randomUUID().toString()));
     addDescription(request.getDescription());
@@ -68,7 +69,7 @@ public class LaunchBuilder implements Supplier<Launch> {
 
   public LaunchBuilder addDescription(String description) {
     ofNullable(description).ifPresent(it -> launch.setDescription(
-        StringUtils.substring(it.trim(), DESCRIPTION_START_SYMBOL_INDEX,
+        StringUtils.substring(DbText.clean(it.trim()), DESCRIPTION_START_SYMBOL_INDEX,
             LAUNCH_DESCRIPTION_LENGTH_LIMIT
         )));
     return this;

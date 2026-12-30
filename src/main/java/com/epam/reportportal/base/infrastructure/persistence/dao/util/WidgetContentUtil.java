@@ -408,10 +408,11 @@ public class WidgetContentUtil {
 
   public static final Function<Result<? extends Record>, Map<String, UniqueBugContent>> UNIQUE_BUG_CONTENT_FETCHER = result -> {
     Map<String, UniqueBugContent> content = Maps.newLinkedHashMap();
-    Map<Long, UniqueBugContent.ItemInfo> itemsMap = Maps.newHashMap();
+    Map<String, Map<Long, UniqueBugContent.ItemInfo>> itemsByTicket = Maps.newHashMap();
 
     result.forEach(record -> {
       String ticketId = record.get(TICKET.TICKET_ID);
+      Map<Long, UniqueBugContent.ItemInfo> itemsMap = itemsByTicket.computeIfAbsent(ticketId, k -> Maps.newHashMap());
       Long itemId = record.get(TEST_ITEM.ITEM_ID);
       content.computeIfPresent(ticketId, (ticketID, bugContent) -> {
         itemsMap.computeIfPresent(itemId, (itemID, itemInfo) -> {

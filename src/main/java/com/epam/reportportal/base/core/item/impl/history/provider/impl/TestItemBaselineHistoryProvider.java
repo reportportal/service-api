@@ -131,7 +131,7 @@ public class TestItemBaselineHistoryProvider implements HistoryProvider {
     TestItem testItem = testItemRepository.findById(itemId)
         .orElseThrow(() -> new ReportPortalException(ErrorType.TEST_ITEM_NOT_FOUND, itemId));
     Launch launch = testItemService.getEffectiveLaunch(testItem);
-    launchAccessValidator.validate(launch.getId(), membershipDetails, user);
+    launchAccessValidator.validate(launch, membershipDetails, user);
 
     return historyRequestParams.getHistoryType()
         .filter(HistoryRequestParams.HistoryTypeEnum.LINE::equals)

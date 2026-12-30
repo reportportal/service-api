@@ -101,6 +101,17 @@ class TestItemStatisticsServiceImplTest {
   }
 
   @Test
+  void severalLaunchesAreLockedOnceInAscendingOrder() {
+    service.acquireAdvisoryLocks(List.of(30L, 10L, 20L, 10L, 30L));
+
+    InOrder order = inOrder(statisticsRepository);
+    order.verify(statisticsRepository).performAdvisoryLock(10L);
+    order.verify(statisticsRepository).performAdvisoryLock(20L);
+    order.verify(statisticsRepository).performAdvisoryLock(30L);
+    verifyNoMoreInteractions(statisticsRepository);
+  }
+
+  @Test
   void lockIsRequestedAgainByTheNextTransaction() {
     beginTransaction();
     service.acquireAdvisoryLock(10L);

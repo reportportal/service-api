@@ -27,12 +27,14 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.I
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.statistics.StatisticsField;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -236,6 +238,11 @@ TestItemStatisticsServiceImpl implements TestItemStatisticsService {
       // remembered only after the statement has returned, that is when the lock is really held
       locked.ids.add(launchId);
     }
+  }
+
+  @Override
+  public void acquireAdvisoryLocks(Collection<Long> launchIds) {
+    new TreeSet<>(launchIds).forEach(this::acquireAdvisoryLock);
   }
 
   /**

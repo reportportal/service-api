@@ -208,15 +208,44 @@ class LogControllerBatchTest extends BaseMvcTest {
   }
 
   @Test
-  void messageTheDatabaseRefusesIsLostAlone() throws Exception {
+  void logTheDatabaseRefusesIsLostAlone() throws Exception {
     var logs = List.of(log(LAUNCH, STEP), log(LAUNCH, STEP), log(LAUNCH, STEP));
-    logs.get(1).setMessage("nul \u0000");
+    logs.get(1).setUuid("x".repeat(37));
 
     var responses = send(logs);
 
     assertThat(responses).extracting(BatchElementCreatedRS::getId)
         .containsExactlyElementsOf(logs.stream().map(SaveLogRQ::getUuid).toList());
     awaitLogs("item_id = 9801", 2);
+  }
+
+  @Test
+  void nulCharactersAreReplacedAndTheBatchIsOneInsert() throws Exception {
+    var logs = List.of(log(LAUNCH, STEP), log(LAUNCH, STEP), log(LAUNCH, STEP));
+    logs.get(1).setMessage("before\u0000after");
+
+    var responses = send(logs);
+
+    assertThat(responses).extracting(BatchElementCreatedRS::getId)
+        .containsExactlyElementsOf(logs.stream().map(SaveLogRQ::getUuid).toList());
+    assertThat(jdbcTemplate.queryForList("SELECT log_message FROM log WHERE item_id = 9801 ORDER BY id",
+        String.class)).containsExactly("message", "before\uFFFDafter", "message");
+    assertThat(jdbcTemplate.queryForList("""
+        SELECT count(*) FROM log WHERE item_id = 9801 GROUP BY xmin::text, cmin::text
+        """, Integer.class)).containsExactly(3);
+  }
+
+  @Test
+  void nulCharactersOfSingleLogAreReplaced() throws Exception {
+    var log = log(LAUNCH, STEP);
+    log.setMessage("before\u0000after");
+
+    mockMvc.perform(post(DEFAULT_PROJECT_BASE_URL + "/log/entry")
+        .with(token(oAuthHelper.getDefaultToken()))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(objectMapper.writeValueAsBytes(log))).andExpect(status().isCreated());
+
+    awaitLogs("item_id = 9801 AND log_message = 'before\uFFFDafter'", 1);
   }
 
   @Test

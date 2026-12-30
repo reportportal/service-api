@@ -164,7 +164,7 @@ class LogMessageHandlerDatabaseTest extends BaseMvcTest {
   @Test
   void fileIsKeptWhenTheLogItselfCannotBeSaved() {
     var request = request("log-batch-step");
-    request.setMessage("nul \u0000");
+    request.setUuid("x".repeat(37));
     request.setFile(file("report.txt"));
     var message = message(request, binary());
 
@@ -234,14 +234,37 @@ class LogMessageHandlerDatabaseTest extends BaseMvcTest {
 
   @Test
   void logTheDatabaseRefusesFailsAlone() {
+    // the log uuid is made of the text and is too long
     var results = handleTogether(List.of(plain("log-batch-step", "1"),
-        plain("log-batch-step", "nul \u0000"), plain("log-batch-step", "3")));
+        plain("log-batch-step", "x".repeat(37)), plain("log-batch-step", "3")));
 
     assertThat(results).hasSize(3);
     assertThat(results.get(0)).isEqualTo("1 null");
     assertThat(results.get(1)).startsWith("1 ").isNotEqualTo("1 null");
     assertThat(results.get(2)).isEqualTo("1 null");
     assertThat(logs()).containsExactly("9801 0 1 40000 0", "9801 0 3 40000 0");
+  }
+
+  @Test
+  void nulCharactersAreReplaced() {
+    var request = request("log-batch-step");
+    request.setMessage("a\u0000b");
+    request.setFile(file("re\u0000port.txt"));
+    handler.handleMessage(message(request, binary()));
+
+    var inGroup = request("log-batch-step");
+    inGroup.setMessage("2\u0000");
+    assertThat(handleTogether(List.of(plain("log-batch-step", "1"), message(inGroup, null),
+        plain("log-batch-step", "3")))).containsExactly("3 null");
+
+    assertThat(logMessages()).containsExactly("a\uFFFDb", "1", "2\uFFFD", "3");
+    assertThat(statements()).containsExactly("a\uFFFDb", "1 2\uFFFD 3");
+    assertThat(jdbcTemplate.queryForList("SELECT file_name FROM attachment WHERE item_id = 9801", String.class))
+        .containsExactly("re\uFFFDport.txt");
+  }
+
+  private List<String> logMessages() {
+    return jdbcTemplate.queryForList("SELECT log_message FROM log WHERE item_id = 9801 ORDER BY id", String.class);
   }
 
   @Test

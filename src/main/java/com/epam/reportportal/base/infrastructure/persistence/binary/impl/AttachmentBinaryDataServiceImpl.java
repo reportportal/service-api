@@ -41,6 +41,7 @@ import com.epam.reportportal.base.infrastructure.persistence.filesystem.FilePath
 import com.epam.reportportal.base.infrastructure.persistence.util.FeatureFlagHandler;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
+import com.epam.reportportal.base.util.DbText;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
@@ -190,7 +191,7 @@ public class AttachmentBinaryDataServiceImpl implements AttachmentBinaryDataServ
       AttachmentMetaInfo attachmentMetaInfo) {
     Attachment attachment = new Attachment();
     attachment.setFileId(binaryDataMetaInfo.getFileId());
-    attachment.setFileName(attachmentMetaInfo.getFileName());
+    attachment.setFileName(DbText.clean(attachmentMetaInfo.getFileName()));
     attachment.setThumbnailId(binaryDataMetaInfo.getThumbnailFileId());
     attachment.setContentType(binaryDataMetaInfo.getContentType());
     attachment.setFileSize(binaryDataMetaInfo.getFileSize());

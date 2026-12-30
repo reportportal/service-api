@@ -24,6 +24,8 @@ public class TmsTestCaseRS {
 
   private String displayId;
 
+  private String externalId;
+
   private Long defaultVersionId;
 
   private Long createdAt;

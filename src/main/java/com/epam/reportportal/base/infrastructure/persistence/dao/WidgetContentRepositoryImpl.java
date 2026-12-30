@@ -549,14 +549,6 @@ public class WidgetContentRepositoryImpl implements WidgetContentRepository {
         .from(LAUNCH)
         .join(LAUNCHES)
         .on(LAUNCH.ID.eq(fieldName(LAUNCHES, ID).cast(Long.class)))
-        .leftJoin(dsl.select(LAUNCH_STATISTICS.LAUNCH_ID,
-                LAUNCH_STATISTICS.S_COUNTER.as(STATISTICS_COUNTER),
-                STATISTICS_FIELD.NAME.as(SF_NAME))
-            .from(LAUNCH_STATISTICS)
-            .join(STATISTICS_FIELD)
-            .on(LAUNCH_STATISTICS.STATISTICS_FIELD_ID.eq(STATISTICS_FIELD.SF_ID))
-            .asTable(STATISTICS_TABLE))
-        .on(LAUNCH.ID.eq(fieldName(STATISTICS_TABLE, LAUNCH_ID).cast(Long.class)))
         .groupBy(groupingFields)
         .orderBy(WidgetSortUtils.sortingTransformer(filter.getTarget()).apply(sort, LAUNCHES))
         .fetch());
@@ -952,7 +944,7 @@ public class WidgetContentRepositoryImpl implements WidgetContentRepository {
                     ITEM_ATTRIBUTE.ITEM_ID.eq(TEST_ITEM.ITEM_ID).andNot(ITEM_ATTRIBUTE.SYSTEM))).as(
                 ITEM_ATTRIBUTES))
         .on(TEST_ITEM.ITEM_ID.eq(fieldName(ITEM_ATTRIBUTES, ITEM_ID).cast(Long.class)))
-        .orderBy(TICKET.SUBMIT_DATE.desc())
+        .orderBy(TICKET.SUBMIT_DATE.desc(), TICKET.ID, TEST_ITEM.ITEM_ID)
         .fetch());
 
     return content;

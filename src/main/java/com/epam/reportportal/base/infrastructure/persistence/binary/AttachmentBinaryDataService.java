@@ -20,6 +20,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataM
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentMetaInfo;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.AttachmentStreamMetadata;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.BinaryData;
+import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import java.util.Optional;
 import org.springframework.web.multipart.MultipartFile;
@@ -38,6 +39,17 @@ public interface AttachmentBinaryDataService {
   void saveFileAndAttachToLog(MultipartFile file, AttachmentMetaInfo attachmentMetaInfo);
 
   void attachToLog(BinaryDataMetaInfo binaryDataMetaInfo, AttachmentMetaInfo attachmentMetaInfo);
+
+  /**
+   * Saves a new log together with the attachment of an already stored file. If the attachment cannot be saved, the log
+   * is saved without it, the file is removed and the error is thrown.
+   *
+   * @param log                new log
+   * @param binaryDataMetaInfo stored file
+   * @param attachmentMetaInfo attachment details, the log ID is not needed
+   */
+  void saveLogWithAttachment(Log log, BinaryDataMetaInfo binaryDataMetaInfo,
+      AttachmentMetaInfo attachmentMetaInfo);
 
   BinaryData load(Long fileId, MembershipDetails membershipDetails);
 

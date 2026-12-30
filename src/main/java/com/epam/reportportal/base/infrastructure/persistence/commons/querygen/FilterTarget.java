@@ -309,6 +309,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jooq.Field;
@@ -316,6 +317,7 @@ import org.jooq.JoinType;
 import org.jooq.Record;
 import org.jooq.SelectField;
 import org.jooq.SelectQuery;
+import org.jooq.TableLike;
 import org.jooq.impl.DSL;
 
 public enum FilterTarget {
@@ -537,7 +539,7 @@ public enum FilterTarget {
               LAUNCH.ID.eq(LAUNCH_ATTRIBUTE.LAUNCH_ID)))
       ).withAggregateCriteria(
           DSL.arrayAggDistinct(LAUNCH_ATTRIBUTE.KEY).filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
-              .toString()).get(),
+              .toString()).withToManyCriteria(AttributeCriteria.launchField(LAUNCH_ATTRIBUTE.KEY)).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_ITEM_ATTRIBUTE_VALUE,
               LAUNCH_ATTRIBUTE.VALUE,
               String.class,
@@ -547,6 +549,7 @@ public enum FilterTarget {
           .withAggregateCriteria(DSL.arrayAggDistinct(LAUNCH_ATTRIBUTE.VALUE)
               .filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
               .toString())
+          .withToManyCriteria(AttributeCriteria.launchField(LAUNCH_ATTRIBUTE.VALUE))
           .get(),
       new CriteriaHolderBuilder().newBuilder(
           CRITERIA_COMPOSITE_ATTRIBUTE,
@@ -563,13 +566,13 @@ public enum FilterTarget {
                   DSL.concat(DSL.coalesce(LAUNCH_ATTRIBUTE.KEY, ""), DSL.val(KEY_VALUE_SEPARATOR),
                       LAUNCH_ATTRIBUTE.VALUE))
               .filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
-      ).toString()).get(),
+      ).toString()).withToManyCriteria(AttributeCriteria.launchComposite()).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_USER,
           USERS.LOGIN,
           String.class,
           Lists.newArrayList(
               JoinEntity.of(USERS, JoinType.LEFT_OUTER_JOIN, LAUNCH.USER_ID.eq(USERS.ID)))
-      ).withAggregateCriteria(DSL.max(USERS.LOGIN).toString()).get(),
+      ).withSingleValueAggregate(DSL.max(USERS.LOGIN).toString()).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_LAUNCH_TYPE, LAUNCH.LAUNCH_TYPE,
           JLaunchTypeEnum.class).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_RETENTION_POLICY, LAUNCH.RETENTION_POLICY,
@@ -602,6 +605,11 @@ public enum FilterTarget {
 
     @Override
     protected void joinTablesForFilter(QuerySupplier query) {
+    }
+
+    @Override
+    protected Set<TableLike<?>> toOneTables() {
+      return Set.of(USERS);
     }
 
     @Override
@@ -670,7 +678,7 @@ public enum FilterTarget {
           new CriteriaHolderBuilder().newBuilder(CRITERIA_NAME, TEST_ITEM.NAME, String.class).get(),
           new CriteriaHolderBuilder().newBuilder(TestItemCriteriaConstant.CRITERIA_TYPE,
                   TEST_ITEM.TYPE, JTestItemTypeEnum.class)
-              .withAggregateCriteria(DSL.max(TEST_ITEM.TYPE).toString())
+              .withSingleValueAggregate(DSL.max(TEST_ITEM.TYPE).toString())
               .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_START_TIME, TEST_ITEM.START_TIME,
               Timestamp.class).get(),
@@ -703,7 +711,7 @@ public enum FilterTarget {
                   JoinType.LEFT_OUTER_JOIN,
                   TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID)
               ))
-          ).withAggregateCriteria(DSL.max(TEST_ITEM_RESULTS.STATUS).toString()).get(),
+          ).withSingleValueAggregate(DSL.max(TEST_ITEM_RESULTS.STATUS).toString()).get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_END_TIME,
               TEST_ITEM_RESULTS.END_TIME,
               Timestamp.class,
@@ -844,6 +852,7 @@ public enum FilterTarget {
               .withAggregateCriteria(DSL.arrayAggDistinct(ITEM_ATTRIBUTE.KEY)
                   .filterWhere(DSL.coalesce(ITEM_ATTRIBUTE.SYSTEM, false).eq(false))
                   .toString())
+              .withToManyCriteria(AttributeCriteria.itemField(ITEM_ATTRIBUTE.KEY))
               .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_ITEM_ATTRIBUTE_VALUE,
@@ -857,6 +866,7 @@ public enum FilterTarget {
               .withAggregateCriteria(DSL.arrayAggDistinct(ITEM_ATTRIBUTE.VALUE)
                   .filterWhere(DSL.coalesce(ITEM_ATTRIBUTE.SYSTEM, false).eq(false))
                   .toString())
+              .withToManyCriteria(AttributeCriteria.itemField(ITEM_ATTRIBUTE.VALUE))
               .get(),
 
           new CriteriaHolderBuilder().newBuilder(
@@ -881,6 +891,7 @@ public enum FilterTarget {
                       LAUNCH_ATTRIBUTE.VALUE
                   )).filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
               ).toString())
+              .withToManyCriteria(AttributeCriteria.itemLevel())
               .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_COMPOSITE_ATTRIBUTE, ITEM_ATTRIBUTE.KEY,
@@ -909,7 +920,9 @@ public enum FilterTarget {
                       ITEM_ATTRIBUTE.VALUE
                   ))
                   .filterWhere(ITEM_ATTRIBUTE.SYSTEM.eq(false))
-          ).toString()).get(),
+          ).toString())
+              .withToManyCriteria(AttributeCriteria.itemComposite())
+              .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_COMPOSITE_SYSTEM_ATTRIBUTE,
               ITEM_ATTRIBUTE.KEY,
@@ -935,7 +948,9 @@ public enum FilterTarget {
                   DSL.val(KEY_VALUE_SEPARATOR),
                   DSL.coalesce(ITEM_ATTRIBUTE.VALUE, "")
               ))
-          ).toString()).get(),
+          ).toString())
+              .withToManyCriteria(AttributeCriteria.itemCompositeSystem())
+              .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_PATTERN_TEMPLATE_NAME,
               PATTERN_TEMPLATE.NAME,
@@ -949,7 +964,12 @@ public enum FilterTarget {
                       PATTERN_TEMPLATE_TEST_ITEM.PATTERN_ID.eq(PATTERN_TEMPLATE.ID)
                   )
               )
-          ).withAggregateCriteria(DSL.arrayAggDistinct(PATTERN_TEMPLATE.NAME).toString()).get(),
+          ).withAggregateCriteria(DSL.arrayAggDistinct(PATTERN_TEMPLATE.NAME).toString())
+              .withToManyCriteria(ToManyCriteria.of(
+                  PATTERN_TEMPLATE_TEST_ITEM.join(PATTERN_TEMPLATE)
+                      .on(PATTERN_TEMPLATE_TEST_ITEM.PATTERN_ID.eq(PATTERN_TEMPLATE.ID)),
+                  PATTERN_TEMPLATE_TEST_ITEM.ITEM_ID.eq(TEST_ITEM.ITEM_ID), PATTERN_TEMPLATE.NAME))
+              .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TICKET_ID,
               TICKET.TICKET_ID,
               String.class,
@@ -964,7 +984,11 @@ public enum FilterTarget {
                   JoinEntity.of(TICKET, JoinType.LEFT_OUTER_JOIN,
                       ISSUE_TICKET.TICKET_ID.eq(TICKET.ID))
               )
-          ).withAggregateCriteria(DSL.arrayAggDistinct(TICKET.TICKET_ID).toString()).get(),
+          ).withAggregateCriteria(DSL.arrayAggDistinct(TICKET.TICKET_ID).toString())
+              .withToManyCriteria(ToManyCriteria.of(
+                  ISSUE_TICKET.join(TICKET).on(ISSUE_TICKET.TICKET_ID.eq(TICKET.ID)),
+                  ISSUE_TICKET.ISSUE_ID.eq(TEST_ITEM.ITEM_ID), TICKET.TICKET_ID))
+              .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_CLUSTER_ID,
                   CLUSTERS_TEST_ITEM.CLUSTER_ID,
                   Long.class,
@@ -973,6 +997,8 @@ public enum FilterTarget {
                           TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID))
                   )
               ).withAggregateCriteria(DSL.arrayAggDistinct(CLUSTERS_TEST_ITEM.CLUSTER_ID).toString())
+              .withToManyCriteria(ToManyCriteria.of(CLUSTERS_TEST_ITEM,
+                  CLUSTERS_TEST_ITEM.ITEM_ID.eq(TEST_ITEM.ITEM_ID), CLUSTERS_TEST_ITEM.CLUSTER_ID))
               .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_LAUNCH_OWNER,
               USERS.LOGIN,
@@ -993,6 +1019,11 @@ public enum FilterTarget {
     @Override
     protected void addFrom(SelectQuery<? extends Record> query) {
       query.addFrom(TEST_ITEM);
+    }
+
+    @Override
+    protected Set<TableLike<?>> toOneTables() {
+      return Set.of(LAUNCH, USERS, TEST_ITEM_RESULTS, ISSUE, ISSUE_TYPE);
     }
 
     @Override
@@ -1023,10 +1054,17 @@ public enum FilterTarget {
           ISSUE.ISSUE_ID.eq(ISSUE_TICKET.ISSUE_ID));
       query.addJoin(TICKET, JoinType.LEFT_OUTER_JOIN, ISSUE_TICKET.TICKET_ID.eq(TICKET.ID));
       query.addJoin(PARAMETER, JoinType.LEFT_OUTER_JOIN, TEST_ITEM.ITEM_ID.eq(PARAMETER.ITEM_ID));
-      query.addJoin(LAUNCH_ATTRIBUTE, JoinType.LEFT_OUTER_JOIN,
-          LAUNCH.ID.eq(LAUNCH_ATTRIBUTE.LAUNCH_ID));
-      query.addJoin(CLUSTERS_TEST_ITEM, JoinType.LEFT_OUTER_JOIN,
-          TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID));
+    }
+
+    @Override
+    protected void joinTablesForWrapperSort(QuerySupplier query, CriteriaHolder criteria) {
+      if (CRITERIA_CLUSTER_ID.equals(criteria.getFilterCriteria())) {
+        query.addJoin(CLUSTERS_TEST_ITEM, JoinType.LEFT_OUTER_JOIN,
+            TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID));
+      }
+      if (CRITERIA_LAUNCH_OWNER.equals(criteria.getFilterCriteria())) {
+        query.addJoin(USERS, JoinType.LEFT_OUTER_JOIN, LAUNCH.USER_ID.eq(USERS.ID));
+      }
     }
 
     @Override
@@ -1218,6 +1256,11 @@ public enum FilterTarget {
     @Override
     protected void joinTablesForFilter(QuerySupplier query) {
 
+    }
+
+    @Override
+    protected Set<TableLike<?>> toOneTables() {
+      return Set.of(ATTACHMENT, TEST_ITEM, TEST_ITEM.as(RETRY_PARENT), TEST_ITEM_RESULTS, ISSUE);
     }
 
     @Override
@@ -2561,9 +2604,8 @@ public enum FilterTarget {
   public QuerySupplier getQuery() {
     SelectQuery<? extends Record> query = DSL.select(idField().as(FILTERED_ID)).getQuery();
     addFrom(query);
-    query.addGroupBy(idField());
 
-    QuerySupplier querySupplier = new QuerySupplier(query);
+    QuerySupplier querySupplier = QuerySupplier.groupedBy(query, idField());
     joinTablesForFilter(querySupplier);
     return querySupplier;
   }
@@ -2576,6 +2618,25 @@ public enum FilterTarget {
 
   protected void joinTablesForFilter(QuerySupplier query) {
     joinTables(query);
+  }
+
+  /**
+   * Adds the tables that the wrapper query needs only to sort by the given criteria.
+   *
+   * @param query    wrapper query
+   * @param criteria criteria of the sort
+   */
+  protected void joinTablesForWrapperSort(QuerySupplier query, CriteriaHolder criteria) {
+  }
+
+  /**
+   * Tables that are joined to the filter query and have at most one row for an entity of the target. The grouping by
+   * the entity id is redundant when only these tables are joined.
+   *
+   * @return joined tables
+   */
+  protected Set<TableLike<?>> toOneTables() {
+    return Set.of();
   }
 
   protected void addGroupBy(QuerySupplier query) {

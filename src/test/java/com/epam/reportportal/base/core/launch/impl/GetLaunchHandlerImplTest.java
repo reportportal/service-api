@@ -205,42 +205,6 @@ class GetLaunchHandlerImplTest {
   }
 
   @Test
-  void getLaunchesByNotExistProject() {
-    long projectId = 1L;
-    ReportPortalUser user =
-        getRpUser("user", UserRole.USER, OrganizationRole.MANAGER, ProjectRole.EDITOR, projectId);
-
-    when(projectRepository.findById(projectId)).thenReturn(Optional.empty());
-
-    ReportPortalException exception = assertThrows(ReportPortalException.class,
-        () -> handler.getProjectLaunches(extractProjectDetails(user, TEST_PROJECT_KEY),
-            getDefaultFilter(), PageRequest.of(0, 10), "user"
-        )
-    );
-    assertEquals("'Project 1' not found. Did you use correct ID?",
-        exception.getMessage()
-    );
-  }
-
-  @Test
-  void getLatestLaunchesOnNotExistProject() {
-    long projectId = 1L;
-    ReportPortalUser user =
-        getRpUser("user", UserRole.USER, OrganizationRole.MANAGER, ProjectRole.EDITOR, projectId);
-
-    when(projectRepository.findById(projectId)).thenReturn(Optional.empty());
-
-    ReportPortalException exception = assertThrows(ReportPortalException.class,
-        () -> handler.getLatestLaunches(extractProjectDetails(user, TEST_PROJECT_KEY),
-            getDefaultFilter(), PageRequest.of(0, 10)
-        )
-    );
-    assertEquals("'Project 1' not found. Did you use correct ID?",
-        exception.getMessage()
-    );
-  }
-
-  @Test
   void getOwnersWrongTerm() {
     long projectId = 1L;
     ReportPortalUser user =

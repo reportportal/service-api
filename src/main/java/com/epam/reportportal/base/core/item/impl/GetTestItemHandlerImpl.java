@@ -124,7 +124,7 @@ class GetTestItemHandlerImpl implements GetTestItemHandler {
     }
 
     Launch launch = testItemService.getEffectiveLaunch(testItem);
-    launchAccessValidator.validate(launch.getId(), membershipDetails, user);
+    launchAccessValidator.validate(launch, membershipDetails, user);
 
     List<ResourceUpdater<TestItemResource>> resourceUpdaters =
         getResourceUpdaters(membershipDetails.getProjectId(), Collections.singletonList(testItem));

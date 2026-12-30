@@ -46,6 +46,7 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.reporting.ItemCreatedRS;
 import com.epam.reportportal.base.reporting.StartLaunchRQ;
 import com.epam.reportportal.base.reporting.StartTestItemRQ;
+import com.epam.reportportal.base.util.DbText;
 import com.epam.reportportal.base.ws.converter.builders.LaunchBuilder;
 import com.epam.reportportal.base.ws.converter.builders.TestCaseIdEntry;
 import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
@@ -102,7 +103,7 @@ public class RerunHandlerImpl implements RerunHandler {
   @Override
   public Launch handleLaunch(StartLaunchRQ request, Long projectId, ReportPortalUser user) {
     Optional<Launch> launchOptional = !StringUtils.hasText(request.getRerunOf()) ?
-        launchRepository.findLatestByNameAndProjectId(request.getName(), projectId) :
+        launchRepository.findLatestByNameAndProjectId(storedName(request.getName()), projectId) :
         launchRepository.findByUuidAndProjectId(request.getRerunOf(), projectId);
     Launch existingLaunch = launchOptional.orElseThrow(
         () -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND,
@@ -128,7 +129,7 @@ public class RerunHandlerImpl implements RerunHandler {
           .orElseThrow(() -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND, rerunOf))
           .getUuid();
     }
-    Launch rerunLaunch = launchRepository.findLatestByNameAndProjectId(launchName, projectId)
+    Launch rerunLaunch = launchRepository.findLatestByNameAndProjectId(storedName(launchName), projectId)
         .orElseThrow(() -> new ReportPortalException(
             ErrorType.LAUNCH_NOT_FOUND,
             ofNullable(rerunOf).orElse(rerunOf)));
@@ -139,7 +140,7 @@ public class RerunHandlerImpl implements RerunHandler {
   @Override
   public Optional<ItemCreatedRS> handleRootItem(StartTestItemRQ request, Launch launch) {
     final Integer testCaseHash = getTestCaseHash(request, launch);
-    final Filter parentItemFilter = getRootItemFilter(launch, testCaseHash, request.getName());
+    final Filter parentItemFilter = getRootItemFilter(launch, testCaseHash, storedName(request.getName()));
     return rerunSearcher.findItem(parentItemFilter).flatMap(testItemRepository::findById)
         .map(it -> updateRootItem(request, launch, it));
   }
@@ -197,6 +198,13 @@ public class RerunHandlerImpl implements RerunHandler {
           return rerunSearcher.findItem(childItemFilter).flatMap(testItemRepository::findById)
               .map(it -> updateRootItem(request, launch, it));
         });
+  }
+
+  /**
+   * A name with U+0000 is searched as it was stored. Any other name is searched as it was sent.
+   */
+  private static String storedName(String name) {
+    return name == null || name.indexOf('\0') < 0 ? name : DbText.clean(name.trim());
   }
 
   private Filter getCommonFilter(Long launchId, Integer testCaseHash) {

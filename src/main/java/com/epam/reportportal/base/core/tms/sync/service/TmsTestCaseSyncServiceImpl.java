@@ -30,12 +30,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -121,7 +123,7 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
         projectId, connector, integration, localFolderId
     );
     var batchProcessingResult = processRemoteTestCaseBatch(
-        remoteTestCaseBatch, existingTestCases.testCases(), testCaseSyncContext, duplicatesCount
+        remoteTestCaseBatch, existingTestCases, testCaseSyncContext, duplicatesCount
     );
 
     try {
@@ -185,12 +187,17 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
       List<RemoteTestCase> remoteTestCaseBatch) {
     var testCases = new HashMap<String, TmsTestCase>();
     var beforeSnapshots = new HashMap<String, TestCaseActivityResource>();
+    var conflicts = new HashMap<String, String>();
     var externalIds = remoteTestCaseBatch.stream().map(RemoteTestCase::getId).toList();
 
     transactionTemplate.executeWithoutResult(status -> {
-      var foundTestCases = tmsTestCaseRepository.findByProjectIdAndExternalIdIn(projectId, externalIds)
+      var foundTestCases = new HashMap<String, TmsTestCase>();
+      tmsTestCaseRepository.findByProjectIdAndExternalIdIn(projectId, externalIds)
           .stream()
-          .collect(Collectors.toMap(TmsTestCase::getExternalId, Function.identity()));
+          .collect(Collectors.groupingBy(TmsTestCase::getExternalId))
+          .forEach((externalId, candidates) -> findSyncedTestCase(candidates).ifPresentOrElse(
+              testCase -> foundTestCases.put(externalId, testCase),
+              () -> conflicts.put(externalId, buildConflictMessage(externalId, candidates))));
       testCases.putAll(foundTestCases);
 
       if (!foundTestCases.isEmpty()) {
@@ -206,12 +213,34 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
         }
       }
     });
-    return new ExistingTestCases(testCases, beforeSnapshots);
+    return new ExistingTestCases(testCases, beforeSnapshots, conflicts);
+  }
+
+  /**
+   * {@code externalId} is not unique and users can set it too, so an equal id alone does not prove
+   * that the test case came from the remote system. Only the sync sets {@code sourceUpdatedAt}.
+   *
+   * @return the only test case created by the sync, or empty if there is none or more than one
+   */
+  private Optional<TmsTestCase> findSyncedTestCase(List<TmsTestCase> candidates) {
+    var synced = candidates.stream()
+        .filter(testCase -> testCase.getSourceUpdatedAt() != null)
+        .toList();
+    return synced.size() == 1 ? Optional.of(synced.getFirst()) : Optional.empty();
+  }
+
+  private String buildConflictMessage(String externalId, List<TmsTestCase> candidates) {
+    var displayIds = candidates.stream()
+        .map(TmsTestCase::getDisplayId)
+        .sorted(Comparator.nullsLast(Comparator.naturalOrder()))
+        .toList();
+    return "Test case is not synced: externalId '" + externalId + "' is already used by "
+        + displayIds + ". Change externalId of these test cases and run the sync again";
   }
 
   private BatchProcessingResult processRemoteTestCaseBatch(
       List<RemoteTestCase> remoteTestCaseBatch,
-      Map<String, TmsTestCase> existingTestCases,
+      ExistingTestCases existingTestCases,
       TestCaseSyncContext context,
       int duplicatesCount) {
     var testCasesToSave = new ArrayList<TmsTestCase>();
@@ -227,11 +256,18 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
 
     for (var remoteTestCase : remoteTestCaseBatch) {
       processedCount++;
+      var conflict = existingTestCases.conflicts().get(remoteTestCase.getId());
+      if (conflict != null) {
+        log.warn("{}", conflict);
+        failedCount++;
+        errors.add(new SyncError(remoteTestCase.getId(), conflict, null));
+        continue;
+      }
       var testCaseAttachmentIds = new ArrayList<String>();
       try {
         var testCaseSyncResult = processTestCase(
-            context, remoteTestCase, existingTestCases.get(remoteTestCase.getId()), errors,
-            testCaseAttachmentIds
+            context, remoteTestCase, existingTestCases.testCases().get(remoteTestCase.getId()),
+            errors, testCaseAttachmentIds
         );
         if (testCaseSyncResult.processed()) {
           importedCount++;
@@ -586,7 +622,8 @@ public class TmsTestCaseSyncServiceImpl implements TmsTestCaseSyncService {
 
   private record ExistingTestCases(
       Map<String, TmsTestCase> testCases,
-      Map<String, TestCaseActivityResource> beforeSnapshots
+      Map<String, TestCaseActivityResource> beforeSnapshots,
+      Map<String, String> conflicts
   ) {}
 
   private record BatchProcessingResult(

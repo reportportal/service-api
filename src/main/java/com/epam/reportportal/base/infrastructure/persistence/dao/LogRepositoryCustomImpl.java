@@ -57,6 +57,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedI
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.enums.JStatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItem;
+import com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JTestItemResults;
 import com.google.common.collect.Lists;
 import java.time.Duration;
 import java.time.Instant;
@@ -500,19 +501,22 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   private SelectHavingStep<Record5<Long, Instant, String, Integer, Long>> buildNestedStepQuery(
       Function<Field<Long>, Condition> parentCondition, boolean excludeEmptySteps,
       Queryable filter) {
+    // the filter of the logs may join these tables too, so the step has its own aliases
+    JTestItem step = TEST_ITEM.as("step");
+    JTestItemResults stepResults = TEST_ITEM_RESULTS.as("step_results");
 
     SelectConditionStep<Record5<Long, Instant, String, Integer, Long>> nestedStepSelect = dsl.select(
-            TEST_ITEM.ITEM_ID.as(ID),
-            TEST_ITEM.START_TIME.as(TIME),
+            step.ITEM_ID.as(ID),
+            step.START_TIME.as(TIME),
             DSL.val(ITEM).as(TYPE),
             DSL.val(0).as(LOG_LEVEL),
-            TEST_ITEM.PARENT_ID.as(PARENT_ID)
+            step.PARENT_ID.as(PARENT_ID)
         )
-        .from(TEST_ITEM)
-        .join(TEST_ITEM_RESULTS)
-        .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .where(parentCondition.apply(TEST_ITEM.PARENT_ID))
-        .and(TEST_ITEM.HAS_STATS.isFalse());
+        .from(step)
+        .join(stepResults)
+        .on(step.ITEM_ID.eq(stepResults.RESULT_ID))
+        .where(parentCondition.apply(step.PARENT_ID))
+        .and(step.HAS_STATS.isFalse());
 
     filter.getFilterConditions()
         .stream()
@@ -521,24 +525,21 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .findFirst()
         .map(c -> Stream.of(c.getValue().split(",")).filter(StatusEnum::isPresent)
             .map(JStatusEnum::valueOf).collect(toList()))
-        .map(TEST_ITEM_RESULTS.STATUS::in)
+        .map(stepResults.STATUS::in)
         .ifPresent(nestedStepSelect::and);
 
     if (excludeEmptySteps) {
+      // the same rule as for the flag hasContent of a nested step
       JTestItem nested = TEST_ITEM.as(NESTED);
-      nestedStepSelect.and(field(DSL.exists(dsl.with(LOGS)
-              .as(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
-                  .addCondition(parentCondition.apply(LOG.ITEM_ID))
-                  .build())
-              .select()
-              .from(LOG)
-              .join(LOGS)
-              .on(LOG.ID.eq(field(LOGS, ID).cast(Long.class)))
-              .where(LOG.ITEM_ID.eq(TEST_ITEM.ITEM_ID)))
-          .orExists(dsl.select().from(nested).where(nested.PARENT_ID.eq(TEST_ITEM.ITEM_ID)))));
+      nestedStepSelect.and(DSL.exists(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
+              .addCondition(LOG.ITEM_ID.eq(step.ITEM_ID))
+              .withoutRedundantGrouping()
+              .build())
+          .orExists(dsl.selectOne().from(nested)
+              .where(nested.PARENT_ID.eq(step.ITEM_ID).and(nested.HAS_STATS.isFalse()))));
     }
 
-    return nestedStepSelect.groupBy(TEST_ITEM.ITEM_ID);
+    return nestedStepSelect.groupBy(step.ITEM_ID);
   }
 
   private SelectOnConditionStep<Record5<Long, Instant, String, Integer, Long>> buildNestedLogQuery(

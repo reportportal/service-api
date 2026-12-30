@@ -36,6 +36,12 @@ import org.apache.tika.parser.ParseContext;
 @Slf4j
 public class TikaContentTypeResolver implements ContentTypeResolver {
 
+  /**
+   * Creating a parser loads all the detectors and parsers from the classpath, so one detector is shared. It keeps no
+   * state between calls.
+   */
+  private final Detector detector = new AutoDetectParser().getDetector();
+
   @Override
   public String detectContentType(byte[] data) {
     return detectContentType(new ByteArrayInputStream(data));
@@ -58,8 +64,6 @@ public class TikaContentTypeResolver implements ContentTypeResolver {
 
   private String detectContentType(TikaInputStream is) {
     try {
-      AutoDetectParser parser = new AutoDetectParser();
-      Detector detector = parser.getDetector();
       MediaType mediaType = detector.detect(is, new Metadata(), new ParseContext());
       return mediaType.toString();
     } catch (IOException e) {

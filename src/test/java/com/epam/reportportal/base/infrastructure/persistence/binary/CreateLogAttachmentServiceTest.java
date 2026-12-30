@@ -16,22 +16,21 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.binary;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.AttachmentRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.attachment.Attachment;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
-import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
-import java.time.Instant;
-import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,44 +42,45 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class CreateLogAttachmentServiceTest {
 
   @Mock
-  private LogRepository logRepository;
+  private AttachmentRepository attachmentRepository;
+
+  @Mock
+  private LogBatchWriter logBatchWriter;
 
   @InjectMocks
   private CreateLogAttachmentService createLogAttachmentService;
 
   @Test
   void createAttachmentPositive() {
-    Log log = getLogWithoutAttachment();
     Attachment attachment = getAttachment();
-    when(logRepository.findById(1L)).thenReturn(Optional.of(log));
+    attachment.setId(5L);
+    when(logBatchWriter.linkAttachment(1L, 5L)).thenReturn(true);
 
     createLogAttachmentService.create(attachment, 1L);
 
-    verify(logRepository, times(1)).save(log);
-
-    assertEquals(log.getAttachment().getFileId(), attachment.getFileId());
-    assertEquals(log.getAttachment().getThumbnailId(), attachment.getThumbnailId());
-    assertEquals(log.getAttachment().getContentType(), attachment.getContentType());
+    verify(attachmentRepository).save(attachment);
   }
 
   @Test
   void createAttachmentOnNotExistLog() {
-    long logId = 1L;
-    when(logRepository.findById(logId)).thenReturn(Optional.empty());
+    when(logBatchWriter.linkAttachment(1L, null)).thenReturn(false);
+    Attachment attachment = getAttachment();
 
     assertThrows(ReportPortalException.class,
-        () -> createLogAttachmentService.create(getAttachment(), logId));
+        () -> createLogAttachmentService.create(attachment, 1L));
   }
 
-  private Log getLogWithoutAttachment() {
+  @Test
+  void createAttachmentWithLog() {
+    Attachment attachment = getAttachment();
     Log log = new Log();
-    log.setId(1L);
-    log.setLaunch(new Launch(2L));
-    log.setTestItem(new TestItem(3L));
-    log.setLogLevel(4000);
-    log.setLogMessage("message");
-    log.setLogTime(Instant.now());
-    return log;
+
+    createLogAttachmentService.createWithLog(attachment, log);
+
+    InOrder inOrder = inOrder(attachmentRepository, logBatchWriter);
+    inOrder.verify(attachmentRepository).save(attachment);
+    inOrder.verify(logBatchWriter).insert(List.of(log));
+    assertSame(attachment, log.getAttachment());
   }
 
   private Attachment getAttachment() {

@@ -47,10 +47,10 @@ public class ItemInfoUtils {
     if (!Objects.isNull(descriptionRq) && !Objects.isNull(descriptionRq.getComment())) {
       switch (descriptionRq.getAction()) {
         case UPDATE: {
-          return Optional.of(existDescription + " " + descriptionRq.getComment());
+          return Optional.of(existDescription + " " + DbText.clean(descriptionRq.getComment()));
         }
         case CREATE: {
-          return Optional.of(descriptionRq.getComment());
+          return Optional.of(DbText.clean(descriptionRq.getComment()));
         }
         default: {
           return Optional.empty();
@@ -78,8 +78,8 @@ public class ItemInfoUtils {
         .orElseThrow(() -> new ReportPortalException(INCORRECT_REQUEST,
             "Cannot update not common attribute"));
     attributes.remove(itemAttribute);
-    itemAttribute.setKey(updateItemAttributeRQ.getTo().getKey());
-    itemAttribute.setValue(updateItemAttributeRQ.getTo().getValue());
+    itemAttribute.setKey(DbText.clean(updateItemAttributeRQ.getTo().getKey()));
+    itemAttribute.setValue(DbText.clean(updateItemAttributeRQ.getTo().getValue()));
     attributes.add(itemAttribute);
   }
 

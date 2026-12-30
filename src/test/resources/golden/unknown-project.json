@@ -1,0 +1,10 @@
+/v1/golden-unknown/launch
+403 errorCode 4003
+/v1/golden-unknown/launch/latest
+403 errorCode 4003
+/v1/golden-unknown/launch/mode
+403 errorCode 4003
+/v1/golden-empty/launch
+403 errorCode 4003
+/v1/golden-empty/launch/latest
+403 errorCode 4003

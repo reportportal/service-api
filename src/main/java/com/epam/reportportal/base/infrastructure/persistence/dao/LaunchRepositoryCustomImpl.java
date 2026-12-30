@@ -18,6 +18,7 @@ package com.epam.reportportal.base.infrastructure.persistence.dao;
 
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget.ATTRIBUTE_ALIAS;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget.FILTERED_QUERY;
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.ItemAttributeConstant.KEY_VALUE_SEPARATOR;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.ID;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.LAUNCHES;
@@ -65,7 +66,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -113,22 +113,19 @@ public class LaunchRepositoryCustomImpl implements LaunchRepositoryCustom {
 
   @Override
   public Page<Launch> findByFilter(Queryable filter, Pageable pageable) {
-    Set<String> fields = filter.getFilterConditions()
-        .stream()
-        .map(ConvertibleCondition::getAllConditions)
-        .flatMap(Collection::stream)
-        .map(FilterCondition::getSearchCriteria)
-        .collect(Collectors.toSet());
-    fields.addAll(
-        pageable.getSort().get().map(Sort.Order::getProperty).collect(Collectors.toSet()));
+    QueryBuilder pageBuilder = QueryBuilder.newBuilder(filter,
+        QueryUtils.collectJoinFields(filter, pageable.getSort())).with(pageable);
+    if (pageable.getSort().getOrderFor(CRITERIA_ID) != null) {
+      pageBuilder.withoutRedundantGrouping();
+    }
 
     return PageableExecutionUtils.getPage(
-        LAUNCH_FETCHER.apply(dsl.fetch(QueryBuilder.newBuilder(filter, fields)
-            .with(pageable)
-            .wrap()
+        LAUNCH_FETCHER.apply(dsl.fetch(pageBuilder.wrap()
             .withWrapperSort(pageable.getSort())
             .build())), pageable,
-        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, fields).build()));
+        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
+            .withoutRedundantGrouping()
+            .build()));
   }
 
   @Override
@@ -218,11 +215,12 @@ public class LaunchRepositoryCustomImpl implements LaunchRepositoryCustom {
             .orderBy(sortFieldList)
             .fetch()),
         pageable,
+        // one latest launch for each name, so it is enough to count the names
         () -> dsl.fetchCount(dsl.with(LAUNCHES)
-            .as(QueryUtils.createQueryBuilderWithLatestLaunchesOption(filter, pageable.getSort(),
-                true).build())
-            .selectOne()
-            .distinctOn(LAUNCH.NAME)
+            .as(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
+                .withoutRedundantGrouping()
+                .build())
+            .selectDistinct(LAUNCH.NAME)
             .from(LAUNCH)
             .join(LAUNCHES)
             .on(field(name(LAUNCHES, ID), Long.class).eq(LAUNCH.ID)))

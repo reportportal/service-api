@@ -17,7 +17,6 @@
 package com.epam.reportportal.base.infrastructure.persistence.dao.util;
 
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.LOG_LEVEL;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.PAGE_NUMBER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.TYPE;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.WidgetContentRepositoryConstants.ID;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.RecordMappers.ATTACHMENT_MAPPER;
@@ -70,7 +69,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.filter.Filte
 import com.epam.reportportal.base.infrastructure.persistence.entity.filter.UserFilter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.integration.Integration;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItem;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItemPage;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.Parameter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -183,10 +181,11 @@ public class ResultFetchers {
       Launch launch;
       if (!launches.containsKey(id)) {
         launch = RecordMappers.LAUNCH_RECORD_MAPPER.map(row);
+        // every row of a launch carries the same array with all its attributes
+        LAUNCH_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> launch.getAttributes().addAll(it));
       } else {
         launch = launches.get(id);
       }
-      LAUNCH_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> launch.getAttributes().addAll(it));
       launch.getStatistics().add(RecordMappers.LAUNCH_STATISTICS_RECORD_MAPPER.map(row));
       launches.put(id, launch);
     });
@@ -203,10 +202,11 @@ public class ResultFetchers {
       TestItem testItem;
       if (!testItems.containsKey(id)) {
         testItem = RecordMappers.TEST_ITEM_RECORD_MAPPER.map(row);
+        // every row of an item carries the same array with all its attributes
+        ITEM_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> testItem.getAttributes().addAll(it));
       } else {
         testItem = testItems.get(id);
       }
-      ITEM_ATTRIBUTE_MAPPER.apply(row).ifPresent(it -> testItem.getAttributes().addAll(it));
       ofNullable(row.get(PARAMETER.ITEM_ID)).ifPresent(
           it -> testItem.getParameters().add(row.into(Parameter.class)));
       testItem.getItemResults().getStatistics()
@@ -421,16 +421,6 @@ public class ResultFetchers {
         row.get(LOG_LEVEL, Integer.class)
     )));
     return nestedItems;
-  };
-
-  public static final Function<Result<? extends Record>, List<NestedItemPage>> NESTED_ITEM_LOCATED_FETCHER = result -> {
-    List<NestedItemPage> itemWithLocation = Lists.newArrayListWithExpectedSize(result.size());
-    result.forEach(row -> itemWithLocation.add(new NestedItemPage(row.get(ID, Long.class),
-        row.get(TYPE, String.class),
-        row.get(LOG_LEVEL, Integer.class),
-        row.get(PAGE_NUMBER, Integer.class)
-    )));
-    return itemWithLocation;
   };
 
   public static final Function<Result<? extends Record>, ReportPortalUser> REPORTPORTAL_USER_FETCHER = rows -> {

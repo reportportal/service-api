@@ -30,6 +30,8 @@ import java.util.ArrayList;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * Service for extracting project details for a specified user by project name. This service provides methods to extract
@@ -39,6 +41,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ProjectExtractor {
+
+  private static final String MEMBERSHIP_ATTRIBUTE_PREFIX = ProjectExtractor.class.getName() + ".membership.";
 
   private final ProjectUserRepository projectUserRepository;
   private final GroupMembershipRepository groupMembershipRepository;
@@ -93,11 +97,33 @@ public class ProjectExtractor {
   /**
    * Find project details for specified user ID by specified project name.
    *
+   * <p>A found membership is kept in the current HTTP request, so the permission check and the controller of one request
+   * share one database read. Every request reads it again, so an unassignment or a role change is visible to the next
+   * request. Without a bound request (message consumers, jobs) nothing is kept: a consumer thread serves many users. A
+   * missing membership is not kept either.
+   *
    * @param userId     User ID
    * @param projectKey Project unique key
-   * @return {@link Optional} with Project Details found in ProjectUserRepository or GroupRepository
+   * @return {@link Optional} with Project Details found in ProjectUserRepository or GroupRepository, a new instance on
+   * each call
    */
   public Optional<MembershipDetails> findMembershipDetails(Long userId, String projectKey) {
+    RequestAttributes request = RequestContextHolder.getRequestAttributes();
+    if (request == null) {
+      return loadMembershipDetails(userId, projectKey);
+    }
+    // the user id has only digits, so the first dot after the prefix always separates it from the key
+    String attribute = MEMBERSHIP_ATTRIBUTE_PREFIX + userId + "." + projectKey;
+    if (request.getAttribute(attribute, RequestAttributes.SCOPE_REQUEST) instanceof MembershipDetails known) {
+      return Optional.of(copyOf(known));
+    }
+    Optional<MembershipDetails> loaded = loadMembershipDetails(userId, projectKey);
+    loaded.ifPresent(details ->
+        request.setAttribute(attribute, copyOf(details), RequestAttributes.SCOPE_REQUEST));
+    return loaded;
+  }
+
+  private Optional<MembershipDetails> loadMembershipDetails(Long userId, String projectKey) {
     return projectUserRepository.findDetailsByUserIdAndProjectKey(userId, projectKey)
         .map(details -> {
           // copy: the list returned by the repository is the instance held in the cache
@@ -115,6 +141,12 @@ public class ProjectExtractor {
           details.setProjectRole(highestRole);
           return details;
         });
+  }
+
+  private static MembershipDetails copyOf(MembershipDetails source) {
+    return new MembershipDetails(source.getOrgId(), source.getOrgName(), source.getOrgSlug(), source.getOrgRole(),
+        source.getProjectId(), source.getProjectName(), source.getProjectKey(), source.getProjectSlug(),
+        source.getProjectRole());
   }
 
   /**

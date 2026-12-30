@@ -20,16 +20,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code org.json}: teams, projects, people and the markers of generated objects.
+ * {@code org.json}: teams, projects and the markers of generated objects.
  *
  * @param organization note on the organization (the existing one is used, never created)
  * @param teams        team key to its description
  * @param projects     projects of the export
- * @param people       people, without passwords
  * @param markers      markers by which generated objects are found and removed
  */
 public record DemoOrg(String organization, Map<String, String> teams, List<Project> projects,
-                      List<Person> people, Markers markers) {
+                      Markers markers) {
 
   /**
    * A project of the world.
@@ -44,34 +43,16 @@ public record DemoOrg(String organization, Map<String, String> teams, List<Proje
   }
 
   /**
-   * A demo person.
-   *
-   * @param ref        symbolic reference {@code user:<key>}
-   * @param fullName   full name
-   * @param email      email
-   * @param externalId external id with the user marker prefix
-   * @param orgRole    organization role ({@code MEMBER}, {@code MANAGER})
-   * @param projects   project slug to project role ({@code EDITOR}, {@code VIEWER})
-   * @param team       team key, may be empty
-   * @param role       description of the person's role
-   */
-  public record Person(String ref, String fullName, String email, String externalId, String orgRole,
-                       Map<String, String> projects, String team, String role) {
-
-  }
-
-  /**
    * Markers of generated objects.
    *
    * @param launchUuidPrefix        prefix of launch uuids
    * @param caseExternalIdPrefix    prefix of TMS case external ids
    * @param folderDescriptionPrefix prefix of TMS folder descriptions
    * @param planDescriptionPrefix   prefix of TMS plan descriptions
-   * @param userExternalIdPrefix    prefix of user external ids
    * @param dashboardsAndFilters    marker in filter and dashboard descriptions
    */
   public record Markers(String launchUuidPrefix, String caseExternalIdPrefix, String folderDescriptionPrefix,
-                        String planDescriptionPrefix, String userExternalIdPrefix, String dashboardsAndFilters) {
+                        String planDescriptionPrefix, String dashboardsAndFilters) {
 
   }
 }

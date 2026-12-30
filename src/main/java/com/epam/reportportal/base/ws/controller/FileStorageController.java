@@ -40,7 +40,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -66,14 +65,13 @@ public class FileStorageController {
   private final AttachmentStreamResponseFactory attachmentStreamResponseFactory;
 
   /**
-   * Get file by its ID.
+   * Get file by its ID. Not transactional: a slow client must not keep a transaction open while the file is copied.
    *
    * @param projectKey Project key
    * @param dataId     File ID
    * @param response   Http response
    * @param user       Current user
    */
-  @Transactional(readOnly = true)
   @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @GetMapping(value = "/{projectKey}/{dataId}")
   @Operation(summary = "Get file")
@@ -85,7 +83,7 @@ public class FileStorageController {
   }
 
   /**
-   * Get file stream by its ID.
+   * Get file stream by its ID. Not transactional: the storage is opened after the metadata has been read.
    *
    * @param projectKey Project key
    * @param dataId     File ID
@@ -93,7 +91,6 @@ public class FileStorageController {
    * @param request    Http request
    * @return file stream response entity
    */
-  @Transactional(readOnly = true)
   @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
   @GetMapping(value = "/{projectKey}/streams/{dataId}")
   @Operation(summary = "Get file stream")

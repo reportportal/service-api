@@ -58,14 +58,14 @@ public interface GetLogHandler {
       MembershipDetails membershipDetails);
 
   /**
-   * Returns log by UUID
+   * Returns log by id
    *
-   * @param logId             - target log UUID value
+   * @param logId             - target log id
    * @param membershipDetails Membership details
    * @param user              User
    * @return LogResource
    */
-  LogResource getLog(String logId, MembershipDetails membershipDetails,
+  LogResource getLog(Long logId, MembershipDetails membershipDetails,
       ReportPortalUser user);
 
   /**

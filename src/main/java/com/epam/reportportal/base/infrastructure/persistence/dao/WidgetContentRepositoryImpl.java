@@ -952,7 +952,7 @@ public class WidgetContentRepositoryImpl implements WidgetContentRepository {
                     ITEM_ATTRIBUTE.ITEM_ID.eq(TEST_ITEM.ITEM_ID).andNot(ITEM_ATTRIBUTE.SYSTEM))).as(
                 ITEM_ATTRIBUTES))
         .on(TEST_ITEM.ITEM_ID.eq(fieldName(ITEM_ATTRIBUTES, ITEM_ID).cast(Long.class)))
-        .orderBy(TICKET.SUBMIT_DATE.desc())
+        .orderBy(TICKET.SUBMIT_DATE.desc(), TICKET.ID, TEST_ITEM.ITEM_ID)
         .fetch());
 
     return content;

@@ -45,10 +45,13 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepo
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserCreationBidRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationUserRepository;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -88,6 +91,8 @@ class InvitationControllerTest extends BaseMvcTest {
   UserCreationBidRepository userCreationBidRepository;
   @Autowired
   EntityManagerFactory entityManagerFactory;
+  @PersistenceContext
+  EntityManager entityManager;
 
   private static final String WRONG_PASSWORD = "not-the-password-1A!";
 
@@ -525,6 +530,64 @@ class InvitationControllerTest extends BaseMvcTest {
     activate(invitationId, activationRq.getPassword(), "10.33.0.4")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errorCode").value(ErrorType.INCORRECT_REQUEST.getCode()));
+  }
+
+  /**
+   * The test transaction is rolled back, so the inserts queued by an activation are flushed explicitly: a repeated
+   * membership insert violates the primary key only when it reaches the database (at commit in production).
+   */
+  @Test
+  void secondInvitationToSameOrganizationAndProjectKeepsMembership() throws Exception {
+    var email = "second-invitation@example.com";
+    var pending = existingAccountWithPendingInvitations(email, 1);
+    flushAndClear();
+
+    activate(pending.getFirst(), activationRq.getPassword(), "10.34.0.1").andExpect(status().isOk());
+    flushAndClear();
+
+    var userId = userRepository.findByEmail(email).orElseThrow().getId();
+    assertEquals(OrganizationRole.MEMBER, organizationUserRepository.findByUserIdAndOrganization_Id(userId, 1L)
+        .orElseThrow().getOrganizationRole());
+    assertEquals(List.of(1L), projectUserRepository.findProjectIdsByUserId(userId));
+    assertFalse(userCreationBidRepository.findById(pending.getFirst()).isPresent());
+  }
+
+  /**
+   * A second invitation with another organization role does not change the existing role, and only the projects the
+   * member does not have yet are assigned.
+   */
+  @Test
+  void secondInvitationAddsMissingProjectAndKeepsExistingRoles() throws Exception {
+    var email = "second-invitation-project@example.com";
+    var rq = getInvitationRequest(OrgRole.MANAGER, ProjectRole.EDITOR);
+    rq.setEmail(email);
+    rq.getOrganizations().getFirst().getProjects()
+        .add(new UserProjectInfo().id(2L).projectRole(ProjectRole.VIEWER));
+    var second = objectMapper.readValue(mockMvc.perform(post(INVITATIONS_ENDPOINT)
+            .content(objectMapper.writeValueAsBytes(rq))
+            .contentType(APPLICATION_JSON)
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isCreated())
+        .andReturn().getResponse().getContentAsString(), Invitation.class);
+    existingAccountWithPendingInvitations(email, 0);
+    flushAndClear();
+
+    activate(second.getId().toString(), activationRq.getPassword(), "10.34.0.2").andExpect(status().isOk());
+    flushAndClear();
+
+    var userId = userRepository.findByEmail(email).orElseThrow().getId();
+    assertEquals(OrganizationRole.MEMBER, organizationUserRepository.findByUserIdAndOrganization_Id(userId, 1L)
+        .orElseThrow().getOrganizationRole());
+    for (var projectId : List.of(1L, 2L)) {
+      assertEquals(com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole.VIEWER,
+          projectUserRepository.findProjectUserByUserIdAndProjectId(userId, projectId).orElseThrow()
+              .getProjectRole());
+    }
+  }
+
+  private void flushAndClear() {
+    entityManager.flush();
+    entityManager.clear();
   }
 
   /**

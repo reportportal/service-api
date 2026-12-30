@@ -25,8 +25,10 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestIte
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -101,6 +103,15 @@ public interface LogRepositoryCustom extends FilterableRepository<Log> {
   List<Long> findIdsByFilter(Queryable filter);
 
   /**
+   * Loads logs together with their attachments with one query. The logs are not managed entities, the test item and the
+   * launch have only their ids.
+   *
+   * @param ids ids of the logs
+   * @return existing logs, the order is not defined
+   */
+  List<Log> findAllWithAttachmentsByIds(Collection<Long> ids);
+
+  /**
    * True if the {@link TestItem} with matching 'status' and 'launchId' has {@link Log}'s with {@link Log#lastModified}
    * up to the current point of time minus provided 'period'
    *
@@ -128,21 +139,42 @@ public interface LogRepositoryCustom extends FilterableRepository<Log> {
       Queryable filter, Pageable pageable);
 
   /**
-   * Retrieve {@link Log} and {@link TestItem} entities' ids, differentiated by entity type
-   * <p>
-   * {@link Log} and {@link TestItem} entities filtered and sorted on the DB level and returned as UNION parsed into the
-   * {@link NestedItemPage} entity with page where item is located
+   * Retrieve the nested steps of many parent items and their error logs, with the page where each of them is located.
+   * The pages are counted for all logs that match the filter, not only for the error ones.
    *
-   * @param parentId          {@link TestItem#itemId} of the parent item
-   * @param filter            {@link Queryable}
+   * @param parentIds         {@link TestItem#itemId} of the parent items
    * @param excludeEmptySteps Exclude steps without content (logs and child items)
-   * @param excludeLogs       Exclude logs selection
-   * @param pageable          {@link Pageable}
-   * @return {@link Page} with {@link NestedItemPage} as content
+   * @param filter            {@link Queryable}
+   * @param pageable          sort and page size
+   * @return sorted {@link NestedItemPage}s by the id of the parent item
    */
-  List<NestedItemPage> findNestedItemsWithPage(Long parentId, boolean excludeEmptySteps,
-      boolean excludeLogs,
-      Queryable filter, Pageable pageable);
+  Map<Long, List<NestedItemPage>> findNestedItemsWithErrorLogs(Collection<Long> parentIds,
+      boolean excludeEmptySteps, Queryable filter, Pageable pageable);
+
+  /**
+   * The same as {@link #findNestedItemsWithErrorLogs}, but with the given logs instead of the error ones.
+   *
+   * @param parentIds         {@link TestItem#itemId} of the parent items
+   * @param excludeEmptySteps Exclude steps without content (logs and child items)
+   * @param filter            {@link Queryable}
+   * @param pageable          sort and page size
+   * @param logIds            ids of the logs to return
+   * @return sorted {@link NestedItemPage}s by the id of the parent item
+   */
+  Map<Long, List<NestedItemPage>> findNestedItemsWithLogs(Collection<Long> parentIds,
+      boolean excludeEmptySteps, Queryable filter, Pageable pageable, Collection<Long> logIds);
+
+  /**
+   * Retrieve ids of the logs that are on the first page of nested steps and logs of each parent item.
+   *
+   * @param parentIds         {@link TestItem#itemId} of the parent items
+   * @param excludeEmptySteps Exclude steps without content (logs and child items)
+   * @param filter            {@link Queryable}
+   * @param pageable          sort and page size
+   * @return log ids
+   */
+  Set<Long> findFirstPageLogIds(Collection<Long> parentIds, boolean excludeEmptySteps, Queryable filter,
+      Pageable pageable);
 
   /**
    * Retrieves log message of specified test item with log level greater or equals than {@code level}

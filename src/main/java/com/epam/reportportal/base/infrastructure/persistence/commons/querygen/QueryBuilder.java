@@ -36,6 +36,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Sets;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,7 @@ import org.jooq.Record;
 import org.jooq.SelectQuery;
 import org.jooq.SortOrder;
 import org.jooq.TableLike;
+import org.jooq.impl.DSL;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
@@ -133,6 +135,16 @@ public class QueryBuilder {
 
   private FilterTarget filterTarget;
 
+  /**
+   * Names of the statistics fields that are joined to the query
+   */
+  private final Set<String> joinedStatistics = new HashSet<>();
+
+  /**
+   * Criteria of the filter whose tables are not joined, because the filter does not need them
+   */
+  private final Set<String> notJoinedCriteria = new HashSet<>();
+
   private QueryBuilder(FilterTarget target) {
     filterTarget = target;
     query = target.getQuery();
@@ -152,7 +164,10 @@ public class QueryBuilder {
   private QueryBuilder(Queryable queryable, Set<String> fields) {
     filterTarget = queryable.getTarget();
     this.query = queryable.toQuery();
-    addJoinsToQuery(this.query, filterTarget, fields);
+    queryable.getFilterConditions().stream().flatMap(condition -> condition.getAllConditions().stream())
+        .map(FilterCondition::getSearchCriteria).forEach(notJoinedCriteria::add);
+    notJoinedCriteria.removeAll(queryable.getJoinedCriteria(true));
+    addJoinsToQuery(this.query, filterTarget, Sets.difference(fields, notJoinedCriteria));
   }
 
   public static QueryBuilder newBuilder(FilterTarget target) {
@@ -244,6 +259,18 @@ public class QueryBuilder {
   }
 
   /**
+   * Leaves out the grouping by the entity id when it is redundant, see {@link FilterTarget#toOneTables()}. The rows are
+   * the same, but the database may take them in the order of an index and stop at the limit. The rows with equal sort
+   * values may come in another order, so a sorted query should also be sorted by the id.
+   *
+   * @return QueryBuilder
+   */
+  public QueryBuilder withoutRedundantGrouping() {
+    query.skipRedundantGrouping(filterTarget.toOneTables()::contains);
+    return this;
+  }
+
+  /**
    * Add limit
    *
    * @param limit Limit
@@ -286,6 +313,20 @@ public class QueryBuilder {
         query.addSelect(field(criteria.getAggregateCriteria()).as(criteria.getFilterCriteria()));
         sortingSelect.add(sorting);
       }
+      if (order.getProperty().startsWith(STATISTICS_KEY) && !joinedStatistics.isEmpty()
+          && joinedStatistics.add(order.getProperty())) {
+        query.replaceJoin(statisticsJoin(filterTarget, joinedStatistics));
+      }
+      if (order.getProperty().startsWith(STATISTICS_KEY)
+          || !criteria.getAggregateCriteria().equals(criteria.getQueryCriteria())) {
+        query.withAggregates();
+      }
+      if (notJoinedCriteria.remove(order.getProperty())) {
+        criteria.getJoinChain().forEach(query::addJoinIfAbsent);
+      }
+      if (isColumnOfToOneTable(criteria)) {
+        query.addGroupBy(field(criteria.getQueryCriteria()));
+      }
       Field<?> sortField = field(criteria.getAggregateCriteria());
 
       if (String.class.equals(criteria.getDataType()) && !FilterRules.filterForArrayAggregation().test(criteria)) {
@@ -296,6 +337,17 @@ public class QueryBuilder {
           sortField.sort(order.getDirection().isDescending() ? SortOrder.DESC : SortOrder.ASC));
     }));
     return this;
+  }
+
+  /**
+   * Checks if the sort uses a plain column of a joined table that has at most one row for an entity, see
+   * {@link FilterTarget#toOneTables()}. Such a column has to be in the grouping, which still gives one row for each
+   * entity.
+   */
+  private boolean isColumnOfToOneTable(CriteriaHolder criteria) {
+    return criteria.getAggregateCriteria().equals(criteria.getQueryCriteria())
+        && !criteria.getJoinChain().isEmpty()
+        && criteria.getJoinChain().stream().map(JoinEntity::getTable).allMatch(filterTarget.toOneTables()::contains);
   }
 
   public QueryBuilder with(Field<?> field, SortOrder sort) {
@@ -337,6 +389,7 @@ public class QueryBuilder {
   }
 
   public QueryBuilder withWrapperSort(Sort sort) {
+    Set<String> joinedCriteria = new HashSet<>();
     ofNullable(sort).ifPresent(s -> StreamSupport.stream(s.spliterator(), false).forEach(order -> {
       CriteriaHolder criteria = filterTarget.getCriteriaByFilter(order.getProperty())
           .filter(it -> !it.isSortingDisabled())
@@ -352,6 +405,9 @@ public class QueryBuilder {
                 SortOrder.DESC :
                 SortOrder.ASC));
       } else {
+        if (joinedCriteria.add(criteria.getFilterCriteria())) {
+          filterTarget.joinTablesForWrapperSort(query, criteria);
+        }
         if (filterTarget.withGrouping()) {
           query.addGroupBy(field(criteria.getQueryCriteria()));
         }
@@ -365,7 +421,22 @@ public class QueryBuilder {
     return this;
   }
 
+  /**
+   * Joins only the statistics that the filter and the sort use, there is one row for each entity and name.
+   */
+  private static JoinEntity statisticsJoin(FilterTarget filterTarget, Set<String> names) {
+    JoinEntity allStatistics = STATISTICS_TARGET_MAPPING.get(filterTarget).get(0);
+    Field<Long> statisticsFieldId = filterTarget == FilterTarget.LAUNCH_TARGET
+        ? LAUNCH_STATISTICS.STATISTICS_FIELD_ID : STATISTICS.STATISTICS_FIELD_ID;
+    return JoinEntity.of(allStatistics.getTable(), allStatistics.getJoinType(),
+        allStatistics.getJoinCondition().and(statisticsFieldId.eq(DSL.any(DSL.array(
+            DSL.select(STATISTICS_FIELD.SF_ID).from(STATISTICS_FIELD).where(STATISTICS_FIELD.NAME.in(names)))))));
+  }
+
   private void addJoinsToQuery(QuerySupplier query, FilterTarget filterTarget, Set<String> fields) {
+    if (STATISTICS_TARGET_MAPPING.containsKey(filterTarget)) {
+      fields.stream().filter(it -> it.startsWith(STATISTICS_KEY)).forEach(joinedStatistics::add);
+    }
     Map<TableLike, JoinEntity> joinTables = new LinkedHashMap<>();
     fields.forEach(it -> {
       if (it.startsWith(STATISTICS_KEY)) {
@@ -387,6 +458,9 @@ public class QueryBuilder {
     });
     joinTables.forEach((key, value) -> query.addJoin(value.getTable(), value.getJoinType(),
         value.getJoinCondition()));
+    if (!joinedStatistics.isEmpty()) {
+      query.replaceJoin(statisticsJoin(filterTarget, joinedStatistics));
+    }
   }
 
   /**

@@ -228,23 +228,7 @@ public class LogController {
   @Operation(summary = "Get log by ID")
   @Transactional(readOnly = true)
   @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  public LogResource getLog(@PathVariable String projectKey, @PathVariable String logId,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return getLogHandler.getLog(logId, projectExtractor.extractMembershipDetails(user, projectKey),
-        user
-    );
-  }
-
-  /**
-   * @deprecated Need to remove in version 6.0. This API significantly impacts database performance - high IO operations
-   * on getting log record by UUID from production-like database amount.
-   */
-  @Deprecated(since = "5.8", forRemoval = true)
-  @GetMapping(value = "/uuid/{logId}")
-  @Operation(summary = "Get log by UUID (Will be removed in version 6.0)")
-  @Transactional(readOnly = true)
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  public LogResource getLogByUuid(@PathVariable String projectKey, @PathVariable String logId,
+  public LogResource getLog(@PathVariable String projectKey, @PathVariable Long logId,
       @AuthenticationPrincipal ReportPortalUser user) {
     return getLogHandler.getLog(logId, projectExtractor.extractMembershipDetails(user, projectKey),
         user

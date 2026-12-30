@@ -1,0 +1,540 @@
+/v1/golden/launch?page.sort=startTime,number,DESC&page.size=5
+200 total 25 [9028, 9026, 9025, 9024, 9023]
+/v1/golden/launch?filter.cnt.name=alpha&page.sort=startTime,number,DESC&page.size=5
+200 total 13 [9028, 9026, 9024, 9022, 9020]
+/v1/golden/launch?filter.!cnt.name=alpha&page.sort=startTime,number,DESC&page.size=5
+200 total 12 [9025, 9023, 9021, 9019, 9017]
+/v1/golden/launch?filter.eq.number=3&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9012, 9011, 9010]
+/v1/golden/launch?filter.eq.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 11 [9028, 9026, 9023, 9021, 9016]
+/v1/golden/launch?filter.in.status=FAILED,PASSED&page.sort=startTime,number,DESC&page.size=5
+200 total 16 [9028, 9026, 9025, 9023, 9021]
+/v1/golden/launch?filter.!in.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 14 [9025, 9024, 9022, 9020, 9019]
+/v1/golden/launch?filter.ne.status=PASSED&page.sort=startTime,number,DESC&page.size=5
+200 total 20 [9028, 9026, 9024, 9023, 9022]
+/v1/golden/launch?filter.eq.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 6 [9026, 9021, 9016, 9011, 9006]
+/v1/golden/launch?filter.ne.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 14 [9028, 9024, 9023, 9022, 9019]
+/v1/golden/launch?filter.in.user=golden2@example.com,golden3@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 11 [9026, 9022, 9021, 9017, 9016]
+/v1/golden/launch?filter.!in.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 14 [9028, 9024, 9023, 9022, 9019]
+/v1/golden/launch?filter.ea.user=golden3@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 5 [9022, 9017, 9012, 9007, 9002]
+/v1/golden/launch?filter.cnt.user=GOLDEN&page.sort=startTime,number,DESC&page.size=5
+200 total 20 [9028, 9026, 9024, 9023, 9022]
+/v1/golden/launch?filter.!cnt.user=golden3&page.sort=startTime,number,DESC&page.size=5
+200 total 20 [9028, 9026, 9025, 9024, 9023]
+/v1/golden/launch?filter.ex.user=true&page.sort=startTime,number,DESC&page.size=5
+200 total 20 [9028, 9026, 9024, 9023, 9022]
+/v1/golden/launch?filter.ex.user=false&page.sort=startTime,number,DESC&page.size=5
+200 total 5 [9025, 9020, 9015, 9010, 9005]
+/v1/golden/launch?filter.eq.hasRetries=true&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9024, 9012, 9006]
+/v1/golden/launch?filter.btw.startTime=1580522400000,1580565600000&page.sort=startTime,number,DESC&page.size=5
+200 total 12 [9014, 9013, 9012, 9011, 9010]
+/v1/golden/launch?filter.has.compositeAttribute=build:b1&page.sort=startTime,number,DESC&page.size=5
+200 total 6 [9025, 9021, 9017, 9013, 9005]
+/v1/golden/launch?filter.has.compositeAttribute=build:b1,env:dev&page.sort=startTime,number,DESC&page.size=5
+200 total 5 [9025, 9017, 9013, 9005, 9001]
+/v1/golden/launch?filter.!has.compositeAttribute=env:qa&page.sort=startTime,number,DESC&page.size=5
+200 total 14 [9028, 9025, 9023, 9021, 9019]
+/v1/golden/launch?filter.any.compositeAttribute=smoke,build:b2&page.sort=startTime,number,DESC&page.size=5
+200 total 11 [9026, 9024, 9022, 9021, 9015]
+/v1/golden/launch?filter.has.attributeKey=env&page.sort=startTime,number,DESC&page.size=5
+200 total 21 [9026, 9025, 9024, 9023, 9022]
+/v1/golden/launch?filter.any.attributeValue=smoke,qa&page.sort=startTime,number,DESC&page.size=5
+200 total 14 [9026, 9024, 9022, 9021, 9020]
+/v1/golden/launch?filter.ex.attributeKey=true&page.sort=startTime,number,DESC&page.size=5
+200 total 25 [9028, 9026, 9025, 9024, 9023]
+/v1/golden/launch?filter.gte.statistics$executions$failed=2&page.sort=startTime,number,DESC&page.size=5
+200 total 9 [9023, 9022, 9019, 9017, 9014]
+/v1/golden/launch?filter.eq.statistics$executions$failed=0&page.sort=startTime,number,DESC&page.size=5
+200 total 12 [9028, 9025, 9024, 9020, 9016]
+/v1/golden/launch?filter.!gte.statistics$executions$failed=1&page.sort=startTime,number,DESC&page.size=5
+200 total 12 [9028, 9025, 9024, 9020, 9016]
+/v1/golden/launch?filter.lte.statistics$executions$total=0&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9024, 9012, 9006]
+/v1/golden/launch?filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,number,DESC&page.size=5
+200 total 25 [9028, 9026, 9025, 9024, 9023]
+/v1/golden/launch?filter.gte.statistics$executions$failed=1&filter.lte.statistics$executions$total=13&page.sort=startTime,number,DESC&page.size=5
+200 total 9 [9023, 9022, 9021, 9017, 9014]
+/v1/golden/launch?filter.gte.statistics$defects$product_bug$pb_golden=1&filter.eq.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9001]
+/v1/golden/launch?filter.gte.statistics$executions$total=11&filter.has.compositeAttribute=env:qa&page.sort=startTime,number,DESC&page.size=5
+200 total 8 [9026, 9022, 9020, 9016, 9010]
+/v1/golden/launch?filter.in.user=golden2@example.com&filter.has.attributeKey=env&filter.in.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 5 [9026, 9016, 9011, 9006, 9001]
+/v1/golden/launch?filter.eq.mode=DEBUG&page.sort=startTime,number,DESC&page.size=5
+400 errorCode 40011
+/v1/golden/launch?filter.eq.unknown=1&page.sort=startTime,number,DESC&page.size=5
+400 errorCode 40011
+/v1/golden/launch?page.sort=startTime,number,DESC&page.size=4&page.page=2
+200 total 25 [9023, 9022, 9021, 9020]
+/v1/golden/launch?page.sort=name,ASC&page.size=4&page.page=2
+200 total 25 [9020, 9024, 9028, 9002]
+/v1/golden/launch?page.sort=user,DESC&page.size=4&page.page=2
+200 total 25 [9025, 9003, 9004, 9008]
+/v1/golden/launch?page.sort=status,ASC&page.size=4&page.page=2
+200 total 25 [9011, 9013, 9016, 9021]
+/v1/golden/launch?page.sort=statistics$executions$failed,DESC&page.size=4&page.page=2
+200 total 25 [9023, 9002, 9007, 9017]
+/v1/golden/launch?page.sort=statistics$executions$total,ASC&page.sort=statistics$defects$to_investigate$total,DESC&page.size=4&page.page=2
+200 total 25 [9007, 9028, 9021, 9008]
+/v1/golden/launch?page.sort=statistics$defects$unknown$xx001,DESC&page.size=4&page.page=2
+200 total 25 [9005, 9006, 9007, 9008]
+/v1/golden/launch?page.sort=attributeKey,ASC&page.size=4&page.page=2
+200 total 25 [9002, 9004, 9005, 9008]
+/v1/golden/launch?page.sort=startTime,number,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9028, 9026, 9025, 9023, 9021, 9020, 9019, 9016, 9015, 9014, 9013, 9011, 9010, 9008, 9005, 9004, 9003, 9001]
+/v1/golden/launch?page.sort=name,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9004, 9008, 9016, 9020, 9028, 9010, 9014, 9026, 9001, 9005, 9013, 9021, 9025, 9003, 9011, 9015, 9019, 9023]
+/v1/golden/launch?page.sort=user,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9005, 9010, 9015, 9020, 9025, 9003, 9004, 9008, 9013, 9014, 9019, 9023, 9028, 9001, 9011, 9016, 9021, 9026]
+/v1/golden/launch?page.sort=status,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9001, 9003, 9008, 9011, 9013, 9016, 9021, 9023, 9026, 9028, 9004, 9014, 9019, 9005, 9010, 9015, 9020, 9025]
+/v1/golden/launch?page.sort=statistics$executions$failed,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9014, 9019, 9003, 9013, 9023, 9001, 9011, 9021, 9026, 9004, 9005, 9008, 9010, 9015, 9016, 9020, 9025, 9028]
+/v1/golden/launch?page.sort=statistics$executions$total,ASC&page.sort=statistics$defects$to_investigate$total,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9014, 9028, 9021, 9008, 9001, 9015, 9023, 9016, 9010, 9003, 9011, 9004, 9025, 9005, 9026, 9019, 9020, 9013]
+/v1/golden/launch?page.sort=statistics$defects$unknown$xx001,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9001, 9003, 9004, 9005, 9008, 9010, 9011, 9013, 9014, 9015, 9016, 9019, 9020, 9021, 9023, 9025, 9026, 9028]
+/v1/golden/launch?page.sort=attributeKey,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 18 [9001, 9003, 9004, 9005, 9008, 9010, 9011, 9013, 9014, 9015, 9016, 9019, 9020, 9021, 9023, 9025, 9026, 9028]
+/v1/golden/launch?page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 25 [9013, 9023, 9002]
+/v1/golden/launch?filter.cnt.name=alpha&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 13 [9026, 9004, 9006]
+/v1/golden/launch?filter.!cnt.name=alpha&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 12 [9023, 9007, 9017]
+/v1/golden/launch?filter.eq.number=3&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch?filter.eq.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 11 [9001, 9011, 9021]
+/v1/golden/launch?filter.in.status=FAILED,PASSED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 16 [9001, 9011, 9021]
+/v1/golden/launch?filter.!in.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 14 [9007, 9017, 9022]
+/v1/golden/launch?filter.ne.status=PASSED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 20 [9013, 9023, 9002]
+/v1/golden/launch?filter.eq.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 6 [9026, 9006, 9016]
+/v1/golden/launch?filter.ne.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 14 [9013, 9023, 9002]
+/v1/golden/launch?filter.in.user=golden2@example.com,golden3@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 11 [9022, 9001, 9011]
+/v1/golden/launch?filter.!in.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 14 [9013, 9023, 9002]
+/v1/golden/launch?filter.ea.user=golden3@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 5 [9022, 9012]
+/v1/golden/launch?filter.cnt.user=GOLDEN&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 20 [9013, 9023, 9002]
+/v1/golden/launch?filter.!cnt.user=golden3&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 20 [9013, 9023, 9001]
+/v1/golden/launch?filter.ex.user=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 20 [9013, 9023, 9002]
+/v1/golden/launch?filter.ex.user=false&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 5 [9020, 9025]
+/v1/golden/launch?filter.eq.hasRetries=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch?filter.btw.startTime=1580522400000,1580565600000&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 12 [9002, 9007, 9011]
+/v1/golden/launch?filter.has.compositeAttribute=build:b1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 6 [9021, 9005, 9025]
+/v1/golden/launch?filter.has.compositeAttribute=build:b1,env:dev&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 5 [9005, 9025]
+/v1/golden/launch?filter.!has.compositeAttribute=env:qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 14 [9013, 9023, 9007]
+/v1/golden/launch?filter.any.compositeAttribute=smoke,build:b2&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 11 [9022, 9021, 9026]
+/v1/golden/launch?filter.has.attributeKey=env&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 21 [9023, 9002, 9017]
+/v1/golden/launch?filter.any.attributeValue=smoke,qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 14 [9021, 9026, 9004]
+/v1/golden/launch?filter.ex.attributeKey=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 25 [9013, 9023, 9002]
+/v1/golden/launch?filter.gte.statistics$executions$failed=2&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 9 [9013, 9023, 9002]
+/v1/golden/launch?filter.eq.statistics$executions$failed=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 12 [9008, 9010, 9012]
+/v1/golden/launch?filter.!gte.statistics$executions$failed=1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 12 [9008, 9010, 9012]
+/v1/golden/launch?filter.lte.statistics$executions$total=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch?filter.eq.statistics$defects$unknown$xx001=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 25 [9013, 9023, 9002]
+/v1/golden/launch?filter.gte.statistics$executions$failed=1&filter.lte.statistics$executions$total=13&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 9 [9002, 9007, 9017]
+/v1/golden/launch?filter.gte.statistics$defects$product_bug$pb_golden=1&filter.eq.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch?filter.gte.statistics$executions$total=11&filter.has.compositeAttribute=env:qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 8 [9004, 9008, 9010]
+/v1/golden/launch?filter.in.user=golden2@example.com&filter.has.attributeKey=env&filter.in.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 5 [9006, 9016]
+/v1/golden/launch?filter.eq.mode=DEBUG&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+400 errorCode 40011
+/v1/golden/launch?filter.eq.unknown=1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+400 errorCode 40011
+/v1/golden/launch/latest?page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?filter.cnt.name=alpha&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9028, 9026]
+/v1/golden/launch/latest?filter.!cnt.name=alpha&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9025, 9023]
+/v1/golden/launch/latest?filter.eq.number=3&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9012, 9011, 9010]
+/v1/golden/launch/latest?filter.eq.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9023, 9021]
+/v1/golden/launch/latest?filter.in.status=FAILED,PASSED&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?filter.!in.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9025, 9024, 9022, 9019]
+/v1/golden/launch/latest?filter.ne.status=PASSED&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9023, 9021]
+/v1/golden/launch/latest?filter.eq.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9026, 9021, 9016, 9011]
+/v1/golden/launch/latest?filter.ne.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9023, 9022, 9017]
+/v1/golden/launch/latest?filter.in.user=golden2@example.com,golden3@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9026, 9021, 9016, 9011]
+/v1/golden/launch/latest?filter.!in.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9023, 9022, 9017]
+/v1/golden/launch/latest?filter.ea.user=golden3@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9022, 9017, 9012, 9007]
+/v1/golden/launch/latest?filter.cnt.user=GOLDEN&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9023, 9021]
+/v1/golden/launch/latest?filter.!cnt.user=golden3&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?filter.ex.user=true&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9023, 9021]
+/v1/golden/launch/latest?filter.ex.user=false&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9025, 9020, 9015, 9010]
+/v1/golden/launch/latest?filter.eq.hasRetries=true&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9024, 9006]
+/v1/golden/launch/latest?filter.btw.startTime=1580522400000,1580565600000&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9014, 9013, 9012, 9011]
+/v1/golden/launch/latest?filter.has.compositeAttribute=build:b1&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9025]
+/v1/golden/launch/latest?filter.has.compositeAttribute=build:b1,env:dev&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9025]
+/v1/golden/launch/latest?filter.!has.compositeAttribute=env:qa&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9025, 9023, 9014]
+/v1/golden/launch/latest?filter.any.compositeAttribute=smoke,build:b2&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9026, 9024, 9021, 9015]
+/v1/golden/launch/latest?filter.has.attributeKey=env&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9026, 9025, 9024, 9023]
+/v1/golden/launch/latest?filter.any.attributeValue=smoke,qa&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9026, 9024, 9021, 9015]
+/v1/golden/launch/latest?filter.ex.attributeKey=true&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?filter.gte.statistics$executions$failed=2&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9023, 9022, 9017]
+/v1/golden/launch/latest?filter.eq.statistics$executions$failed=0&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9025, 9015, 9010]
+/v1/golden/launch/latest?filter.!gte.statistics$executions$failed=1&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9025, 9015, 9010]
+/v1/golden/launch/latest?filter.lte.statistics$executions$total=0&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9024, 9006]
+/v1/golden/launch/latest?filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?filter.gte.statistics$executions$failed=1&filter.lte.statistics$executions$total=13&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9023, 9022, 9021]
+/v1/golden/launch/latest?filter.gte.statistics$defects$product_bug$pb_golden=1&filter.eq.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9001]
+/v1/golden/launch/latest?filter.gte.statistics$executions$total=11&filter.has.compositeAttribute=env:qa&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9026, 9020]
+/v1/golden/launch/latest?filter.in.user=golden2@example.com&filter.has.attributeKey=env&filter.in.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 4 [9026, 9016, 9011, 9001]
+/v1/golden/launch/latest?filter.eq.mode=DEBUG&page.sort=startTime,number,DESC&page.size=5
+400 errorCode 40011
+/v1/golden/launch/latest?filter.eq.unknown=1&page.sort=startTime,number,DESC&page.size=5
+400 errorCode 40011
+/v1/golden/launch/latest?page.sort=startTime,number,DESC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=name,ASC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=user,DESC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=status,ASC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=statistics$executions$failed,DESC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=statistics$executions$total,ASC&page.sort=statistics$defects$to_investigate$total,DESC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=statistics$defects$unknown$xx001,DESC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=attributeKey,ASC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/launch/latest?page.sort=startTime,number,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?page.sort=name,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9028, 9026, 9025, 9023]
+/v1/golden/launch/latest?page.sort=user,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9025, 9023, 9028, 9026]
+/v1/golden/launch/latest?page.sort=status,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9023, 9026, 9028, 9025]
+/v1/golden/launch/latest?page.sort=statistics$executions$failed,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9023, 9026, 9025, 9028]
+/v1/golden/launch/latest?page.sort=statistics$executions$total,ASC&page.sort=statistics$defects$to_investigate$total,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9028, 9023, 9025, 9026]
+/v1/golden/launch/latest?page.sort=statistics$defects$unknown$xx001,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9023, 9025, 9026, 9028]
+/v1/golden/launch/latest?page.sort=attributeKey,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 4 [9023, 9025, 9026, 9028]
+/v1/golden/launch/latest?page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9023]
+/v1/golden/launch/latest?filter.cnt.name=alpha&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/latest?filter.!cnt.name=alpha&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/latest?filter.eq.number=3&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/latest?filter.eq.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9021]
+/v1/golden/launch/latest?filter.in.status=FAILED,PASSED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9023]
+/v1/golden/launch/latest?filter.!in.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9019]
+/v1/golden/launch/latest?filter.ne.status=PASSED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9021]
+/v1/golden/launch/latest?filter.eq.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9011]
+/v1/golden/launch/latest?filter.ne.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9017]
+/v1/golden/launch/latest?filter.in.user=golden2@example.com,golden3@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9011]
+/v1/golden/launch/latest?filter.!in.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9017]
+/v1/golden/launch/latest?filter.ea.user=golden3@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9007]
+/v1/golden/launch/latest?filter.cnt.user=GOLDEN&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9021]
+/v1/golden/launch/latest?filter.!cnt.user=golden3&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9023]
+/v1/golden/launch/latest?filter.ex.user=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9021]
+/v1/golden/launch/latest?filter.ex.user=false&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9010]
+/v1/golden/launch/latest?filter.eq.hasRetries=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/latest?filter.btw.startTime=1580522400000,1580565600000&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9012]
+/v1/golden/launch/latest?filter.has.compositeAttribute=build:b1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/latest?filter.has.compositeAttribute=build:b1,env:dev&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/latest?filter.!has.compositeAttribute=env:qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9014]
+/v1/golden/launch/latest?filter.any.compositeAttribute=smoke,build:b2&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9015]
+/v1/golden/launch/latest?filter.has.attributeKey=env&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9024]
+/v1/golden/launch/latest?filter.any.attributeValue=smoke,qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9015]
+/v1/golden/launch/latest?filter.ex.attributeKey=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9023]
+/v1/golden/launch/latest?filter.gte.statistics$executions$failed=2&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/latest?filter.eq.statistics$executions$failed=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9010]
+/v1/golden/launch/latest?filter.!gte.statistics$executions$failed=1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9010]
+/v1/golden/launch/latest?filter.lte.statistics$executions$total=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/latest?filter.eq.statistics$defects$unknown$xx001=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9023]
+/v1/golden/launch/latest?filter.gte.statistics$executions$failed=1&filter.lte.statistics$executions$total=13&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/latest?filter.gte.statistics$defects$product_bug$pb_golden=1&filter.eq.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/latest?filter.gte.statistics$executions$total=11&filter.has.compositeAttribute=env:qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/latest?filter.in.user=golden2@example.com&filter.has.attributeKey=env&filter.in.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 4 [9001]
+/v1/golden/launch/latest?filter.eq.mode=DEBUG&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+400 errorCode 40011
+/v1/golden/launch/latest?filter.eq.unknown=1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+400 errorCode 40011
+/v1/golden/launch/mode?page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.cnt.name=alpha&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.!cnt.name=alpha&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9027, 9009]
+/v1/golden/launch/mode?filter.eq.number=3&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9009]
+/v1/golden/launch/mode?filter.eq.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.in.status=FAILED,PASSED&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.!in.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9027, 9009]
+/v1/golden/launch/mode?filter.ne.status=PASSED&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.eq.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 0 []
+/v1/golden/launch/mode?filter.ne.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.in.user=golden2@example.com,golden3@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9027]
+/v1/golden/launch/mode?filter.!in.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.ea.user=golden3@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9027]
+/v1/golden/launch/mode?filter.cnt.user=GOLDEN&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.!cnt.user=golden3&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9018, 9009]
+/v1/golden/launch/mode?filter.ex.user=true&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.ex.user=false&page.sort=startTime,number,DESC&page.size=5
+200 total 0 []
+/v1/golden/launch/mode?filter.eq.hasRetries=true&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.btw.startTime=1580522400000,1580565600000&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9009]
+/v1/golden/launch/mode?filter.has.compositeAttribute=build:b1&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9009]
+/v1/golden/launch/mode?filter.has.compositeAttribute=build:b1,env:dev&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9009]
+/v1/golden/launch/mode?filter.!has.compositeAttribute=env:qa&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9027, 9009]
+/v1/golden/launch/mode?filter.any.compositeAttribute=smoke,build:b2&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.has.attributeKey=env&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.any.attributeValue=smoke,qa&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.ex.attributeKey=true&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.gte.statistics$executions$failed=2&page.sort=startTime,number,DESC&page.size=5
+200 total 2 [9027, 9009]
+/v1/golden/launch/mode?filter.eq.statistics$executions$failed=0&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.!gte.statistics$executions$failed=1&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.lte.statistics$executions$total=0&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9018]
+/v1/golden/launch/mode?filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,number,DESC&page.size=5
+200 total 3 [9027, 9018, 9009]
+/v1/golden/launch/mode?filter.gte.statistics$executions$failed=1&filter.lte.statistics$executions$total=13&page.sort=startTime,number,DESC&page.size=5
+200 total 1 [9009]
+/v1/golden/launch/mode?filter.gte.statistics$defects$product_bug$pb_golden=1&filter.eq.user=golden2@example.com&page.sort=startTime,number,DESC&page.size=5
+200 total 0 []
+/v1/golden/launch/mode?filter.gte.statistics$executions$total=11&filter.has.compositeAttribute=env:qa&page.sort=startTime,number,DESC&page.size=5
+200 total 0 []
+/v1/golden/launch/mode?filter.in.user=golden2@example.com&filter.has.attributeKey=env&filter.in.status=FAILED&page.sort=startTime,number,DESC&page.size=5
+200 total 0 []
+/v1/golden/launch/mode?filter.eq.mode=DEBUG&page.sort=startTime,number,DESC&page.size=5
+400 errorCode 40011
+/v1/golden/launch/mode?filter.eq.unknown=1&page.sort=startTime,number,DESC&page.size=5
+400 errorCode 40011
+/v1/golden/launch/mode?page.sort=startTime,number,DESC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=name,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=user,DESC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=status,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=statistics$executions$failed,DESC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=statistics$executions$total,ASC&page.sort=statistics$defects$to_investigate$total,DESC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=statistics$defects$unknown$xx001,DESC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=attributeKey,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?page.sort=startTime,number,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=name,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=user,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=status,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=statistics$executions$failed,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=statistics$executions$total,ASC&page.sort=statistics$defects$to_investigate$total,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=statistics$defects$unknown$xx001,DESC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=attributeKey,ASC&page.size=50&filter.gte.statistics$executions$passed=5&filter.ne.status=STOPPED
+200 total 1 [9009]
+/v1/golden/launch/mode?page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.cnt.name=alpha&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.!cnt.name=alpha&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/mode?filter.eq.number=3&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.eq.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.in.status=FAILED,PASSED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.!in.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/mode?filter.ne.status=PASSED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.eq.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/launch/mode?filter.ne.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.in.user=golden2@example.com,golden3@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.!in.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.ea.user=golden3@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.cnt.user=GOLDEN&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.!cnt.user=golden3&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/mode?filter.ex.user=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.ex.user=false&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/launch/mode?filter.eq.hasRetries=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.btw.startTime=1580522400000,1580565600000&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.has.compositeAttribute=build:b1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.has.compositeAttribute=build:b1,env:dev&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.!has.compositeAttribute=env:qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/mode?filter.any.compositeAttribute=smoke,build:b2&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.has.attributeKey=env&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.any.attributeValue=smoke,qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.ex.attributeKey=true&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.gte.statistics$executions$failed=2&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 2 []
+/v1/golden/launch/mode?filter.eq.statistics$executions$failed=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.!gte.statistics$executions$failed=1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.lte.statistics$executions$total=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.eq.statistics$defects$unknown$xx001=0&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/launch/mode?filter.gte.statistics$executions$failed=1&filter.lte.statistics$executions$total=13&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/launch/mode?filter.gte.statistics$defects$product_bug$pb_golden=1&filter.eq.user=golden2@example.com&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/launch/mode?filter.gte.statistics$executions$total=11&filter.has.compositeAttribute=env:qa&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/launch/mode?filter.in.user=golden2@example.com&filter.has.attributeKey=env&filter.in.status=FAILED&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/launch/mode?filter.eq.mode=DEBUG&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+400 errorCode 40011
+/v1/golden/launch/mode?filter.eq.unknown=1&page.sort=statistics$executions$failed,DESC&page.size=3&page.page=2
+400 errorCode 40011

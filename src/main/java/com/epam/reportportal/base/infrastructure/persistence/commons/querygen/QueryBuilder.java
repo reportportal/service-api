@@ -324,6 +324,9 @@ public class QueryBuilder {
       if (notJoinedCriteria.remove(order.getProperty())) {
         criteria.getJoinChain().forEach(query::addJoinIfAbsent);
       }
+      if (isColumnOfToOneTable(criteria)) {
+        query.addGroupBy(field(criteria.getQueryCriteria()));
+      }
       Field<?> sortField = field(criteria.getAggregateCriteria());
 
       if (String.class.equals(criteria.getDataType()) && !FilterRules.filterForArrayAggregation().test(criteria)) {
@@ -334,6 +337,17 @@ public class QueryBuilder {
           sortField.sort(order.getDirection().isDescending() ? SortOrder.DESC : SortOrder.ASC));
     }));
     return this;
+  }
+
+  /**
+   * Checks if the sort uses a plain column of a joined table that has at most one row for an entity, see
+   * {@link FilterTarget#toOneTables()}. Such a column has to be in the grouping, which still gives one row for each
+   * entity.
+   */
+  private boolean isColumnOfToOneTable(CriteriaHolder criteria) {
+    return criteria.getAggregateCriteria().equals(criteria.getQueryCriteria())
+        && !criteria.getJoinChain().isEmpty()
+        && criteria.getJoinChain().stream().map(JoinEntity::getTable).allMatch(filterTarget.toOneTables()::contains);
   }
 
   public QueryBuilder with(Field<?> field, SortOrder sort) {

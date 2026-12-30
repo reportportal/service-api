@@ -50,22 +50,6 @@ spring:
       org.quartz.scheduler.classLoadHelper.class: com.epam.reportportal.base.core.configs.ReportPortalClassLoadHelper
   jackson:
     default-property-inclusion: non_null
-  ## JPA properties
-  jpa:
-    properties:
-      hibernate:
-        jdbc:
-          lob:
-            non_contextual_creation: true
-          # DB columns are TIMESTAMP (no time zone) holding UTC wall-clock time
-          time_zone: UTC
-          batch_size: 25
-        type:
-          preferred_instant_jdbc_type: TIMESTAMP
-        order_inserts: true
-        order_updates: true
-    hibernate:
-      ddl-auto: none
   ## Spring RabbitMQ properties
   rabbitmq:
     addresses: \${rp.amqp.addresses}

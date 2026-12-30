@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.core.configs;
 
 import com.epam.reportportal.base.infrastructure.persistence.dao.ReportPortalRepositoryImpl;
+import com.epam.reportportal.base.infrastructure.persistence.dao.util.CustomPlanListener;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.io.Serializable;
@@ -86,7 +87,7 @@ public class DatabaseConfiguration {
     factory.setPackagesToScan("com.epam.reportportal.base.**.entity",
         "com.epam.reportportal.base.infrastructure.persistence.commons");
     factory.setDataSource(dataSource);
-    factory.setJpaPropertyMap(Map.of(AvailableSettings.JSON_FORMAT_MAPPER, lenientJsonFormatMapper()));
+    factory.setJpaPropertyMap(hibernateProperties());
 
     factory.afterPropertiesSet();
 
@@ -94,10 +95,27 @@ public class DatabaseConfiguration {
   }
 
   /**
-   * Hibernate JSON mapper for jsonb columns. The entity factory is built by hand, so {@code spring.jpa.properties.*}
-   * do not reach Hibernate and it would fall back to its strict default mapper. Unknown JSON fields must be ignored,
-   * as the removed {@code JsonbUserType} did: existing rows contain extra keys written by it (for example
-   * {@code comparable} or {@code defaultSqlLength} in {@code users.metadata}).
+   * All Hibernate settings of the application. The entity factory is built by hand, so {@code spring.jpa.properties.*}
+   * do not reach Hibernate: a new setting has to be added here.
+   *
+   * <p>{@code hibernate.jdbc.time_zone} and {@code hibernate.type.preferred_instant_jdbc_type} are left out on purpose.
+   * They have never been applied, and on a JVM that does not run in UTC they would shift new timestamps against the
+   * stored ones.
+   */
+  private static Map<String, Object> hibernateProperties() {
+    return Map.of(
+        AvailableSettings.JSON_FORMAT_MAPPER, lenientJsonFormatMapper(),
+        AvailableSettings.STATEMENT_BATCH_SIZE, 25,
+        AvailableSettings.ORDER_INSERTS, true,
+        AvailableSettings.ORDER_UPDATES, true,
+        AvailableSettings.DEFAULT_BATCH_FETCH_SIZE, 100
+    );
+  }
+
+  /**
+   * Hibernate JSON mapper for jsonb columns. Without it Hibernate would fall back to its strict default mapper. Unknown
+   * JSON fields must be ignored, as the removed {@code JsonbUserType} did: existing rows contain extra keys written by it
+   * (for example {@code comparable} or {@code defaultSqlLength} in {@code users.metadata}).
    */
   private static FormatMapper lenientJsonFormatMapper() {
     JsonMapper jsonMapper = JsonMapper.builderWithJackson2Defaults()
@@ -136,6 +154,7 @@ public class DatabaseConfiguration {
     jooqConfiguration.set(SQLDialect.POSTGRES);
     jooqConfiguration.set(new DefaultAnnotatedPojoMemberProvider());
     jooqConfiguration.setConnectionProvider(connectionProvider());
+    jooqConfiguration.set(new CustomPlanListener());
     return jooqConfiguration;
   }
 

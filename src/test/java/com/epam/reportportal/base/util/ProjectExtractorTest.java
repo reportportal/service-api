@@ -17,7 +17,11 @@
 package com.epam.reportportal.base.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.infrastructure.persistence.dao.GroupMembershipRepository;
@@ -27,7 +31,11 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 class ProjectExtractorTest {
 
@@ -47,5 +55,80 @@ class ProjectExtractorTest {
 
     assertThat(details.getProjectRole()).isEqualTo(ProjectRole.EDITOR);
     assertThat(cachedGroupRoles).containsExactly(ProjectRole.VIEWER);
+  }
+
+  @AfterEach
+  void unbindRequest() {
+    RequestContextHolder.resetRequestAttributes();
+  }
+
+  @Test
+  void membershipIsReadOncePerRequestAndReturnedAsCopies() {
+    membershipRole(1L, "p", ProjectRole.EDITOR);
+    bindNewRequest();
+
+    var first = extractor.findMembershipDetails(1L, "p").orElseThrow();
+    first.setProjectRole(ProjectRole.VIEWER);
+    var second = extractor.findMembershipDetails(1L, "p").orElseThrow();
+    second.setProjectRole(null);
+    var third = extractor.findMembershipDetails(1L, "p").orElseThrow();
+
+    assertThat(third.getProjectRole()).isEqualTo(ProjectRole.EDITOR);
+    verify(projectUserRepository, times(1)).findDetailsByUserIdAndProjectKey(1L, "p");
+  }
+
+  @Test
+  void nextRequestSeesTheChangedRole() {
+    membershipRole(1L, "p", ProjectRole.EDITOR);
+    bindNewRequest();
+    assertThat(extractor.findMembershipDetails(1L, "p").orElseThrow().getProjectRole()).isEqualTo(ProjectRole.EDITOR);
+
+    membershipRole(1L, "p", ProjectRole.VIEWER);
+    bindNewRequest();
+    assertThat(extractor.findMembershipDetails(1L, "p").orElseThrow().getProjectRole()).isEqualTo(ProjectRole.VIEWER);
+
+    when(projectUserRepository.findDetailsByUserIdAndProjectKey(1L, "p")).thenReturn(Optional.empty());
+    bindNewRequest();
+    assertThat(extractor.findMembershipDetails(1L, "p")).isEmpty();
+  }
+
+  @Test
+  void anotherUserOrProjectOfTheSameRequestHasItsOwnMembership() {
+    membershipRole(1L, "p", ProjectRole.EDITOR);
+    membershipRole(2L, "p", ProjectRole.VIEWER);
+    when(projectUserRepository.findDetailsByUserIdAndProjectKey(1L, "other")).thenReturn(Optional.empty());
+    bindNewRequest();
+
+    assertThat(extractor.findMembershipDetails(1L, "p").orElseThrow().getProjectRole()).isEqualTo(ProjectRole.EDITOR);
+    assertThat(extractor.findMembershipDetails(2L, "p").orElseThrow().getProjectRole()).isEqualTo(ProjectRole.VIEWER);
+    assertThat(extractor.findMembershipDetails(1L, "other")).isEmpty();
+  }
+
+  @Test
+  void missingMembershipIsNotKept() {
+    when(projectUserRepository.findDetailsByUserIdAndProjectKey(anyLong(), anyString())).thenReturn(Optional.empty());
+    bindNewRequest();
+    assertThat(extractor.findMembershipDetails(1L, "p")).isEmpty();
+
+    membershipRole(1L, "p", ProjectRole.VIEWER);
+    assertThat(extractor.findMembershipDetails(1L, "p")).isPresent();
+  }
+
+  @Test
+  void withoutRequestEveryCallReadsTheDatabase() {
+    membershipRole(1L, "p", ProjectRole.EDITOR);
+    assertThat(extractor.findMembershipDetails(1L, "p").orElseThrow().getProjectRole()).isEqualTo(ProjectRole.EDITOR);
+
+    membershipRole(1L, "p", ProjectRole.VIEWER);
+    assertThat(extractor.findMembershipDetails(1L, "p").orElseThrow().getProjectRole()).isEqualTo(ProjectRole.VIEWER);
+  }
+
+  private void membershipRole(Long userId, String projectKey, ProjectRole role) {
+    when(projectUserRepository.findDetailsByUserIdAndProjectKey(userId, projectKey)).thenAnswer(i -> Optional.of(
+        MembershipDetails.builder().withProjectId(10L).withProjectKey(projectKey).withProjectRole(role).build()));
+  }
+
+  private static void bindNewRequest() {
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
   }
 }

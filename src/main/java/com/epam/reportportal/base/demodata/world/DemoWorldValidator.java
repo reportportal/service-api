@@ -182,16 +182,12 @@ public final class DemoWorldValidator {
       problems.add("manifest has no counts");
       return;
     }
-    compare(problems, "people", counts.people(), org.people().size());
     compare(problems, "projects", counts.projects(), org.projects().size());
     compare(problems, "tickets", counts.tickets(), tickets.size());
     List<String> attachments = files.stream().filter(f -> f.startsWith(ATTACHMENTS)).toList();
     compare(problems, "attachment files", counts.attachmentFiles(), attachments.size());
     compare(problems, "attachment bytes", counts.attachmentBytes(),
         attachments.stream().mapToLong(f -> sizes.getOrDefault(f, 0L)).sum());
-    Set<String> slugs = org.projects().stream().map(DemoOrg.Project::slug).collect(Collectors.toSet());
-    org.people().forEach(p -> p.projects().keySet().stream().filter(s -> !slugs.contains(s))
-        .forEach(s -> problems.add(p.ref() + ": unknown project " + s)));
     // A pack that is not in the export is allowed: the world then leaves that project empty and says so.
     org.projects().stream().filter(p -> p.pack() == null || p.pack().isBlank())
         .forEach(p -> problems.add("org.json project " + p.slug() + ": no pack"));
@@ -370,13 +366,14 @@ public final class DemoWorldValidator {
     placeholders(where, item.name(), ctx);
     placeholders(where, item.description(), ctx);
     item.attributes().forEach(a -> placeholders(where, a.value(), ctx));
-    checkLogs(where, item, ctx, counts);
+    checkLogs(where, launch, item, ctx, counts);
     countItem(item, counts);
   }
 
   /**
-   * The parent is an earlier item, no item starts before its parent (a root item before its launch), and nothing ends
-   * before it starts.
+   * The parent is an earlier item, no item starts before its parent (a root item before its launch), nothing ends
+   * before it starts, and no item ends after its launch: the generator puts the latest launch end at the generation
+   * moment, so a later item end would be in the future.
    */
   private static void checkTree(String where, DemoLaunchFile launch, DemoItem item, Map<String, DemoItem> seen,
       List<String> problems) {
@@ -394,6 +391,9 @@ public final class DemoWorldValidator {
     }
     if (item.endOffsetMs() < item.startOffsetMs()) {
       problems.add(where + ": ends before it starts");
+    }
+    if (item.endOffsetMs() > launch.endOffsetMs()) {
+      problems.add(where + ": ends " + (item.endOffsetMs() - launch.endOffsetMs()) + " ms after its launch");
     }
   }
 
@@ -439,9 +439,16 @@ public final class DemoWorldValidator {
     }
   }
 
-  private static void checkLogs(String where, DemoItem item, LaunchContext ctx, Map<String, Long> counts) {
+  /**
+   * Placeholders and attachments of the logs, and no log after the end of its launch (it would be in the future).
+   */
+  private static void checkLogs(String where, DemoLaunchFile launch, DemoItem item, LaunchContext ctx,
+      Map<String, Long> counts) {
     for (DemoLogEntry log : item.logs()) {
       placeholders(where, log.message(), ctx);
+      if (log.offsetMs() > launch.endOffsetMs()) {
+        ctx.problems().add(where + ": log at " + (log.offsetMs() - launch.endOffsetMs()) + " ms after its launch");
+      }
       if (log.attachment() != null) {
         increment(counts, "attachments");
         if (!ctx.files().contains(log.attachment())) {

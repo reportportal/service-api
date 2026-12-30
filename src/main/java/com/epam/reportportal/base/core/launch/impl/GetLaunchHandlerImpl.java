@@ -42,7 +42,6 @@ import static com.epam.reportportal.base.infrastructure.rules.commons.validation
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.ACCESS_DENIED;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.INCORRECT_FILTER_PARAMETERS;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.LAUNCH_NOT_FOUND;
-import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.NOT_FOUND;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.ofNullable;
 
@@ -164,12 +163,11 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
       MembershipDetails membershipDetails,
       Filter filter, Pageable pageable, String userName) {
     validateModeConditions(filter);
-    Project project = projectRepository.findById(membershipDetails.getProjectId()).orElseThrow(
-        () -> new ReportPortalException(NOT_FOUND, "Project " + membershipDetails.getProjectId()));
-
     filter = addLaunchCommonCriteria(Mode.DEFAULT, filter);
     Page<Launch> launches =
-        launchRepository.findByFilter(ProjectFilter.of(filter, project.getId()), pageable);
+        launchRepository.findByFilter(ProjectFilter.of(filter, membershipDetails.getProjectId()),
+            pageable
+        );
     return getLaunchResources(launches);
   }
 
@@ -214,14 +212,12 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
       Filter filter, Pageable pageable) {
 
     validateModeConditions(filter);
-
-    Project project = projectRepository.findById(membershipDetails.getProjectId()).orElseThrow(
-        () -> new ReportPortalException(NOT_FOUND, "Project " + membershipDetails.getProjectId()));
-
     filter = addLaunchCommonCriteria(Mode.DEFAULT, filter);
 
     Page<Launch> launches =
-        launchRepository.findAllLatestByFilter(ProjectFilter.of(filter, project.getId()), pageable);
+        launchRepository.findAllLatestByFilter(ProjectFilter.of(filter, membershipDetails.getProjectId()),
+            pageable
+        );
     return getLaunchResources(launches);
   }
 
@@ -241,7 +237,8 @@ public class GetLaunchHandlerImpl implements GetLaunchHandler {
   private com.epam.reportportal.base.model.Page<LaunchViewModel> getLaunchResources(
       Page<Launch> launches) {
     final com.epam.reportportal.base.model.Page<LaunchViewModel> launchResourcePage =
-        PagedResourcesAssembler.pageConverter(launchConverter.TO_RESOURCE).apply(launches);
+        PagedResourcesAssembler.<Launch, LaunchViewModel>pageMultiConverter(launchConverter::toResources)
+            .apply(launches);
     applicationEventPublisher.publishEvent(new GetLaunchResourceCollectionEvent(
         launchResourcePage.getContent().stream().map(it -> (LaunchResource) it)
             .collect(Collectors.toList())));

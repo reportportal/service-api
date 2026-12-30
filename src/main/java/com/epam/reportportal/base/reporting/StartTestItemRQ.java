@@ -22,6 +22,7 @@ import static com.epam.reportportal.base.reporting.ValidationConstraints.MAX_TES
 import com.epam.reportportal.base.infrastructure.annotations.In;
 import com.epam.reportportal.base.infrastructure.annotations.NotBlankWithSize;
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -92,6 +93,16 @@ public class StartTestItemRQ extends StartRQ {
   @NotBlankWithSize(min = ValidationConstraints.MIN_TEST_ITEM_NAME_LENGTH, max = ValidationConstraints.MAX_TEST_ITEM_NAME_LENGTH)
   public String getName() {
     return name;
+  }
+
+  /**
+   * Whether the item may start before its parent or its launch. Depends only on the type of the request: it is not a
+   * property and cannot be set by a client.
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  public boolean acceptsEarlyStart() {
+    return false;
   }
 
   private static class UpperCaseTypeDeserializer extends ValueDeserializer<String> {

@@ -22,14 +22,25 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.reporting.StartTestItemRQ;
+import java.time.temporal.ChronoUnit;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class StartTimeConditionValidator implements ParentItemValidator, Ordered {
 
   @Override
   public void validate(StartTestItemRQ rq, TestItem parent) {
+    if (rq.acceptsEarlyStart()) {
+      if (rq.getStartTime().isBefore(parent.getStartTime())) {
+        log.info("Item '{}' of launch '{}' starts {} ms before its parent '{}', it is stored with this time",
+            rq.getUuid(), rq.getLaunchUuid(), ChronoUnit.MILLIS.between(rq.getStartTime(), parent.getStartTime()),
+            parent.getUuid());
+      }
+      return;
+    }
     expect(rq.getStartTime(), Preconditions.sameTimeOrLater(parent.getStartTime())).verify(
         CHILD_START_TIME_EARLIER_THAN_PARENT,
         rq.getStartTime(),

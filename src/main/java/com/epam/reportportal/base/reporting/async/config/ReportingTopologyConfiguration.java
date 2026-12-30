@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.reporting.async.config;
 
 import com.epam.reportportal.base.reporting.async.consumer.ReportingConsumer;
+import com.epam.reportportal.base.reporting.async.consumer.ReportingListenerContainer;
 import com.epam.reportportal.base.reporting.async.exception.ReportingErrorHandler;
 import com.epam.reportportal.base.reporting.async.handler.provider.ReportingHandlerProvider;
 import java.time.Duration;
@@ -41,7 +42,6 @@ import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer;
-import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
@@ -80,8 +80,17 @@ public class ReportingTopologyConfiguration {
   @Value("${reporting.queues.count:10}")
   private Integer queuesCount;
 
-  @Value("${reporting.consumer.prefetchCount:10}")
+  /**
+   * More than one batch, so that the next messages are already here when the current batch is saved.
+   */
+  @Value("${reporting.consumer.prefetchCount:25}")
   private Integer prefetchCount;
+
+  /**
+   * How many delivered messages a consumer takes at once. Logs which follow each other are saved with one statement.
+   */
+  @Value("${reporting.consumer.batchSize:20}")
+  private Integer batchSize;
 
   @Value("${reporting.shutdown.consumer-timeout:PT5S}")
   private Duration consumerShutdownTimeout;
@@ -219,19 +228,17 @@ public class ReportingTopologyConfiguration {
       ReportingHandlerProvider reportingHandlerProvider,
       ReportingErrorHandler errorHandler,
       @Qualifier("reportingQueues") List<Queue> queues) {
-    MessageListener messageListener = reportingListener(reportingHandlerProvider);
+    MessageListener messageListener = reportingListener(reportingHandlerProvider, errorHandler);
     List<AbstractMessageListenerContainer> containers = new ArrayList<>(queues.size());
     queues.forEach(q -> {
-      SimpleMessageListenerContainer listenerContainer = new SimpleMessageListenerContainer(
-          connectionFactory);
+      ReportingListenerContainer listenerContainer = new ReportingListenerContainer(
+          connectionFactory, batchSize);
       listenerContainer.setBeanName(q.getName());
       listenerContainer.setApplicationContext(applicationContext);
       listenerContainer.setAmqpAdmin(amqpAdmin);
       listenerContainer.addQueueNames(q.getName());
-      listenerContainer.setErrorHandler(errorHandler);
       listenerContainer.setExclusive(true);
       listenerContainer.setPrefetchCount(prefetchCount);
-      listenerContainer.setDefaultRequeueRejected(false);
       listenerContainer.setMissingQueuesFatal(false);
       listenerContainer.setShutdownTimeout(consumerShutdownTimeout.toMillis());
       listenerContainer.setApplicationEventPublisher(applicationEventPublisher);
@@ -243,7 +250,8 @@ public class ReportingTopologyConfiguration {
   }
 
   @Bean
-  public MessageListener reportingListener(ReportingHandlerProvider reportingHandlerProvider) {
-    return new ReportingConsumer(reportingHandlerProvider);
+  public MessageListener reportingListener(ReportingHandlerProvider reportingHandlerProvider,
+      ReportingErrorHandler errorHandler) {
+    return new ReportingConsumer(reportingHandlerProvider, errorHandler);
   }
 }

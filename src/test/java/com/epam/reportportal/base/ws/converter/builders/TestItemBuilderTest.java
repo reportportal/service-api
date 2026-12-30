@@ -17,6 +17,7 @@
 package com.epam.reportportal.base.ws.converter.builders;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -196,5 +197,40 @@ class TestItemBuilderTest {
     String expected = codeRef + "[" + value1 + "," + value2 + ",null]";
     assertEquals(expected, item.getTestCaseId());
     assertEquals(expected.hashCode(), item.getTestCaseHash().intValue());
+  }
+
+  @Test
+  void nulCharactersAreReplacedBeforeTheHashIsCalculated() {
+    StartTestItemRQ request = new StartTestItemRQ();
+    request.setName("\0 a\0b\0");
+    request.setType("step");
+    request.setUniqueId("u\0");
+    request.setDescription("d\0e\0");
+    request.setCodeRef("c\0d");
+    ParameterResource parameter = new ParameterResource();
+    parameter.setKey("k\0");
+    parameter.setValue("v\0");
+    request.setParameters(Lists.newArrayList(parameter, new ParameterResource()));
+
+    TestItem item = new TestItemBuilder().addStartItemRequest(request).get();
+
+    // trim() cuts U+0000 at the ends, as before
+    assertEquals("a\uFFFDb", item.getName());
+    assertEquals("u\uFFFD", item.getUniqueId());
+    assertEquals("d\uFFFDe", item.getDescription());
+    assertEquals("c\uFFFDd", item.getCodeRef());
+    assertEquals("c\uFFFDd[v\uFFFD,null]", item.getTestCaseId());
+    assertEquals("c\uFFFDd[v\uFFFD,null]".hashCode(), item.getTestCaseHash().intValue());
+    assertThat(item.getParameters()).extracting(Parameter::getKey, Parameter::getValue)
+        .containsExactlyInAnyOrder(tuple("k\uFFFD", "v\uFFFD"), tuple(null, "NULL"));
+
+    request.setTestCaseId("t\0");
+    item = new TestItemBuilder().addStartItemRequest(request).get();
+    assertEquals("t\uFFFD", item.getTestCaseId());
+    assertEquals("t\uFFFD".hashCode(), item.getTestCaseHash().intValue());
+
+    item = new TestItemBuilder(item).addTestCaseId("f\0").get();
+    assertEquals("f\uFFFD", item.getTestCaseId());
+    assertEquals("f\uFFFD".hashCode(), item.getTestCaseHash().intValue());
   }
 }

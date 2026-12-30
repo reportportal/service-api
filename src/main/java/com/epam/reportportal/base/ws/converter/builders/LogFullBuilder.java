@@ -22,6 +22,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestIte
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.LogFull;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
+import com.epam.reportportal.base.util.DbText;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -39,7 +40,7 @@ public class LogFullBuilder implements Supplier<LogFull> {
   }
 
   public LogFullBuilder addSaveLogRq(SaveLogRQ createLogRQ) {
-    logFull.setLogMessage(ofNullable(createLogRQ.getMessage()).orElse("NULL"));
+    logFull.setLogMessage(ofNullable(DbText.clean(createLogRQ.getMessage())).orElse("NULL"));
     logFull.setLogTime(createLogRQ.getLogTime());
     logFull.setUuid(ofNullable(createLogRQ.getUuid()).orElse(UUID.randomUUID().toString()));
     return this;

@@ -59,6 +59,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Milestones, plans and runs of the start pack, checked against {@code tms.json}: fields, dates from day zero, plan
@@ -99,7 +100,7 @@ class DemoWorldTmsRunsTest extends BaseMvcTest {
   private EntityManager entityManager;
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   private DemoPack pack;
   private DemoClock clock;

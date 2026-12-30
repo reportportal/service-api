@@ -18,6 +18,7 @@ package com.epam.reportportal.base.ws.converter.builders;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
+import com.epam.reportportal.base.util.DbText;
 import com.google.common.base.Preconditions;
 import java.util.function.Supplier;
 
@@ -46,7 +47,7 @@ public class IssueEntityBuilder implements Supplier<IssueEntity> {
 
   public IssueEntityBuilder addDescription(String comment) {
     if (null != comment) {
-      issueEntity.setIssueDescription(comment.trim());
+      issueEntity.setIssueDescription(DbText.clean(comment.trim()));
     }
     return this;
   }

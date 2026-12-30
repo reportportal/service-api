@@ -27,7 +27,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Spring's {@link UserDetailsService} default implementation. Uses {@link User} entity from ReportPortal database.
@@ -49,12 +48,14 @@ public class DefaultUserDetailsService implements UserDetailsService {
   /**
    * Loads user by username.
    *
+   * <p>No transaction here: the lookup is one cached statement, and a transaction would take a connection from the pool
+   * on a cache hit too.
+   *
    * @param username the username to search for
    * @return UserDetails object containing user information
    * @throws UsernameNotFoundException if the user is not found
    */
   @Override
-  @Transactional(readOnly = true)
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
     return userRepository.findAuthDataByLogin(normalizeId(username))
         .map(TO_REPORT_PORTAL_USER)

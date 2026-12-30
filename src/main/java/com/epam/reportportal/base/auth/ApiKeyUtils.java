@@ -20,14 +20,13 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.codec.digest.DigestUtils;
 
 public class ApiKeyUtils {
 
-  private static final String UUID_PATTERN =
-      "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+  private static final Pattern UUID_PATTERN =
+      Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
 
   private ApiKeyUtils() {
   }
@@ -62,9 +61,7 @@ public class ApiKeyUtils {
   }
 
   private static boolean isUUID(String uuidStr) {
-    Pattern pattern = Pattern.compile(UUID_PATTERN);
-    Matcher matcher = pattern.matcher(uuidStr);
-    return matcher.matches();
+    return UUID_PATTERN.matcher(uuidStr).matches();
   }
 
 }

@@ -34,13 +34,15 @@ public class ReportPortalExceptionResolver implements ErrorResolver {
 
   @Override
   public RestError resolveError(Exception ex) {
-    LOGGER.error("ReportPortalExceptionResolver > {}", ex.getMessage(), ex);
-
     ReportPortalException currentException = (ReportPortalException) ex;
+    HttpStatus status = StatusCodeMapping.getHttpStatus(currentException.getErrorType(),
+        HttpStatus.INTERNAL_SERVER_ERROR);
+    HandledExceptionLog.log(LOGGER, status, ex);
+
     RestError.Builder builder = new RestError.Builder();
     builder.setMessage(currentException.getMessage())
         // .setStackTrace(errors.toString())
-        .setStatus(StatusCodeMapping.getHttpStatus(currentException.getErrorType(), HttpStatus.INTERNAL_SERVER_ERROR))
+        .setStatus(status)
         .setError(currentException.getErrorType());
     return builder.build();
   }

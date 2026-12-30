@@ -574,6 +574,41 @@ class WidgetContentRepositoryTest extends BaseMvcTest {
     assertEquals(1, uniqueBugStatistics.get("EPMRPP-123").getItems().size());
   }
 
+  /**
+   * Data without the old defect, where an item was missing under one of its tickets: the output has not changed.
+   */
+  @Test
+  @Sql("/db/widget/unique-bug-table-shared-tickets.sql")
+  void uniqueBugStatisticsWhenItemsHaveOneTicket() {
+    assertEquals(List.of(
+        "ONE-2 https://bts/9002 2026-01-12T00:00:00Z [9013 []]",
+        "ONE-3 https://bts/9003 2026-01-11T00:00:00Z [9014 []]",
+        "ONE-1 https://bts/9001 2026-01-10T00:00:00Z [9011 [os:linux, os:mac], 9012 []]"), uniqueBugs(901L));
+  }
+
+  @Test
+  @Sql("/db/widget/unique-bug-table-shared-tickets.sql")
+  void uniqueBugStatisticsShowsAnItemUnderEachOfItsTickets() {
+    String items = "[9021 [os:linux, os:mac], 9022 [os:linux, os:mac]]";
+    assertEquals(List.of(
+        "SHARED-NEW https://bts/9004 2026-02-02T00:00:00Z [9021 [os:linux, os:mac], 9022 [os:linux, os:mac], 9023 []]",
+        "SAME-DATE-1 https://bts/9006 2026-01-15T00:00:00Z " + items,
+        "SAME-DATE-2 https://bts/9007 2026-01-15T00:00:00Z " + items,
+        "TWO-TRACKERS https://bts/9008 2026-01-05T00:00:00Z [9022 [os:linux, os:mac]]",
+        "SHARED-OLD https://bts/9005 2026-01-01T00:00:00Z " + items), uniqueBugs(902L));
+  }
+
+  private List<String> uniqueBugs(Long launchId) {
+    Filter filter = buildDefaultFilter(1L).withCondition(
+        FilterCondition.builder().eq("id", String.valueOf(launchId)).build());
+    return widgetContentRepository.uniqueBugStatistics(filter, Sort.by(CRITERIA_START_TIME), false, 5).entrySet().stream()
+        .map(bug -> bug.getKey() + " " + bug.getValue().getUrl() + " " + bug.getValue().getSubmitDate() + " "
+            + bug.getValue().getItems().stream().map(item -> item.getTestItemId() + " "
+            + item.getItemAttributeResources().stream().map(it -> it.getKey() + ":" + it.getValue()).sorted().toList())
+            .toList())
+        .toList();
+  }
+
   @Test
   void flakyCasesStatistics() {
     Filter filter = buildDefaultFilter(1L);

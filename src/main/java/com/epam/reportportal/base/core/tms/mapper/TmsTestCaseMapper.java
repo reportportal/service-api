@@ -54,6 +54,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "name", source = "tmsTestCase.name")
   @Mapping(target = "priority", source = "tmsTestCase.priority")
   @Mapping(target = "displayId", source = "tmsTestCase.displayId")
+  @Mapping(target = "externalId", source = "tmsTestCase.externalId")
   @Mapping(target = "defaultVersionId", source = "defaultCaseVersion.id")
   public abstract TmsTestCaseRS convert(
       TmsTestCase tmsTestCase,
@@ -66,6 +67,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "name", source = "tmsTestCase.name")
   @Mapping(target = "priority", source = "tmsTestCase.priority")
   @Mapping(target = "displayId", source = "tmsTestCase.displayId")
+  @Mapping(target = "externalId", source = "tmsTestCase.externalId")
   @Mapping(target = "defaultVersionId", source = "defaultCaseVersion.id")
   @Mapping(target = "lastExecutionAt", source = "lastTestCaseExecution.testItem.startTime")
   public abstract TmsTestCaseRS convert(
@@ -123,6 +125,7 @@ public abstract class TmsTestCaseMapper implements DtoMapper<TmsTestCase, TmsTes
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
   @Mapping(target = "position", ignore = true)
+  @Mapping(target = "sourceUpdatedAt", ignore = true) // set only by the sync
   public abstract void update(@MappingTarget TmsTestCase targetTestCase, TmsTestCase tmsTestCase);
 
   @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,

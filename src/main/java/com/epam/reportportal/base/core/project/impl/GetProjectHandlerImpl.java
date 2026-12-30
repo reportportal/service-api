@@ -26,6 +26,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Co
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
@@ -46,7 +47,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 /**
  * Fetches project resources and user assignments.
@@ -63,13 +63,16 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
 
   private final UserRepository userRepository;
 
+  private final ProjectUserRepository projectUserRepository;
+
   private final ProjectConverter projectConverter;
 
   @Autowired
   public GetProjectHandlerImpl(ProjectRepository projectRepository, UserRepository userRepository,
-      ProjectConverter projectConverter) {
+      ProjectUserRepository projectUserRepository, ProjectConverter projectConverter) {
     this.projectRepository = projectRepository;
     this.userRepository = userRepository;
+    this.projectUserRepository = projectUserRepository;
     this.projectConverter = projectConverter;
   }
 
@@ -80,7 +83,7 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
     Project project = projectRepository.findByKey(membershipDetails.getProjectKey())
         .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND,
             membershipDetails.getProjectKey()));
-    if (CollectionUtils.isEmpty(project.getUsers())) {
+    if (!projectUserRepository.existsByProjectId(project.getId())) {
       return PagedResourcesAssembler.pageConverter(UserConverter.TO_RESOURCE).apply(Page.empty(pageable));
     }
 
@@ -132,6 +135,10 @@ public class GetProjectHandlerImpl implements GetProjectHandler {
 
     Project project = projectRepository.findByKey(projectKey)
         .orElseThrow(() -> new ReportPortalException(ErrorType.PROJECT_KEY_NOT_FOUND, projectKey));
+
+    // Loads all members into the persistence context: the converter reads the user of each member,
+    // which is one query per member otherwise
+    projectUserRepository.findAllWithUsersByProjectId(project.getId());
 
     return projectConverter.TO_PROJECT_RESOURCE.apply(project);
   }

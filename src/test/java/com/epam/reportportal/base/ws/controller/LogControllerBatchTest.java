@@ -21,6 +21,10 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.epam.reportportal.base.core.log.CreateLogEntry;
+import com.epam.reportportal.base.core.log.CreateLogHandler;
+import com.epam.reportportal.base.core.log.CreateLogResult;
+import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.reporting.BatchElementCreatedRS;
 import com.epam.reportportal.base.reporting.BatchSaveOperatingRS;
 import com.epam.reportportal.base.reporting.Constants;
@@ -57,6 +61,9 @@ class LogControllerBatchTest extends BaseMvcTest {
 
   @Autowired
   private JsonMapper objectMapper;
+
+  @Autowired
+  private CreateLogHandler createLogHandler;
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
@@ -172,6 +179,94 @@ class LogControllerBatchTest extends BaseMvcTest {
         """, String.class)).containsExactlyInAnyOrder(
         logs.get(1).getUuid() + " first.txt 1 text/plain 9800 9801 message",
         logs.get(2).getUuid() + " second.txt 2 text/plain 9800 0 message");
+  }
+
+  @Test
+  void acceptedLogsAreCommittedByOneInsertWhenTheResponseIsSent() throws Exception {
+    send(IntStream.range(0, 10).mapToObj(i -> log(LAUNCH, STEP)).toList());
+
+    assertThat(jdbcTemplate.queryForList("""
+        SELECT count(*) FROM log WHERE item_id = 9801 GROUP BY xmin::text, cmin::text
+        """, Integer.class)).containsExactly(10);
+  }
+
+  /**
+   * Without a web request there is no open persistence context.
+   */
+  @Test
+  void handlerDoesNotNeedAnOpenPersistenceContext() {
+    var logs = List.of(log(LAUNCH, "log-batch-retry"), log(LAUNCH, "log-batch-child"),
+        log(LAUNCH, null));
+
+    var results = createLogHandler.createLogs(
+        logs.stream().map(log -> new CreateLogEntry(log, null)).toList(),
+        MembershipDetails.builder().withProjectId(2L).build());
+
+    assertThat(results).extracting(CreateLogResult::id)
+        .containsExactlyElementsOf(logs.stream().map(SaveLogRQ::getUuid).toList());
+    awaitLogs("item_id IN (9802, 9805) OR launch_id = 9800", 3);
+  }
+
+  @Test
+  void logTheDatabaseRefusesIsLostAlone() throws Exception {
+    var logs = List.of(log(LAUNCH, STEP), log(LAUNCH, STEP), log(LAUNCH, STEP));
+    logs.get(1).setUuid("x".repeat(37));
+
+    var responses = send(logs);
+
+    assertThat(responses).extracting(BatchElementCreatedRS::getId)
+        .containsExactlyElementsOf(logs.stream().map(SaveLogRQ::getUuid).toList());
+    awaitLogs("item_id = 9801", 2);
+  }
+
+  @Test
+  void nulCharactersAreReplacedAndTheBatchIsOneInsert() throws Exception {
+    var logs = List.of(log(LAUNCH, STEP), log(LAUNCH, STEP), log(LAUNCH, STEP));
+    logs.get(1).setMessage("before\u0000after");
+
+    var responses = send(logs);
+
+    assertThat(responses).extracting(BatchElementCreatedRS::getId)
+        .containsExactlyElementsOf(logs.stream().map(SaveLogRQ::getUuid).toList());
+    assertThat(jdbcTemplate.queryForList("SELECT log_message FROM log WHERE item_id = 9801 ORDER BY id",
+        String.class)).containsExactly("message", "before\uFFFDafter", "message");
+    assertThat(jdbcTemplate.queryForList("""
+        SELECT count(*) FROM log WHERE item_id = 9801 GROUP BY xmin::text, cmin::text
+        """, Integer.class)).containsExactly(3);
+  }
+
+  @Test
+  void nulCharactersOfSingleLogAreReplaced() throws Exception {
+    var log = log(LAUNCH, STEP);
+    log.setMessage("before\u0000after");
+
+    mockMvc.perform(post(DEFAULT_PROJECT_BASE_URL + "/log/entry")
+        .with(token(oAuthHelper.getDefaultToken()))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(objectMapper.writeValueAsBytes(log))).andExpect(status().isCreated());
+
+    awaitLogs("item_id = 9801 AND log_message = 'before\uFFFDafter'", 1);
+  }
+
+  @Test
+  void customAndUnknownLevelsAreResolved() throws Exception {
+    jdbcTemplate.update("""
+        INSERT INTO log_type (project_id, name, level, label_color, background_color, text_color, text_style)
+        VALUES (2, 'batch level', 45123, '#000000', '#000000', '#000000', 'normal')
+        """);
+    try {
+      var logs = List.of(log(LAUNCH, STEP), log(LAUNCH, STEP), log(LAUNCH, STEP));
+      logs.get(0).setLevel("Batch Level");
+      logs.get(1).setLevel("no such level");
+      logs.get(2).setLevel(null);
+
+      send(logs);
+
+      awaitLogs("item_id = 9801 AND log_level = 45123", 1);
+      awaitLogs("item_id = 9801 AND log_level = 60000", 2);
+    } finally {
+      jdbcTemplate.update("DELETE FROM log_type WHERE name = 'batch level'");
+    }
   }
 
   private SaveLogRQ.File file(String name) {

@@ -109,4 +109,17 @@ class LaunchBuilderTest {
         new LaunchAttribute(systemAttribute.getKey(), systemAttribute.getValue(),
             systemAttribute.isSystem()));
   }
+
+  @Test
+  void nulCharactersAreReplaced() {
+    final StartLaunchRQ request = new StartLaunchRQ();
+    request.setName("a\0b\0");
+    request.setDescription("c\0d\0");
+    request.setStartTime(Instant.now());
+
+    final Launch launch = new LaunchBuilder().addStartRQ(request).get();
+
+    assertEquals("a\uFFFDb", launch.getName());
+    assertEquals("c\uFFFDd", launch.getDescription());
+  }
 }

@@ -99,7 +99,7 @@ public class FilterBaselineHistoryProvider implements HistoryProvider {
         .map(type -> historyRequestParams.getLaunchId().map(launchId -> {
           Launch launch = launchRepository.findById(launchId)
               .orElseThrow(() -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND, launchId));
-          launchAccessValidator.validate(launch.getId(), membershipDetails, user);
+          launchAccessValidator.validate(launch, membershipDetails, user);
 
           return testItemRepository.loadItemsHistoryPage(filterParams.isLatest(),
               launchQueryablePair.getLeft(),

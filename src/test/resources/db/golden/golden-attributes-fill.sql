@@ -1,8 +1,8 @@
 -- Unusual attributes for the filters by attributes, is added to golden-read-fill.sql.
 -- Covers: no attributes at all, only system ones, attributes without the system flag, missing and empty keys and values,
 -- separators inside of keys and values, duplicates, characters that have a meaning in an array literal.
--- Values that are sorted are compared letter to letter or letter to digit, never punctuation to a letter or digit at
--- the deciding position: that order depends on the collation of the database ("bb:c" and "b3", not "b:c" and "b3").
+-- Sorted values never differ only where the order depends on the collation of the database, such as punctuation
+-- against a digit at the deciding position: "bb:c" and "b3" sort the same everywhere, "b:c" and "b3" do not.
 
 CREATE TEMPORARY TABLE golden_attribute (shape INT, key VARCHAR, value VARCHAR, system BOOLEAN) ON COMMIT DROP;
 INSERT INTO golden_attribute

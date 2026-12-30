@@ -1,6 +1,8 @@
 -- Deterministic data set for ReadEndpointsGoldenTest: explicit ids, fixed dates, no ties in the start time.
 -- Covers: custom defect types, attributes without a key, retries, nested steps, tickets, patterns, clusters,
 -- launches without an owner, launches and items without statistics, an item without a result row.
+-- Collation: logins golden1@... and golden10@... sort differently under C and under the macOS en_US.UTF-8 collation
+-- ('@' against a digit). No recorded request sorts by login; one that does would pass or fail by where it runs.
 
 INSERT INTO organization (id, created_at, updated_at, name, organization_type, slug)
 VALUES (9001, '2020-01-01', '2020-01-01', 'Golden organization', 'INTERNAL', 'golden-organization');

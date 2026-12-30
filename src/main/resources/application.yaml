@@ -349,6 +349,10 @@ rp:
             core: 5
             max: 10
             queue: 1000
+          item-index:
+            core: 5
+            max: 10
+            queue: 1000
           user-email:
             core: 5
             max: 20

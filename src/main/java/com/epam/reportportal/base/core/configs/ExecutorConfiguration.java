@@ -156,6 +156,27 @@ public class ExecutorConfiguration {
   }
 
   /**
+   * Analyzer index updates of items whose status was changed after their finish, sent after the commit
+   * ({@link com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit}). Kept apart from
+   * {@code eventListenerExecutor}: a burst of late finishes, or a slow RabbitMQ management, must not delay or drop
+   * the other per-item events. When saturated the task is dropped with a WARN, never run by the request thread.
+   */
+  @Bean(name = "itemIndexExecutor")
+  public TaskExecutor itemIndexExecutor(
+      @Value("${rp.environment.variable.executor.pool.item-index.core:5}") Integer corePoolSize,
+      @Value("${rp.environment.variable.executor.pool.item-index.max:10}") Integer maxPoolSize,
+      @Value("${rp.environment.variable.executor.pool.item-index.queue:1000}") Integer queueCapacity) {
+    final ThreadPoolTaskExecutor threadPoolTaskExecutor = new ThreadPoolTaskExecutor();
+    threadPoolTaskExecutor.setCorePoolSize(corePoolSize);
+    threadPoolTaskExecutor.setMaxPoolSize(maxPoolSize);
+    threadPoolTaskExecutor.setQueueCapacity(queueCapacity);
+    threadPoolTaskExecutor.setAllowCoreThreadTimeOut(true);
+    threadPoolTaskExecutor.setThreadNamePrefix("item-index-exec");
+    threadPoolTaskExecutor.setRejectedExecutionHandler(new LoggingDiscardPolicy("itemIndexExecutor"));
+    return threadPoolTaskExecutor;
+  }
+
+  /**
    * Low-volume events that must not be lost (launch finished, domain events, plugin broadcasts). Kept apart from the
    * per-item {@code eventListenerExecutor}; when saturated, the publishing thread runs the task itself, outside its own
    * transaction (see {@link TransactionSuspendingCallerRunsPolicy}).

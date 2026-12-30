@@ -17,13 +17,16 @@
 package com.epam.reportportal.base.core.item.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.ReportPortalUserUtil;
 import com.epam.reportportal.base.core.item.FinishTestItemHandler;
+import com.epam.reportportal.base.core.item.UpdateTestItemHandler;
 import com.epam.reportportal.base.core.item.impl.status.ItemFinishLock;
 import com.epam.reportportal.base.core.launch.FinishLaunchHandler;
 import com.epam.reportportal.base.core.launch.StopLaunchHandler;
@@ -34,12 +37,15 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
+import com.epam.reportportal.base.model.item.UpdateTestItemRQ;
 import com.epam.reportportal.base.reporting.FinishExecutionRQ;
 import com.epam.reportportal.base.reporting.FinishTestItemRQ;
 import com.epam.reportportal.base.reporting.Issue;
 import com.epam.reportportal.base.ws.BaseMvcTest;
+import com.rabbitmq.http.client.domain.ExchangeInfo;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -57,6 +63,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -66,11 +73,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -176,6 +187,17 @@ class LateFinishConcurrencyIT extends BaseMvcTest {
   private TestItemRepository testItemRepository;
 
   @Autowired
+  private UpdateTestItemHandler updateTestItemHandler;
+
+  @Autowired
+  @Qualifier("eventListenerExecutor")
+  private TaskExecutor eventListenerExecutor;
+
+  @Autowired
+  @Qualifier("itemIndexExecutor")
+  private TaskExecutor itemIndexExecutor;
+
+  @Autowired
   private JdbcTemplate jdbc;
 
   @Autowired
@@ -194,6 +216,7 @@ class LateFinishConcurrencyIT extends BaseMvcTest {
   private final List<Connection> helpers = new ArrayList<>();
   private long nextItemId = FIRST_ITEM_ID;
   private ExecutorService background;
+  private long lastStep;
 
   @BeforeEach
   void insertLaunch() throws Exception {
@@ -214,6 +237,8 @@ class LateFinishConcurrencyIT extends BaseMvcTest {
       background.shutdownNow();
       background.awaitTermination(1, TimeUnit.MINUTES);
     }
+    // index updates and event listeners of the test still read its rows
+    awaitIndexTasks();
     removeLaunch();
   }
 
@@ -633,41 +658,28 @@ class LateFinishConcurrencyIT extends BaseMvcTest {
    * after B. A must work on what B has committed: it must not fail on the attribute B has removed and must not leave
    * the issue of B on a passed step.
    * <p>
-   * B is held while it has the lock: as a finish that comes after the suite it asks for the list of analyzers, and
-   * that call waits here until A has read the step and asked for the lock.
+   * B is held while it has the lock: it gives the step an issue of the type "product bug", and a helper connection
+   * holds the row of that issue type until A has read the step and asked for the lock.
    */
   @Test
   void finishThatReadTheStepInterruptedWorksOnWhatAnotherFinishCommitted() throws Exception {
     long suite = addItem("SUITE", null, true, true);
     long step = addItem("STEP", suite, false, true);
     insertItems();
-    AtomicReference<Thread> threadOfB = new AtomicReference<>();
-    CountDownLatch holdsTheLock = new CountDownLatch(1);
-    CountDownLatch goOn = new CountDownLatch(1);
-    when(rabbitClient.getExchanges(anyString())).thenAnswer(call -> {
-      if (Thread.currentThread() == threadOfB.get()) {
-        holdsTheLock.countDown();
-        goOn.await(1, TimeUnit.MINUTES);
-      }
-      return List.of();
-    });
+    Connection issueTypeRow = helper("SELECT 1 FROM issue_type WHERE locator = 'pb001' AND id > ? FOR UPDATE", 0);
 
     Connection resultsRow = lockResultsRow(step);
     Future<?> suiteDone = inBackground(() -> finish(suite, (String) null));
     awaitWaitingBackends(1);
-    Future<?> finishB = inBackground(() -> {
-      threadOfB.set(Thread.currentThread());
-      finish(step, Late.FAILED_WITH_PRODUCT_BUG);
-    });
+    Future<?> finishB = inBackground(() -> finish(step, Late.FAILED_WITH_PRODUCT_BUG));
     awaitWaitingBackends(2);
     resultsRow.commit();
     suiteDone.get(1, TimeUnit.MINUTES);
-    assertThat(holdsTheLock.await(30, TimeUnit.SECONDS)).as("B goes the way of a finish that comes after the suite")
-        .isTrue();
-    assertThat(statusOf(step)).isEqualTo(INTERRUPTED);
-    Future<?> finishA = inBackground(() -> finish(step, Late.PASSED_STEP));
     awaitWaitingBackends(1);
-    goOn.countDown();
+    assertThat(statusOf(step)).as("B has the lock and waits for the row of the issue type").isEqualTo(INTERRUPTED);
+    Future<?> finishA = inBackground(() -> finish(step, Late.PASSED_STEP));
+    awaitWaitingBackends(2);
+    issueTypeRow.commit();
     finishB.get(1, TimeUnit.MINUTES);
     finishA.get(1, TimeUnit.MINUTES);
 
@@ -680,35 +692,266 @@ class LateFinishConcurrencyIT extends BaseMvcTest {
   }
 
   // ---------------------------------------------------------------------------------------------------------------
-  // the analyzer index under the lock
+  // the analyzer index: after the commit, not under the lock
   // ---------------------------------------------------------------------------------------------------------------
 
   /**
-   * A finish that changes a finished step asks for the list of analyzers inside the transaction, to index the step
-   * again or to remove it from the index. With that list not available the finish fails. A finish that lost a race
-   * goes the same way as the same request sent later, so it ends the same: where the serial order succeeds the race
-   * succeeds, where the serial order fails (as it does today in both cases here) the race fails too. A step that is
-   * finished for the first time is not concerned.
+   * A finish that changes a finished step updates the analyzer index: it asks RabbitMQ management for the list of
+   * analyzers, removes the step from the index and indexes it again. None of that may happen in the transaction,
+   * which holds the lock of the launch: every call must see the new status of the step as committed, and no call is
+   * made by the thread of the request.
    */
   @ParameterizedTest
-  @EnumSource(value = Late.class, names = {"FAILED_STEP", "PASSED_STEP"})
-  void raceEndsAsTheSerialOrderWithTheAnalyzerDown(Late late) throws Exception {
+  @CsvSource({"SUITE_WITHOUT_STATUS, FAILED_STEP", "SUITE_WITHOUT_STATUS, FAILED_WITH_PRODUCT_BUG",
+      "SUITE_WITHOUT_STATUS, SKIPPED_STEP", "SUITE_FAILED, PASSED_STEP", "SUITE_FAILED, SKIPPED_STEP"})
+  void analyzerIsCalledAfterTheCommitByAnotherThread(First first, Late late) throws Exception {
+    long suite = addItem("SUITE", null, true, true);
+    long step = addItem("STEP", suite, false, true);
+    insertItems();
+    run(first, suite);
+    awaitIndexTasks();
+    Queue<String> calls = recordAnalyzerCalls(step);
+
+    finish(step, late);
+    awaitIndexTasks();
+
+    assertThat(calls).isNotEmpty().allSatisfy(call -> assertThat(call).isEqualTo(
+        "other thread, " + (late.issueType == null ? late.status : late.issueType)));
+  }
+
+  /**
+   * The same for a step the suite has left with the status the late finish asks for: no status strategy runs, the
+   * finish itself removes the old issue of the step from the index.
+   */
+  @Test
+  void analyzerIsCalledAfterTheCommitWhenTheStatusStays() throws Exception {
+    long suite = addItem("SUITE", null, true, true);
+    long step = addItem("STEP", suite, false, true);
+    insertItems();
+    finish(suite, FAILED);
+    assertThat(statusOf(step)).isEqualTo(FAILED);
+    awaitIndexTasks();
+    Queue<String> calls = recordAnalyzerCalls(step);
+
+    finish(step, Late.FAILED_WITH_PRODUCT_BUG);
+    awaitIndexTasks();
+
+    assertThat(issueOf(step)).isEqualTo(PRODUCT_BUG);
+    assertThat(calls).isNotEmpty().allSatisfy(call -> assertThat(call).isEqualTo("other thread, " + PRODUCT_BUG));
+  }
+
+  /**
+   * What reaches the analyzer for a step with an error log, with one analyzer attached. A late FAILED finish: the
+   * step is removed once (the finish and its status strategy do not both remove it) and indexed after that. A late
+   * PASSED finish of a step with an issue: removed, not indexed. Nothing is sent by the thread of the request.
+   */
+  @ParameterizedTest
+  @CsvSource({"SUITE_WITHOUT_STATUS, FAILED_STEP, true", "SUITE_FAILED, FAILED_WITH_PRODUCT_BUG, true",
+      "SUITE_FAILED, PASSED_STEP, false"})
+  void stepIsRemovedFromTheIndexAndThenIndexedAfterTheCommit(First first, Late late, boolean indexed)
+      throws Exception {
+    long suite = addItem("SUITE", null, true, true);
+    long step = addItem("STEP", suite, false, true);
+    insertItems();
+    jdbc.update("INSERT INTO log (id, uuid, log_time, log_message, item_id, last_modified, log_level, project_id)"
+        + " VALUES (?, ?, now(), 'java.lang.AssertionError: late', ?, now(), 40000, ?)", step, "lf-log-" + step, step,
+        PROJECT_ID);
+    run(first, suite);
+    awaitIndexTasks();
+    ExchangeInfo analyzer = new ExchangeInfo();
+    analyzer.setName("analyzer");
+    analyzer.setArguments(Map.of("analyzer", "analyzer", "analyzer_index", true, "analyzer_priority", 1));
+    when(rabbitClient.getExchanges(anyString())).thenReturn(List.of(analyzer));
+    Queue<String> sent = new ConcurrentLinkedQueue<>();
+    Thread request = Thread.currentThread();
+    doAnswer(call -> sent.add((Thread.currentThread() == request ? "request: " : "") + call.getArgument(1)))
+        .when(analyzerRabbitTemplate).convertAndSend(anyString(), anyString(), any(Object.class));
+
+    finish(step, late);
+    awaitIndexTasks();
+
+    List<String> routes = new ArrayList<>(sent);
+    assertThat(routes).filteredOn("item_remove"::equals).hasSize(1);
+    assertThat(routes).noneMatch(route -> route.startsWith("request: "));
+    if (indexed) {
+      assertThat(routes.subList(routes.indexOf("item_remove"), routes.size())).contains("index");
+    } else {
+      assertThat(routes).doesNotContain("index");
+    }
+  }
+
+  /**
+   * A late SKIPPED finish in a launch without the attribute "skippedIssue": the status strategy drops the issue of
+   * the step and asks for its removal from the index, then the finish gives the step the issue of the request and
+   * {@code IssueResolvedEvent} indexes it, in another task. Here the removal is the slower of the two: its message
+   * is held until the event has sent its index. The step has an issue, so it must not end removed: the last message
+   * for it is an index.
+   */
+  @Test
+  void removalSlowerThanTheIndexOfTheEventDoesNotLeaveTheStepOutOfTheIndex() throws Exception {
+    long suite = addItem("SUITE", null, true, true);
+    long step = addItem("STEP", suite, false, true);
+    insertItems();
+    jdbc.update("INSERT INTO log (id, uuid, log_time, log_message, item_id, last_modified, log_level, project_id)"
+        + " VALUES (?, ?, now(), 'java.lang.AssertionError: late', ?, now(), 40000, ?)", step, "lf-log-" + step, step,
+        PROJECT_ID);
+    finish(suite, FAILED);
+    awaitIndexTasks();
+    ExchangeInfo analyzer = new ExchangeInfo();
+    analyzer.setName("analyzer");
+    analyzer.setArguments(Map.of("analyzer", "analyzer", "analyzer_index", true, "analyzer_priority", 1));
+    when(rabbitClient.getExchanges(anyString())).thenReturn(List.of(analyzer));
+    Queue<String> sent = new ConcurrentLinkedQueue<>();
+    CountDownLatch indexSent = new CountDownLatch(1);
+    doAnswer(call -> {
+      String route = call.getArgument(1);
+      if ("item_remove".equals(route)) {
+        indexSent.await(10, TimeUnit.SECONDS);
+      }
+      sent.add(route);
+      if ("index".equals(route)) {
+        indexSent.countDown();
+      }
+      return null;
+    }).when(analyzerRabbitTemplate).convertAndSend(anyString(), anyString(), any(Object.class));
+
+    finish(step, Late.SKIPPED_STEP);
+    awaitIndexTasks();
+
+    assertThat(statusOf(step)).isEqualTo(SKIPPED);
+    assertThat(issueOf(step)).isEqualTo(TO_INVESTIGATE);
+    List<String> routes = new ArrayList<>(sent);
+    assertThat(routes).contains("item_remove");
+    assertThat(routes.get(routes.size() - 1)).isEqualTo("index");
+  }
+
+  /**
+   * A finish whose transaction is rolled back has changed nothing, so the index must not be touched.
+   */
+  @Test
+  void analyzerIsNotCalledWhenTheFinishIsRolledBack() throws Exception {
+    long suite = addItem("SUITE", null, true, true);
+    long step = addItem("STEP", suite, false, true);
+    insertItems();
+    finish(suite, (String) null);
+    awaitIndexTasks();
+    Queue<String> calls = recordAnalyzerCalls(step);
+
+    new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
+      finish(step, Late.FAILED_STEP);
+      transaction.setRollbackOnly();
+    });
+    awaitIndexTasks();
+
+    assertThat(statusOf(step)).isEqualTo(INTERRUPTED);
+    assertThat(calls).isEmpty();
+  }
+
+  /**
+   * The index is updated after the commit, so an analyzer that is not available cannot fail a finish any more: the
+   * failure is logged and the step is finished. Before, the late finish answered 500 and was rolled back.
+   */
+  @ParameterizedTest
+  @CsvSource({"SUITE_WITHOUT_STATUS, FAILED_STEP", "SUITE_WITHOUT_STATUS, SKIPPED_STEP", "SUITE_FAILED, FAILED_STEP",
+      "SUITE_FAILED, PASSED_STEP"})
+  void finishDoesNotFailWithTheAnalyzerDown(First first, Late late) throws Exception {
     when(rabbitClient.getExchanges(anyString())).thenThrow(
         new IllegalStateException("analyzer exchanges not available"));
 
-    String serial = outcomeOfLateFinish(First.SUITE_FAILED, late, false);
-    String raced = outcomeOfLateFinish(First.SUITE_FAILED, late, true);
+    String serial = outcomeOfLateFinish(first, late, false);
+    String statusAfterSerial = statusOf(lastStep);
+    String raced = outcomeOfLateFinish(first, late, true);
+    String statusAfterRace = statusOf(lastStep);
     String normal = outcomeOfLateFinish(null, late, false);
+    awaitIndexTasks();
 
     verify(rabbitClient, atLeastOnce()).getExchanges(anyString());
-    assertThat(normal).isEqualTo("ok");
-    assertThat(raced).isEqualTo(serial);
+    assertThat(List.of(serial, raced, normal)).containsOnly("ok");
+    assertThat(List.of(statusAfterSerial, statusAfterRace)).containsOnly(late.status);
+  }
+
+  /**
+   * The status edit of the UI goes through the same strategies: with the analyzer down it answered 500, now the edit
+   * is stored and the failure is logged.
+   */
+  @Test
+  void statusEditDoesNotFailWithTheAnalyzerDown() throws Exception {
+    long suite = addItem("SUITE", null, true, true);
+    long step = addItem("STEP", suite, false, true);
+    insertItems();
+    finish(step, FAILED);
+    finish(suite, (String) null);
+    awaitIndexTasks();
+    when(rabbitClient.getExchanges(anyString())).thenThrow(
+        new IllegalStateException("analyzer exchanges not available"));
+    UpdateTestItemRQ rq = new UpdateTestItemRQ();
+    rq.setStatus(PASSED);
+
+    String outcome = outcome(() -> new TransactionTemplate(transactionManager).executeWithoutResult(
+        transaction -> updateTestItemHandler.updateTestItem(membership, step, rq, user)));
+    awaitIndexTasks();
+
+    assertThat(outcome).isEqualTo("ok");
+    assertThat(statusOf(step)).isEqualTo(PASSED);
+    assertThat(issueOf(step)).isEqualTo("none");
+    verify(rabbitClient, atLeastOnce()).getExchanges(anyString());
+  }
+
+  /**
+   * Records every request for the list of analyzers: which thread sends it, and what another connection sees of the
+   * step at that moment, that is what is committed: the issue type if the step has an issue with a type other than
+   * "To Investigate", the status otherwise.
+   */
+  private Queue<String> recordAnalyzerCalls(long step) {
+    Queue<String> calls = new ConcurrentLinkedQueue<>();
+    Thread request = Thread.currentThread();
+    when(rabbitClient.getExchanges(anyString())).thenAnswer(call -> {
+      String committed;
+      try (Connection connection = dataSource.getConnection();
+          PreparedStatement statement = connection.prepareStatement(
+              "SELECT COALESCE(NULLIF(lower(it.locator), 'ti001'), CAST(tir.status AS varchar))"
+                  + " FROM test_item_results tir LEFT JOIN issue i ON i.issue_id = tir.result_id"
+                  + " LEFT JOIN issue_type it ON it.id = i.issue_type WHERE tir.result_id = ?")) {
+        statement.setLong(1, step);
+        try (ResultSet row = statement.executeQuery()) {
+          row.next();
+          committed = row.getString(1);
+        }
+      }
+      calls.add((Thread.currentThread() == request ? "thread of the request, " : "other thread, ") + committed);
+      return List.of();
+    });
+    return calls;
+  }
+
+  /**
+   * Waits until the executor that updates the index after a commit and the executor of the item events (it indexes
+   * for {@code IssueResolvedEvent}) have nothing to do.
+   */
+  private void awaitIndexTasks() throws InterruptedException {
+    awaitIdle(itemIndexExecutor);
+    awaitIdle(eventListenerExecutor);
+    awaitIdle(itemIndexExecutor);
+  }
+
+  private static void awaitIdle(TaskExecutor executor) throws InterruptedException {
+    ThreadPoolExecutor pool = ((ThreadPoolTaskExecutor) executor).getThreadPoolExecutor();
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+    int idle = 0;
+    while (idle < 3) {
+      if (System.nanoTime() > deadline) {
+        throw new AssertionError("The executor of the index updates is still busy");
+      }
+      idle = pool.getActiveCount() == 0 && pool.getQueue().isEmpty() ? idle + 1 : 0;
+      Thread.sleep(10);
+    }
   }
 
   private String outcomeOfLateFinish(First first, Late late, boolean raced) throws Exception {
     newLaunch();
     long suite = addItem("SUITE", null, true, true);
     long step = addItem("STEP", suite, false, true);
+    lastStep = step;
     insertItems();
     if (first == null) {
       return outcome(() -> finish(step, late));

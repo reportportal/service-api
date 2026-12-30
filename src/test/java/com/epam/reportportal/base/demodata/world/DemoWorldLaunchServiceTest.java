@@ -63,6 +63,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Writes the shipped start pack into {@code superadmin_personal} and checks it against the export, the parts of
@@ -104,7 +105,7 @@ class DemoWorldLaunchServiceTest extends BaseMvcTest {
   private DataStoreService dataStoreService;
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   private DemoPack pack;
   private DemoClock clock;

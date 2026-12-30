@@ -55,6 +55,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Generates the start pack (with two extra defect sub-types), adds foreign objects, deletes the pack and checks that
@@ -94,7 +95,7 @@ class DemoWorldDeleteServiceTest extends BaseMvcTest {
   private EntityManager entityManager;
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   private DemoPack pack;
   private DemoClock clock;

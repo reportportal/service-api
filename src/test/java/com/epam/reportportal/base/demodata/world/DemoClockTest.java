@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The rules of FORMAT.md ("Time"). Expected instants were computed with the demo kit
@@ -107,7 +108,7 @@ class DemoClockTest {
 
   @Test
   void fixtureLaunchStartsAtItsNight() {
-    DemoWorldReader reader = new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
     DemoClock clock = DemoClock.of(Instant.ofEpochSecond(1_800_000_000L), reader.calendar());
     var pack = reader.pack("start");
     // launch files are named NNN-<stream>-N<night>-<build>.json
@@ -154,7 +155,7 @@ class DemoClockTest {
 
   @Test
   void generationClockPutsTheLatestLaunchEndOrRunStartAtNow() {
-    DemoWorldReader reader = new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
     Instant now = Instant.ofEpochMilli(1_800_000_000_250L);
 
     DemoClock launchLatest = DemoWorldGenerator.clockFor(now, reader.calendar(), List.of(-90_000L, -5_000L),
@@ -172,7 +173,7 @@ class DemoClockTest {
 
   @Test
   void shippedPacksEndNotAfterTheGenerationTime() {
-    DemoWorldReader reader = new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
     Instant now = Instant.parse("2026-12-29T12:34:56.789Z");
     for (String name : reader.packs()) {
       var pack = reader.pack(name);

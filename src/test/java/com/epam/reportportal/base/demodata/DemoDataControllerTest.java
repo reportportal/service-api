@@ -90,7 +90,7 @@ class DemoDataControllerTest extends BaseMvcTest {
   private EntityManager entityManager;
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   @Test
   void editorGeneratesTheStartPack() throws Exception {

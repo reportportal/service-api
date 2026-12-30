@@ -25,7 +25,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Spring's {@link UserDetailsService} implementation for external users. Uses {@link User} entity from ReportPortal
@@ -46,12 +45,14 @@ public class ExternalUserDetailsService implements UserDetailsService {
   /**
    * Loads user by external ID.
    *
+   * <p>No transaction here: the lookup is one cached statement, and a transaction would take a connection from the pool
+   * on a cache hit too.
+   *
    * @param externalId the external ID to search for
    * @return UserDetails object containing user information
    * @throws UsernameNotFoundException if the user is not found
    */
   @Override
-  @Transactional(readOnly = true)
   public UserDetails loadUserByUsername(String externalId) throws UsernameNotFoundException {
     return userRepository.findAuthDataByExternalId(externalId)
         .map(TO_REPORT_PORTAL_USER)

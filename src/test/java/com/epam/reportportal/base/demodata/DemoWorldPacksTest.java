@@ -87,10 +87,13 @@ class DemoWorldPacksTest extends DemoWorldTestSupport {
     assertThat(world.projects()).allMatch(DemoOrg.Project::createdByGenerator);
     Long outsideId = jdbc.queryForObject("SELECT id FROM project WHERE key = 'superadmin_personal'", Long.class);
     addHandMadeFilter(outsideId);
+    long users = count("SELECT count(*) FROM users");
 
     DemoJobStatus done = generateMeasured();
     assertThat(done.counts()).containsEntry("packs", 3L);
     assertThat(done.notes()).isEmpty();
+    assertThat(done.counts()).doesNotContainKey("users");
+    assertThat(count("SELECT count(*) FROM users")).as("users after generate").isEqualTo(users);
     runPatternAnalysis();
 
     Map<String, Long> projectIds = new LinkedHashMap<>();
@@ -119,7 +122,7 @@ class DemoWorldPacksTest extends DemoWorldTestSupport {
     DemoJobStatus deleted = deleteWorld();
     System.out.println("DEMO-WORLD-PERF delete=" + Duration.between(deleteStart, Instant.now()).toMillis() + "ms");
     assertThat(deleted.counts()).containsEntry("projects", 3L).containsEntry("existingProjects", 0L)
-        .containsEntry("users", (long) world.people().size()).containsEntry("kept", 0L);
+        .containsEntry("kept", 0L).doesNotContainKey("users");
     for (Map.Entry<String, Long> project : projectIds.entrySet()) {
       Long projectId = project.getValue();
       assertThat(count("SELECT count(*) FROM project WHERE id = ?", projectId)).as(project.getKey()).isZero();
@@ -132,8 +135,7 @@ class DemoWorldPacksTest extends DemoWorldTestSupport {
     }
     assertThat(count("SELECT count(*) FROM filter f JOIN owned_entity o ON o.id = f.id WHERE o.project_id = ? "
         + "AND f.name = 'hand-made filter'", outsideId)).as("the hand-made filter outside the world").isOne();
-    assertThat(count("SELECT count(*) FROM users WHERE external_id LIKE ?",
-        world.markers().userExternalIdPrefix() + "%")).isZero();
+    assertThat(count("SELECT count(*) FROM users")).as("users after delete").isEqualTo(users);
   }
 
   /**
@@ -166,8 +168,8 @@ class DemoWorldPacksTest extends DemoWorldTestSupport {
       timing.append(steps.get(i)).append('=').append(Duration.between(starts.get(i), starts.get(i + 1)).toMillis())
           .append("ms ");
     }
-    // the steps after "projects" and "people" come in packs of five, in the order of org.json: hero first
-    long heroMs = Duration.between(starts.get(2), starts.get(7)).toMillis();
+    // the steps after "projects" come in packs of five, in the order of org.json: hero first
+    long heroMs = Duration.between(starts.get(1), starts.get(6)).toMillis();
     LOGGER.warn("Demo world timing: total {} ms, hero pack {} ms; steps {}; heap used before {} MB, peak {} MB, "
             + "after {} MB", Duration.between(submitted, finished).toMillis(), heroMs, timing, before >> 20,
         peak.get() >> 20, after >> 20);

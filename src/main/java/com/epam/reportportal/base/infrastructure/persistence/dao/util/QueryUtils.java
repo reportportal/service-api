@@ -23,11 +23,13 @@ import static java.util.stream.Collectors.toSet;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.name;
 
+import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConditionType;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Set;
 import org.jooq.SortOrder;
 import org.jooq.impl.DSL;
@@ -44,26 +46,37 @@ public final class QueryUtils {
     //static only
   }
 
+  /**
+   * Creates a query of launches.
+   *
+   * @param filter   filter of the launches
+   * @param sort     sort that will be applied to the query
+   * @param isLatest {@code true} to get only the launch with the highest number for each name
+   * @return {@link QueryBuilder}
+   */
   public static QueryBuilder createQueryBuilderWithLatestLaunchesOption(Queryable filter, Sort sort,
       boolean isLatest) {
 
     Set<String> joinFields = collectJoinFields(filter, sort);
-    QueryBuilder queryBuilder = QueryBuilder.newBuilder(filter, joinFields);
-
-    if (isLatest) {
-      queryBuilder.with(LAUNCH.NUMBER, SortOrder.DESC)
-          .addCondition(LAUNCH.ID.in(DSL.with(LAUNCHES)
-              .as(QueryBuilder.newBuilder(filter, joinFields).build())
-              .selectDistinct(LAUNCH.ID)
-              .on(LAUNCH.NAME)
-              .from(LAUNCH)
-              .join(LAUNCHES)
-              .on(field(name(LAUNCHES, ID), Long.class).eq(LAUNCH.ID))
-              .orderBy(LAUNCH.NAME, LAUNCH.NUMBER.desc())));
+    if (!isLatest) {
+      return QueryBuilder.newBuilder(filter, joinFields);
     }
 
-    return queryBuilder;
-
+    // The latest launches already satisfy the filter, so its expensive parts are not repeated for them: only the WHERE
+    // part is, it is redundant too and is here only to let the planner start from the launches of the project.
+    joinFields = new HashSet<>(filter.getJoinedCriteria(true));
+    joinFields.addAll(collectJoinFields(sort));
+    return QueryBuilder.newBuilder(filter.getTarget(), joinFields)
+        .addCondition(filter.toCondition().get(ConditionType.WHERE))
+        .with(LAUNCH.NUMBER, SortOrder.DESC)
+        .addCondition(LAUNCH.ID.in(DSL.with(LAUNCHES)
+            .as(QueryBuilder.newBuilder(filter, collectJoinFields(filter)).withoutRedundantGrouping().build())
+            .selectDistinct(LAUNCH.ID)
+            .on(LAUNCH.NAME)
+            .from(LAUNCH)
+            .join(LAUNCHES)
+            .on(field(name(LAUNCHES, ID), Long.class).eq(LAUNCH.ID))
+            .orderBy(LAUNCH.NAME, LAUNCH.NUMBER.desc())));
   }
 
   public static Set<String> collectJoinFields(Queryable filter) {

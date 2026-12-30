@@ -1,0 +1,64 @@
+/v1/golden/log?filter.eq.item=1001011&page.sort=logTime,ASC&page.size=5
+200 total 9 [9020221, 9020222, 9020223, 9020224, 9020225]
+/v1/golden/log?filter.eq.item=1001011&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 9 [9020225, 9020224, 9020223, 9020222]
+/v1/golden/log?filter.eq.item=1001011&filter.gte.level=ERROR&page.sort=logTime,ASC&page.size=5
+200 total 5 [9020221, 9020222, 9020227, 9020228, 9020229]
+/v1/golden/log?filter.eq.item=1001011&filter.gte.level=ERROR&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 5 [9020221]
+/v1/golden/log?filter.under.path=1001001.1001002&page.sort=logTime,ASC&page.size=5
+200 total 62 [9020241, 9020242, 9020243, 9020244, 9020245]
+/v1/golden/log?filter.under.path=1001001.1001002&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 62 [9021044, 9021043, 9021042, 9021041]
+/v1/golden/log?filter.under.path=1001001.1001002&filter.eq.launchId=9001&page.sort=logTime,ASC&page.size=5
+200 total 62 [9020241, 9020242, 9020243, 9020244, 9020245]
+/v1/golden/log?filter.under.path=1001001.1001002&filter.eq.launchId=9001&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 62 [9021044, 9021043, 9021042, 9021041]
+/v1/golden/log?filter.under.path=1001001.1001002&filter.gte.level=WARN&filter.cnt.message=golden&page.sort=logTime,ASC&page.size=5
+200 total 12 [9020246, 9020303, 9020309, 9020266, 9020323]
+/v1/golden/log?filter.under.path=1001001.1001002&filter.gte.level=WARN&filter.cnt.message=golden&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 12 [9020229, 9020226, 9020329, 9020323]
+/v1/golden/log?filter.eq.status=FAILED&page.sort=logTime,ASC&page.size=5
+200 total 103 [9020421, 9020422, 9020423, 9020424, 9020425]
+/v1/golden/log?filter.eq.status=FAILED&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 103 [9120805, 9120804, 9120803, 9120802]
+/v1/golden/log?filter.in.status=FAILED,PASSED&filter.eq.launchId=9001&page.sort=logTime,ASC&page.size=5
+200 total 58 [9020421, 9020422, 9020261, 9020423, 9020262]
+/v1/golden/log?filter.in.status=FAILED,PASSED&filter.eq.launchId=9001&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 58 [9020409, 9020408, 9020407, 9020406]
+/v1/golden/log?filter.eq.autoAnalyzed=true&page.sort=logTime,ASC&page.size=5
+200 total 27 [9020421, 9020422, 9020423, 9020424, 9020425]
+/v1/golden/log?filter.eq.autoAnalyzed=true&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 27 [9040265, 9040264, 9040263, 9040262]
+/v1/golden/log?filter.ex.binaryContent=true&page.sort=logTime,ASC&page.size=5
+200 total 48 [9020241, 9020242, 9020261, 9020262, 9020221]
+/v1/golden/log?filter.ex.binaryContent=true&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 48 [9121042, 9121041, 9120822, 9120821]
+/v1/golden/log?filter.ex.binaryContent=false&filter.eq.launchId=9002&page.sort=logTime,ASC&page.size=5
+200 total 106 [9040243, 9040244, 9040245, 9040246, 9040247]
+/v1/golden/log?filter.ex.binaryContent=false&filter.eq.launchId=9002&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 106 [9040409, 9040408, 9040407, 9040406]
+/v1/golden/log?filter.eq.retryParentId=1001013&page.sort=logTime,ASC&page.size=5
+200 total 18 [9020801, 9020802, 9020803, 9020804, 9020805]
+/v1/golden/log?filter.eq.retryParentId=1001013&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 18 [9020825, 9020824, 9020823, 9020822]
+/v1/golden/log?filter.eq.retryParentLaunchId=9001&page.sort=logTime,ASC&page.size=5
+200 total 18 [9020801, 9020802, 9020803, 9020804, 9020805]
+/v1/golden/log?filter.eq.retryParentLaunchId=9001&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 18 [9020825, 9020824, 9020823, 9020822]
+/v1/golden/log?filter.eq.launch=9001&page.sort=logTime,ASC&page.size=5
+200 total 3 [9900001, 9900002, 9900003]
+/v1/golden/log?filter.eq.launch=9001&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/log?underPath=1001001.1001002.1001013&page.sort=logTime,ASC&page.size=5
+200 total 417 [9900001, 9900002, 9900003, 9020241, 9020242]
+/v1/golden/log?underPath=1001001.1001002.1001013&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 417 [9121004, 9121003, 9121002, 9121001]
+/v1/golden/log?underPath=1001001.1001002.1001013.1001040&page.sort=logTime,ASC&page.size=5
+200 total 417 [9900001, 9900002, 9900003, 9020241, 9020242]
+/v1/golden/log?underPath=1001001.1001002.1001013.1001040&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 417 [9121004, 9121003, 9121002, 9121001]
+/v1/golden/log?underPath=1001001.1001002.1001011&filter.gte.level=ERROR&page.sort=logTime,ASC&page.size=5
+200 total 177 [9020241, 9020246, 9020247, 9020248, 9020303]
+/v1/golden/log?underPath=1001001.1001002.1001011&filter.gte.level=ERROR&page.sort=logTime,DESC&page.size=4&page.page=2
+200 total 177 [9121043, 9121042, 9120827, 9121041]

@@ -21,7 +21,9 @@ import com.epam.reportportal.base.demodata.world.DemoWorldDeleteService.DeleteRe
 import com.epam.reportportal.base.demodata.world.DemoWorldSettingsWriter.AppliedSettings;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsLibraryWriter.TmsLibrary;
 import com.epam.reportportal.base.demodata.world.DemoWorldTmsService.TmsRuns;
+import com.epam.reportportal.base.demodata.world.model.DemoCalendar;
 import com.epam.reportportal.base.demodata.world.model.DemoPack;
+import com.epam.reportportal.base.demodata.world.model.DemoTms;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
@@ -29,7 +31,10 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.OptionalLong;
+import java.util.stream.LongStream;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +61,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 @RequiredArgsConstructor
 public class DemoWorldGenerator {
+
+  /**
+   * How many days T0 may move back for runs pinned to a day; a world that needs more is broken.
+   */
+  private static final int MAX_DAYS_BACK = 366;
 
   /**
    * The pack the per-project button writes.
@@ -128,7 +138,7 @@ public class DemoWorldGenerator {
       MembershipDetails membership, DemoProgress progress) {
     DemoPack pack = names.forWriting(reader.pack(packName), membership);
     checkBeforeWriting(pack, createDashboard, user, membership);
-    DemoClock demoClock = DemoClock.of(clock.instant(), reader.calendar());
+    DemoClock demoClock = clockFor(pack, membership);
     try {
       progress.step("settings");
       AppliedSettings settings = settingsWriter.apply(pack.settings(), user, membership);
@@ -151,6 +161,61 @@ public class DemoWorldGenerator {
       DeleteResult removed = rollBack(pack, user, membership, e);
       throw new GenerationFailedException(removed, e);
     }
+  }
+
+  /**
+   * The clock of one generation of a pack: T0 is moved so that the latest event of the pack (the end of its newest
+   * launch, or the start of a TMS run on a night after it) is the generation moment. The pack then looks fresh, with
+   * its newest launch at the top of the launches, and nothing of it is in the future. Offsets from T0 move by the same
+   * amount, so those times keep their order and distances; runs and milestones pinned to a calendar day move by whole
+   * days, with day zero of T0.
+   */
+  private DemoClock clockFor(DemoPack pack, MembershipDetails membership) {
+    Instant now = clock.instant();
+    List<Long> launchEnds = pack.launchFiles().stream().map(reader::launchEndOffsetMs).toList();
+    DemoClock demoClock = clockFor(now, reader.calendar(), launchEnds,
+        pack.tms() == null ? List.of() : pack.tms().runs());
+    LOGGER.info("Demo pack '{}' in project '{}': T0 {} (generated at {})", pack.name(), membership.getProjectKey(),
+        demoClock.t0(), now);
+    return demoClock;
+  }
+
+  /**
+   * Two rules decide T0, and the first one wins when they conflict:
+   * <ol>
+   *   <li>nothing of the pack starts or ends after {@code now};</li>
+   *   <li>the latest launch end or start of a run on a night is at {@code now}.</li>
+   * </ol>
+   * A run pinned to a day always starts at day zero of T0 plus its days and hours, so {@code compare --t0} with the
+   * logged T0 gives the same start. When such a run would start after {@code now}, T0 is moved back to the last
+   * second of the previous day zero (day zero changes at {@code anchorBackSeconds} after midnight UTC), until no run
+   * is in the future; the other times of the pack then end before {@code now}.
+   *
+   * @param now        the generation moment
+   * @param calendar   the world's calendar
+   * @param launchEnds {@code endOffsetMs} of every launch of the pack
+   * @param runs       the TMS runs of the pack
+   * @return the clock of the generation; T0 is truncated to seconds, so it is never after {@code now}
+   */
+  static DemoClock clockFor(Instant now, DemoCalendar calendar, List<Long> launchEnds, List<DemoTms.Run> runs) {
+    List<DemoTms.Run> allRuns = runs == null ? List.of() : runs;
+    OptionalLong latestOffset = LongStream.concat(launchEnds.stream().mapToLong(Long::longValue),
+            allRuns.stream().filter(run -> run.startOffsetMs() != null).mapToLong(DemoTms.Run::startOffsetMs))
+        .max();
+    DemoClock demoClock = DemoClock.of(latestOffset.isPresent() ? now.minusMillis(latestOffset.getAsLong()) : now,
+        calendar);
+    List<DemoTms.Run> pinned = allRuns.stream().filter(run -> run.startOffsetMs() == null).toList();
+    for (int days = 0; days <= MAX_DAYS_BACK; days++) {
+      DemoClock current = demoClock;
+      if (pinned.stream().noneMatch(run -> current.runStart(run).isAfter(now))) {
+        return demoClock;
+      }
+      Instant lastSecondOfPreviousDay = demoClock.dayZero().plusSeconds(calendar.nightStart().anchorBackSeconds())
+          .minusSeconds(1);
+      demoClock = DemoClock.of(lastSecondOfPreviousDay, calendar);
+    }
+    throw new IllegalStateException("A TMS run of the demo world starts more than " + MAX_DAYS_BACK
+        + " days after day zero");
   }
 
   /**

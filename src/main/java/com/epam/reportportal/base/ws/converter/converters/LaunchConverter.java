@@ -21,6 +21,7 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toSet;
 
 import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerStatusCache;
+import com.epam.reportportal.base.infrastructure.persistence.dao.UserLoginQueries;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -35,8 +36,12 @@ import com.epam.reportportal.base.ws.converter.resource.handler.attribute.ItemAt
 import com.epam.reportportal.base.ws.converter.resource.handler.attribute.ResourceAttributeHandler;
 import com.epam.reportportal.base.ws.converter.resource.handler.attribute.resolver.ItemAttributeTypeResolver;
 import com.google.common.base.Preconditions;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,7 +95,24 @@ public class LaunchConverter {
   @Autowired
   private Map<ItemAttributeType, ResourceAttributeHandler<LaunchResource>>
       resourceAttributeUpdaterMapping;
-  public Function<Launch, LaunchViewModel> TO_RESOURCE = db -> {
+  @Autowired
+  private UserLoginQueries userLoginQueries;
+  public Function<Launch, LaunchViewModel> TO_RESOURCE = db -> toResource(db,
+      id -> userRepository.findLoginById(id));
+
+  /**
+   * Converts the launches of one page, the logins of the owners are read with one query.
+   *
+   * @param launches launches to convert
+   * @return resources in the order of the launches
+   */
+  public List<LaunchViewModel> toResources(Collection<Launch> launches) {
+    Set<Long> ownerIds = launches.stream().map(Launch::getUserId).filter(Objects::nonNull).collect(toSet());
+    Map<Long, String> logins = userLoginQueries.findLoginsByIds(ownerIds);
+    return launches.stream().map(launch -> toResource(launch, id -> ofNullable(logins.get(id)))).toList();
+  }
+
+  private LaunchViewModel toResource(Launch db, Function<Long, Optional<String>> loginResolver) {
 
     Preconditions.checkNotNull(db);
 
@@ -118,13 +140,12 @@ public class LaunchConverter {
     resource.setStatisticsResource(StatisticsConverter.TO_RESOURCE.apply(db.getStatistics()));
     resource.setApproximateDuration(db.getApproximateDuration());
     resource.setHasRetries(db.isHasRetries());
-    //TODO replace with single select on higher level to prevent selection for each launch
-    ofNullable(db.getUserId()).flatMap(id -> userRepository.findLoginById(id))
+    ofNullable(db.getUserId()).flatMap(loginResolver)
         .ifPresentOrElse(resource::setOwner, () -> resource.setOwner(DELETED_USER));
     resource.setRerun(db.isRerun());
     resource.setLaunchType(db.getLaunchType());
     return resource;
-  };
+  }
 
   private void updateAttributes(LaunchViewModel resource, Set<LaunchAttribute> attributes) {
     final Map<ItemAttributeType, Set<LaunchAttribute>> attributeMapping =

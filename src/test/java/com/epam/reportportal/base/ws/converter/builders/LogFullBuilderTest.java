@@ -18,6 +18,7 @@ package com.epam.reportportal.base.ws.converter.builders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.LogFull;
@@ -55,5 +56,19 @@ class LogFullBuilderTest {
     assertEquals(now.truncatedTo(ChronoUnit.SECONDS),
         logFull.getLogTime().truncatedTo(ChronoUnit.SECONDS));
     assertThat(logFull.getTestItem()).isEqualToComparingFieldByField(item);
+  }
+
+  @Test
+  void onlyNulCharactersOfTheMessageAreReplaced() {
+    assertEquals(" a\uFFFDb\uFFFD", message(" a\0b\0"));
+    assertEquals("NULL", message(null));
+    final String colored = "\u001B[31mred\u001B[0m\u0001\r\n";
+    assertSame(colored, message(colored));
+  }
+
+  private static String message(String message) {
+    final SaveLogRQ request = new SaveLogRQ();
+    request.setMessage(message);
+    return new LogFullBuilder().addSaveLogRq(request).get().getLogMessage();
   }
 }

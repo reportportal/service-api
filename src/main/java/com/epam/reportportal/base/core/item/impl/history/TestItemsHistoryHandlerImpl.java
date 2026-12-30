@@ -137,7 +137,7 @@ public class TestItemsHistoryHandlerImpl implements TestItemsHistoryHandler {
       Function<TestItemResource, String> groupingFunction,
       Page<TestItemHistory> testItemHistoryPage, Long projectId, Pageable pageable) {
 
-    List<TestItem> testItems = testItemRepository.findAllById(
+    List<TestItem> testItems = testItemRepository.findAllWithDetailsByIds(
         testItemHistoryPage.getContent().stream().flatMap(history -> history.getItemIds().stream())
             .collect(toList()));
 

@@ -26,6 +26,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.I
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.User;
 import com.epam.reportportal.base.model.item.UnlinkExternalIssueRQ;
 import com.epam.reportportal.base.reporting.Issue;
+import com.epam.reportportal.base.util.DbText;
 import com.epam.reportportal.base.ws.converter.converters.TicketConverter;
 import java.time.Instant;
 import java.util.Collection;
@@ -98,6 +99,7 @@ public class ExternalTicketHandlerImpl implements ExternalTicketHandler {
     if (CollectionUtils.isEmpty(externalIssues)) {
       return Collections.emptySet();
     }
+    cleanTexts(externalIssues);
     Set<Ticket> tickets = new LinkedHashSet<>();
     externalIssues.forEach(it -> {
       Optional<Ticket> existing =
@@ -111,6 +113,19 @@ public class ExternalTicketHandlerImpl implements ExternalTicketHandler {
       tickets.add(ticket);
     });
     return tickets;
+  }
+
+  /**
+   * Prepares the tickets for the database before they are searched.
+   */
+  private static void cleanTexts(Collection<Issue.ExternalSystemIssue> tickets) {
+    for (Issue.ExternalSystemIssue ticket : tickets) {
+      ticket.setTicketId(DbText.clean(ticket.getTicketId()));
+      ticket.setBtsProject(DbText.clean(ticket.getBtsProject()));
+      ticket.setUrl(DbText.clean(ticket.getUrl()));
+      ticket.setBtsUrl(DbText.clean(ticket.getBtsUrl()));
+      ticket.setPluginName(DbText.clean(ticket.getPluginName()));
+    }
   }
 
 }

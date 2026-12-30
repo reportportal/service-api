@@ -1,0 +1,280 @@
+/v1/golden/item/history?filter.eq.launchId=9010&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1010015, 1008015, 1007015, 1006015, 1005015, 1004015, 1003015, 1002015, 1001015], 77018[1010018, 1008018, 1007018, 1006018, 1005018, 1004018, 1003018, 1002018, 1001018], 77002[1010002, 1008002, 1007002, 1006002, 1005002, 1004002, 1003002, 1002002, 1001002]]
+/v1/golden/item/history?filter.eq.launchId=9010&historyDepth=1&page.size=4
+200 total 15 [77003[1010003], 77001[1010001], 77012[1010012], 77015[1010015]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1006003, 1002003], 77001[1010001, 1006001, 1002001], 77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77002[1010002, 1006002, 1002002]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1006003, 1002003], 77001[1010001, 1006001, 1002001], 77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77002[1010002, 1006002, 1002002]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1006003, 1002003], 77001[1010001, 1006001, 1002001], 77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77002[1010002, 1006002, 1002002]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1006003, 1002003], 77001[1010001, 1006001, 1002001], 77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77002[1010002, 1006002, 1002002]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1010003, 1006003, 1002003], 77001[1010001, 1006001, 1002001], 77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77002[1010002, 1006002, 1002002]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77002[1010002, 1006002, 1002002]]
+/v1/golden/item/history?filter.eq.launchId=9010&type=line&historyDepth=1&page.size=4
+200 total 15 [77003[1010003], 77001[1010001], 77012[1010012], 77015[1010015]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1024018, 1023018, 1022018], 77021[1025021, 1024021, 1023021, 1022021], 77011[1025011, 1024011, 1023011, 1022011], 77014[1025014, 1024014, 1023014, 1022014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1024018, 1023018, 1022018], 77021[1025021, 1024021, 1023021, 1022021], 77011[1025011, 1024011, 1023011, 1022011], 77014[1025014, 1024014, 1023014, 1022014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1024018, 1023018, 1022018], 77021[1025021, 1024021, 1023021, 1022021], 77011[1025011, 1024011, 1023011, 1022011], 77014[1025014, 1024014, 1023014, 1022014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1024018, 1023018, 1022018], 77021[1025021, 1024021, 1023021, 1022021], 77011[1025011, 1024011, 1023011, 1022011], 77014[1025014, 1024014, 1023014, 1022014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1024018, 1023018, 1022018], 77021[1025021, 1024021, 1023021, 1022021], 77011[1025011, 1024011, 1023011, 1022011], 77014[1025014, 1024014, 1023014, 1022014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&historyDepth=29&page.size=3&page.page=2
+200 total 4 [77014[1025014, 1024014, 1023014, 1022014, 1021014, 1020014, 1019014, 1017014, 1016014, 1015014, 1014014, 1013014, 1012014, 1011014, 1010014, 1008014, 1007014, 1006014, 1005014, 1004014, 1003014, 1002014, 1001014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&historyDepth=1&page.size=4
+200 total 4 [77018[1025018], 77021[1025021], 77011[1025011], 77014[1025014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1021018, 1017018, 1013018], 77021[1025021, 1021021, 1017021, 1013021], 77011[1025011, 1021011, 1017011, 1013011], 77014[1025014, 1021014, 1017014, 1013014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1021018, 1017018, 1013018], 77021[1025021, 1021021, 1017021, 1013021], 77011[1025011, 1021011, 1017011, 1013011], 77014[1025014, 1021014, 1017014, 1013014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1021018, 1017018, 1013018], 77021[1025021, 1021021, 1017021, 1013021], 77011[1025011, 1021011, 1017011, 1013011], 77014[1025014, 1021014, 1017014, 1013014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1021018, 1017018, 1013018], 77021[1025021, 1021021, 1017021, 1013021], 77011[1025011, 1021011, 1017011, 1013011], 77014[1025014, 1021014, 1017014, 1013014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 4 [77018[1025018, 1021018, 1017018, 1013018], 77021[1025021, 1021021, 1017021, 1013021], 77011[1025011, 1021011, 1017011, 1013011], 77014[1025014, 1021014, 1017014, 1013014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&historyDepth=29&page.size=3&page.page=2
+200 total 4 [77014[1025014, 1021014, 1017014, 1013014, 1005014, 1001014]]
+/v1/golden/item/history?filter.eq.launchId=9025&filter.in.status=FAILED&type=line&historyDepth=1&page.size=4
+200 total 4 [77018[1025018], 77021[1025021], 77011[1025011], 77014[1025014]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&historyDepth=4&page.size=6
+200 total 5 [77001[1010001, 1008001, 1007001, 1006001], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016], 77019[1010019, 1008019, 1007019, 1006019], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 5 [77001[1010001, 1008001, 1007001, 1006001], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016], 77019[1010019, 1008019, 1007019, 1006019], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 5 [77001[1010001, 1008001, 1007001, 1006001], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016], 77019[1010019, 1008019, 1007019, 1006019], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 5 [77001[1010001, 1008001, 1007001, 1006001], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016], 77019[1010019, 1008019, 1007019, 1006019], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 5 [77001[1010001, 1008001, 1007001, 1006001], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016], 77019[1010019, 1008019, 1007019, 1006019], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&historyDepth=29&page.size=3&page.page=2
+200 total 5 [77019[1010019, 1008019, 1007019, 1006019, 1005019, 1004019, 1003019, 1002019, 1001019], 77022[1010022, 1008022, 1007022, 1006022, 1005022, 1004022, 1003022, 1002022, 1001022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.has.compositeAttribute=feature:f1&historyDepth=1&page.size=4
+200 total 5 [77001[1010001], 77013[1010013], 77016[1010016], 77019[1010019]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&historyDepth=4&page.size=6
+200 total 6 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77002[1010002, 1008002, 1007002, 1006002], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 6 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77002[1010002, 1008002, 1007002, 1006002], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 6 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77002[1010002, 1008002, 1007002, 1006002], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 6 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77002[1010002, 1008002, 1007002, 1006002], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 6 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77002[1010002, 1008002, 1007002, 1006002], 77022[1010022, 1008022, 1007022, 1006022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&historyDepth=29&page.size=3&page.page=2
+200 total 6 [77015[1010015, 1008015, 1007015, 1006015, 1005015, 1004015, 1003015, 1002015, 1001015], 77002[1010002, 1008002, 1007002, 1006002, 1005002, 1004002, 1003002, 1002002, 1001002], 77022[1010022, 1008022, 1007022, 1006022, 1005022, 1004022, 1003022, 1002022, 1001022]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.gte.statistics$executions$failed=1&historyDepth=1&page.size=4
+200 total 6 [77003[1010003], 77001[1010001], 77012[1010012], 77015[1010015]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&historyDepth=4&page.size=6
+200 total 3 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 3 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 3 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 3 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 3 [77003[1010003, 1008003, 1007003, 1006003], 77001[1010001, 1008001, 1007001, 1006001], 77002[1010002, 1008002, 1007002, 1006002]]
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&historyDepth=29&page.size=3&page.page=2
+200 total 3 []
+/v1/golden/item/history?filter.eq.launchId=9010&filter.in.type=SUITE,TEST&historyDepth=1&page.size=4
+200 total 3 [77003[1010003], 77001[1010001], 77002[1010002]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77021[1010021, 1008021, 1007021, 1006021], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77021[1010021, 1008021, 1007021, 1006021], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77021[1010021, 1008021, 1007021, 1006021], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77021[1010021, 1008021, 1007021, 1006021], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1008012, 1007012, 1006012], 77015[1010015, 1008015, 1007015, 1006015], 77018[1010018, 1008018, 1007018, 1006018], 77021[1010021, 1008021, 1007021, 1006021], 77013[1010013, 1008013, 1007013, 1006013], 77016[1010016, 1008016, 1007016, 1006016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&historyDepth=29&page.size=3&page.page=2
+200 total 11 [77021[1010021, 1008021, 1007021, 1006021, 1004021, 1003021, 1002021, 1001021], 77013[1010013, 1008013, 1007013, 1006013, 1005013, 1004013, 1003013, 1002013, 1001013], 77016[1010016, 1008016, 1007016, 1006016, 1005016, 1004016, 1003016, 1002016, 1001016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&historyDepth=1&page.size=4
+200 total 11 [77012[1010012], 77015[1010015], 77018[1010018], 77021[1010021]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77021[1010021, 1006021, 1002021], 77013[1010013, 1006013, 1002013], 77016[1010016, 1006016, 1002016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77021[1010021, 1006021, 1002021], 77013[1010013, 1006013, 1002013], 77016[1010016, 1006016, 1002016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77021[1010021, 1006021, 1002021], 77013[1010013, 1006013, 1002013], 77016[1010016, 1006016, 1002016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77021[1010021, 1006021, 1002021], 77013[1010013, 1006013, 1002013], 77016[1010016, 1006016, 1002016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 11 [77012[1010012, 1006012, 1002012], 77015[1010015, 1006015, 1002015], 77018[1010018, 1006018, 1002018], 77021[1010021, 1006021, 1002021], 77013[1010013, 1006013, 1002013], 77016[1010016, 1006016, 1002016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&historyDepth=29&page.size=3&page.page=2
+200 total 11 [77021[1010021, 1006021, 1002021], 77013[1010013, 1006013, 1002013], 77016[1010016, 1006016, 1002016]]
+/v1/golden/item/history?filter.eq.parentId=1010001&filter.eq.launchId=9010&filter.eq.hasChildren=false&type=line&historyDepth=1&page.size=4
+200 total 11 [77012[1010012], 77015[1010015], 77018[1010018], 77021[1010021]]
+/v1/golden/item/history?filter.eq.id=1010015&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1008015, 1007015, 1006015]]
+/v1/golden/item/history?filter.eq.id=1010015&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1008015, 1007015, 1006015]]
+/v1/golden/item/history?filter.eq.id=1010015&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1008015, 1007015, 1006015]]
+/v1/golden/item/history?filter.eq.id=1010015&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1008015, 1007015, 1006015]]
+/v1/golden/item/history?filter.eq.id=1010015&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1008015, 1007015, 1006015]]
+/v1/golden/item/history?filter.eq.id=1010015&historyDepth=29&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/item/history?filter.eq.id=1010015&historyDepth=1&page.size=4
+200 total 1 [77015[1010015]]
+/v1/golden/item/history?filter.eq.id=1010015&type=line&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1006015, 1002015]]
+/v1/golden/item/history?filter.eq.id=1010015&type=line&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1006015, 1002015]]
+/v1/golden/item/history?filter.eq.id=1010015&type=line&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1006015, 1002015]]
+/v1/golden/item/history?filter.eq.id=1010015&type=line&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1006015, 1002015]]
+/v1/golden/item/history?filter.eq.id=1010015&type=line&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 1 [77015[1010015, 1006015, 1002015]]
+/v1/golden/item/history?filter.eq.id=1010015&type=line&historyDepth=29&page.size=3&page.page=2
+200 total 1 []
+/v1/golden/item/history?filter.eq.id=1010015&type=line&historyDepth=1&page.size=4
+200 total 1 [77015[1010015]]
+/v1/golden/item/history?filter.eq.id=1020040&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.id=1020040&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.id=1020040&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.id=1020040&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.id=1020040&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.id=1020040&historyDepth=29&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/item/history?filter.eq.id=1020040&historyDepth=1&page.size=4
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1003001, 1002001, 1001001], 77012[1003012, 1002012, 1001012], 77015[1003015, 1002015, 1001015], 77018[1004018, 1003018, 1002018, 1001018], 77002[1002002, 1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1003012, 1002012, 1001012], 77015[1003015, 1002015, 1001015], 77018[1004018, 1003018, 1002018, 1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&historyDepth=1&page.size=4
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1003001, 1002001, 1001001], 77012[1003012, 1002012, 1001012], 77015[1003015, 1002015, 1001015], 77018[1004018, 1003018, 1002018, 1001018], 77002[1002002, 1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1003012, 1002012, 1001012], 77015[1003015, 1002015, 1001015], 77018[1004018, 1003018, 1002018, 1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&historyDepth=1&page.size=4
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1003001, 1002001, 1001001], 77012[1003012, 1002012, 1001012], 77015[1003015, 1002015, 1001015], 77018[1004018, 1003018, 1002018, 1001018], 77002[1002002, 1001002]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1001003], 77001[1001001], 77012[1003012, 1002012, 1001012], 77015[1003015, 1002015, 1001015], 77018[1004018, 1003018, 1002018, 1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1001015], 77018[1001018], 77002[1001002]]
+/v1/golden/item/history?filterId=9002&isLatest=true&launchesLimit=10&historyDepth=1&page.size=4
+200 total 15 [77003[1001003], 77001[1001001], 77012[1001012], 77015[1001015]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&historyDepth=4&page.size=6
+200 total 15 [77003[1023003, 1022003, 1021003, 1020003], 77001[1023001, 1022001, 1021001, 1020001], 77012[1023012, 1022012, 1021012, 1020012], 77015[1023015, 1022015, 1021015, 1020015], 77018[1023018, 1022018, 1021018, 1020018], 77002[1023002, 1022002, 1021002, 1020002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1026003, 1025003, 1024003, 1023003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1025018, 1024018, 1023018, 1022018], 77002[1023002, 1022002, 1021002, 1020002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1023003, 1022003, 1021003, 1020003], 77001[1023001, 1022001, 1021001, 1020001], 77012[1023012, 1022012, 1021012, 1020012], 77015[1023015, 1022015, 1021015, 1020015], 77018[1023018, 1022018, 1021018, 1020018], 77002[1023002, 1022002, 1021002, 1020002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1023003, 1022003, 1021003, 1020003], 77001[1023001, 1022001, 1021001, 1020001], 77012[1023012, 1022012, 1021012, 1020012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1025018, 1024018, 1023018, 1022018], 77002[1023002, 1022002, 1021002, 1020002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1023015, 1022015, 1021015, 1020015, 1019015, 1017015, 1016015, 1015015, 1014015, 1013015, 1012015, 1011015, 1010015, 1008015, 1007015, 1006015, 1005015, 1004015, 1003015, 1002015, 1001015], 77018[1023018, 1022018, 1021018, 1020018, 1019018, 1017018, 1016018, 1015018, 1014018, 1013018, 1012018, 1011018, 1010018, 1008018, 1007018, 1006018, 1005018, 1004018, 1003018, 1002018, 1001018], 77002[1023002, 1022002, 1021002, 1020002, 1019002, 1017002, 1016002, 1015002, 1014002, 1013002, 1012002, 1011002, 1010002, 1008002, 1007002, 1006002, 1005002, 1004002, 1003002, 1002002, 1001002]]
+/v1/golden/item/history?filterId=9001&isLatest=true&launchesLimit=10&type=comparing&historyDepth=1&page.size=4
+200 total 15 [77003[1023003], 77001[1023001], 77012[1023012], 77015[1023015]]
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&historyDepth=29&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/item/history?filterId=9001&isLatest=false&launchesLimit=10&type=line&filter.eq.launchId=9010&historyDepth=1&page.size=4
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9028&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filter.eq.launchId=9028&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filter.eq.launchId=9028&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filter.eq.launchId=9028&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filter.eq.launchId=9028&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 15 [77003[1028003, 1026003, 1025003, 1024003], 77001[1028001, 1026001, 1025001, 1024001], 77012[1028012, 1026012, 1025012, 1024012], 77015[1028015, 1026015, 1025015, 1024015], 77018[1028018, 1026018, 1025018, 1024018], 77002[1028002, 1026002, 1025002, 1024002]]
+/v1/golden/item/history?filter.eq.launchId=9028&historyDepth=29&page.size=3&page.page=2
+200 total 15 [77015[1028015, 1026015, 1025015, 1024015, 1023015, 1022015, 1021015, 1020015, 1019015, 1017015, 1016015, 1015015, 1014015, 1013015, 1012015, 1011015, 1010015, 1008015, 1007015, 1006015, 1005015, 1004015, 1003015, 1002015, 1001015], 77018[1028018, 1026018, 1025018, 1024018, 1023018, 1022018, 1021018, 1020018, 1019018, 1017018, 1016018, 1015018, 1014018, 1013018, 1012018, 1011018, 1010018, 1008018, 1007018, 1006018, 1005018, 1004018, 1003018, 1002018, 1001018], 77002[1028002, 1026002, 1025002, 1024002, 1023002, 1022002, 1021002, 1020002, 1019002, 1017002, 1016002, 1015002, 1014002, 1013002, 1012002, 1011002, 1010002, 1008002, 1007002, 1006002, 1005002, 1004002, 1003002, 1002002, 1001002]]
+/v1/golden/item/history?filter.eq.launchId=9028&historyDepth=1&page.size=4
+200 total 15 [77003[1028003], 77001[1028001], 77012[1028012], 77015[1028015]]
+/v1/golden/item/history?filter.eq.launchId=9027&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9027&page.sort=startTime,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9027&page.sort=status,ASC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9027&page.sort=name,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9027&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9027&historyDepth=29&page.size=3&page.page=2
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9027&historyDepth=1&page.size=4
+200 total 0 []
+/v1/golden/item/history?filter.eq.launchId=9029&historyDepth=4&page.size=6
+400 errorCode 40010
+/v1/golden/item/history?filter.eq.launchId=9029&page.sort=startTime,DESC&historyDepth=4&page.size=6
+400 errorCode 40010
+/v1/golden/item/history?filter.eq.launchId=9029&page.sort=status,ASC&historyDepth=4&page.size=6
+400 errorCode 40010
+/v1/golden/item/history?filter.eq.launchId=9029&page.sort=name,DESC&historyDepth=4&page.size=6
+400 errorCode 40010
+/v1/golden/item/history?filter.eq.launchId=9029&page.sort=statistics$executions$failed,DESC&historyDepth=4&page.size=6
+400 errorCode 40010
+/v1/golden/item/history?filter.eq.launchId=9029&historyDepth=29&page.size=3&page.page=2
+400 errorCode 40010
+/v1/golden/item/history?filter.eq.launchId=9029&historyDepth=1&page.size=4
+400 errorCode 40010

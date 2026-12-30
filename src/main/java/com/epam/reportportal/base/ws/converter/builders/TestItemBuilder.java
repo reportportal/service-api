@@ -32,6 +32,7 @@ import com.epam.reportportal.base.reporting.AttributeResource;
 import com.epam.reportportal.base.reporting.ItemAttributesRQ;
 import com.epam.reportportal.base.reporting.ParameterResource;
 import com.epam.reportportal.base.reporting.StartTestItemRQ;
+import com.epam.reportportal.base.util.DbText;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -64,8 +65,8 @@ public class TestItemBuilder implements Supplier<TestItem> {
   public TestItemBuilder addStartItemRequest(StartTestItemRQ rq) {
 
     testItem.setStartTime(rq.getStartTime());
-    testItem.setName(rq.getName().trim());
-    testItem.setUniqueId(rq.getUniqueId());
+    testItem.setName(DbText.clean(rq.getName().trim()));
+    testItem.setUniqueId(DbText.clean(rq.getUniqueId()));
     testItem.setUuid(Optional.ofNullable(rq.getUuid()).orElse(UUID.randomUUID().toString()));
     testItem.setHasStats(rq.isHasStats());
 
@@ -73,7 +74,7 @@ public class TestItemBuilder implements Supplier<TestItem> {
     testItem.setTestCaseId(testCaseIdEntry.getId());
     testItem.setTestCaseHash(testCaseIdEntry.getHash());
 
-    testItem.setCodeRef(rq.getCodeRef());
+    testItem.setCodeRef(DbText.clean(rq.getCodeRef()));
 
     TestItemResults testItemResults = new TestItemResults();
     testItemResults.setStatus(StatusEnum.IN_PROGRESS);
@@ -106,7 +107,7 @@ public class TestItemBuilder implements Supplier<TestItem> {
   }
 
   public TestItemBuilder addDescription(String description) {
-    ofNullable(description).ifPresent(it -> testItem.setDescription(StringUtils.substring(it.trim(),
+    ofNullable(description).ifPresent(it -> testItem.setDescription(StringUtils.substring(DbText.clean(it.trim()),
         DESCRIPTION_START_SYMBOL_INDEX,
         TEST_ITEM_DESCRIPTION_LENGTH_LIMIT
     )));
@@ -119,7 +120,7 @@ public class TestItemBuilder implements Supplier<TestItem> {
   }
 
   public TestItemBuilder addTestCaseId(@Nullable String testCaseId) {
-    ofNullable(testCaseId).map(caseId -> new TestCaseIdEntry(testCaseId, testCaseId.hashCode()))
+    ofNullable(DbText.clean(testCaseId)).map(caseId -> new TestCaseIdEntry(caseId, caseId.hashCode()))
         .ifPresent(entry -> {
           testItem.setTestCaseId(entry.getId());
           testItem.setTestCaseHash(entry.getHash());
@@ -173,8 +174,8 @@ public class TestItemBuilder implements Supplier<TestItem> {
     if (!CollectionUtils.isEmpty(parameters)) {
       testItem.setParameters(parameters.stream().map(it -> {
         Parameter parameter = new Parameter();
-        parameter.setKey(it.getKey());
-        parameter.setValue(ofNullable(it.getValue()).orElse(PARAMETER_NULL_VALUE));
+        parameter.setKey(DbText.clean(it.getKey()));
+        parameter.setValue(ofNullable(DbText.clean(it.getValue())).orElse(PARAMETER_NULL_VALUE));
         return parameter;
       }).collect(Collectors.toSet()));
     }
@@ -182,13 +183,13 @@ public class TestItemBuilder implements Supplier<TestItem> {
   }
 
   public static TestCaseIdEntry processTestCaseId(StartTestItemRQ startTestItemRQ) {
-    final String testCaseId = startTestItemRQ.getTestCaseId();
+    final String testCaseId = DbText.clean(startTestItemRQ.getTestCaseId());
     if (Objects.nonNull(testCaseId)) {
       return new TestCaseIdEntry(testCaseId, testCaseId.hashCode());
     } else {
       final String codeRef = startTestItemRQ.getCodeRef();
       if (Objects.nonNull(codeRef)) {
-        String id = compose(codeRef, startTestItemRQ.getParameters());
+        String id = DbText.clean(compose(codeRef, startTestItemRQ.getParameters()));
         return new TestCaseIdEntry(id, id.hashCode());
       }
     }

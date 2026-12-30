@@ -192,11 +192,14 @@ public class DeleteProjectHandlerImpl implements DeleteProjectHandler {
     Set<Long> defaultIssueTypeIds =
         issueTypeRepository.getDefaultIssueTypes().stream().map(IssueType::getId)
             .collect(Collectors.toSet());
-    Set<IssueType> issueTypesToRemove =
-        project.getProjectIssueTypes().stream().map(ProjectIssueType::getIssueType)
-            .filter(issueType -> !defaultIssueTypeIds.contains(issueType.getId()))
+    Set<ProjectIssueType> customProjectIssueTypes =
+        project.getProjectIssueTypes().stream()
+            .filter(type -> !defaultIssueTypeIds.contains(type.getIssueType().getId()))
             .collect(Collectors.toSet());
-    issueTypeRepository.deleteAll(issueTypesToRemove);
+    // unlinked first, as the sub-type delete does: a link kept in the project would point to a removed issue type
+    project.getProjectIssueTypes().removeAll(customProjectIssueTypes);
+    issueTypeRepository.deleteAll(
+        customProjectIssueTypes.stream().map(ProjectIssueType::getIssueType).collect(Collectors.toSet()));
     logIndexer.deleteIndexAsync(project.getId());
     analyzerServiceClient.removeSuggest(project.getId());
     logRepository.deleteByProjectId(project.getId());

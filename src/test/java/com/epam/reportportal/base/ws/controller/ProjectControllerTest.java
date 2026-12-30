@@ -29,6 +29,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,10 +41,13 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.project.Proj
 import com.epam.reportportal.base.model.project.AssignUsersRQ;
 import com.epam.reportportal.base.model.project.UnassignUsersRQ;
 import com.epam.reportportal.base.model.project.UpdateProjectRQ;
+import com.epam.reportportal.base.model.project.config.CreateIssueSubTypeRQ;
 import com.epam.reportportal.base.model.project.config.ProjectConfigurationUpdate;
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import com.rabbitmq.http.client.Client;
 import com.rabbitmq.http.client.domain.ExchangeInfo;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -74,6 +78,9 @@ class ProjectControllerTest extends BaseMvcTest {
 
   @Autowired
   private JsonMapper objectMapper;
+
+  @PersistenceContext
+  private EntityManager entityManager;
 
   @Autowired
   private ProjectRepository projectRepository;
@@ -317,6 +324,29 @@ class ProjectControllerTest extends BaseMvcTest {
   @Test
   void deleteProject() throws Exception {
     assertTrue(projectRepository.findById(3L).isPresent());
+
+    mockMvc.perform(delete("/organizations/101/projects/3")
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isNoContent());
+
+    assertFalse(projectRepository.findById(3L).isPresent());
+  }
+
+  @Test
+  void deleteProjectWithCustomDefectType() throws Exception {
+    CreateIssueSubTypeRQ rq = new CreateIssueSubTypeRQ();
+    rq.setTypeRef("PRODUCT_BUG");
+    rq.setColor("#eeeeee");
+    rq.setLongName("Custom product bug");
+    rq.setShortName("CPB");
+    mockMvc.perform(post("/v1/test_project/settings/sub-type")
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(rq))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isCreated());
+    // the delete starts from a fresh persistence context, as a separate request does
+    entityManager.flush();
+    entityManager.clear();
 
     mockMvc.perform(delete("/organizations/101/projects/3")
             .with(token(oAuthHelper.getSuperadminToken())))

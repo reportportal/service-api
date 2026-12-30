@@ -35,7 +35,6 @@ import static com.epam.reportportal.base.infrastructure.persistence.dao.util.Rec
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.RecordMappers.LOG_UNDER_RECORD_MAPPER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.LOG_FETCHER;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.NESTED_ITEM_FETCHER;
-import static com.epam.reportportal.base.infrastructure.persistence.dao.util.ResultFetchers.NESTED_ITEM_LOCATED_FETCHER;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.CLUSTERS;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.Tables.LOG;
 import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.JAttachment.ATTACHMENT;
@@ -63,10 +62,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jooq.CommonTableExpression;
@@ -76,7 +78,7 @@ import org.jooq.Field;
 import org.jooq.OrderField;
 import org.jooq.Record;
 import org.jooq.Record3;
-import org.jooq.Record4;
+import org.jooq.Record5;
 import org.jooq.SelectConditionStep;
 import org.jooq.SelectHavingStep;
 import org.jooq.SelectOnConditionStep;
@@ -104,6 +106,9 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
 
   private static final String PARENT_ITEM_TABLE = "parent";
   private static final String CHILD_ITEM_TABLE = "child";
+  private static final String NUMBERED_ITEMS = "numbered_items";
+  private static final String PARENT_ID = "parent_id";
+  private static final String ROW_NUMBER = "row_number";
 
   private final DSLContext dsl;
 
@@ -222,6 +227,24 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
   }
 
   @Override
+  public List<Log> findAllWithAttachmentsByIds(Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return new ArrayList<>();
+    }
+    return dsl.select()
+        .from(LOG)
+        .leftJoin(ATTACHMENT)
+        .on(LOG.ATTACHMENT_ID.eq(ATTACHMENT.ID))
+        .where(LOG.ID.eq(DSL.any(ids.toArray(Long[]::new))))
+        .fetch(r -> {
+          Log log = LOG_MAPPER.apply(r, ATTACHMENT_MAPPER);
+          log.setUuid(r.get(LOG.UUID));
+          log.setClusterId(r.get(LOG.CLUSTER_ID));
+          return log;
+        });
+  }
+
+  @Override
   public List<LogPageEntry> findLogIdsWithPage(Queryable filter, Pageable pageable) {
     Set<String> fields = QueryUtils.collectJoinFields(filter);
     var baseSelect = QueryBuilder.newBuilder(filter, fields).build();
@@ -295,65 +318,101 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
       boolean excludeLogs, Queryable filter,
       Pageable pageable) {
 
-    SortField<Object> sorting = pageable.getSort()
-        .stream()
-        .filter(order -> CRITERIA_LOG_TIME.equals(order.getProperty()))
-        .findFirst()
-        .filter(order -> !order.isAscending())
-        .map(order -> field(TIME).sort(SortOrder.DESC))
-        .orElseGet(() -> field(TIME).sort(SortOrder.ASC));
+    SortField<Object> sorting = getNestedItemsSorting(pageable);
+    Function<Field<Long>, Condition> parentCondition = field -> field.eq(parentId);
 
-    SelectOrderByStep<Record4<Long, Instant, String, Integer>> selectQuery = buildNestedStepQuery(
-        parentId, excludeEmptySteps, filter);
-
-    if (!excludeLogs) {
-      selectQuery = selectQuery.unionAll(buildNestedLogQuery(parentId, filter));
-    }
-
-    int total = dsl.fetchCount(selectQuery);
-
-    return PageableExecutionUtils.getPage(NESTED_ITEM_FETCHER.apply(dsl.fetch(selectQuery.orderBy(
-            sorting,
-            field(ID).sort(sorting.getOrder())
-        ).limit(pageable.getPageSize())
-        .offset(QueryBuilder.retrieveOffsetAndApplyBoundaries(pageable)))), pageable, () -> total);
+    // orderBy and limit change the select they are called on, so the count gets a select of its own
+    return PageableExecutionUtils.getPage(
+        NESTED_ITEM_FETCHER.apply(
+            dsl.fetch(buildNestedItemsQuery(parentCondition, excludeEmptySteps, excludeLogs, filter).orderBy(
+                    sorting,
+                    field(ID).sort(sorting.getOrder())
+                ).limit(pageable.getPageSize())
+                .offset(QueryBuilder.retrieveOffsetAndApplyBoundaries(pageable)))),
+        pageable,
+        () -> dsl.fetchCount(buildNestedItemsQuery(parentCondition, excludeEmptySteps, excludeLogs, filter)));
 
   }
 
   @Override
-  public List<NestedItemPage> findNestedItemsWithPage(Long parentId, boolean excludeEmptySteps,
-      boolean excludeLogs,
-      Queryable filter, Pageable pageable) {
+  public Map<Long, List<NestedItemPage>> findNestedItemsWithErrorLogs(Collection<Long> parentIds,
+      boolean excludeEmptySteps, Queryable filter, Pageable pageable) {
+    return findNestedItemsWithPages(parentIds, excludeEmptySteps, filter, pageable,
+        fieldName(NUMBERED_ITEMS, LOG_LEVEL).cast(Integer.class).between(LogLevel.ERROR_INT, LogLevel.UNKNOWN_INT));
+  }
 
-    SortField<Object> sorting = pageable.getSort()
+  @Override
+  public Map<Long, List<NestedItemPage>> findNestedItemsWithLogs(Collection<Long> parentIds,
+      boolean excludeEmptySteps, Queryable filter, Pageable pageable, Collection<Long> logIds) {
+    return findNestedItemsWithPages(parentIds, excludeEmptySteps, filter, pageable,
+        fieldName(NUMBERED_ITEMS, ID).cast(Long.class).eq(DSL.any(logIds.toArray(Long[]::new))));
+  }
+
+  @Override
+  public Set<Long> findFirstPageLogIds(Collection<Long> parentIds, boolean excludeEmptySteps, Queryable filter,
+      Pageable pageable) {
+    Table<?> numberedItems = numberNestedItems(parentIds, excludeEmptySteps, filter, pageable);
+    return dsl.select(fieldName(NUMBERED_ITEMS, ID))
+        .from(numberedItems)
+        .where(fieldName(NUMBERED_ITEMS, TYPE).cast(String.class).eq(LogRepositoryConstants.LOG))
+        .and(fieldName(NUMBERED_ITEMS, PAGE_NUMBER).cast(Integer.class).eq(1))
+        .fetchSet(row -> row.get(0, Long.class));
+  }
+
+  private Map<Long, List<NestedItemPage>> findNestedItemsWithPages(Collection<Long> parentIds,
+      boolean excludeEmptySteps, Queryable filter, Pageable pageable, Condition logCondition) {
+    Table<?> numberedItems = numberNestedItems(parentIds, excludeEmptySteps, filter, pageable);
+    Map<Long, List<NestedItemPage>> itemsByParent = new HashMap<>();
+    dsl.select()
+        .from(numberedItems)
+        .where(fieldName(NUMBERED_ITEMS, TYPE).cast(String.class).eq(ITEM).or(logCondition))
+        .orderBy(fieldName(NUMBERED_ITEMS, ROW_NUMBER))
+        .forEach(row -> itemsByParent.computeIfAbsent(row.get(PARENT_ID, Long.class), key -> new ArrayList<>())
+            .add(new NestedItemPage(row.get(ID, Long.class),
+                row.get(TYPE, String.class),
+                row.get(LOG_LEVEL, Integer.class),
+                row.get(PAGE_NUMBER, Integer.class)
+            )));
+    return itemsByParent;
+  }
+
+  /**
+   * Numbers the nested steps and logs of each parent item, before any of them is left out of the result.
+   */
+  private Table<?> numberNestedItems(Collection<Long> parentIds, boolean excludeEmptySteps, Queryable filter,
+      Pageable pageable) {
+    Table<?> items = buildNestedItemsQuery(field -> field.eq(DSL.any(parentIds.toArray(Long[]::new))),
+        excludeEmptySteps, false, filter).asTable("items");
+    SortField<Object> sorting = getNestedItemsSorting(pageable);
+    Field<Integer> rowNumber = DSL.rowNumber().over(DSL.partitionBy(fieldName(PARENT_ID))
+        .orderBy(sorting, field(ID).sort(sorting.getOrder())));
+
+    return dsl.select(fieldName(ID),
+            fieldName(TYPE),
+            fieldName(LOG_LEVEL),
+            fieldName(PARENT_ID),
+            rowNumber.as(ROW_NUMBER),
+            rowNumber.minus(1).div(pageable.getPageSize()).plus(1).as(PAGE_NUMBER))
+        .from(items)
+        .asTable(NUMBERED_ITEMS);
+  }
+
+  private SortField<Object> getNestedItemsSorting(Pageable pageable) {
+    return pageable.getSort()
         .stream()
         .filter(order -> CRITERIA_LOG_TIME.equals(order.getProperty()))
         .findFirst()
         .filter(order -> !order.isAscending())
         .map(order -> field(TIME).sort(SortOrder.DESC))
         .orElseGet(() -> field(TIME).sort(SortOrder.ASC));
+  }
 
-    SelectOrderByStep<Record4<Long, Instant, String, Integer>> selectQuery = buildNestedStepQuery(
-        parentId, excludeEmptySteps, filter);
-
-    if (!excludeLogs) {
-      selectQuery = selectQuery.unionAll(buildNestedLogQuery(parentId, filter));
-    }
-
-    final Table<Record> itemsWithPages = DSL.table("item_with_pages");
-
-    return NESTED_ITEM_LOCATED_FETCHER.apply(
-        dsl.fetch(dsl.with(itemsWithPages.getName()).as(selectQuery).select(
-            fieldName(itemsWithPages.getName(), ID),
-            fieldName(itemsWithPages.getName(), TYPE),
-            fieldName(itemsWithPages.getName(), LOG_LEVEL),
-            DSL.rowNumber()
-                .over(DSL.orderBy(sorting, field(ID).sort(sorting.getOrder())))
-                .minus(1)
-                .div(pageable.getPageSize())
-                .plus(1)
-                .as(PAGE_NUMBER)
-        ).from(itemsWithPages)));
+  private SelectOrderByStep<Record5<Long, Instant, String, Integer, Long>> buildNestedItemsQuery(
+      Function<Field<Long>, Condition> parentCondition, boolean excludeEmptySteps, boolean excludeLogs,
+      Queryable filter) {
+    SelectOrderByStep<Record5<Long, Instant, String, Integer, Long>> selectQuery = buildNestedStepQuery(
+        parentCondition, excludeEmptySteps, filter);
+    return excludeLogs ? selectQuery : selectQuery.unionAll(buildNestedLogQuery(parentCondition, filter));
   }
 
   @Override
@@ -438,20 +497,21 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         .and(parentItemTable.ITEM_ID.eq(DSL.any(itemIds.toArray(new Long[0]))));
   }
 
-  private SelectHavingStep<Record4<Long, Instant, String, Integer>> buildNestedStepQuery(
-      Long parentId, boolean excludeEmptySteps,
+  private SelectHavingStep<Record5<Long, Instant, String, Integer, Long>> buildNestedStepQuery(
+      Function<Field<Long>, Condition> parentCondition, boolean excludeEmptySteps,
       Queryable filter) {
 
-    SelectConditionStep<Record4<Long, Instant, String, Integer>> nestedStepSelect = dsl.select(
+    SelectConditionStep<Record5<Long, Instant, String, Integer, Long>> nestedStepSelect = dsl.select(
             TEST_ITEM.ITEM_ID.as(ID),
             TEST_ITEM.START_TIME.as(TIME),
             DSL.val(ITEM).as(TYPE),
-            DSL.val(0).as(LOG_LEVEL)
+            DSL.val(0).as(LOG_LEVEL),
+            TEST_ITEM.PARENT_ID.as(PARENT_ID)
         )
         .from(TEST_ITEM)
         .join(TEST_ITEM_RESULTS)
         .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
-        .where(TEST_ITEM.PARENT_ID.eq(parentId))
+        .where(parentCondition.apply(TEST_ITEM.PARENT_ID))
         .and(TEST_ITEM.HAS_STATS.isFalse());
 
     filter.getFilterConditions()
@@ -468,7 +528,7 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
       JTestItem nested = TEST_ITEM.as(NESTED);
       nestedStepSelect.and(field(DSL.exists(dsl.with(LOGS)
               .as(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
-                  .addCondition(LOG.ITEM_ID.eq(parentId))
+                  .addCondition(parentCondition.apply(LOG.ITEM_ID))
                   .build())
               .select()
               .from(LOG)
@@ -481,8 +541,8 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
     return nestedStepSelect.groupBy(TEST_ITEM.ITEM_ID);
   }
 
-  private SelectOnConditionStep<Record4<Long, Instant, String, Integer>> buildNestedLogQuery(
-      Long parentId, Queryable filter) {
+  private SelectOnConditionStep<Record5<Long, Instant, String, Integer, Long>> buildNestedLogQuery(
+      Function<Field<Long>, Condition> parentCondition, Queryable filter) {
 
     Queryable logFilter = filter.getFilterConditions()
         .stream()
@@ -503,9 +563,9 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
         QueryUtils.collectJoinFields(logFilter));
 
     return dsl.with(LOGS)
-        .as(queryBuilder.addCondition(LOG.ITEM_ID.eq(parentId)).build())
+        .as(queryBuilder.addCondition(parentCondition.apply(LOG.ITEM_ID)).build())
         .select(LOG.ID.as(ID), LOG.LOG_TIME.as(TIME), DSL.val(LogRepositoryConstants.LOG).as(TYPE),
-            LOG.LOG_LEVEL)
+            LOG.LOG_LEVEL, LOG.ITEM_ID.as(PARENT_ID))
         .from(LOG)
         .join(LOGS)
         .on(fieldName(LOGS, ID).cast(Long.class).eq(LOG.ID));

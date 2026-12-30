@@ -122,6 +122,15 @@ public interface LogService {
 
   List<LogFull> findAllById(Iterable<Long> ids);
 
+  /**
+   * Loads logs together with their attachments, without a query for each attachment. The test item and the launch of a
+   * log have only their ids.
+   *
+   * @param ids ids of the logs
+   * @return existing logs, the order is not defined
+   */
+  List<LogFull> findAllWithAttachmentsById(Collection<Long> ids);
+
   Optional<LogFull> findById(Long id);
 
   /**

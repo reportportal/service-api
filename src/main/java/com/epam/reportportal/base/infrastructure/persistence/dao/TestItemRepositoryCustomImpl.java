@@ -145,6 +145,9 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
   private static final String CHILD_ITEM_TABLE = "child";
   private static final String BASELINE_TABLE = "baseline";
   private static final String PREVIOUS_ITEM_TABLE = "previous";
+  private static final String PATH_LEVELS = "path_levels";
+  private static final String LEVEL = "level";
+  private static final String STEP_PATH = "step_path";
   private static final String ACCUMULATED_STATISTICS = "accumulated_statistics";
 
   private final DSLContext dsl;
@@ -347,6 +350,16 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
       item.setParameters(parameters.getOrDefault(item.getItemId(), Set.of()));
     });
     return items;
+  }
+
+  @Override
+  public List<Long> selectIdsByStatusNotIn(Collection<Long> ids, Collection<StatusEnum> statuses) {
+    return dsl.select(TEST_ITEM_RESULTS.RESULT_ID)
+        .from(TEST_ITEM_RESULTS)
+        .where(TEST_ITEM_RESULTS.RESULT_ID.eq(DSL.any(ids.toArray(Long[]::new))))
+        .and(TEST_ITEM_RESULTS.STATUS.notIn(
+            statuses.stream().map(status -> JStatusEnum.valueOf(status.name())).toList()))
+        .fetch(TEST_ITEM_RESULTS.RESULT_ID);
   }
 
   @Override
@@ -991,7 +1004,9 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
     CommonTableExpression<?> logsCte = name("logsCTE")
         .as(QueryBuilder.newBuilder(logFilter, QueryUtils.collectJoinFields(logFilter)).build());
 
-    return dsl.with(logsCte).select(TEST_ITEM.ITEM_ID,
+    CommonTableExpression<?> attachmentCounts = attachmentCountsByPath(nested, logsCte);
+
+    return dsl.with(logsCte).with(attachmentCounts).select(TEST_ITEM.ITEM_ID,
             TEST_ITEM.NAME,
             TEST_ITEM.UUID,
             TEST_ITEM.START_TIME,
@@ -1000,27 +1015,14 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
             TEST_ITEM_RESULTS.END_TIME,
             TEST_ITEM_RESULTS.DURATION,
             DSL.field(hasContentQuery(nested, logsCte, excludePassedLogs)).as(HAS_CONTENT),
-            DSL.field(dsl.selectCount()
-                    .from(LOG)
-                    .join(nested)
-                    .on(LOG.ITEM_ID.eq(nested.ITEM_ID))
-                    .join(logsCte)
-                    .on(LOG.ID.eq(logsCte.field(ID).cast(Long.class)))
-                    .join(ATTACHMENT)
-                    .on(LOG.ATTACHMENT_ID.eq(ATTACHMENT.ID))
-                    .where(nested.HAS_STATS.isFalse()
-                        .and(castToText(fieldName(NESTED, TEST_ITEM.PATH.getName()))
-                            .eq(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())))
-                            .or(castToText(fieldName(NESTED, TEST_ITEM.PATH.getName()))
-                                .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
-                        )
-                    )
-                )
-                .as(ATTACHMENTS_COUNT)
+            DSL.coalesce(attachmentCounts.field(ATTACHMENTS_COUNT, Integer.class), 0).as(ATTACHMENTS_COUNT)
         )
         .from(TEST_ITEM)
         .join(TEST_ITEM_RESULTS)
         .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
+        .leftJoin(attachmentCounts)
+        .on(attachmentCounts.field(STEP_PATH, String.class)
+            .eq(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName()))))
         .where(TEST_ITEM.ITEM_ID.in(ids))
         .fetch(NESTED_STEP_RECORD_MAPPER);
   }
@@ -1048,6 +1050,26 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .and(ISSUE.IGNORE_ANALYZER.isFalse())
         .fetch(INDEX_TEST_ITEM_RECORD_MAPPER);
 
+  }
+
+  /**
+   * Counts the attachments for every path that has some under it. A log is counted once for its own nested step and
+   * once for each ancestor, so the logs are read one time and not one time per step of the page.
+   */
+  private CommonTableExpression<?> attachmentCountsByPath(JTestItem nested, CommonTableExpression<?> logsCte) {
+    Field<Integer> level = field(name(PATH_LEVELS, LEVEL), Integer.class);
+    Field<String> stepPath = DSL.field("subpath({0}, 0, {1})::text", String.class, nested.PATH, level);
+    return name("attachment_counts").fields(STEP_PATH, ATTACHMENTS_COUNT)
+        .as(dsl.select(stepPath, DSL.count())
+            .from(LOG)
+            .join(logsCte)
+            .on(LOG.ID.eq(logsCte.field(ID).cast(Long.class)))
+            .join(nested)
+            .on(LOG.ITEM_ID.eq(nested.ITEM_ID))
+            .crossJoin(DSL.table("generate_series(1, nlevel({0}))", nested.PATH).as(PATH_LEVELS, LEVEL))
+            .where(nested.HAS_STATS.isFalse())
+            .and(LOG.ATTACHMENT_ID.isNotNull())
+            .groupBy(stepPath));
   }
 
   private Condition hasContentQuery(JTestItem nested, CommonTableExpression logsCte,

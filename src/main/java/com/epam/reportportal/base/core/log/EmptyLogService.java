@@ -104,6 +104,11 @@ public class EmptyLogService implements LogService {
   }
 
   @Override
+  public List<LogFull> findAllWithAttachmentsById(Collection<Long> ids) {
+    return wrapLogsWithLogMessages(logRepository.findAllWithAttachmentsByIds(ids));
+  }
+
+  @Override
   public List<LogFull> findAllById(Iterable<Long> ids) {
     return wrapLogsWithLogMessages(logRepository.findAllById(ids));
   }

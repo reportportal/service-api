@@ -64,7 +64,7 @@ public class DefaultErrorResolver implements ErrorResolver {
       return null;
     }
 
-    LOGGER.error(ex.getMessage(), ex);
+    HandledExceptionLog.log(LOGGER, errorDefinition.getHttpStatus(), ex);
 
     RestError.Builder errorBuilder = new RestError.Builder();
     String message;

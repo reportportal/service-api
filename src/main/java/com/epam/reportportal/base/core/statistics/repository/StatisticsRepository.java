@@ -31,11 +31,13 @@ public interface StatisticsRepository extends ReportPortalRepository<Statistics,
 
 
   /**
-   * Deletes all statistics by item ID.
+   * Deletes all statistics by item ID with one statement, without loading the rows.
    *
    * @param itemId item ID
    */
-  void deleteByItemId(Long itemId);
+  @Modifying
+  @Query("DELETE FROM Statistics s WHERE s.itemId = :itemId")
+  void deleteByItemId(@Param("itemId") Long itemId);
 
 
   /**

@@ -81,7 +81,7 @@ public class DemoDataFlushingService {
    * The administrator the flush keeps.
    */
   public static final String SUPERADMIN = "admin@reportportal.internal";
-  private static final String DEFAULT_USER = "default@reportportal.internal";
+  public static final String DEFAULT_USER = "default@reportportal.internal";
   private static final List<String> SEQUENCES_TO_SYNC = List.of(
       "users_id_seq:users",
       "project_id_seq:project",

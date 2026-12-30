@@ -22,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.epam.reportportal.base.demodata.world.DemoJobStatus;
 import com.epam.reportportal.base.demodata.world.model.DemoOrg;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepositoryCustom;
 import com.epam.reportportal.base.infrastructure.persistence.util.FeatureFlagHandler;
 import com.epam.reportportal.base.job.service.DemoWorldReseedService;
 import java.util.Optional;
@@ -31,8 +33,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * The reseed after the nightly flush, on a thread without a user, like the scheduler's: the whole world, Quality Hub
- * with the hero pack included. The flush itself is not run:
+ * The reseed after the nightly flush, on a thread without a user, like the scheduler's: the whole world, Demo
+ * Quality Hub with the hero pack included, into the organization set by its slug. The flush itself is not run:
  * it wipes every organization, project and user but the preset ones, and the test database is shared.
  */
 class DemoWorldReseedTest extends DemoWorldTestSupport {
@@ -45,6 +47,12 @@ class DemoWorldReseedTest extends DemoWorldTestSupport {
 
   @Autowired
   private FeatureFlagHandler featureFlagHandler;
+
+  @Autowired
+  private OrganizationRepositoryCustom organizations;
+
+  @Autowired
+  private OrganizationRepository organizationRepository;
 
   @Test
   void offByDefault() throws Exception {
@@ -59,8 +67,8 @@ class DemoWorldReseedTest extends DemoWorldTestSupport {
 
   @Test
   void switchedOnItGeneratesTheWorldIntoTheDefaultOrganization() throws Exception {
-    DemoWorldReseedService reseed = new DemoWorldReseedService(worldService, userRepository, featureFlagHandler,
-        true);
+    DemoWorldReseedService reseed = new DemoWorldReseedService(worldService, userRepository, organizations,
+        organizationRepository, featureFlagHandler, true, "my-organization");
     long users = count("SELECT count(*) FROM users");
     DemoJobStatus queued = onSchedulerThread(reseed).orElseThrow();
     DemoJobStatus done = await(queued.id());

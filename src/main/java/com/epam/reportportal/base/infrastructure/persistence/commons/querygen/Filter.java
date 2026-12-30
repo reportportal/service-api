@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jooq.Operator;
 import org.jooq.impl.DSL;
 import org.springframework.util.Assert;
@@ -121,6 +123,7 @@ public class Filter implements Serializable, Queryable {
     QueryBuilder queryBuilder = QueryBuilder.newBuilder(this.target);
     Map<ConditionType, org.jooq.Condition> conditions = toCondition();
     return queryBuilder.addCondition(conditions.get(ConditionType.WHERE))
+        .addCondition(conditions.get(ConditionType.SEMI_JOIN))
         .addHavingCondition(conditions.get(ConditionType.HAVING))
         .getQuerySupplier();
   }
@@ -132,10 +135,36 @@ public class Filter implements Serializable, Queryable {
 
   @Override
   public Map<ConditionType, org.jooq.Condition> toCondition(boolean conjunction) {
-    boolean onlyAnd = conjunction && isConjunction(filterConditions);
+    return toCondition(getScope(conjunction));
+  }
+
+  @Override
+  public Set<String> getJoinedCriteria(boolean conjunction) {
+    ConditionScope scope = getScope(conjunction);
+    return filterConditions.stream()
+        .flatMap(filterCondition -> filterCondition.getJoinedCriteria(this.target, scope).stream())
+        .collect(Collectors.toSet());
+  }
+
+  /**
+   * HAVING and WHERE are joined by AND. If some conditions of the filter are joined by OR, its HAVING part can be
+   * replaced only as a whole.
+   */
+  private ConditionScope getScope(boolean conjunction) {
+    if (!conjunction) {
+      return ConditionScope.GROUPED;
+    }
+    if (isConjunction(filterConditions)) {
+      return ConditionScope.CONJUNCTION;
+    }
+    return toCondition(ConditionScope.SEMI_JOINS).containsKey(ConditionType.HAVING) ? ConditionScope.GROUPED
+        : ConditionScope.SEMI_JOINS;
+  }
+
+  private Map<ConditionType, org.jooq.Condition> toCondition(ConditionScope scope) {
     Map<ConditionType, org.jooq.Condition> resultedConditions = new HashMap<>();
     for (ConvertibleCondition filterCondition : filterConditions) {
-      filterCondition.toCondition(this.target, onlyAnd)
+      filterCondition.toCondition(this.target, scope)
           .forEach((key, value) -> addTransformedCondition(resultedConditions,
               filterCondition.getOperator(), value, key));
     }

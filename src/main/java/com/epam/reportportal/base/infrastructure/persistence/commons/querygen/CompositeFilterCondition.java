@@ -20,6 +20,7 @@ import com.google.common.collect.Maps;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.jooq.Condition;
 import org.jooq.Operator;
@@ -48,17 +49,17 @@ public class CompositeFilterCondition implements ConvertibleCondition {
 
   @Override
   public Map<ConditionType, Condition> toCondition(FilterTarget filterTarget) {
-    return toCondition(filterTarget, false);
+    return toCondition(filterTarget, ConditionScope.GROUPED);
   }
 
   @Override
-  public Map<ConditionType, Condition> toCondition(FilterTarget filterTarget, boolean conjunction) {
+  public Map<ConditionType, Condition> toCondition(FilterTarget filterTarget, ConditionScope scope) {
 
     Map<ConditionType, Condition> result = Maps.newHashMapWithExpectedSize(
         ConditionType.values().length);
 
     conditions.forEach(c -> {
-      Map<ConditionType, Condition> conditionMap = c.toCondition(filterTarget, conjunction);
+      Map<ConditionType, Condition> conditionMap = c.toCondition(filterTarget, scope);
       conditionMap.forEach((key, value) -> {
         Condition condition = result.getOrDefault(key, DSL.noCondition());
         result.put(key, DSL.condition(c.getOperator(), condition, value));
@@ -66,6 +67,12 @@ public class CompositeFilterCondition implements ConvertibleCondition {
     });
 
     return result;
+  }
+
+  @Override
+  public Set<String> getJoinedCriteria(FilterTarget filterTarget, ConditionScope scope) {
+    return conditions.stream().flatMap(condition -> condition.getJoinedCriteria(filterTarget, scope).stream())
+        .collect(Collectors.toSet());
   }
 
   public List<ConvertibleCondition> getConditions() {

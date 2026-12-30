@@ -539,7 +539,7 @@ public enum FilterTarget {
               LAUNCH.ID.eq(LAUNCH_ATTRIBUTE.LAUNCH_ID)))
       ).withAggregateCriteria(
           DSL.arrayAggDistinct(LAUNCH_ATTRIBUTE.KEY).filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
-              .toString()).get(),
+              .toString()).withToManyCriteria(AttributeCriteria.launchField(LAUNCH_ATTRIBUTE.KEY)).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_ITEM_ATTRIBUTE_VALUE,
               LAUNCH_ATTRIBUTE.VALUE,
               String.class,
@@ -549,6 +549,7 @@ public enum FilterTarget {
           .withAggregateCriteria(DSL.arrayAggDistinct(LAUNCH_ATTRIBUTE.VALUE)
               .filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
               .toString())
+          .withToManyCriteria(AttributeCriteria.launchField(LAUNCH_ATTRIBUTE.VALUE))
           .get(),
       new CriteriaHolderBuilder().newBuilder(
           CRITERIA_COMPOSITE_ATTRIBUTE,
@@ -565,7 +566,7 @@ public enum FilterTarget {
                   DSL.concat(DSL.coalesce(LAUNCH_ATTRIBUTE.KEY, ""), DSL.val(KEY_VALUE_SEPARATOR),
                       LAUNCH_ATTRIBUTE.VALUE))
               .filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
-      ).toString()).get(),
+      ).toString()).withToManyCriteria(AttributeCriteria.launchComposite()).get(),
       new CriteriaHolderBuilder().newBuilder(CRITERIA_USER,
           USERS.LOGIN,
           String.class,
@@ -851,6 +852,7 @@ public enum FilterTarget {
               .withAggregateCriteria(DSL.arrayAggDistinct(ITEM_ATTRIBUTE.KEY)
                   .filterWhere(DSL.coalesce(ITEM_ATTRIBUTE.SYSTEM, false).eq(false))
                   .toString())
+              .withToManyCriteria(AttributeCriteria.itemField(ITEM_ATTRIBUTE.KEY))
               .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_ITEM_ATTRIBUTE_VALUE,
@@ -864,6 +866,7 @@ public enum FilterTarget {
               .withAggregateCriteria(DSL.arrayAggDistinct(ITEM_ATTRIBUTE.VALUE)
                   .filterWhere(DSL.coalesce(ITEM_ATTRIBUTE.SYSTEM, false).eq(false))
                   .toString())
+              .withToManyCriteria(AttributeCriteria.itemField(ITEM_ATTRIBUTE.VALUE))
               .get(),
 
           new CriteriaHolderBuilder().newBuilder(
@@ -888,6 +891,7 @@ public enum FilterTarget {
                       LAUNCH_ATTRIBUTE.VALUE
                   )).filterWhere(LAUNCH_ATTRIBUTE.SYSTEM.eq(false))
               ).toString())
+              .withToManyCriteria(AttributeCriteria.itemLevel())
               .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_COMPOSITE_ATTRIBUTE, ITEM_ATTRIBUTE.KEY,
@@ -916,7 +920,9 @@ public enum FilterTarget {
                       ITEM_ATTRIBUTE.VALUE
                   ))
                   .filterWhere(ITEM_ATTRIBUTE.SYSTEM.eq(false))
-          ).toString()).get(),
+          ).toString())
+              .withToManyCriteria(AttributeCriteria.itemComposite())
+              .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_COMPOSITE_SYSTEM_ATTRIBUTE,
               ITEM_ATTRIBUTE.KEY,
@@ -942,7 +948,9 @@ public enum FilterTarget {
                   DSL.val(KEY_VALUE_SEPARATOR),
                   DSL.coalesce(ITEM_ATTRIBUTE.VALUE, "")
               ))
-          ).toString()).get(),
+          ).toString())
+              .withToManyCriteria(AttributeCriteria.itemCompositeSystem())
+              .get(),
 
           new CriteriaHolderBuilder().newBuilder(CRITERIA_PATTERN_TEMPLATE_NAME,
               PATTERN_TEMPLATE.NAME,
@@ -956,7 +964,12 @@ public enum FilterTarget {
                       PATTERN_TEMPLATE_TEST_ITEM.PATTERN_ID.eq(PATTERN_TEMPLATE.ID)
                   )
               )
-          ).withAggregateCriteria(DSL.arrayAggDistinct(PATTERN_TEMPLATE.NAME).toString()).get(),
+          ).withAggregateCriteria(DSL.arrayAggDistinct(PATTERN_TEMPLATE.NAME).toString())
+              .withToManyCriteria(ToManyCriteria.of(
+                  PATTERN_TEMPLATE_TEST_ITEM.join(PATTERN_TEMPLATE)
+                      .on(PATTERN_TEMPLATE_TEST_ITEM.PATTERN_ID.eq(PATTERN_TEMPLATE.ID)),
+                  PATTERN_TEMPLATE_TEST_ITEM.ITEM_ID.eq(TEST_ITEM.ITEM_ID), PATTERN_TEMPLATE.NAME))
+              .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_TICKET_ID,
               TICKET.TICKET_ID,
               String.class,
@@ -971,7 +984,11 @@ public enum FilterTarget {
                   JoinEntity.of(TICKET, JoinType.LEFT_OUTER_JOIN,
                       ISSUE_TICKET.TICKET_ID.eq(TICKET.ID))
               )
-          ).withAggregateCriteria(DSL.arrayAggDistinct(TICKET.TICKET_ID).toString()).get(),
+          ).withAggregateCriteria(DSL.arrayAggDistinct(TICKET.TICKET_ID).toString())
+              .withToManyCriteria(ToManyCriteria.of(
+                  ISSUE_TICKET.join(TICKET).on(ISSUE_TICKET.TICKET_ID.eq(TICKET.ID)),
+                  ISSUE_TICKET.ISSUE_ID.eq(TEST_ITEM.ITEM_ID), TICKET.TICKET_ID))
+              .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_CLUSTER_ID,
                   CLUSTERS_TEST_ITEM.CLUSTER_ID,
                   Long.class,
@@ -980,6 +997,8 @@ public enum FilterTarget {
                           TEST_ITEM.ITEM_ID.eq(CLUSTERS_TEST_ITEM.ITEM_ID))
                   )
               ).withAggregateCriteria(DSL.arrayAggDistinct(CLUSTERS_TEST_ITEM.CLUSTER_ID).toString())
+              .withToManyCriteria(ToManyCriteria.of(CLUSTERS_TEST_ITEM,
+                  CLUSTERS_TEST_ITEM.ITEM_ID.eq(TEST_ITEM.ITEM_ID), CLUSTERS_TEST_ITEM.CLUSTER_ID))
               .get(),
           new CriteriaHolderBuilder().newBuilder(CRITERIA_LAUNCH_OWNER,
               USERS.LOGIN,

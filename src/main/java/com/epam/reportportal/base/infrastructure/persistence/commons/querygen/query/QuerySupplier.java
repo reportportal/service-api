@@ -124,6 +124,19 @@ public class QuerySupplier implements Supplier<SelectQuery<? extends Record>> {
     return this;
   }
 
+  /**
+   * Adds the join if its table is not joined yet.
+   *
+   * @param joinEntity join
+   * @return {@link QuerySupplier}
+   */
+  public QuerySupplier addJoinIfAbsent(JoinEntity joinEntity) {
+    if (joinEntities.stream().noneMatch(join -> join.getTable().equals(joinEntity.getTable()))) {
+      joinEntities.add(joinEntity);
+    }
+    return this;
+  }
+
   public QuerySupplier addJoinToStart(JoinEntity joinEntity) {
     joinEntities.add(0, joinEntity);
     return this;

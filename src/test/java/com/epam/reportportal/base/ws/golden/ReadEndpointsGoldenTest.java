@@ -257,6 +257,111 @@ class ReadEndpointsGoldenTest extends BaseMvcTest {
     compareIds("item-filters.txt", urls);
   }
 
+  /**
+   * Without the sorts by composite criteria: they compare arrays whose order depends on the query plan.
+   */
+  @Test
+  @Sql({"/db/golden/golden-read-fill.sql", "/db/golden/golden-attributes-fill.sql"})
+  void attributeFilters() throws Exception {
+    List<String> values = List.of("env:qa", "env:", "env", "qa", "Env:QA", "smoke", ":smoke", "missing", "agent:golden",
+        "hidden", "nul:sys", "sys", "", ":", "x", ":x", "x:y", ":x:y", "a:", "a:b", "a:b:c", "b:c", "a:b:", "null",
+        "http://h:80/p?q=1", "url:http://h:80/p?q=1", "it's {a}\\,b\\c", "quote\"q:it's {a}\\,b\\c", " env:qa ",
+        "env:qa,smoke", "env:qa,env:dev", "env:qa,build:", "env:qa,missing", "env,build", "qa,b2", ",env:qa");
+    List<String> operators = List.of("has", "!has", "any", "!any");
+    List<String> others = List.of("ex.{c}=true", "ex.{c}=false", "!ex.{c}=true", "!ex.{c}=false", "ex.{c}=1", "cnt.{c}=en",
+        "!cnt.{c}=en", "eq.{c}=env", "ne.{c}=env", "in.{c}=env,qa", "ea.{c}=env", "has.{c}=env&filter.has.name=a",
+        "has.{c}=env&filter.cnt.{c}=qa", "has.{c}=env:qa&filter.!has.{c}=smoke",
+        "any.{c}=env,env:qa,qa&filter.gte.statistics$executions$passed=6",
+        "!any.{c}=env,env:qa,qa&filter.cnt.name=a&filter.in.status=PASSED");
+    String page = "page.size=15&page.sort=startTime,DESC";
+    List<String> urls = new ArrayList<>();
+    for (String criteria : List.of("compositeAttribute", "attributeKey", "attributeValue")) {
+      for (String operator : operators) {
+        values.forEach(value -> urls.add(url("/launch", "filter." + operator + "." + criteria + "=" + value, page)));
+      }
+      others.forEach(filter -> urls.add(url("/launch", "filter." + filter.replace("{c}", criteria), page)));
+    }
+    for (String filter : List.of("filter.has.compositeAttribute=env:qa", "filter.!has.compositeAttribute=env:qa",
+        "filter.any.attributeValue=smoke,qa", "filter.has.attributeKey=env&filter.cnt.attributeKey=build")) {
+      for (String sort : List.of("startTime,number,DESC", "name,ASC", "user,DESC", "statistics$executions$failed,DESC",
+          "attributeKey,ASC", "attributeValue,DESC&page.sort=attributeKey,DESC")) {
+        for (String path : List.of("/launch", "/launch/latest", "/launch/mode")) {
+          urls.add(url(path, filter, "page.size=4&page.page=2&page.sort=" + sort));
+          urls.add(url(path, filter, "page.size=4&page.sort=" + sort));
+        }
+      }
+    }
+    for (String criteria : List.of("compositeAttribute", "compositeSystemAttribute", "levelAttribute", "attributeKey",
+        "attributeValue")) {
+      List<String> filters = new ArrayList<>();
+      operators.forEach(operator -> values.forEach(
+          value -> filters.add("filter." + operator + "." + criteria + "=" + value)));
+      others.forEach(filter -> filters.add("filter." + filter.replace("{c}", criteria)));
+      filters.forEach(filter -> urls.add(url("/item", "filterId=9006&isLatest=false&launchesLimit=50", filter, page)));
+      for (String filter : List.of("filter.has.{c}=env:qa", "filter.!has.{c}=env:qa", "filter.any.{c}=smoke,env,qa",
+          "filter.has.{c}=env:qa&predefinedFilter.collapsed=true")) {
+        String resolved = filter.replace("{c}", criteria);
+        for (String sort : List.of("startTime,ASC", "status,ASC", "attributeKey,ASC", "attributeValue,DESC",
+            "statistics$executions$failed,DESC", "ticketId,ASC")) {
+          urls.add(url("/item/v2", "providerType=launch&launchId=9110", resolved, "page.size=3&page.sort=" + sort));
+          urls.add(url("/item", "filterId=9003&isLatest=true&launchesLimit=5", resolved,
+              "page.size=5&page.page=2&page.sort=" + sort));
+        }
+        urls.add(url("/item/statistics", "providerType=launch&launchId=9110", resolved));
+        urls.add(url("/item/v2", "providerType=baseline&launchId=9110&baselineLaunchId=9101", resolved, "page.size=7"));
+        // the history of an attribute without the system flag is an error
+        String withFlag = "filter.!in.name=item 3,item 14&" + resolved;
+        urls.add(url("/item/history", "filter.eq.launchId=9110", withFlag, "historyDepth=4&page.size=6"));
+        urls.add(url("/item/history", "filterId=9004&isLatest=false&launchesLimit=9", withFlag,
+            "historyDepth=4&page.size=6"));
+      }
+    }
+    for (String filter : List.of("filter.!any.ticketId=GOLD-1", "filter.!has.ticketId=GOLD-1,GOLD-2",
+        "filter.!ex.ticketId=true", "filter.cnt.ticketId=GOLD-3", "filter.!any.patternName=golden pattern two",
+        "filter.ex.patternName=true", "filter.ex.patternName=false", "filter.any.clusterId=9011,9012",
+        "filter.!has.clusterId=9011,9012", "filter.ex.clusterId=true", "filter.any.clusterId=text",
+        "filter.any.ticketId=GOLD-1&filter.any.patternName=golden pattern one&filter.in.status=FAILED")) {
+      for (String sort : List.of("startTime,ASC", "ticketId,DESC", "clusterId,ASC", "patternName,ASC")) {
+        urls.add(url("/item", "filter.eq.launchId=9001", filter, "page.size=15&page.sort=" + sort));
+        urls.add(url("/item", "filter.eq.launchId=9001", filter, "page.size=2&page.sort=" + sort));
+      }
+    }
+    compareIds("attribute-filters.txt", urls);
+  }
+
+  /**
+   * Without {@code uniqueBugTable}: its content depends on the order of the rows with the same submit date.
+   */
+  @Test
+  @Sql({"/db/golden/golden-read-fill.sql", "/db/golden/golden-attributes-fill.sql"})
+  void widgetsOfAttributeFilters() throws Exception {
+    Map<String, String> actual = new LinkedHashMap<>();
+    Map<String, String> options = new LinkedHashMap<>();
+    options.put("launchStatistics", "");
+    options.put("overallStatistics", "\"latest\":true");
+    options.put("investigatedTrend", "");
+    options.put("casesTrend", "");
+    options.put("bugTrend", "");
+    options.put("launchesComparisonChart", "");
+    options.put("launchesDurationChart", "\"latest\":true");
+    options.put("launchesTable", "");
+    options.put("notPassed", "");
+    options.put("passingRateSummary", "");
+    options.put("flakyTestCases", "\"launchNameFilter\":\"attributes\"");
+    for (int filterId = 9002; filterId <= 9005; filterId++) {
+      for (Map.Entry<String, String> widget : options.entrySet()) {
+        String fields = "launchesTable".equals(widget.getKey())
+            ? "\"name\",\"number\",\"startTime\",\"attributes\",\"statistics$executions$total\"" : "\"statistics$executions$total\","
+            + "\"statistics$executions$failed\",\"statistics$executions$passed\"";
+        String body = ("{\"widgetType\":\"%s\",\"filterIds\":[%d],\"contentParameters\":{\"contentFields\":[%s],"
+            + "\"itemsCount\":7,\"widgetOptions\":{%s}}}").formatted(widget.getKey(), filterId, fields, widget.getValue());
+        actual.put(body, body(call(post(BASE + "/widget/preview").contentType(APPLICATION_JSON).content(body),
+            "golden2@example.com", UserRole.USER)));
+      }
+    }
+    compare("attribute-widgets.txt", actual);
+  }
+
   @Test
   void logFilters() throws Exception {
     List<String> filters = List.of(
@@ -528,11 +633,11 @@ class ReadEndpointsGoldenTest extends BaseMvcTest {
 
   /**
    * The members of a project and the attributes of a launch are taken from hash sets of entities, their order changes
-   * from one start of the application to another. The query of an item page does not order the parameters of an item,
+   * from one start of the application to another. The query of a widget does not order the attributes of a launch. The query of an item page does not order the parameters of an item,
    * their order changes with the query plan.
    */
   private static void sortUnordered(JsonNode json) {
-    if (json.has("launchType") && json.get("attributes") instanceof ArrayNode attributes) {
+    if ((json.has("launchType") || json.has("values")) && json.get("attributes") instanceof ArrayNode attributes) {
       sort(attributes);
     }
     if (json.has("projectKey") && json.get("users") instanceof ArrayNode users) {

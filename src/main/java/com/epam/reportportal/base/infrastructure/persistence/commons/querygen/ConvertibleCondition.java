@@ -18,6 +18,8 @@ package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jooq.Condition;
 import org.jooq.Operator;
 
@@ -34,12 +36,22 @@ public interface ConvertibleCondition {
    * Converts the condition for a query of the target.
    *
    * @param filterTarget {@link FilterTarget}
-   * @param conjunction  {@code true} if all conditions of the query are joined by AND. Only then a condition may move
-   *                     from HAVING to WHERE: the two parts are always joined by AND.
+   * @param scope        which conditions may leave HAVING
    * @return conditions by the clause they belong to
    */
-  default Map<ConditionType, Condition> toCondition(FilterTarget filterTarget, boolean conjunction) {
+  default Map<ConditionType, Condition> toCondition(FilterTarget filterTarget, ConditionScope scope) {
     return toCondition(filterTarget);
+  }
+
+  /**
+   * Finds the criteria whose tables have to be joined to the query for this condition.
+   *
+   * @param filterTarget {@link FilterTarget}
+   * @param scope        which conditions may leave HAVING
+   * @return names of the criteria
+   */
+  default Set<String> getJoinedCriteria(FilterTarget filterTarget, ConditionScope scope) {
+    return getAllConditions().stream().map(FilterCondition::getSearchCriteria).collect(Collectors.toSet());
   }
 
   Operator getOperator();

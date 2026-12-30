@@ -19,6 +19,8 @@ package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.query.QuerySupplier;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jooq.Condition;
 
 /**
@@ -52,6 +54,18 @@ public interface Queryable {
    */
   default Map<ConditionType, Condition> toCondition(boolean conjunction) {
     return toCondition();
+  }
+
+  /**
+   * Finds the criteria whose tables have to be joined to the query of the filter.
+   *
+   * @param conjunction {@code true} if the filter is not a part of another one or the outer filter joins its parts by AND
+   * @return names of the criteria
+   */
+  default Set<String> getJoinedCriteria(boolean conjunction) {
+    return getFilterConditions().stream()
+        .flatMap(condition -> condition.getJoinedCriteria(getTarget(), ConditionScope.GROUPED).stream())
+        .collect(Collectors.toSet());
   }
 
   /**

@@ -76,6 +76,18 @@ public class CriteriaHolderBuilder implements Supplier<CriteriaHolder> {
     return this;
   }
 
+  /**
+   * Lets the conditions by the aggregated array work without the joined rows. The aggregate stays for the sort and for
+   * the conditions that need the whole array.
+   *
+   * @param toManyCriteria values of the criteria
+   * @return {@link CriteriaHolderBuilder}
+   */
+  public CriteriaHolderBuilder withToManyCriteria(ToManyCriteria toManyCriteria) {
+    this.criteriaHolder.setToManyCriteria(toManyCriteria);
+    return this;
+  }
+
   public CriteriaHolderBuilder withValueConverter(Function<String, Object> valueConverter) {
     this.criteriaHolder.setValueConverter(valueConverter);
     return this;

@@ -35,6 +35,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPorta
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -75,6 +76,7 @@ public abstract class AbstractFinishHierarchyHandler<T> implements FinishHierarc
   private final IssueTypeHandler issueTypeHandler;
   private final ChangeStatusHandler changeStatusHandler;
   private final TestItemStatisticsService statisticsService;
+  private final ReportingItemQueries reportingItemQueries;
 
   /**
    * Wires repositories and services used to finish child items.
@@ -85,6 +87,7 @@ public abstract class AbstractFinishHierarchyHandler<T> implements FinishHierarc
    * @param retryHandler            retry propagation helper
    * @param issueTypeHandler        project issue type resolution
    * @param changeStatusHandler     status transition service
+   * @param reportingItemQueries    row locks of the descendants
    */
   public AbstractFinishHierarchyHandler(LaunchRepository launchRepository,
       TestItemRepository testItemRepository,
@@ -93,7 +96,8 @@ public abstract class AbstractFinishHierarchyHandler<T> implements FinishHierarc
       RetryHandler retryHandler,
       IssueTypeHandler issueTypeHandler,
       ChangeStatusHandler changeStatusHandler,
-      TestItemStatisticsService statisticsService) {
+      TestItemStatisticsService statisticsService,
+      ReportingItemQueries reportingItemQueries) {
     this.launchRepository = launchRepository;
     this.testItemRepository = testItemRepository;
     this.launchAttributeRepository = launchAttributeRepository;
@@ -102,6 +106,7 @@ public abstract class AbstractFinishHierarchyHandler<T> implements FinishHierarc
     this.issueTypeHandler = issueTypeHandler;
     this.changeStatusHandler = changeStatusHandler;
     this.statisticsService = statisticsService;
+    this.reportingItemQueries = reportingItemQueries;
   }
 
   /**
@@ -260,10 +265,20 @@ public abstract class AbstractFinishHierarchyHandler<T> implements FinishHierarc
    * Each chunk is flushed (later chunks and the parent pass read the finished statuses from the database) and its items
    * are then detached, so the persistence context does not grow with the number of descendants. Only the chunk's items
    * are detached: the caller keeps working with the managed launch and parent.
+   * <p>
+   * The lock of the launch does not stop the finish of a nested step (see
+   * {@link com.epam.reportportal.base.core.item.impl.status.ItemFinishLock}): one may have committed since the ids were
+   * collected, or be about to. So the results rows of a chunk are locked first, which waits for such a finish, and only
+   * the items that are still in progress under the lock are loaded and finished. The rows are locked before anything
+   * is written to the items of the chunk: the results row is the first row of an item a transaction locks.
    */
   private void processInChunks(List<Long> itemIds, BiConsumer<List<Long>, Map<Long, TestItem>> handler) {
     Lists.partition(itemIds, ITEM_PAGE_SIZE).forEach(chunk -> {
-      Map<Long, TestItem> itemMapping = getItemMapping(chunk);
+      List<Long> inProgress = reportingItemQueries.lockResultsOfInProgress(chunk);
+      if (inProgress.isEmpty()) {
+        return;
+      }
+      Map<Long, TestItem> itemMapping = getItemMapping(inProgress);
       handler.accept(chunk, itemMapping);
       testItemRepository.flush();
       itemMapping.values().forEach(this::detach);

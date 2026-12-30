@@ -39,19 +39,26 @@ public final class SqlStatements implements AutoCloseable {
 
   private static final String JOOQ_QUERY_PREFIX = "Executing query";
 
+  /**
+   * Collectors that are open now. The loggers are shared: they are switched to debug by the first collector and back
+   * by the last one, so collectors of several threads may overlap.
+   */
+  private static final Object LOGGERS = new Object();
+  private static int open;
+  private static Level hibernateLevel;
+  private static Level jooqLevel;
+  private static boolean hibernateAdditive;
+  private static boolean jooqAdditive;
+
   private final Logger hibernate = (Logger) LoggerFactory.getLogger("org.hibernate.SQL");
   private final Logger jooq = (Logger) LoggerFactory.getLogger("org.jooq.tools.LoggerListener");
-  private final Level hibernateLevel = hibernate.getLevel();
-  private final Level jooqLevel = jooq.getLevel();
-  private final boolean hibernateAdditive = hibernate.isAdditive();
-  private final boolean jooqAdditive = jooq.isAdditive();
-  private final String thread = Thread.currentThread().getName();
+  private final String thread;
   private final List<String> statements = Collections.synchronizedList(new ArrayList<>());
 
   private final AppenderBase<ILoggingEvent> appender = new AppenderBase<>() {
     @Override
     protected void append(ILoggingEvent event) {
-      if (!thread.equals(event.getThreadName())) {
+      if (thread != null && !thread.equals(event.getThreadName())) {
         return;
       }
       String message = event.getFormattedMessage();
@@ -63,13 +70,22 @@ public final class SqlStatements implements AutoCloseable {
     }
   };
 
-  private SqlStatements() {
+  private SqlStatements(String thread) {
+    this.thread = thread;
     appender.setContext(hibernate.getLoggerContext());
     appender.start();
-    for (Logger logger : List.of(hibernate, jooq)) {
-      logger.setAdditive(false);
-      logger.addAppender(appender);
-      logger.setLevel(Level.DEBUG);
+    synchronized (LOGGERS) {
+      if (open++ == 0) {
+        hibernateLevel = hibernate.getLevel();
+        jooqLevel = jooq.getLevel();
+        hibernateAdditive = hibernate.isAdditive();
+        jooqAdditive = jooq.isAdditive();
+      }
+      for (Logger logger : List.of(hibernate, jooq)) {
+        logger.setAdditive(false);
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+      }
     }
   }
 
@@ -81,7 +97,15 @@ public final class SqlStatements implements AutoCloseable {
    * Starts collecting the statements of the calling thread. Close it to stop.
    */
   public static SqlStatements capture() {
-    return new SqlStatements();
+    return new SqlStatements(Thread.currentThread().getName());
+  }
+
+  /**
+   * Starts collecting the statements of all threads, in the order they were logged. For counting what a parallel run
+   * has sent.
+   */
+  public static SqlStatements captureAllThreads() {
+    return new SqlStatements(null);
   }
 
   /**
@@ -115,12 +139,16 @@ public final class SqlStatements implements AutoCloseable {
 
   @Override
   public void close() {
-    hibernate.setLevel(hibernateLevel);
-    jooq.setLevel(jooqLevel);
-    hibernate.setAdditive(hibernateAdditive);
-    jooq.setAdditive(jooqAdditive);
-    hibernate.detachAppender(appender);
-    jooq.detachAppender(appender);
+    synchronized (LOGGERS) {
+      hibernate.detachAppender(appender);
+      jooq.detachAppender(appender);
+      if (--open == 0) {
+        hibernate.setLevel(hibernateLevel);
+        jooq.setLevel(jooqLevel);
+        hibernate.setAdditive(hibernateAdditive);
+        jooq.setAdditive(jooqAdditive);
+      }
+    }
     appender.stop();
   }
 }

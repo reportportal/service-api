@@ -52,6 +52,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ServerSettingsR
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserCreationBidRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepositoryCustom;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.Metadata;
 import com.epam.reportportal.base.infrastructure.persistence.entity.ServerSettings;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
@@ -97,6 +98,7 @@ public class UserInvitationHandler {
   private final ApplicationEventPublisher eventPublisher;
   private final UserAuthenticator userAuthenticator;
   private final ProjectUserRepository projectUserRepository;
+  private final OrganizationUserRepository organizationUserRepository;
   private final OrganizationUserService organizationUserService;
   private final OrganizationRepositoryCustom organizationRepositoryCustom;
   private final ProjectRepository projectRepository;
@@ -245,6 +247,10 @@ public class UserInvitationHandler {
     });
   }
 
+  /**
+   * Assigns the invitation's organizations and projects. An account that already belongs to an organization or project
+   * keeps that membership with its current role, and only the missing assignments are added.
+   */
   private void assignOrganizationsAndProjects(User createdUser, Metadata metadata,
       User invitingUser) {
     getOrganizations(metadata).forEach(org -> {
@@ -253,10 +259,13 @@ public class UserInvitationHandler {
         var organization = organizationRepositoryCustom.findById(orgId)
             .orElseThrow(
                 () -> new ReportPortalException(ErrorType.ORGANIZATION_NOT_FOUND, org.get("id")));
-        var orgUser =
-            organizationUserService.saveOrganizationUser(organization, createdUser,
-                org.get("role").toString());
-        publishAssignUserToOrganizationEvent(createdUser, invitingUser, orgId);
+        var orgUser = organizationUserRepository.findByUserIdAndOrganization_Id(createdUser.getId(), orgId)
+            .orElseGet(() -> {
+              var newOrgUser = organizationUserService.saveOrganizationUser(organization, createdUser,
+                  org.get("role").toString());
+              publishAssignUserToOrganizationEvent(createdUser, invitingUser, orgId);
+              return newOrgUser;
+            });
 
         assignProjects(createdUser, org, orgUser, invitingUser);
       } catch (Exception e) {
@@ -281,10 +290,10 @@ public class UserInvitationHandler {
                         orgUser.getOrganization().getName())
                 );
 
-            var projectUser = projectUserRepository
-                .findProjectUserByUserIdAndProjectId(createdUser.getId(), projectId);
-            expect(projectUser.isPresent(), isEqual(false))
-                .verify(ErrorType.PROJECT_ALREADY_EXISTS, projectEntity.getKey());
+            if (projectUserRepository.findProjectUserByUserIdAndProjectId(createdUser.getId(), projectId)
+                .isPresent()) {
+              return;
+            }
 
             projectUserRepository.save(new ProjectUser()
                 .withProject(projectEntity)

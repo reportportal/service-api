@@ -46,6 +46,7 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.ServerSettingsR
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserCreationBidRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.UserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationRepositoryCustom;
+import com.epam.reportportal.base.infrastructure.persistence.dao.organization.OrganizationUserRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.Metadata;
 import com.epam.reportportal.base.infrastructure.persistence.entity.ServerSettings;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.OrganizationType;
@@ -96,6 +97,9 @@ class UserInvitationHandlerEventTest {
 
   @Mock
   private ProjectUserRepository projectUserRepository;
+
+  @Mock
+  private OrganizationUserRepository organizationUserRepository;
 
   @Mock
   private OrganizationUserService organizationUserService;
@@ -481,6 +485,32 @@ class UserInvitationHandlerEventTest {
     verify(passwordPolicyService, never()).validate(anyString());
     verify(userRepository, never()).save(any(User.class));
     verify(eventPublisher, never()).publishEvent(any(UserCreatedEvent.class));
+    verify(userCreationBidRepository).deleteByUuid(BID_UUID);
+  }
+
+  @Test
+  void activateInvitationForExistingMemberShouldNotAssignOrganizationAgain() {
+    var bid = newBid(Instant.now());
+    when(userCreationBidRepository.findByUuidAndTypeForUpdate(BID_UUID, INTERNAL_BID_TYPE))
+        .thenReturn(Optional.of(bid));
+    var existing = existingUser(UserType.INTERNAL);
+    when(userRepository.findByEmail("newuser@example.com")).thenReturn(Optional.of(existing));
+    when(passwordEncoder.matches("Password123!", "existing-hash")).thenReturn(true);
+    var organization = new Organization();
+    organization.setId(100L);
+    when(organizationRepositoryCustom.findById(100L)).thenReturn(Optional.of(organization));
+    var orgUser = new OrganizationUser();
+    orgUser.setOrganization(organization);
+    orgUser.setUser(existing);
+    orgUser.setOrganizationRole(OrganizationRole.MANAGER);
+    when(organizationUserRepository.findByUserIdAndOrganization_Id(5L, 100L)).thenReturn(Optional.of(orgUser));
+
+    var invitation = handler.activate(activation(), BID_UUID);
+
+    assertEquals(5L, invitation.getUserId());
+    assertEquals(OrganizationRole.MANAGER, orgUser.getOrganizationRole());
+    verify(organizationUserService, never()).saveOrganizationUser(any(), any(), anyString());
+    verify(eventPublisher, never()).publishEvent(any());
     verify(userCreationBidRepository).deleteByUuid(BID_UUID);
   }
 

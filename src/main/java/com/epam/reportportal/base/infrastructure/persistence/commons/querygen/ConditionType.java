@@ -23,5 +23,10 @@ package com.epam.reportportal.base.infrastructure.persistence.commons.querygen;
  */
 public enum ConditionType {
   WHERE,
-  HAVING
+  HAVING,
+  /**
+   * Conditions of the WHERE clause that replace HAVING conditions, see {@link ToManyCriteria}. They are kept apart from
+   * the other WHERE conditions, because the parts of a filter are combined separately and then joined by AND.
+   */
+  SEMI_JOIN
 }

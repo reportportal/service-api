@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
-import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAccessQueries;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -49,7 +49,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class LaunchAccessValidatorImplTest {
 
   @Mock
-  private LaunchRepository launchRepository;
+  private LaunchAccessQueries launchAccessQueries;
 
   @InjectMocks
   private LaunchAccessValidatorImpl launchAccessValidator;
@@ -60,7 +60,7 @@ class LaunchAccessValidatorImplTest {
     final ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L);
     Launch launch = new Launch();
     launch.setId(1L);
-    when(launchRepository.findById(1L)).thenReturn(Optional.empty());
+    when(launchAccessQueries.findProjectId(1L)).thenReturn(Optional.empty());
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> launchAccessValidator.validate(1L, rpUserToMembership(rpUser),
@@ -78,7 +78,7 @@ class LaunchAccessValidatorImplTest {
     launch.setId(1L);
     launch.setProjectId(2L);
     item.setLaunchId(launch.getId());
-    when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
+    when(launchAccessQueries.findProjectId(1L)).thenReturn(Optional.of(launch.getProjectId()));
 
     final Executable executable = () -> launchAccessValidator.validate(1L,
         rpUserToMembership(rpUser), rpUser);
@@ -100,7 +100,7 @@ class LaunchAccessValidatorImplTest {
     launch.setMode(LaunchModeEnum.DEBUG);
     launch.setProjectId(1L);
 
-    when(launchRepository.findById(1L)).thenReturn(Optional.of(launch));
+    when(launchAccessQueries.findProjectId(1L)).thenReturn(Optional.of(launch.getProjectId()));
 
     ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> launchAccessValidator.validate(1L, extractProjectDetails(operator, TEST_PROJECT_KEY),

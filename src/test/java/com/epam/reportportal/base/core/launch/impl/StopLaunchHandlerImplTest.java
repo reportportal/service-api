@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -45,6 +46,9 @@ class StopLaunchHandlerImplTest {
 
   @Mock
   private LaunchRepository launchRepository;
+
+  @Mock
+  private LaunchRefRepository launchRefRepository;
 
   @Mock
   private TestItemRepository testItemRepository;

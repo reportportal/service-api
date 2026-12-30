@@ -20,10 +20,14 @@ import static com.epam.reportportal.base.infrastructure.persistence.jooq.tables.
 
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.Record;
+import org.jooq.ResultQuery;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -58,14 +62,31 @@ public class LaunchRefRepository {
     return findRef(LAUNCH.UUID.eq(uuid));
   }
 
+  /**
+   * Finds the projections of several launches. Unknown ids are ignored.
+   *
+   * @param ids {@link Launch#getId()}
+   * @return the projections in no particular order
+   */
+  public List<LaunchRef> findRefsByIds(Collection<Long> ids) {
+    return selectRefs(LAUNCH.ID.in(ids)).fetch(LaunchRefRepository::toRef);
+  }
+
   private Optional<LaunchRef> findRef(Condition condition) {
+    return selectRefs(condition).fetchOptional(LaunchRefRepository::toRef);
+  }
+
+  private ResultQuery<? extends Record> selectRefs(Condition condition) {
     return dsl.select(LAUNCH.ID, LAUNCH.UUID, LAUNCH.PROJECT_ID, LAUNCH.USER_ID, LAUNCH.STATUS,
             LAUNCH.RERUN, LAUNCH.NAME, LAUNCH.START_TIME)
         .from(LAUNCH)
-        .where(condition)
-        .fetchOptional(r -> new LaunchRef(r.get(LAUNCH.ID), r.get(LAUNCH.UUID),
-            r.get(LAUNCH.PROJECT_ID), r.get(LAUNCH.USER_ID),
-            StatusEnum.valueOf(r.get(LAUNCH.STATUS).getLiteral()), r.get(LAUNCH.RERUN),
-            r.get(LAUNCH.NAME), r.get(LAUNCH.START_TIME)));
+        .where(condition);
+  }
+
+  private static LaunchRef toRef(Record r) {
+    return new LaunchRef(r.get(LAUNCH.ID), r.get(LAUNCH.UUID),
+        r.get(LAUNCH.PROJECT_ID), r.get(LAUNCH.USER_ID),
+        StatusEnum.valueOf(r.get(LAUNCH.STATUS).getLiteral()), r.get(LAUNCH.RERUN),
+        r.get(LAUNCH.NAME), r.get(LAUNCH.START_TIME));
   }
 }

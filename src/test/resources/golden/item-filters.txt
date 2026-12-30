@@ -1,0 +1,1232 @@
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=startTime,ASC&page.size=6
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 5 [1001003, 1001021, 1001014, 1001017, 1001052]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ne.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 13 [1001001, 1001012, 1001015, 1001018, 1001002, 1001013]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.status=FAILED,SKIPPED&page.sort=startTime,ASC&page.size=6
+200 total 9 [1001003, 1001001, 1001015, 1001021, 1001022, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!in.status=PASSED&page.sort=startTime,ASC&page.size=6
+200 total 13 [1001003, 1001001, 1001012, 1001015, 1001018, 1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ea.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=6
+200 total 10 [1001003, 1001002, 1001021, 1001013, 1001016, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.status=true&page.sort=startTime,ASC&page.size=6
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.status=false&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!ex.status=true&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.status=1&page.sort=startTime,ASC&page.size=6
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 14 [1001012, 1001015, 1001018, 1001021, 1001013, 1001016]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ne.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 4 [1001003, 1001001, 1001002, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.type=SUITE,TEST&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001003, 1001001, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!in.type=STEP,BEFORE_METHOD&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001003, 1001001, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.status=FAILED&filter.in.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001021, 1001014, 1001052]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true&page.sort=startTime,ASC&page.size=6
+200 total 6 [1001021, 1001013, 1001016, 1001014, 1001017, 1001020]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!in.status=PASSED&filter.eq.hasChildren=false&page.sort=startTime,ASC&page.size=6
+200 total 9 [1001012, 1001015, 1001018, 1001021, 1001019, 1001022]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001003, 1001021, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.cnt.name=login&page.sort=startTime,ASC&page.size=6
+200 total 8 [1001012, 1001018, 1001016, 1001022, 1001014, 1001020]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.hasStats=false&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001051, 1001052, 1001050]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.hasRetries=true&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001013]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.level.path=2&page.sort=startTime,ASC&page.size=6
+200 total 2 [1001003, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.under.path=1001002&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.parentId=1001002&page.sort=startTime,ASC&page.size=6
+200 total 6 [1001012, 1001015, 1001013, 1001016, 1001011, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.parentId=true&page.sort=startTime,ASC&page.size=6
+200 total 17 [1001003, 1001012, 1001015, 1001018, 1001002, 1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.uniqueId=auto:golden12&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001012]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.testCaseHash=77012&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001012]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.testCaseId=case13&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.gte.duration=2&page.sort=startTime,ASC&page.size=6
+200 total 9 [1001003, 1001012, 1001002, 1001013, 1001019, 1001022]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.gte.endTime=1580601600000&page.sort=startTime,ASC&page.size=6
+200 total 16 [1001003, 1001001, 1001012, 1001015, 1001002, 1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.in.issueType=ti001,pb_golden&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!in.issueType=pb_golden&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.issueType=true&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.issueType=false&page.sort=startTime,ASC&page.size=6
+200 total 15 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.autoAnalyzed=true&page.sort=startTime,ASC&page.size=6
+200 total 2 [1001021, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.cnt.issueComment=issue&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.any.ticketId=GOLD-1,GOLD-3&page.sort=startTime,ASC&page.size=6
+200 total 2 [1001021, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.ticketId=GOLD-1,GOLD-2&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.ticketId=true&page.sort=startTime,ASC&page.size=6
+200 total 2 [1001021, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.ex.ticketId=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001003, 1001014, 1001052]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.any.patternName=golden pattern two&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.patternName=golden pattern one,golden pattern two&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.any.clusterId=90011,90051&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.clusterId=90011,90012&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=6
+200 total 5 [1001001, 1001013, 1001016, 1001019, 1001022]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=6
+200 total 13 [1001003, 1001012, 1001015, 1001018, 1001002, 1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.any.compositeAttribute=nokey1,feature:f2&page.sort=startTime,ASC&page.size=6
+200 total 9 [1001003, 1001015, 1001002, 1001021, 1001011, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.compositeAttribute=build:b1&page.sort=startTime,ASC&page.size=6
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.levelAttribute=build:b1,feature:f0&page.sort=startTime,ASC&page.size=6
+200 total 5 [1001003, 1001012, 1001015, 1001018, 1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.compositeSystemAttribute=hidden:system&page.sort=startTime,ASC&page.size=6
+200 total 4 [1001012, 1001016, 1001020, 1001052]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.has.attributeKey=feature&page.sort=startTime,ASC&page.size=6
+200 total 15 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.any.attributeValue=emptykey&page.sort=startTime,ASC&page.size=6
+200 total 5 [1001001, 1001021, 1001016, 1001011, 1001051]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.key=p1&page.sort=startTime,ASC&page.size=6
+200 total 6 [1001012, 1001018, 1001016, 1001022, 1001014, 1001020]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.cnt.value=v12&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001012]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.gte.statistics$executions$failed=1&page.sort=startTime,ASC&page.size=6
+200 total 6 [1001003, 1001001, 1001002, 1001021, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.statistics$executions$failed=0&page.sort=startTime,ASC&page.size=6
+200 total 12 [1001012, 1001015, 1001018, 1001013, 1001016, 1001019]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.!gte.statistics$executions$passed=1&page.sort=startTime,ASC&page.size=6
+200 total 12 [1001012, 1001015, 1001018, 1001021, 1001019, 1001011]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0&page.sort=startTime,ASC&page.size=6
+200 total 8 [1001012, 1001015, 1001018, 1001021, 1001011, 1001022]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.gte.statistics$defects$product_bug$pb_golden=1&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001003, 1001021, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,ASC&page.size=6
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.launchOwner=golden2@example.com&page.sort=startTime,ASC&page.size=6
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.cnt.status=FAIL&page.sort=startTime,ASC&page.size=6
+400 errorCode 40011
+/v1/golden/item/v2?providerType=launch&launchId=9001&filter.eq.status=UNKNOWN&page.sort=startTime,ASC&page.size=6
+400 errorCode 40011
+/v1/golden/item/v2?providerType=launch&launchId=9001&predefinedFilter.collapsed=true&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=6
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&predefinedFilter.collapsed=true&filter.!in.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 1 [1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=startTime,ASC&page.size=5&page.page=2
+200 total 18 [1001002, 1001021, 1001013, 1001016, 1001019]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=status,ASC&page.size=5&page.page=2
+200 total 18 [1001012, 1001019, 1001011, 1001018, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=status,DESC&page.size=5&page.page=2
+200 total 18 [1001013, 1001016, 1001020, 1001051, 1001011]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=type,ASC&page.size=5&page.page=2
+200 total 18 [1001015, 1001016, 1001018, 1001019, 1001020]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=name,DESC&page.size=5&page.page=2
+200 total 18 [1001050, 1001022, 1001021, 1001020, 1001019]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=endTime,ASC&page.size=5&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001017, 1001019]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,ASC&page.size=5&page.page=2
+200 total 18 [1001018, 1001011, 1001014, 1001017, 1001020]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,DESC&page.size=5&page.page=2
+200 total 18 [1001050, 1001051, 1001052, 1001011, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=issueType,ASC&page.size=5&page.page=2
+200 total 18 [1001003, 1001011, 1001012, 1001013, 1001015]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=ticketId,ASC&page.size=5&page.page=2
+200 total 18 [1001011, 1001012, 1001013, 1001014, 1001015]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=patternName,DESC&page.size=5&page.page=2
+200 total 18 [1001013, 1001015, 1001016, 1001018, 1001019]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=launchOwner,ASC&page.size=5&page.page=2
+200 total 18 [1001013, 1001014, 1001015, 1001016, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=attributeKey,ASC&page.size=5&page.page=2
+200 total 18 [1001002, 1001013, 1001014, 1001017, 1001019]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$executions$failed,DESC&page.size=5&page.page=2
+200 total 18 [1001021, 1001011, 1001012, 1001013, 1001015]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$defects$product_bug$total,DESC&page.sort=statistics$executions$passed,ASC&page.size=5&page.page=2
+200 total 18 [1001014, 1001015, 1001018, 1001019, 1001022]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$defects$unknown$xx001,ASC&page.size=5&page.page=2
+200 total 18 [1001013, 1001014, 1001015, 1001016, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=startTime,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001003, 1001002, 1001021, 1001013]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=status,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001003, 1001014, 1001017, 1001021]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=status,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001002, 1001013, 1001016, 1001020]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=type,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001017, 1001013, 1001014, 1001016]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=name,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001003, 1001002, 1001052, 1001051]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=endTime,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001002, 1001003, 1001013, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001013, 1001016, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=clusterId,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001002, 1001003, 1001021, 1001051]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=issueType,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001017, 1001021, 1001014, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=ticketId,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001017, 1001021, 1001002, 1001003]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=patternName,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001002, 1001003, 1001013, 1001016]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=launchOwner,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001002, 1001003, 1001013, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=attributeKey,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001016, 1001021, 1001051, 1001002]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$executions$failed,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001003, 1001002, 1001014, 1001017]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$defects$product_bug$total,DESC&page.sort=statistics$executions$passed,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001017, 1001021, 1001003, 1001014]
+/v1/golden/item/v2?providerType=launch&launchId=9001&page.sort=statistics$defects$unknown$xx001,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1001002, 1001003, 1001013, 1001014]
+/v1/golden/item/statistics?providerType=launch&launchId=9001
+200 {"executions":{"total":44,"failed":12,"passed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.status=FAILED
+200 {"executions":{"total":14,"passed":3,"failed":7},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ne.status=FAILED
+200 {"executions":{"total":30,"failed":5,"passed":9},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.status=FAILED,SKIPPED
+200 {"executions":{"total":27,"passed":6,"failed":9},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!in.status=PASSED
+200 {"executions":{"total":30,"failed":9,"passed":6},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ea.status=PASSED,FAILED
+200 {"executions":{"total":28,"passed":9,"failed":10},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.status=true
+200 {"executions":{"total":44,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.status=false
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!ex.status=true
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.status=1
+200 {"executions":{"total":44,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.type=STEP
+200 {"executions":{"total":10,"passed":3,"failed":2},"defects":{"product_bug":{"total":1,"pb_golden":1},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ne.type=STEP
+200 {"executions":{"total":34,"failed":10,"passed":9},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.type=SUITE,TEST
+200 {"executions":{"total":33,"passed":9,"failed":9},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!in.type=STEP,BEFORE_METHOD
+200 {"executions":{"total":33,"failed":9,"passed":9},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.status=FAILED&filter.in.type=STEP
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":1,"pb_golden":1},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true
+200 {"executions":{"total":6,"passed":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!in.status=PASSED&filter.eq.hasChildren=false
+200 {"executions":{"total":7,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1
+200 {"executions":{"total":13,"passed":3,"failed":6},"defects":{"product_bug":{"total":3,"pb_golden":3}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.cnt.name=login
+200 {"executions":{"total":6,"passed":2,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.hasStats=false
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.hasRetries=true
+200 {"executions":{"total":1,"passed":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.level.path=2
+200 {"executions":{"total":22,"passed":6,"failed":7},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.under.path=1001002
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.parentId=1001002
+200 {"executions":{"total":6,"passed":2,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.parentId=true
+200 {"executions":{"total":33,"failed":10,"passed":9},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.uniqueId=auto:golden12
+200 {"executions":{"total":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.testCaseHash=77012
+200 {"executions":{"total":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.testCaseId=case13
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.gte.duration=2
+200 {"executions":{"total":27,"passed":7,"failed":9},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.gte.endTime=1580601600000
+200 {"executions":{"total":42,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.in.issueType=ti001,pb_golden
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!in.issueType=pb_golden
+200 {"executions":{"total":1,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.issueType=true
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.issueType=false
+200 {"executions":{"total":41,"passed":12,"failed":9},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.autoAnalyzed=true
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.cnt.issueComment=issue
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.any.ticketId=GOLD-1,GOLD-3
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.ticketId=GOLD-1,GOLD-2
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.ticketId=true
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.ex.ticketId=false&filter.in.status=FAILED
+200 {"executions":{"total":12,"passed":3,"failed":5},"defects":{"product_bug":{"total":1,"pb_golden":1},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.any.patternName=golden pattern two
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.patternName=golden pattern one,golden pattern two
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.any.clusterId=90011,90051
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.clusterId=90011,90012
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.compositeAttribute=feature:f1
+200 {"executions":{"total":14,"passed":5,"failed":2},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!has.compositeAttribute=feature:f1
+200 {"executions":{"total":30,"passed":7,"failed":10},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.any.compositeAttribute=nokey1,feature:f2
+200 {"executions":{"total":28,"passed":7,"failed":10},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.compositeAttribute=build:b1
+200 {"executions":{"total":44,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.levelAttribute=build:b1,feature:f0
+200 {"executions":{"total":15,"passed":3,"failed":5},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.compositeSystemAttribute=hidden:system
+200 {"executions":{"total":3,"passed":2},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.has.attributeKey=feature
+200 {"executions":{"total":44,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.any.attributeValue=emptykey
+200 {"executions":{"total":14,"passed":4,"failed":3},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.key=p1
+200 {"executions":{"total":6,"passed":2,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.cnt.value=v12
+200 {"executions":{"total":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.gte.statistics$executions$failed=1
+200 {"executions":{"total":36,"passed":9,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.statistics$executions$failed=0
+200 {"executions":{"total":8,"passed":3},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.!gte.statistics$executions$passed=1
+200 {"executions":{"total":8,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0
+200 {"executions":{"total":8,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.gte.statistics$defects$product_bug$pb_golden=1
+200 {"executions":{"total":13,"passed":3,"failed":6},"defects":{"product_bug":{"total":3,"pb_golden":3}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.statistics$defects$unknown$xx001=0
+200 {"executions":{"total":44,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.launchOwner=golden2@example.com
+200 {"executions":{"total":44,"passed":12,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.cnt.status=FAIL
+400 errorCode 40011
+/v1/golden/item/statistics?providerType=launch&launchId=9001&filter.eq.status=UNKNOWN
+400 errorCode 40011
+/v1/golden/item/statistics?providerType=launch&launchId=9001&predefinedFilter.collapsed=true
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9001&predefinedFilter.collapsed=true&filter.!in.type=STEP
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=startTime,ASC&page.size=6
+200 total 18 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 5 [1005003, 1005013, 1005017, 1005020, 1005052]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ne.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 12 [1005001, 1005012, 1005015, 1005018, 1005002, 1005016]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.status=FAILED,SKIPPED&page.sort=startTime,ASC&page.size=6
+200 total 7 [1005003, 1005018, 1005013, 1005011, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!in.status=PASSED&page.sort=startTime,ASC&page.size=6
+200 total 12 [1005003, 1005001, 1005015, 1005018, 1005013, 1005011]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ea.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=6
+200 total 10 [1005003, 1005012, 1005002, 1005013, 1005016, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.status=true&page.sort=startTime,ASC&page.size=6
+200 total 17 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.status=false&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005021]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!ex.status=true&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005021]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.status=1&page.sort=startTime,ASC&page.size=6
+200 total 17 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 14 [1005012, 1005015, 1005018, 1005021, 1005013, 1005016]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ne.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 4 [1005003, 1005001, 1005002, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.type=SUITE,TEST&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005003, 1005001, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!in.type=STEP,BEFORE_METHOD&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005003, 1005001, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.status=FAILED&filter.in.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005020, 1005052]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true&page.sort=startTime,ASC&page.size=6
+200 total 6 [1005012, 1005013, 1005016, 1005019, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!in.status=PASSED&filter.eq.hasChildren=false&page.sort=startTime,ASC&page.size=6
+200 total 8 [1005015, 1005018, 1005013, 1005022, 1005014, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005013]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005003, 1005013, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.cnt.name=login&page.sort=startTime,ASC&page.size=6
+200 total 8 [1005012, 1005018, 1005016, 1005022, 1005014, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.hasStats=false&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005051, 1005052, 1005050]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.hasRetries=true&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005013]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.level.path=2&page.sort=startTime,ASC&page.size=6
+200 total 2 [1005003, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.under.path=1005002&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.parentId=1005002&page.sort=startTime,ASC&page.size=6
+200 total 6 [1005012, 1005015, 1005013, 1005016, 1005011, 1005014]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.parentId=true&page.sort=startTime,ASC&page.size=6
+200 total 17 [1005003, 1005012, 1005015, 1005018, 1005002, 1005021]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.uniqueId=auto:golden12&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005012]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.testCaseHash=77012&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005012]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.testCaseId=case13&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.gte.duration=2&page.sort=startTime,ASC&page.size=6
+200 total 9 [1005003, 1005012, 1005018, 1005002, 1005013, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.gte.endTime=1580601600000&page.sort=startTime,ASC&page.size=6
+200 total 16 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.in.issueType=ti001,pb_golden&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!in.issueType=pb_golden&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.issueType=true&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.issueType=false&page.sort=startTime,ASC&page.size=6
+200 total 15 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.autoAnalyzed=true&page.sort=startTime,ASC&page.size=6
+200 total 2 [1005013, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 2 [1005013, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.cnt.issueComment=issue&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.any.ticketId=GOLD-1,GOLD-3&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.ticketId=GOLD-1,GOLD-2&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.ticketId=true&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.ex.ticketId=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=6
+200 total 2 [1005003, 1005052]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.any.patternName=golden pattern two&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.patternName=golden pattern one,golden pattern two&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.any.clusterId=90011,90051&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.clusterId=90011,90012&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=6
+200 total 5 [1005001, 1005013, 1005016, 1005019, 1005022]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=6
+200 total 13 [1005003, 1005012, 1005015, 1005018, 1005002, 1005021]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.any.compositeAttribute=nokey1,feature:f2&page.sort=startTime,ASC&page.size=6
+200 total 9 [1005003, 1005015, 1005002, 1005021, 1005011, 1005014]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.compositeAttribute=build:b1&page.sort=startTime,ASC&page.size=6
+200 total 18 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.levelAttribute=build:b1,feature:f0&page.sort=startTime,ASC&page.size=6
+200 total 5 [1005003, 1005012, 1005015, 1005018, 1005021]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.compositeSystemAttribute=hidden:system&page.sort=startTime,ASC&page.size=6
+200 total 4 [1005012, 1005016, 1005020, 1005052]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.has.attributeKey=feature&page.sort=startTime,ASC&page.size=6
+200 total 15 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.any.attributeValue=emptykey&page.sort=startTime,ASC&page.size=6
+200 total 5 [1005001, 1005021, 1005016, 1005011, 1005051]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.key=p1&page.sort=startTime,ASC&page.size=6
+200 total 6 [1005012, 1005018, 1005016, 1005022, 1005014, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.cnt.value=v12&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005012]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.gte.statistics$executions$failed=1&page.sort=startTime,ASC&page.size=6
+200 total 6 [1005003, 1005001, 1005002, 1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.statistics$executions$failed=0&page.sort=startTime,ASC&page.size=6
+200 total 12 [1005012, 1005015, 1005018, 1005021, 1005016, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.!gte.statistics$executions$passed=1&page.sort=startTime,ASC&page.size=6
+200 total 13 [1005015, 1005018, 1005021, 1005013, 1005019, 1005011]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0&page.sort=startTime,ASC&page.size=6
+200 total 9 [1005015, 1005018, 1005021, 1005013, 1005011, 1005022]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.gte.statistics$defects$product_bug$pb_golden=1&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005003, 1005013, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,ASC&page.size=6
+200 total 18 [1005003, 1005001, 1005012, 1005015, 1005018, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.launchOwner=golden2@example.com&page.sort=startTime,ASC&page.size=6
+200 total 0 []
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.cnt.status=FAIL&page.sort=startTime,ASC&page.size=6
+400 errorCode 40011
+/v1/golden/item/v2?providerType=launch&launchId=9005&filter.eq.status=UNKNOWN&page.sort=startTime,ASC&page.size=6
+400 errorCode 40011
+/v1/golden/item/v2?providerType=launch&launchId=9005&predefinedFilter.collapsed=true&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=6
+200 total 3 [1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&predefinedFilter.collapsed=true&filter.!in.type=STEP&page.sort=startTime,ASC&page.size=6
+200 total 1 [1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=startTime,ASC&page.size=5&page.page=2
+200 total 18 [1005002, 1005021, 1005013, 1005016, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=status,ASC&page.size=5&page.page=2
+200 total 18 [1005001, 1005015, 1005022, 1005050, 1005014]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=status,DESC&page.size=5&page.page=2
+200 total 18 [1005016, 1005019, 1005051, 1005014, 1005001]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=type,ASC&page.size=5&page.page=2
+200 total 18 [1005015, 1005016, 1005018, 1005019, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=name,DESC&page.size=5&page.page=2
+200 total 18 [1005050, 1005022, 1005021, 1005020, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=endTime,ASC&page.size=5&page.page=2
+200 total 18 [1005013, 1005015, 1005016, 1005017, 1005018]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,ASC&page.size=5&page.page=2
+200 total 18 [1005018, 1005011, 1005014, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,DESC&page.size=5&page.page=2
+200 total 18 [1005050, 1005051, 1005052, 1005011, 1005014]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=issueType,ASC&page.size=5&page.page=2
+200 total 18 [1005003, 1005011, 1005012, 1005014, 1005015]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=ticketId,ASC&page.size=5&page.page=2
+200 total 18 [1005003, 1005011, 1005012, 1005014, 1005015]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=patternName,DESC&page.size=5&page.page=2
+200 total 18 [1005014, 1005015, 1005016, 1005018, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=launchOwner,ASC&page.size=5&page.page=2
+200 total 18 [1005013, 1005014, 1005015, 1005016, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=attributeKey,ASC&page.size=5&page.page=2
+200 total 18 [1005002, 1005013, 1005014, 1005017, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$executions$failed,DESC&page.size=5&page.page=2
+200 total 18 [1005020, 1005011, 1005012, 1005014, 1005015]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$defects$product_bug$total,DESC&page.sort=statistics$executions$passed,ASC&page.size=5&page.page=2
+200 total 18 [1005015, 1005018, 1005019, 1005020, 1005021]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$defects$unknown$xx001,ASC&page.size=5&page.page=2
+200 total 18 [1005013, 1005014, 1005015, 1005016, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=startTime,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005003, 1005012, 1005002, 1005013]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=status,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005003, 1005013, 1005017, 1005020]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=status,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005002, 1005012, 1005016, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=type,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005017, 1005012, 1005013, 1005016]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=name,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005003, 1005002, 1005052, 1005051]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=endTime,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005002, 1005003, 1005012, 1005013]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005012, 1005013, 1005016, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=clusterId,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005002, 1005003, 1005051, 1005052]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=issueType,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005013, 1005017, 1005020, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=ticketId,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005020, 1005013, 1005017, 1005002]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=patternName,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005002, 1005003, 1005012, 1005016]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=launchOwner,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005002, 1005003, 1005012, 1005013]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=attributeKey,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005016, 1005051, 1005002, 1005013]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$executions$failed,DESC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005003, 1005002, 1005013, 1005017]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$defects$product_bug$total,DESC&page.sort=statistics$executions$passed,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005013, 1005017, 1005003, 1005019]
+/v1/golden/item/v2?providerType=launch&launchId=9005&page.sort=statistics$defects$unknown$xx001,ASC&page.size=4&filter.in.status=FAILED,PASSED
+200 total 10 [1005002, 1005003, 1005012, 1005013]
+/v1/golden/item/statistics?providerType=launch&launchId=9005
+200 {"executions":{"total":41,"failed":12,"passed":11},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.status=FAILED
+200 {"executions":{"total":13,"passed":3,"failed":7},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ne.status=FAILED
+200 {"executions":{"total":27,"failed":5,"passed":8},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.status=FAILED,SKIPPED
+200 {"executions":{"total":15,"passed":3,"failed":7},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!in.status=PASSED
+200 {"executions":{"total":28,"failed":9,"passed":6},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ea.status=PASSED,FAILED
+200 {"executions":{"total":25,"passed":8,"failed":10},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.status=true
+200 {"executions":{"total":40,"passed":11,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.status=false
+200 {"executions":{"total":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!ex.status=true
+200 {"executions":{"total":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.status=1
+200 {"executions":{"total":40,"passed":11,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.type=STEP
+200 {"executions":{"total":10,"passed":2,"failed":2},"defects":{"product_bug":{"total":1,"pb_golden":1},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ne.type=STEP
+200 {"executions":{"total":31,"failed":10,"passed":9},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.type=SUITE,TEST
+200 {"executions":{"total":30,"passed":9,"failed":9},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!in.type=STEP,BEFORE_METHOD
+200 {"executions":{"total":30,"failed":9,"passed":9},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.status=FAILED&filter.in.type=STEP
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":1,"pb_golden":1},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true
+200 {"executions":{"total":5,"passed":2,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!in.status=PASSED&filter.eq.hasChildren=false
+200 {"executions":{"total":7,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1
+200 {"executions":{"total":12,"passed":3,"failed":6},"defects":{"product_bug":{"total":3,"pb_golden":3}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.cnt.name=login
+200 {"executions":{"total":6,"passed":2,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.hasStats=false
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.hasRetries=true
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.level.path=2
+200 {"executions":{"total":20,"passed":6,"failed":7},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.under.path=1005002
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.parentId=1005002
+200 {"executions":{"total":6,"passed":2,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.parentId=true
+200 {"executions":{"total":31,"failed":10,"passed":8},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.uniqueId=auto:golden12
+200 {"executions":{"total":1,"passed":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.testCaseHash=77012
+200 {"executions":{"total":1,"passed":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.testCaseId=case13
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.gte.duration=2
+200 {"executions":{"total":25,"passed":7,"failed":9},"defects":{"product_bug":{"total":3,"pb_golden":3}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.gte.endTime=1580601600000
+200 {"executions":{"total":39,"passed":11,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.in.issueType=ti001,pb_golden
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!in.issueType=pb_golden
+200 {"executions":{"total":1,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.issueType=true
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.issueType=false
+200 {"executions":{"total":38,"passed":11,"failed":9},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.autoAnalyzed=true
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED
+200 {"executions":{"total":2,"failed":2},"defects":{"product_bug":{"total":2,"pb_golden":2}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.cnt.issueComment=issue
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.any.ticketId=GOLD-1,GOLD-3
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.ticketId=GOLD-1,GOLD-2
+200 {"executions":{"total":1,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.ticketId=true
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.ex.ticketId=false&filter.in.status=FAILED
+200 {"executions":{"total":10,"passed":3,"failed":4},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.any.patternName=golden pattern two
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.patternName=golden pattern one,golden pattern two
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.any.clusterId=90011,90051
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.clusterId=90011,90012
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.compositeAttribute=feature:f1
+200 {"executions":{"total":13,"passed":4,"failed":3},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!has.compositeAttribute=feature:f1
+200 {"executions":{"total":28,"passed":7,"failed":9},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.any.compositeAttribute=nokey1,feature:f2
+200 {"executions":{"total":26,"passed":6,"failed":9},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.compositeAttribute=build:b1
+200 {"executions":{"total":41,"passed":11,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.levelAttribute=build:b1,feature:f0
+200 {"executions":{"total":14,"passed":4,"failed":4},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.compositeSystemAttribute=hidden:system
+200 {"executions":{"total":3,"passed":2,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.has.attributeKey=feature
+200 {"executions":{"total":41,"passed":11,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.any.attributeValue=emptykey
+200 {"executions":{"total":13,"passed":4,"failed":2},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.key=p1
+200 {"executions":{"total":6,"passed":2,"failed":1},"defects":{"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.cnt.value=v12
+200 {"executions":{"total":1,"passed":1},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.gte.statistics$executions$failed=1
+200 {"executions":{"total":33,"passed":9,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.statistics$executions$failed=0
+200 {"executions":{"total":8,"passed":2},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.!gte.statistics$executions$passed=1
+200 {"executions":{"total":9,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0
+200 {"executions":{"total":9,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.gte.statistics$defects$product_bug$pb_golden=1
+200 {"executions":{"total":12,"passed":3,"failed":6},"defects":{"product_bug":{"total":3,"pb_golden":3}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.statistics$defects$unknown$xx001=0
+200 {"executions":{"total":41,"passed":11,"failed":12},"defects":{"product_bug":{"total":3,"pb_golden":3},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.launchOwner=golden2@example.com
+200 {"executions":{},"defects":{}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.cnt.status=FAIL
+400 errorCode 40011
+/v1/golden/item/statistics?providerType=launch&launchId=9005&filter.eq.status=UNKNOWN
+400 errorCode 40011
+/v1/golden/item/statistics?providerType=launch&launchId=9005&predefinedFilter.collapsed=true
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED
+200 {"executions":{"total":3,"failed":3},"defects":{"product_bug":{"total":2,"pb_golden":2},"to_investigate":{"total":1,"ti001":1}}}
+/v1/golden/item/statistics?providerType=launch&launchId=9005&predefinedFilter.collapsed=true&filter.!in.type=STEP
+200 {"executions":{"total":1,"failed":1},"defects":{"product_bug":{"total":1,"pb_golden":1}}}
+/v1/golden/item?filter.eq.launchId=9001&page.sort=type,ASC&page.size=4&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&page.sort=startTime,ASC&page.size=7
+200 total 90 [1022003, 1022001, 1022012, 1022015, 1022018, 1022002, 1022021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&page.sort=status,ASC&page.size=7
+200 total 18 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.status=FAILED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 5 [1001003]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 25 [1022003, 1022021, 1022014, 1022017, 1022052, 1023002, 1023013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.status=FAILED&page.sort=status,ASC&page.size=7
+200 total 6 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 5 [1001003, 1001021, 1001014, 1001017, 1001052]
+/v1/golden/item?filter.eq.launchId=9001&filter.ne.status=FAILED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 13 [1001016, 1001018, 1001019, 1001020]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ne.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 65 [1022001, 1022012, 1022015, 1022018, 1022002, 1022013, 1022016]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ne.status=FAILED&page.sort=status,ASC&page.size=7
+200 total 12 [1021013, 1021020, 1021012, 1021019, 1021003, 1021014, 1021017]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ne.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 5 [1001002, 1001013, 1001016, 1001020, 1001051]
+/v1/golden/item?filter.eq.launchId=9001&filter.in.status=FAILED,SKIPPED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 9 [1001022, 1001050, 1001052, 1001001]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.status=FAILED,SKIPPED&page.sort=startTime,ASC&page.size=7
+200 total 38 [1022003, 1022001, 1022015, 1022021, 1022022, 1022014, 1022017]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.status=FAILED,SKIPPED&page.sort=status,ASC&page.size=7
+200 total 9 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021002]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.status=FAILED,SKIPPED&page.sort=startTime,ASC&page.size=7
+200 total 7 [1001003, 1001001, 1001015, 1001022, 1001017, 1001052, 1001050]
+/v1/golden/item?filter.eq.launchId=9001&filter.!in.status=PASSED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 13 [1001015, 1001018, 1001019, 1001021]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!in.status=PASSED&page.sort=startTime,ASC&page.size=7
+200 total 64 [1022003, 1022001, 1022012, 1022015, 1022018, 1022021, 1022019]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!in.status=PASSED&page.sort=status,ASC&page.size=7
+200 total 13 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!in.status=PASSED&page.sort=startTime,ASC&page.size=7
+200 total 6 [1001001, 1001012, 1001015, 1001019, 1001022, 1001050]
+/v1/golden/item?filter.eq.launchId=9001&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!in.status=PASSED,FAILED,SKIPPED,IN_PROGRESS,INTERRUPTED&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.ea.status=PASSED,FAILED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 10 [1001020, 1001021, 1001051, 1001052]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ea.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=7
+200 total 51 [1022003, 1022002, 1022021, 1022013, 1022016, 1022014, 1022017]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ea.status=PASSED,FAILED&page.sort=status,ASC&page.size=7
+200 total 11 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021003]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ea.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=7
+200 total 5 [1001003, 1001021, 1001014, 1001017, 1001052]
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.status=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.status=true&page.sort=startTime,ASC&page.size=7
+200 total 90 [1022003, 1022001, 1022012, 1022015, 1022018, 1022002, 1022021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.status=true&page.sort=status,ASC&page.size=7
+200 total 18 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.status=true&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.status=false&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.status=false&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.status=false&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.status=false&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.!ex.status=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!ex.status=true&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!ex.status=true&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!ex.status=true&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.status=1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.status=1&page.sort=startTime,ASC&page.size=7
+200 total 90 [1022003, 1022001, 1022012, 1022015, 1022018, 1022002, 1022021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.status=1&page.sort=status,ASC&page.size=7
+200 total 18 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.status=1&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.type=STEP&page.sort=type,ASC&page.size=4&page.page=2
+200 total 14 [1001015, 1001016, 1001018, 1001019]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 70 [1022012, 1022015, 1022018, 1022021, 1022013, 1022016, 1022019]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.type=STEP&page.sort=status,ASC&page.size=7
+200 total 14 [1021011, 1021015, 1021018, 1021022, 1021050, 1021013, 1021020]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.ne.type=STEP&page.sort=type,ASC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ne.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 20 [1022003, 1022001, 1022002, 1022017, 1023003, 1023001, 1023002]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ne.type=STEP&page.sort=status,ASC&page.size=7
+200 total 4 [1021001, 1021003, 1021017, 1021002]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ne.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.in.type=SUITE,TEST&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.type=SUITE,TEST&page.sort=startTime,ASC&page.size=7
+200 total 15 [1022003, 1022001, 1022002, 1023003, 1023001, 1023002, 1025003]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.type=SUITE,TEST&page.sort=status,ASC&page.size=7
+200 total 3 [1021001, 1021003, 1021002]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.type=SUITE,TEST&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.!in.type=STEP,BEFORE_METHOD&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!in.type=STEP,BEFORE_METHOD&page.sort=startTime,ASC&page.size=7
+200 total 15 [1022003, 1022001, 1022002, 1023003, 1023001, 1023002, 1025003]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!in.type=STEP,BEFORE_METHOD&page.sort=status,ASC&page.size=7
+200 total 3 [1021001, 1021003, 1021002]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!in.type=STEP,BEFORE_METHOD&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.in.status=FAILED&filter.in.type=STEP&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.status=FAILED&filter.in.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 19 [1022021, 1022014, 1022052, 1023013, 1023016, 1023020, 1023051]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.status=FAILED&filter.in.type=STEP&page.sort=status,ASC&page.size=7
+200 total 5 [1021011, 1021015, 1021018, 1021022, 1021050]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.status=FAILED&filter.in.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001052]
+/v1/golden/item?filter.eq.launchId=9001&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 6 [1001020, 1001021]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true&page.sort=startTime,ASC&page.size=7
+200 total 31 [1022021, 1022013, 1022016, 1022014, 1022017, 1022020, 1023012]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true&page.sort=status,ASC&page.size=7
+200 total 6 [1021015, 1021018, 1021022, 1021014, 1021017, 1021021]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.status=FAILED,PASSED&filter.eq.hasChildren=false&filter.eq.hasStats=true&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.!in.status=PASSED&filter.eq.hasChildren=false&page.sort=type,ASC&page.size=4&page.page=2
+200 total 9 [1001018, 1001019, 1001021, 1001022]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!in.status=PASSED&filter.eq.hasChildren=false&page.sort=startTime,ASC&page.size=7
+200 total 45 [1022012, 1022015, 1022018, 1022021, 1022019, 1022022, 1022014]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!in.status=PASSED&filter.eq.hasChildren=false&page.sort=status,ASC&page.size=7
+200 total 9 [1021015, 1021018, 1021022, 1021013, 1021020, 1021012, 1021019]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!in.status=PASSED&filter.eq.hasChildren=false&page.sort=startTime,ASC&page.size=7
+200 total 4 [1001012, 1001015, 1001019, 1001022]
+/v1/golden/item?filter.eq.launchId=9001&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=7
+200 total 5 [1023013, 1023016, 1026013, 1028001, 1028022]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1&page.sort=status,ASC&page.size=7
+200 total 2 [1021001, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.status=FAILED&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1&page.sort=startTime,ASC&page.size=7
+200 total 12 [1022003, 1022021, 1022017, 1023013, 1025021, 1025011, 1026003]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1&page.sort=status,ASC&page.size=7
+200 total 3 [1021001, 1021011, 1021015]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.status=FAILED&filter.gte.statistics$defects$product_bug$total=1&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001003, 1001021, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.cnt.name=login&page.sort=type,ASC&page.size=4&page.page=2
+200 total 8 [1001020, 1001022, 1001050, 1001052]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.cnt.name=login&page.sort=startTime,ASC&page.size=7
+200 total 40 [1022012, 1022018, 1022016, 1022022, 1022014, 1022020, 1022052]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.cnt.name=login&page.sort=status,ASC&page.size=7
+200 total 8 [1021018, 1021022, 1021050, 1021020, 1021012, 1021014, 1021052]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.cnt.name=login&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.hasStats=false&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.hasStats=false&page.sort=startTime,ASC&page.size=7
+200 total 15 [1022051, 1022052, 1022050, 1023051, 1023052, 1023050, 1025051]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.hasStats=false&page.sort=status,ASC&page.size=7
+200 total 3 [1021050, 1021052, 1021051]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.hasStats=false&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.hasRetries=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.hasRetries=true&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022013, 1023013, 1025013, 1026013, 1028013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.hasRetries=true&page.sort=status,ASC&page.size=7
+200 total 1 [1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.hasRetries=true&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.level.path=2&page.sort=type,ASC&page.size=4&page.page=2
+200 total 2 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.level.path=2&page.sort=startTime,ASC&page.size=7
+200 total 10 [1022003, 1022002, 1023003, 1023002, 1025003, 1025002, 1026003]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.level.path=2&page.sort=status,ASC&page.size=7
+200 total 2 [1021003, 1021002]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.level.path=2&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.under.path=1001002&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.under.path=1001002&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.under.path=1001002&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.under.path=1001002&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.parentId=1001002&page.sort=type,ASC&page.size=4&page.page=2
+200 total 6 [1001015, 1001016]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.parentId=1001002&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.parentId=1001002&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.parentId=1001002&page.sort=startTime,ASC&page.size=7
+200 total 6 [1001012, 1001015, 1001013, 1001016, 1001011, 1001014]
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.parentId=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 17 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.parentId=true&page.sort=startTime,ASC&page.size=7
+200 total 85 [1022003, 1022012, 1022015, 1022018, 1022002, 1022021, 1022013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.parentId=true&page.sort=status,ASC&page.size=7
+200 total 17 [1021011, 1021015, 1021018, 1021022, 1021050, 1021013, 1021020]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.parentId=true&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.uniqueId=auto:golden12&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.uniqueId=auto:golden12&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022012, 1023012, 1025012, 1026012, 1028012]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.uniqueId=auto:golden12&page.sort=status,ASC&page.size=7
+200 total 1 [1021012]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.uniqueId=auto:golden12&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.testCaseHash=77012&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.testCaseHash=77012&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022012, 1023012, 1025012, 1026012, 1028012]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.testCaseHash=77012&page.sort=status,ASC&page.size=7
+200 total 1 [1021012]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.testCaseHash=77012&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.testCaseId=case13&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.testCaseId=case13&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.testCaseId=case13&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.testCaseId=case13&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.gte.duration=2&page.sort=type,ASC&page.size=4&page.page=2
+200 total 9 [1001019, 1001022, 1001052, 1001002]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.gte.duration=2&page.sort=startTime,ASC&page.size=7
+200 total 42 [1022003, 1022012, 1022002, 1022013, 1022019, 1022022, 1022014]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.gte.duration=2&page.sort=status,ASC&page.size=7
+200 total 8 [1021018, 1021022, 1021013, 1021003, 1021014, 1021017, 1021052]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.gte.duration=2&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001003, 1001017, 1001052]
+/v1/golden/item?filter.eq.launchId=9001&filter.gte.endTime=1580601600000&page.sort=type,ASC&page.size=4&page.page=2
+200 total 16 [1001015, 1001016, 1001019, 1001020]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.gte.endTime=1580601600000&page.sort=startTime,ASC&page.size=7
+200 total 77 [1022003, 1022001, 1022012, 1022015, 1022002, 1022021, 1022013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.gte.endTime=1580601600000&page.sort=status,ASC&page.size=7
+200 total 16 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.gte.endTime=1580601600000&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001003, 1001017, 1001052]
+/v1/golden/item?filter.eq.launchId=9001&filter.in.issueType=ti001,pb_golden&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.in.issueType=ti001,pb_golden&page.sort=startTime,ASC&page.size=7
+200 total 17 [1022021, 1022014, 1022017, 1023013, 1023016, 1023020, 1025018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.in.issueType=ti001,pb_golden&page.sort=status,ASC&page.size=7
+200 total 4 [1021011, 1021015, 1021018, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.in.issueType=ti001,pb_golden&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.!in.issueType=pb_golden&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!in.issueType=pb_golden&page.sort=startTime,ASC&page.size=7
+200 total 8 [1022014, 1023016, 1023020, 1025018, 1025014, 1026020, 1028018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!in.issueType=pb_golden&page.sort=status,ASC&page.size=7
+200 total 2 [1021018, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!in.issueType=pb_golden&page.sort=startTime,ASC&page.size=7
+200 total 1 [1001014]
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.issueType=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.issueType=true&page.sort=startTime,ASC&page.size=7
+200 total 17 [1022021, 1022014, 1022017, 1023013, 1023016, 1023020, 1025018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.issueType=true&page.sort=status,ASC&page.size=7
+200 total 4 [1021011, 1021015, 1021018, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.issueType=true&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.issueType=false&page.sort=type,ASC&page.size=4&page.page=2
+200 total 15 [1001016, 1001018, 1001019, 1001020]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.issueType=false&page.sort=startTime,ASC&page.size=7
+200 total 73 [1022003, 1022001, 1022012, 1022015, 1022018, 1022002, 1022013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.issueType=false&page.sort=status,ASC&page.size=7
+200 total 14 [1021001, 1021050, 1021013, 1021020, 1021012, 1021019, 1021003]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.issueType=false&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001013, 1001016, 1001020]
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.autoAnalyzed=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 2 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.autoAnalyzed=true&page.sort=startTime,ASC&page.size=7
+200 total 6 [1022021, 1022017, 1023013, 1025021, 1026013, 1026017]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.autoAnalyzed=true&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.autoAnalyzed=true&page.sort=startTime,ASC&page.size=7
+200 total 2 [1001021, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 14 [1022021, 1022014, 1022017, 1023013, 1023016, 1025018, 1025021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED&page.sort=status,ASC&page.size=7
+200 total 3 [1021011, 1021018, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.ignoreAnalyzer=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.cnt.issueComment=issue&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.cnt.issueComment=issue&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022021, 1025018, 1025021, 1028015, 1028018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.cnt.issueComment=issue&page.sort=status,ASC&page.size=7
+200 total 2 [1021015, 1021018]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.cnt.issueComment=issue&page.sort=startTime,ASC&page.size=7
+200 total 1 [1001021]
+/v1/golden/item?filter.eq.launchId=9001&filter.any.ticketId=GOLD-1,GOLD-3&page.sort=type,ASC&page.size=4&page.page=2
+200 total 2 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.any.ticketId=GOLD-1,GOLD-3&page.sort=startTime,ASC&page.size=7
+200 total 9 [1022021, 1022017, 1023013, 1023016, 1023020, 1025021, 1026013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.any.ticketId=GOLD-1,GOLD-3&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.any.ticketId=GOLD-1,GOLD-3&page.sort=startTime,ASC&page.size=7
+200 total 2 [1001021, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.has.ticketId=GOLD-1,GOLD-2&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.ticketId=GOLD-1,GOLD-2&page.sort=startTime,ASC&page.size=7
+200 total 3 [1023016, 1023020, 1026020]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.ticketId=GOLD-1,GOLD-2&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.ticketId=GOLD-1,GOLD-2&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.ticketId=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 2 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.ticketId=true&page.sort=startTime,ASC&page.size=7
+200 total 9 [1022021, 1022017, 1023013, 1023016, 1023020, 1025021, 1026013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.ticketId=true&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.ticketId=true&page.sort=startTime,ASC&page.size=7
+200 total 2 [1001021, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.ex.ticketId=false&filter.in.status=FAILED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.ex.ticketId=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 16 [1022003, 1022014, 1022052, 1023002, 1023051, 1025018, 1025011]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.ex.ticketId=false&filter.in.status=FAILED&page.sort=status,ASC&page.size=7
+200 total 6 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.ex.ticketId=false&filter.in.status=FAILED&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001003, 1001014, 1001052]
+/v1/golden/item?filter.eq.launchId=9001&filter.any.patternName=golden pattern two&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.any.patternName=golden pattern two&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022021, 1025018, 1025021, 1028015, 1028018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.any.patternName=golden pattern two&page.sort=status,ASC&page.size=7
+200 total 2 [1021015, 1021018]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.any.patternName=golden pattern two&page.sort=startTime,ASC&page.size=7
+200 total 1 [1001021]
+/v1/golden/item?filter.eq.launchId=9001&filter.has.patternName=golden pattern one,golden pattern two&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.patternName=golden pattern one,golden pattern two&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022021, 1025018, 1025021, 1028015, 1028018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.patternName=golden pattern one,golden pattern two&page.sort=status,ASC&page.size=7
+200 total 2 [1021015, 1021018]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.patternName=golden pattern one,golden pattern two&page.sort=startTime,ASC&page.size=7
+200 total 1 [1001021]
+/v1/golden/item?filter.eq.launchId=9001&filter.any.clusterId=90011,90051&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.any.clusterId=90011,90051&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.any.clusterId=90011,90051&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.any.clusterId=90011,90051&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.has.clusterId=90011,90012&page.sort=type,ASC&page.size=4&page.page=2
+200 total 0 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.clusterId=90011,90012&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.clusterId=90011,90012&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.clusterId=90011,90012&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.has.compositeAttribute=feature:f1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 5 [1001001]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=7
+200 total 25 [1022001, 1022013, 1022016, 1022019, 1022022, 1023001, 1023013]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.compositeAttribute=feature:f1&page.sort=status,ASC&page.size=7
+200 total 5 [1021001, 1021022, 1021013, 1021019, 1021016]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.!has.compositeAttribute=feature:f1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 13 [1001015, 1001018, 1001020, 1001021]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=7
+200 total 65 [1022003, 1022012, 1022015, 1022018, 1022002, 1022021, 1022011]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!has.compositeAttribute=feature:f1&page.sort=status,ASC&page.size=7
+200 total 13 [1021011, 1021015, 1021018, 1021050, 1021020, 1021012, 1021003]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!has.compositeAttribute=feature:f1&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.any.compositeAttribute=nokey1,feature:f2&page.sort=type,ASC&page.size=4&page.page=2
+200 total 9 [1001020, 1001021, 1001051, 1001002]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.any.compositeAttribute=nokey1,feature:f2&page.sort=startTime,ASC&page.size=7
+200 total 45 [1022003, 1022015, 1022002, 1022021, 1022011, 1022014, 1022017]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.any.compositeAttribute=nokey1,feature:f2&page.sort=status,ASC&page.size=7
+200 total 9 [1021011, 1021015, 1021020, 1021003, 1021014, 1021017, 1021021]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.any.compositeAttribute=nokey1,feature:f2&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.has.compositeAttribute=build:b1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.compositeAttribute=build:b1&page.sort=startTime,ASC&page.size=7
+200 total 18 [1025003, 1025001, 1025012, 1025015, 1025018, 1025002, 1025021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.compositeAttribute=build:b1&page.sort=status,ASC&page.size=7
+200 total 18 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.compositeAttribute=build:b1&page.sort=startTime,ASC&page.size=7
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002, 1001021]
+/v1/golden/item?filter.eq.launchId=9001&filter.has.levelAttribute=build:b1,feature:f0&page.sort=type,ASC&page.size=4&page.page=2
+200 total 5 [1001003]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.levelAttribute=build:b1,feature:f0&page.sort=startTime,ASC&page.size=7
+200 total 5 [1025003, 1025012, 1025015, 1025018, 1025021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.levelAttribute=build:b1,feature:f0&page.sort=status,ASC&page.size=7
+200 total 5 [1021015, 1021018, 1021012, 1021003, 1021021]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.levelAttribute=build:b1,feature:f0&page.sort=startTime,ASC&page.size=7
+200 total 5 [1001003, 1001012, 1001015, 1001018, 1001021]
+/v1/golden/item?filter.eq.launchId=9001&filter.has.compositeSystemAttribute=hidden:system&page.sort=type,ASC&page.size=4&page.page=2
+200 total 4 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.compositeSystemAttribute=hidden:system&page.sort=startTime,ASC&page.size=7
+200 total 20 [1022012, 1022016, 1022020, 1022052, 1023012, 1023016, 1023020]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.compositeSystemAttribute=hidden:system&page.sort=status,ASC&page.size=7
+200 total 4 [1021020, 1021012, 1021052, 1021016]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.compositeSystemAttribute=hidden:system&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.has.attributeKey=feature&page.sort=type,ASC&page.size=4&page.page=2
+200 total 15 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.has.attributeKey=feature&page.sort=startTime,ASC&page.size=7
+200 total 75 [1022003, 1022001, 1022012, 1022015, 1022018, 1022002, 1022021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.has.attributeKey=feature&page.sort=status,ASC&page.size=7
+200 total 15 [1021001, 1021011, 1021015, 1021018, 1021022, 1021013, 1021020]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.has.attributeKey=feature&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.any.attributeValue=emptykey&page.sort=type,ASC&page.size=4&page.page=2
+200 total 5 [1001001]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.any.attributeValue=emptykey&page.sort=startTime,ASC&page.size=7
+200 total 25 [1022001, 1022021, 1022016, 1022011, 1022051, 1023001, 1023021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.any.attributeValue=emptykey&page.sort=status,ASC&page.size=7
+200 total 5 [1021001, 1021011, 1021021, 1021016, 1021051]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.any.attributeValue=emptykey&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.key=p1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 6 [1001020, 1001022]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.key=p1&page.sort=startTime,ASC&page.size=7
+200 total 30 [1022012, 1022018, 1022016, 1022022, 1022014, 1022020, 1023012]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.key=p1&page.sort=status,ASC&page.size=7
+200 total 6 [1021018, 1021022, 1021020, 1021012, 1021014, 1021016]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.key=p1&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.cnt.value=v12&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.cnt.value=v12&page.sort=startTime,ASC&page.size=7
+200 total 5 [1022012, 1023012, 1025012, 1026012, 1028012]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.cnt.value=v12&page.sort=status,ASC&page.size=7
+200 total 1 [1021012]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.cnt.value=v12&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.gte.statistics$executions$failed=1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 6 [1001002, 1001003]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.gte.statistics$executions$failed=1&page.sort=startTime,ASC&page.size=7
+200 total 32 [1022003, 1022001, 1022002, 1022021, 1022014, 1022017, 1023003]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.gte.statistics$executions$failed=1&page.sort=status,ASC&page.size=7
+200 total 7 [1021001, 1021011, 1021015, 1021018, 1021022, 1021003, 1021002]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.gte.statistics$executions$failed=1&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.statistics$executions$failed=0&page.sort=type,ASC&page.size=4&page.page=2
+200 total 12 [1001016, 1001018, 1001019, 1001020]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.statistics$executions$failed=0&page.sort=startTime,ASC&page.size=7
+200 total 58 [1022012, 1022015, 1022018, 1022013, 1022016, 1022019, 1022011]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.statistics$executions$failed=0&page.sort=status,ASC&page.size=7
+200 total 11 [1021050, 1021013, 1021020, 1021012, 1021019, 1021014, 1021017]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.statistics$executions$failed=0&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001013, 1001016, 1001020]
+/v1/golden/item?filter.eq.launchId=9001&filter.!gte.statistics$executions$passed=1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 12 [1001015, 1001018, 1001019, 1001021]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.!gte.statistics$executions$passed=1&page.sort=startTime,ASC&page.size=7
+200 total 61 [1022012, 1022015, 1022018, 1022021, 1022019, 1022011, 1022022]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.!gte.statistics$executions$passed=1&page.sort=status,ASC&page.size=7
+200 total 12 [1021011, 1021015, 1021018, 1021022, 1021050, 1021013, 1021020]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.!gte.statistics$executions$passed=1&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001012, 1001015, 1001022]
+/v1/golden/item?filter.eq.launchId=9001&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0&page.sort=type,ASC&page.size=4&page.page=2
+200 total 8 [1001015, 1001018, 1001021, 1001022]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0&page.sort=startTime,ASC&page.size=7
+200 total 41 [1022012, 1022015, 1022018, 1022021, 1022011, 1022022, 1022014]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0&page.sort=status,ASC&page.size=7
+200 total 8 [1021011, 1021015, 1021018, 1021022, 1021013, 1021020, 1021012]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.gte.statistics$executions$total=1&filter.eq.statistics$executions$passed=0&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001012, 1001015, 1001022]
+/v1/golden/item?filter.eq.launchId=9001&filter.gte.statistics$defects$product_bug$pb_golden=1&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.gte.statistics$defects$product_bug$pb_golden=1&page.sort=startTime,ASC&page.size=7
+200 total 12 [1022003, 1022021, 1022017, 1023013, 1025021, 1025011, 1026003]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.gte.statistics$defects$product_bug$pb_golden=1&page.sort=status,ASC&page.size=7
+200 total 3 [1021001, 1021011, 1021015]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.gte.statistics$defects$product_bug$pb_golden=1&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001003, 1001021, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.statistics$defects$unknown$xx001=0&page.sort=type,ASC&page.size=4&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,ASC&page.size=7
+200 total 90 [1022003, 1022001, 1022012, 1022015, 1022018, 1022002, 1022021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.statistics$defects$unknown$xx001=0&page.sort=status,ASC&page.size=7
+200 total 18 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.statistics$defects$unknown$xx001=0&page.sort=startTime,ASC&page.size=7
+200 total 0 []
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.launchOwner=golden2@example.com&page.sort=type,ASC&page.size=4&page.page=2
+200 total 18 [1001014, 1001015, 1001016, 1001018]
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.launchOwner=golden2@example.com&page.sort=startTime,ASC&page.size=7
+200 total 18 [1026003, 1026001, 1026012, 1026015, 1026018, 1026002, 1026021]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.launchOwner=golden2@example.com&page.sort=status,ASC&page.size=7
+200 total 18 [1021001, 1021011, 1021015, 1021018, 1021022, 1021050, 1021013]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.launchOwner=golden2@example.com&page.sort=startTime,ASC&page.size=7
+200 total 18 [1001003, 1001001, 1001012, 1001015, 1001018, 1001002, 1001021]
+/v1/golden/item?filter.eq.launchId=9001&filter.cnt.status=FAIL&page.sort=type,ASC&page.size=4&page.page=2
+400 errorCode 40011
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.cnt.status=FAIL&page.sort=startTime,ASC&page.size=7
+400 errorCode 40011
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.cnt.status=FAIL&page.sort=status,ASC&page.size=7
+400 errorCode 40011
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.cnt.status=FAIL&page.sort=startTime,ASC&page.size=7
+400 errorCode 40011
+/v1/golden/item?filter.eq.launchId=9001&filter.eq.status=UNKNOWN&page.sort=type,ASC&page.size=4&page.page=2
+400 errorCode 40011
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&filter.eq.status=UNKNOWN&page.sort=startTime,ASC&page.size=7
+400 errorCode 40011
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&filter.eq.status=UNKNOWN&page.sort=status,ASC&page.size=7
+400 errorCode 40011
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&filter.eq.status=UNKNOWN&page.sort=startTime,ASC&page.size=7
+400 errorCode 40011
+/v1/golden/item?filter.eq.launchId=9001&predefinedFilter.collapsed=true&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&predefinedFilter.collapsed=true&page.sort=startTime,ASC&page.size=7
+200 total 17 [1022021, 1022014, 1022017, 1023013, 1023016, 1023020, 1025018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&predefinedFilter.collapsed=true&page.sort=status,ASC&page.size=7
+200 total 4 [1021011, 1021015, 1021018, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&predefinedFilter.collapsed=true&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED&page.sort=type,ASC&page.size=4&page.page=2
+200 total 3 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=7
+200 total 17 [1022021, 1022014, 1022017, 1023013, 1023016, 1023020, 1025018]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED&page.sort=status,ASC&page.size=7
+200 total 4 [1021011, 1021015, 1021018, 1021022]
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&predefinedFilter.collapsed=true&filter.in.status=PASSED,FAILED&page.sort=startTime,ASC&page.size=7
+200 total 3 [1001021, 1001014, 1001017]
+/v1/golden/item?filter.eq.launchId=9001&predefinedFilter.collapsed=true&filter.!in.type=STEP&page.sort=type,ASC&page.size=4&page.page=2
+200 total 1 []
+/v1/golden/item?filterId=9001&isLatest=false&launchesLimit=5&predefinedFilter.collapsed=true&filter.!in.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 2 [1022017, 1026017]
+/v1/golden/item?filterId=9002&isLatest=true&launchesLimit=20&predefinedFilter.collapsed=true&filter.!in.type=STEP&page.sort=status,ASC&page.size=7
+200 total 0 []
+/v1/golden/item/v2?providerType=baseline&launchId=9001&baselineLaunchId=9002&predefinedFilter.collapsed=true&filter.!in.type=STEP&page.sort=startTime,ASC&page.size=7
+200 total 1 [1001017]

@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.jooq.Condition;
 import org.jooq.Operator;
@@ -59,15 +60,21 @@ public class CompositeFilter implements Queryable {
     QueryBuilder query = QueryBuilder.newBuilder(this.target);
     Map<ConditionType, Condition> conditions = toCondition();
     return query.addCondition(conditions.get(ConditionType.WHERE))
+        .addCondition(conditions.get(ConditionType.SEMI_JOIN))
         .addHavingCondition(conditions.get(ConditionType.HAVING))
         .getQuerySupplier();
   }
 
   @Override
   public Map<ConditionType, Condition> toCondition() {
+    return toCondition(true);
+  }
+
+  @Override
+  public Map<ConditionType, Condition> toCondition(boolean conjunction) {
     Map<ConditionType, Condition> resultedConditions = new HashMap<>();
     for (Queryable filter : filters) {
-      filter.toCondition().forEach((conditionType, condition) -> {
+      filter.toCondition(conjunction && operator == Operator.AND).forEach((conditionType, condition) -> {
         Condition compositeCondition = resultedConditions.getOrDefault(conditionType,
             DSL.noCondition());
         resultedConditions.put(conditionType,
@@ -75,6 +82,13 @@ public class CompositeFilter implements Queryable {
       });
     }
     return resultedConditions;
+  }
+
+  @Override
+  public Set<String> getJoinedCriteria(boolean conjunction) {
+    return filters.stream()
+        .flatMap(filter -> filter.getJoinedCriteria(conjunction && operator == Operator.AND).stream())
+        .collect(Collectors.toSet());
   }
 
   @Override

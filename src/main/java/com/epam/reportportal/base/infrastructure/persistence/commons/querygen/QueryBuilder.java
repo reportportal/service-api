@@ -55,6 +55,7 @@ import org.jooq.Record;
 import org.jooq.SelectQuery;
 import org.jooq.SortOrder;
 import org.jooq.TableLike;
+import org.jooq.impl.DSL;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
@@ -133,6 +134,11 @@ public class QueryBuilder {
   private QuerySupplier query;
 
   private FilterTarget filterTarget;
+
+  /**
+   * Names of the statistics fields that are joined to the query
+   */
+  private final Set<String> joinedStatistics = new HashSet<>();
 
   private QueryBuilder(FilterTarget target) {
     filterTarget = target;
@@ -245,6 +251,18 @@ public class QueryBuilder {
   }
 
   /**
+   * Leaves out the grouping by the entity id when it is redundant, see {@link FilterTarget#toOneTables()}. The rows are
+   * the same, but the database may take them in the order of an index and stop at the limit. The rows with equal sort
+   * values may come in another order, so a sorted query should also be sorted by the id.
+   *
+   * @return QueryBuilder
+   */
+  public QueryBuilder withoutRedundantGrouping() {
+    query.skipRedundantGrouping(filterTarget.toOneTables()::contains);
+    return this;
+  }
+
+  /**
    * Add limit
    *
    * @param limit Limit
@@ -286,6 +304,14 @@ public class QueryBuilder {
       if (!order.getProperty().equalsIgnoreCase(CRITERIA_ID) && !sortingSelect.contains(sorting)) {
         query.addSelect(field(criteria.getAggregateCriteria()).as(criteria.getFilterCriteria()));
         sortingSelect.add(sorting);
+      }
+      if (order.getProperty().startsWith(STATISTICS_KEY) && !joinedStatistics.isEmpty()
+          && joinedStatistics.add(order.getProperty())) {
+        query.replaceJoin(statisticsJoin(filterTarget, joinedStatistics));
+      }
+      if (order.getProperty().startsWith(STATISTICS_KEY)
+          || !criteria.getAggregateCriteria().equals(criteria.getQueryCriteria())) {
+        query.withAggregates();
       }
       Field<?> sortField = field(criteria.getAggregateCriteria());
 
@@ -370,7 +396,22 @@ public class QueryBuilder {
     return this;
   }
 
+  /**
+   * Joins only the statistics that the filter and the sort use, there is one row for each entity and name.
+   */
+  private static JoinEntity statisticsJoin(FilterTarget filterTarget, Set<String> names) {
+    JoinEntity allStatistics = STATISTICS_TARGET_MAPPING.get(filterTarget).get(0);
+    Field<Long> statisticsFieldId = filterTarget == FilterTarget.LAUNCH_TARGET
+        ? LAUNCH_STATISTICS.STATISTICS_FIELD_ID : STATISTICS.STATISTICS_FIELD_ID;
+    return JoinEntity.of(allStatistics.getTable(), allStatistics.getJoinType(),
+        allStatistics.getJoinCondition().and(statisticsFieldId.eq(DSL.any(DSL.array(
+            DSL.select(STATISTICS_FIELD.SF_ID).from(STATISTICS_FIELD).where(STATISTICS_FIELD.NAME.in(names)))))));
+  }
+
   private void addJoinsToQuery(QuerySupplier query, FilterTarget filterTarget, Set<String> fields) {
+    if (STATISTICS_TARGET_MAPPING.containsKey(filterTarget)) {
+      fields.stream().filter(it -> it.startsWith(STATISTICS_KEY)).forEach(joinedStatistics::add);
+    }
     Map<TableLike, JoinEntity> joinTables = new LinkedHashMap<>();
     fields.forEach(it -> {
       if (it.startsWith(STATISTICS_KEY)) {
@@ -392,6 +433,9 @@ public class QueryBuilder {
     });
     joinTables.forEach((key, value) -> query.addJoin(value.getTable(), value.getJoinType(),
         value.getJoinCondition()));
+    if (!joinedStatistics.isEmpty()) {
+      query.replaceJoin(statisticsJoin(filterTarget, joinedStatistics));
+    }
   }
 
   /**

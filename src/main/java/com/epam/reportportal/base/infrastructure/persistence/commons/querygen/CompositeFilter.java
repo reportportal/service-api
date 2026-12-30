@@ -65,9 +65,14 @@ public class CompositeFilter implements Queryable {
 
   @Override
   public Map<ConditionType, Condition> toCondition() {
+    return toCondition(true);
+  }
+
+  @Override
+  public Map<ConditionType, Condition> toCondition(boolean conjunction) {
     Map<ConditionType, Condition> resultedConditions = new HashMap<>();
     for (Queryable filter : filters) {
-      filter.toCondition().forEach((conditionType, condition) -> {
+      filter.toCondition(conjunction && operator == Operator.AND).forEach((conditionType, condition) -> {
         Condition compositeCondition = resultedConditions.getOrDefault(conditionType,
             DSL.noCondition());
         resultedConditions.put(conditionType,

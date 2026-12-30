@@ -269,7 +269,9 @@ public class LogRepositoryCustomImpl implements LogRepositoryCustom {
             .wrap()
             .withWrapperSort(pageable.getSort())
             .build())), pageable,
-        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, joinFields).build()));
+        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
+            .withoutRedundantGrouping()
+            .build()));
   }
 
   @Override

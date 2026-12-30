@@ -127,13 +127,24 @@ public class Filter implements Serializable, Queryable {
 
   @Override
   public Map<ConditionType, org.jooq.Condition> toCondition() {
+    return toCondition(true);
+  }
+
+  @Override
+  public Map<ConditionType, org.jooq.Condition> toCondition(boolean conjunction) {
+    boolean onlyAnd = conjunction && isConjunction(filterConditions);
     Map<ConditionType, org.jooq.Condition> resultedConditions = new HashMap<>();
     for (ConvertibleCondition filterCondition : filterConditions) {
-      filterCondition.toCondition(this.target)
+      filterCondition.toCondition(this.target, onlyAnd)
           .forEach((key, value) -> addTransformedCondition(resultedConditions,
               filterCondition.getOperator(), value, key));
     }
     return resultedConditions;
+  }
+
+  private static boolean isConjunction(List<ConvertibleCondition> conditions) {
+    return conditions.stream().allMatch(condition -> condition.getOperator() == Operator.AND
+        && (!(condition instanceof CompositeFilterCondition composite) || isConjunction(composite.getConditions())));
   }
 
   /**

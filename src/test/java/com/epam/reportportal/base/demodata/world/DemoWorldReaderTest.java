@@ -340,6 +340,22 @@ class DemoWorldReaderTest {
   }
 
   @Test
+  void itemEndsAfterItsLaunch() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1))
+        .put("endOffsetMs", launch.get("endOffsetMs").asLong() + 7));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i1: ends 7 ms after its launch"));
+  }
+
+  @Test
+  void logAfterItsLaunch() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1).get("logs").get(0))
+        .put("offsetMs", launch.get("endOffsetMs").asLong() + 9));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i1: log at 9 ms after its launch"));
+  }
+
+  @Test
   void unknownCasePlaceholder() throws IOException {
     copyShipped();
     editLaunch(launch -> ((ObjectNode) launch).put("description", "Gate: ${case:NOPE-1}"));

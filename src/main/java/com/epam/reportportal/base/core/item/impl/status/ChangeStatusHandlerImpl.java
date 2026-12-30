@@ -45,6 +45,7 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import javax.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -81,6 +82,19 @@ public class ChangeStatusHandlerImpl implements ChangeStatusHandler {
     }
     // The projection may only end the method early. Every change is decided by changeParentStatus on the entity.
     if (reportingItemQueries.findItemState(parentId).filter(ChangeStatusHandlerImpl::isNothingToChange).isPresent()) {
+      return;
+    }
+    changeParentStatus(childItem, membershipDetails, user);
+  }
+
+  @Override
+  public void changeParentStatusOfFinishedLeaf(TestItem childItem, @Nullable ItemState parent,
+      MembershipDetails membershipDetails, ReportPortalUser user) {
+    if (childItem.getParentId() == null) {
+      return;
+    }
+    // as above: the state may only end the method early
+    if (parent != null && isNothingToChange(parent)) {
       return;
     }
     changeParentStatus(childItem, membershipDetails, user);

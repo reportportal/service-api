@@ -67,6 +67,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.tms.TmsTestC
 import com.epam.reportportal.base.ws.BaseMvcTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -691,6 +692,29 @@ public class TmsTestCaseIntegrationTest extends BaseMvcTest {
     assertEquals(testCaseRQ.getName(), testCase.get().getName());
     assertEquals(testCaseRQ.getDescription(), testCase.get().getDescription());
     assertEquals(testCaseRQ.getTestFolderId(), testCase.get().getTestFolder().getId());
+  }
+
+  @Test
+  void updateTestCaseKeepsSourceUpdatedAtOfTheSync() throws Exception {
+    var sourceUpdatedAt = Instant.parse("2026-01-15T10:00:00Z");
+    var testCase = testCaseRepository.findById(5L).orElseThrow();
+    testCase.setSourceUpdatedAt(sourceUpdatedAt);
+    testCaseRepository.saveAndFlush(testCase);
+
+    var request = new TmsTestCaseRQ();
+    request.setName("Updated by PUT");
+    request.setTestFolderId(5L);
+    mockMvc.perform(put("/v1/project/" + SUPERADMIN_PROJECT_KEY + "/tms/test-case/5")
+            .contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsString(request))
+            .with(token(oAuthHelper.getSuperadminToken())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Updated by PUT"));
+
+    entityManager.flush();
+    entityManager.clear();
+    assertEquals(sourceUpdatedAt,
+        testCaseRepository.findById(5L).orElseThrow().getSourceUpdatedAt());
   }
 
   @Test

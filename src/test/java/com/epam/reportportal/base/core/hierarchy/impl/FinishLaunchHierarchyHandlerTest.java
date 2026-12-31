@@ -23,6 +23,7 @@ import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPorta
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchAttributeRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
@@ -62,6 +63,11 @@ class FinishLaunchHierarchyHandlerTest {
   private final IssueEntityRepository issueEntityRepository = mock(IssueEntityRepository.class);
   private final ChangeStatusHandler changeStatusHandler = mock(ChangeStatusHandler.class);
   private final TestItemStatisticsService statisticsService = mock(TestItemStatisticsService.class);
+  // every item the handler asks for is still in progress under the row lock
+  private final ReportingItemQueries reportingItemQueries = mock(ReportingItemQueries.class,
+      invocation -> "lockResultsOfInProgress".equals(invocation.getMethod().getName())
+          ? List.copyOf(invocation.<java.util.Collection<Long>>getArgument(0))
+          : org.mockito.Mockito.RETURNS_DEFAULTS.answer(invocation));
 
   private final FinishLaunchHierarchyHandler finishLaunchHierarchyHandler = new FinishLaunchHierarchyHandler(
       launchRepository,
@@ -71,7 +77,8 @@ class FinishLaunchHierarchyHandlerTest {
       issueEntityRepository,
       launchAttributeRepository,
       changeStatusHandler,
-      statisticsService
+      statisticsService,
+      reportingItemQueries
   );
 
   @Test

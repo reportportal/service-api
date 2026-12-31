@@ -49,7 +49,6 @@ import com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRep
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItem;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedItemPage;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedStep;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -70,7 +69,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +77,6 @@ import org.jooq.Operator;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Service;
@@ -98,8 +95,6 @@ public class GetLogHandlerImpl implements GetLogHandler {
   public static final String EXCLUDE_EMPTY_STEPS = "excludeEmptySteps";
   public static final String EXCLUDE_LOG_CONTENT = "excludeLogContent";
 
-  private static final int NESTED_STEP_MAX_PAGE_SIZE = 300;
-
   private static final int LOG_UNDER_ITEM_BATCH_SIZE = 5;
 
   private final LogRepository logRepository;
@@ -117,6 +112,8 @@ public class GetLogHandlerImpl implements GetLogHandler {
   private final LogTypeResolver logTypeResolver;
 
   private final LogSearchCollector logSearchCollector;
+
+  private final NestedLogLocator nestedLogLocator;
 
 
   @Override
@@ -152,14 +149,9 @@ public class GetLogHandlerImpl implements GetLogHandler {
   }
 
   @Override
-  public LogResource getLog(String logId, MembershipDetails membershipDetails,
+  public LogResource getLog(Long logId, MembershipDetails membershipDetails,
       ReportPortalUser user) {
-    LogFull logFull;
-    try {
-      logFull = findById(Long.parseLong(logId));
-    } catch (NumberFormatException e) {
-      logFull = findByUuid(logId);
-    }
+    LogFull logFull = findById(logId);
     validate(logFull, membershipDetails);
     return logConverter.toResource(logFull);
   }
@@ -192,7 +184,7 @@ public class GetLogHandlerImpl implements GetLogHandler {
         content.stream().collect(groupingBy(NestedItem::getType));
 
     Map<Long, LogFull> logMap = ofNullable(result.get(LogRepositoryConstants.LOG)).map(
-        logs -> logService.findAllById(
+        logs -> logService.findAllWithAttachmentsById(
                 logs.stream().map(NestedItem::getId).collect(Collectors.toSet())).stream()
             .collect(toMap(LogFull::getId, l -> l))).orElseGet(Collections::emptyMap);
 
@@ -302,67 +294,9 @@ public class GetLogHandlerImpl implements GetLogHandler {
   private List<PagedLogResource> loadLogsErrorsOnly(Long parentId,
       LogLocationParams params, Queryable queryable, Pageable pageable) {
 
-    Predicate<NestedItemPage> inclusionFilter = item ->
-        LogRepositoryConstants.ITEM.equals(item.getType())
-            || LogLevel.isErrorLevel(item.getLogLevel());
-
-    NestedProcessContext context = new NestedProcessContext(inclusionFilter,
-        params.excludeEmptySteps(), params.excludePassedLogs(), queryable, pageable);
-
-    List<PagedLogResource> results = new ArrayList<>();
-    processNestedItems(parentId, results, Collections.emptyList(), context);
-    return results;
-  }
-
-  private void processNestedItems(Long parentId, List<PagedLogResource> results,
-      List<Map.Entry<Long, Integer>> pagesLocation, NestedProcessContext context) {
-
-    final TestItem parentItem = getValidatedTestItem(parentId);
-
-    if (isLogsExclusionRequired(parentItem, context.excludePassedLogs())) {
-      return;
-    }
-
-    logRepository.findNestedItemsWithPage(parentId, context.excludeEmptySteps(),
-            isLogsExclusionRequired(parentItem, context.excludePassedLogs()), context.queryable(),
-            context.pageable())
-        .forEach(nestedItem -> processNestedItem(nestedItem, results, pagesLocation, context));
-  }
-
-  private void processNestedItem(NestedItemPage nestedItem, List<PagedLogResource> results,
-      List<Map.Entry<Long, Integer>> pagesLocation, NestedProcessContext context) {
-
-    if (!context.inclusionFilter().test(nestedItem)) {
-      return;
-    }
-
-    if (LogRepositoryConstants.ITEM.equals(nestedItem.getType())) {
-      handleNestedStep(nestedItem, results, pagesLocation, context);
-      return;
-    }
-
-    handleLogItem(nestedItem, results, pagesLocation);
-  }
-
-  private void handleNestedStep(NestedItemPage nestedItem, List<PagedLogResource> results,
-      List<Map.Entry<Long, Integer>> pagesLocation, NestedProcessContext context) {
-
-    List<Map.Entry<Long, Integer>> updatedLocation = new ArrayList<>(pagesLocation);
-    updatedLocation.add(Map.entry(nestedItem.getId(), nestedItem.getPageNumber()));
-
-    NestedProcessContext childContext = context.withPageable(
-        PageRequest.of(1, NESTED_STEP_MAX_PAGE_SIZE, context.pageable().getSort()));
-
-    processNestedItems(nestedItem.getId(), results, updatedLocation, childContext);
-  }
-
-  private void handleLogItem(NestedItemPage nestedItem, List<PagedLogResource> results,
-      List<Map.Entry<Long, Integer>> pagesLocation) {
-
-    List<Map.Entry<Long, Integer>> updatedLocation = new ArrayList<>(pagesLocation);
-
-    updatedLocation.add(Map.entry(nestedItem.getId(), nestedItem.getPageNumber()));
-    results.add(buildPagedLogResource(nestedItem.getId(), updatedLocation));
+    return nestedLogLocator.locate(parentId, params.excludePassedLogs(), pageable,
+        (parentIds, levelPageable) -> logRepository.findNestedItemsWithErrorLogs(parentIds,
+            params.excludeEmptySteps(), queryable, levelPageable));
   }
 
   private PagedLogResource buildPagedLogResource(Long logId,
@@ -396,23 +330,6 @@ public class GetLogHandlerImpl implements GetLogHandler {
   private boolean shouldKeepCondition(ConvertibleCondition condition) {
     return !(condition instanceof FilterCondition filterCondition
         && CRITERIA_LOG_MESSAGE.equalsIgnoreCase(filterCondition.getSearchCriteria()));
-  }
-
-  private record NestedProcessContext(Predicate<NestedItemPage> inclusionFilter,
-                                      boolean excludeEmptySteps,
-                                      boolean excludePassedLogs,
-                                      Queryable queryable,
-                                      Pageable pageable) {
-
-    NestedProcessContext withPageable(Pageable newPageable) {
-      return new NestedProcessContext(
-          inclusionFilter,
-          excludeEmptySteps,
-          excludePassedLogs,
-          queryable,
-          newPageable
-      );
-    }
   }
 
   /**
@@ -455,17 +372,6 @@ public class GetLogHandlerImpl implements GetLogHandler {
    */
   private LogFull findById(Long logId) {
     return logService.findById(logId)
-        .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
-  }
-
-  /**
-   * Find logFull item by uuid
-   *
-   * @param logId - log UUID
-   * @return - log item
-   */
-  private LogFull findByUuid(String logId) {
-    return logService.findByUuid(logId)
         .orElseThrow(() -> new ReportPortalException(LOG_NOT_FOUND, logId));
   }
 
@@ -576,7 +482,7 @@ public class GetLogHandlerImpl implements GetLogHandler {
   }
 
   private void enrichLogsWithContent(List<PagedLogResource> logs, Long projectId) {
-    Map<Long, LogFull> logMap = logService.findAllById(logs.stream()
+    Map<Long, LogFull> logMap = logService.findAllWithAttachmentsById(logs.stream()
             .map(PagedLogResource::getId)
             .collect(Collectors.toSet()))
         .stream()

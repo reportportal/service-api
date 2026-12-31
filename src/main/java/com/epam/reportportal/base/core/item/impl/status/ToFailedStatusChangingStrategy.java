@@ -19,8 +19,7 @@ package com.epam.reportportal.base.core.item.impl.status;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions.statusIn;
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.INCORRECT_REQUEST;
 
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
-import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
+import com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
@@ -57,9 +56,10 @@ public class ToFailedStatusChangingStrategy extends AbstractStatusChangingStrate
       ProjectRepository projectRepository, LaunchRepository launchRepository,
       TestItemRepository testItemRepository, IssueTypeHandler issueTypeHandler,
       ApplicationEventPublisher eventPublisher, IssueEntityRepository issueEntityRepository,
-      LogRepository logRepository, LogIndexer logIndexer, TestItemStatisticsService testItemStatisticsService) {
+      LogRepository logRepository, ItemIndexAfterCommit itemIndex,
+      TestItemStatisticsService testItemStatisticsService) {
     super(testItemService, projectRepository, launchRepository, testItemRepository,
-        issueTypeHandler, eventPublisher, issueEntityRepository, logRepository, logIndexer, testItemStatisticsService
+        issueTypeHandler, eventPublisher, issueEntityRepository, logRepository, itemIndex, testItemStatisticsService
     );
   }
 
@@ -83,10 +83,7 @@ public class ToFailedStatusChangingStrategy extends AbstractStatusChangingStrate
         itemsToReindex = changeParentsStatuses(testItem, launch, true, user, project);
       }
       itemsToReindex.add(testItem.getItemId());
-      logIndexer.indexItemsRemoveAsync(project.getId(), itemsToReindex);
-      logIndexer.indexItemsLogs(project.getId(), launch.getId(), itemsToReindex,
-          AnalyzerUtils.getAnalyzerConfig(project)
-      );
+      itemIndex.reindex(project.getId(), launch.getId(), itemsToReindex);
     }
   }
 

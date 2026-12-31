@@ -6,10 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.events.domain.tms.TestCaseFieldChangedEvent;
@@ -42,6 +47,7 @@ import com.epam.reportportal.base.model.activity.TestCaseActivityResource;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -571,5 +577,88 @@ class TmsTestCaseSyncServiceImplTest {
     sut.processTestCaseBatch(jobId, projectId, connector, integration, List.of(remoteTestCase), null);
 
     verify(eventPublisher).publishEvent(fieldChangedEvent);
+  }
+
+  @Test
+  void processTestCaseBatch_WhenExternalIdIsDuplicated_ShouldReportConflictAndSyncTheRest() {
+    var other = remote("EXT-OTHER");
+    var syncJob = syncWithExisting(List.of(remote("EXT-DUP"), other),
+        existing(1L, "EXT-DUP", null), existing(2L, "EXT-DUP", null));
+
+    assertCounters(syncJob, 2, 1, 1);
+    var errors = syncJob.getErrorLog().getErrors();
+    assertEquals(1, errors.size());
+    assertEquals("EXT-DUP", errors.getFirst().getExternalId());
+    assertTrue(errors.getFirst().getMessage().contains("[TC1, TC2]"));
+    verify(tmsTestCaseMapper).convertFromRemote(eq(other), isNull(), eq(projectId), any());
+    verifyNoMoreInteractions(tmsTestCaseMapper);
+  }
+
+  @Test
+  void processTestCaseBatch_WhenExternalIdBelongsToUserTestCase_ShouldNotOverwriteIt() {
+    var syncJob = syncWithExisting(List.of(remote("EXT-USER")), existing(3L, "EXT-USER", null));
+
+    assertCounters(syncJob, 1, 0, 1);
+    assertTrue(syncJob.getErrorLog().getErrors().getFirst().getMessage().contains("[TC3]"));
+    verifyNoInteractions(tmsTestCaseMapper);
+    verify(tmsTestCaseRepository, never()).saveAll(anyList());
+  }
+
+  @Test
+  void processTestCaseBatch_WhenOneOfDuplicatesWasSynced_ShouldUpdateOnlyThatOne() {
+    var remote = remote("EXT-MIXED");
+    var synced = existing(5L, "EXT-MIXED", Instant.now().minusSeconds(100));
+    var syncJob = syncWithExisting(List.of(remote), existing(4L, "EXT-MIXED", null), synced);
+
+    assertCounters(syncJob, 1, 1, 0);
+    assertTrue(syncJob.getErrorLog().getErrors().isEmpty());
+    verify(tmsTestCaseMapper).convertFromRemote(eq(remote), eq(synced), eq(projectId), any());
+    verify(tmsTestCaseRepository).saveAll(List.of(synced));
+  }
+
+  private TmsSyncJob syncWithExisting(List<RemoteTestCase> batch, TmsTestCase... existing) {
+    when(projectRepository.findById(projectId)).thenReturn(Optional.of(new Project()));
+    when(tmsTestCaseRepository.findByProjectIdAndExternalIdIn(eq(projectId), anyList()))
+        .thenReturn(List.of(existing));
+    lenient().when(tmsTestCaseMapper.convertFromRemote(any(), any(), eq(projectId), any()))
+        .thenAnswer(invocation -> {
+          TmsTestCase current = invocation.getArgument(1);
+          RemoteTestCase remote = invocation.getArgument(0);
+          return current != null ? current : existing(99L, remote.getId(), remote.getUpdatedAt());
+        });
+    lenient().when(tmsTestCaseRepository.saveAll(anyList()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    var syncJob = new TmsSyncJob();
+    syncJob.setCounters(new SyncCounters());
+    syncJob.setErrorLog(new SyncErrorLog(new ArrayList<>()));
+    when(tmsSyncJobRepository.findById(jobId)).thenReturn(Optional.of(syncJob));
+
+    @SuppressWarnings("unchecked")
+    TmsSyncConnector<Integration> connector = mock(TmsSyncConnector.class);
+    sut.processTestCaseBatch(jobId, projectId, connector, new Integration(), batch, null);
+    return syncJob;
+  }
+
+  private void assertCounters(TmsSyncJob job, int processed, int imported, int failed) {
+    assertEquals(processed, job.getCounters().getProcessed());
+    assertEquals(imported, job.getCounters().getImported());
+    assertEquals(failed, job.getCounters().getFailed());
+  }
+
+  private RemoteTestCase remote(String id) {
+    var remote = new RemoteTestCase();
+    remote.setId(id);
+    remote.setName("Remote " + id);
+    remote.setUpdatedAt(Instant.now());
+    return remote;
+  }
+
+  private TmsTestCase existing(Long id, String externalId, Instant sourceUpdatedAt) {
+    var testCase = new TmsTestCase();
+    testCase.setId(id);
+    testCase.setDisplayId("TC" + id);
+    testCase.setExternalId(externalId);
+    testCase.setSourceUpdatedAt(sourceUpdatedAt);
+    return testCase;
   }
 }

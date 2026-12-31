@@ -28,6 +28,9 @@ import com.epam.reportportal.base.core.item.identity.TestCaseHashGeneratorImpl;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.Parameter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -79,6 +82,34 @@ class TestCaseHashGeneratorImplTest {
     assertNotNull(first);
     assertNotNull(second);
     assertEquals(first, second);
+  }
+
+  /**
+   * The hash from names must equal the hash from loaded parents, for names that are empty or missing too.
+   */
+  @Test
+  void hashFromNamesEqualsHashFromLoadedParents() {
+    TestItem item = getItem();
+    item.setItemId(5L);
+    item.setPath("1.2.3.4.5");
+    final List<Long> parentIds = IdentityUtil.getParentIds(item);
+    // returned in another order than the ids: the generator sorts by id
+    List<String> namesById = Arrays.asList("suite", "", null, "step");
+    List<TestItem> parents = new ArrayList<>();
+    for (long id : new long[]{4L, 2L, 1L, 3L}) {
+      TestItem parent = new TestItem();
+      parent.setItemId(id);
+      parent.setName(namesById.get((int) id - 1));
+      parents.add(parent);
+    }
+    when(testItemRepository.findAllById(parentIds)).thenReturn(parents);
+
+    Integer fromParents = testCaseHashGenerator.generate(item, parentIds, 100L);
+    Integer fromNames = testCaseHashGenerator.generateFromNames(item, 100L, namesById);
+
+    assertEquals(fromParents, fromNames);
+    assertEquals(testCaseHashGenerator.generate(item, Collections.emptyList(), 100L),
+        testCaseHashGenerator.generateFromNames(item, 100L, Collections.emptyList()));
   }
 
   @Test

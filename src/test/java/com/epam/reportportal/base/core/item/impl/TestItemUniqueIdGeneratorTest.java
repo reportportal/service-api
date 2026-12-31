@@ -16,6 +16,7 @@
 
 package com.epam.reportportal.base.core.item.impl;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,8 +29,11 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.item.Paramet
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.google.common.collect.Sets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -57,6 +61,44 @@ class TestItemUniqueIdGeneratorTest {
     assertFalse(uniqueIdGenerator.validate(null));
     assertFalse(uniqueIdGenerator.validate("qwerty"));
     assertTrue(uniqueIdGenerator.validate("auto: 123456789"));
+  }
+
+  /**
+   * The unique id from names must equal the unique id from loaded parents, for names that are empty or missing too.
+   */
+  @Test
+  void uniqueIdFromNamesEqualsUniqueIdFromLoadedParents() {
+    Launch launch = new Launch();
+    launch.setId(1L);
+    launch.setProjectId(7L);
+    launch.setName("launchName");
+    TestItem testItem = new TestItem();
+    testItem.setItemId(5L);
+    testItem.setName("itemName");
+    testItem.setPath("1.2.3.4.5");
+    Parameter withKey = new Parameter();
+    withKey.setKey("key");
+    withKey.setValue("value");
+    Parameter withoutKey = new Parameter();
+    withoutKey.setValue("only value");
+    testItem.setParameters(new LinkedHashSet<>(List.of(withKey, withoutKey)));
+    final List<Long> parentIds = IdentityUtil.getParentIds(testItem);
+    // returned in another order than the ids: the generator sorts by id
+    List<String> namesById = Arrays.asList("suite", "", null, "step");
+    List<TestItem> parents = new ArrayList<>();
+    for (long id : new long[]{4L, 2L, 1L, 3L}) {
+      TestItem parent = new TestItem();
+      parent.setItemId(id);
+      parent.setName(namesById.get((int) id - 1));
+      parents.add(parent);
+    }
+    when(testItemRepository.findAllById(parentIds)).thenReturn(parents);
+
+    String fromParents = uniqueIdGenerator.generate(testItem, parentIds, launch);
+    String fromNames = uniqueIdGenerator.generate(7L, "launchName", namesById, "itemName",
+        testItem.getParameters());
+
+    assertEquals(fromParents, fromNames);
   }
 
   @Test

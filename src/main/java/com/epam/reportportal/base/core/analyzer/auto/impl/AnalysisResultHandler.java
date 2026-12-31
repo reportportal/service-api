@@ -29,6 +29,8 @@ import com.epam.reportportal.base.core.events.domain.LinkTicketEvent;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.project.ProjectService;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository.ItemLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
@@ -87,6 +89,8 @@ public class AnalysisResultHandler {
 
   private final LogIndexer logIndexer;
 
+  private final ItemLaunchRepository itemLaunchRepository;
+
   /**
    * Applies analysis results that arrived in a single reply message. A message always belongs to a single launch and
    * project, so the launch/project context is resolved once and reused for the whole batch.
@@ -107,6 +111,11 @@ public class AnalysisResultHandler {
         .collect(
             toMap(AnalyzedItemRs::getItemId, identity(), (existing, replacement) -> replacement,
                 LinkedHashMap::new));
+
+    // The locks go before the items are read: the results are applied to what a concurrent edit has committed, and no
+    // item row is held while waiting for a launch. Retries are resolved to the main item after that, on fresh data.
+    testItemStatisticsService.acquireAdvisoryLocks(
+        itemLaunchRepository.findLaunches(analyzedResultMap.keySet()).stream().map(ItemLaunch::launchId).toList());
 
     var itemsById = testItemRepository.findAllById(analyzedResultMap.keySet()).stream()
         .collect(toMap(TestItem::getItemId, identity()));

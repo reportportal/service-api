@@ -153,7 +153,7 @@ public class DemoWorldJobs {
       activeByProject.remove(projectId, id);
       lock.close();
       throw new ReportPortalException(ErrorType.DEMO_DATA_BUSY,
-          "Demo data is being generated elsewhere on this server. Try again in a few minutes.");
+          "Demo data is being generated or deleted elsewhere on this server. Try again in a few minutes.");
     }
     prune();
     return job.status();

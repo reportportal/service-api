@@ -197,8 +197,8 @@ class DemoWorldJobsTest extends BaseMvcTest {
     assertThatThrownBy(() -> jobs.submit("test", fakeProject(990_105L), progress -> Map.of()))
         .isInstanceOfSatisfying(ReportPortalException.class, e -> {
           assertThat(e.getErrorType()).isEqualTo(ErrorType.DEMO_DATA_BUSY);
-          assertThat(e.getMessage())
-              .isEqualTo("Demo data is being generated elsewhere on this server. Try again in a few minutes.");
+          assertThat(e.getMessage()).isEqualTo(
+              "Demo data is being generated or deleted elsewhere on this server. Try again in a few minutes.");
         });
     assertThat(projectLock.tryLock(990_105L)).hasValueSatisfying(DemoProjectLock.Held::close);
     latches.forEach(CountDownLatch::countDown);

@@ -94,7 +94,8 @@ public class HttpLoggingAspect {
             formatResponseRecord(requestCount, prefix, response, annotation, executionTime));
       }
     } catch (Throwable throwable) {
-      logger.error(" (" + requestCount + ") - Error", throwable);
+      // the exception handler logs it too, with the stack trace when it is a server error
+      logger.warn(" ({}) - Error: {}", requestCount, throwable.toString());
       throw throwable;
     }
 

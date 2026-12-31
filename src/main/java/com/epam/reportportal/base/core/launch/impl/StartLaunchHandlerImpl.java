@@ -24,8 +24,11 @@ import com.epam.reportportal.base.core.launch.attribute.LaunchAttributeHandlerSe
 import com.epam.reportportal.base.core.launch.rerun.RerunHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository.LaunchGeneratedValues;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
+import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.reporting.StartLaunchRQ;
 import com.epam.reportportal.base.reporting.StartLaunchRS;
 import com.epam.reportportal.base.ws.converter.builders.LaunchBuilder;
@@ -74,7 +77,7 @@ public class StartLaunchHandlerImpl implements StartLaunchHandler {
                   .addProject(membershipDetails.getProjectId()).addUserId(user.getUserId()).get();
           launchAttributeHandlerService.handleLaunchStart(launch);
           launchRepository.save(launch);
-          launchRepository.refresh(launch);
+          readGeneratedValues(launch);
           return launch;
         });
 
@@ -87,5 +90,23 @@ public class StartLaunchHandlerImpl implements StartLaunchHandler {
     response.setId(savedLaunch.getUuid());
     response.setNumber(savedLaunch.getNumber());
     return response;
+  }
+
+  /**
+   * Copies the values the insert triggers assigned to the new launch (its number and approximate duration) into the
+   * entity. Only these two columns are read, instead of a refresh of the launch with all its attributes.
+   * <p>
+   * The persistence context still holds the values of the entity as they were inserted, without the generated ones,
+   * and would write them over the row with the next update of the launch. So the launch is detached first: the rest
+   * of the method only reads it, and whoever needs the launch later in the same transaction loads the current row.
+   */
+  private void readGeneratedValues(Launch launch) {
+    // nothing of the new launch may stay unwritten when it leaves the persistence context
+    launchRepository.flush();
+    LaunchGeneratedValues generated = launchRepository.findGeneratedValuesById(launch.getId())
+        .orElseThrow(() -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND, launch.getUuid()));
+    launchRepository.detach(launch);
+    launch.setNumber(generated.getNumber());
+    launch.setApproximateDuration(generated.getApproximateDuration());
   }
 }

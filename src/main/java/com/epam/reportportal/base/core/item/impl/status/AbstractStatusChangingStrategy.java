@@ -27,7 +27,7 @@ import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorTyp
 import static com.epam.reportportal.base.ws.converter.converters.TestItemConverter.TO_ACTIVITY_RESOURCE;
 import static java.util.Optional.ofNullable;
 
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
+import com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit;
 import com.epam.reportportal.base.core.events.domain.item.TestItemStatusChangedEvent;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
@@ -67,7 +67,7 @@ public abstract class AbstractStatusChangingStrategy implements StatusChangingSt
   protected final TestItemRepository testItemRepository;
   protected final IssueEntityRepository issueEntityRepository;
   protected final LogRepository logRepository;
-  protected final LogIndexer logIndexer;
+  protected final ItemIndexAfterCommit itemIndex;
   private final TestItemService testItemService;
   private final ProjectRepository projectRepository;
   private final LaunchRepository launchRepository;
@@ -86,13 +86,14 @@ public abstract class AbstractStatusChangingStrategy implements StatusChangingSt
    * @param eventPublisher        for domain events
    * @param issueEntityRepository defect persistence
    * @param logRepository         log persistence
-   * @param logIndexer            search index updates
+   * @param itemIndex             analyzer index updates, sent after the commit
    */
   protected AbstractStatusChangingStrategy(TestItemService testItemService,
       ProjectRepository projectRepository, LaunchRepository launchRepository,
       TestItemRepository testItemRepository, IssueTypeHandler issueTypeHandler,
       ApplicationEventPublisher eventPublisher, IssueEntityRepository issueEntityRepository,
-      LogRepository logRepository, LogIndexer logIndexer, TestItemStatisticsService testItemStatisticsService) {
+      LogRepository logRepository, ItemIndexAfterCommit itemIndex,
+      TestItemStatisticsService testItemStatisticsService) {
     this.testItemService = testItemService;
     this.projectRepository = projectRepository;
     this.launchRepository = launchRepository;
@@ -101,7 +102,7 @@ public abstract class AbstractStatusChangingStrategy implements StatusChangingSt
     this.eventPublisher = eventPublisher;
     this.issueEntityRepository = issueEntityRepository;
     this.logRepository = logRepository;
-    this.logIndexer = logIndexer;
+    this.itemIndex = itemIndex;
     this.testItemStatisticsService = testItemStatisticsService;
   }
 
@@ -243,7 +244,7 @@ public abstract class AbstractStatusChangingStrategy implements StatusChangingSt
         issue.setTestItemResults(null);
         issueEntityRepository.delete(issue);
         parent.getItemResults().setIssue(null);
-        logIndexer.indexItemsRemoveAsync(projectId, Collections.singletonList(parent.getItemId()));
+        itemIndex.reindex(projectId, parent.getLaunchId(), Collections.singletonList(parent.getItemId()));
       });
     }
   }

@@ -29,6 +29,8 @@ import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.item.validator.parent.ParentItemValidator;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRef;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -67,6 +69,9 @@ class StartTestItemHandlerImplTest {
   private LaunchRepository launchRepository;
 
   @Mock
+  private LaunchRefRepository launchRefRepository;
+
+  @Mock
   private TestItemRepository testItemRepository;
 
   @InjectMocks
@@ -85,7 +90,7 @@ class StartTestItemHandlerImplTest {
   void startRootItemUnderNotExistedLaunch() {
     final ReportPortalUser rpUser = getRpUser("test", UserRole.USER, OrganizationRole.MEMBER, ProjectRole.VIEWER, 1L);
 
-    when(launchRepository.findByUuid("1")).thenReturn(Optional.empty());
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(Optional.empty());
     final StartTestItemRQ rq = new StartTestItemRQ();
     rq.setLaunchUuid("1");
 
@@ -104,7 +109,8 @@ class StartTestItemHandlerImplTest {
 
     final Launch launch = getLaunch(2L, StatusEnum.IN_PROGRESS);
     launch.setStartTime(Instant.now().minus(1, ChronoUnit.HOURS));
-    when(launchRepository.findByUuid("1")).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(launch)));
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> handler.startRootItem(rpUser, rpUserToMembership(rpUser),
@@ -120,8 +126,8 @@ class StartTestItemHandlerImplTest {
     StartTestItemRQ startTestItemRQ = new StartTestItemRQ();
     startTestItemRQ.setLaunchUuid("1");
 
-    when(launchRepository.findByUuid("1")).thenReturn(
-        Optional.of(getLaunch(1L, StatusEnum.PASSED)));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(getLaunch(1L, StatusEnum.PASSED))));
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> handler.startRootItem(rpUser, rpUserToMembership(rpUser),
@@ -140,7 +146,8 @@ class StartTestItemHandlerImplTest {
 
     final Launch launch = getLaunch(1L, StatusEnum.IN_PROGRESS);
     launch.setStartTime(Instant.now().plus(1, ChronoUnit.HOURS));
-    when(launchRepository.findByUuid("1")).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(launch)));
 
     assertThrows(ReportPortalException.class,
         () -> handler.startRootItem(rpUser, rpUserToMembership(rpUser),
@@ -156,8 +163,8 @@ class StartTestItemHandlerImplTest {
     rq.setLaunchUuid("1");
     rq.setStartTime(Instant.now());
 
-    when(launchRepository.findByUuid("1")).thenReturn(
-        Optional.of(getLaunch(1L, StatusEnum.IN_PROGRESS)));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(getLaunch(1L, StatusEnum.IN_PROGRESS))));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.empty());
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
@@ -177,8 +184,8 @@ class StartTestItemHandlerImplTest {
 
     TestItem item = new TestItem();
     item.setStartTime(Instant.now().plus(1, ChronoUnit.HOURS));
-    when(launchRepository.findByUuid("1")).thenReturn(
-        Optional.of(getLaunch(1L, StatusEnum.IN_PROGRESS)));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(getLaunch(1L, StatusEnum.IN_PROGRESS))));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(item));
     doThrow(new ReportPortalException(ErrorType.BAD_REQUEST_ERROR)).when(validator)
         .validate(any(StartTestItemRQ.class), any(TestItem.class));
@@ -202,8 +209,8 @@ class StartTestItemHandlerImplTest {
     results.setStatus(StatusEnum.FAILED);
     item.setItemResults(results);
     item.setStartTime(Instant.now());
-    when(launchRepository.findByUuid("1")).thenReturn(
-        Optional.of(getLaunch(1L, StatusEnum.IN_PROGRESS)));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(getLaunch(1L, StatusEnum.IN_PROGRESS))));
     when(testItemRepository.findByUuid("1")).thenReturn(Optional.of(item));
     doThrow(new ReportPortalException(ErrorType.BAD_REQUEST_ERROR,
         Suppliers.formattedSupplier(
@@ -229,7 +236,7 @@ class StartTestItemHandlerImplTest {
     startTestItemRQ.setStartTime(Instant.now());
     startTestItemRQ.setLaunchUuid("1");
 
-    when(launchRepository.findByUuid("1")).thenReturn(Optional.empty());
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(Optional.empty());
 
     ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> handler.startChildItem(rpUser, rpUserToMembership(rpUser),
@@ -246,8 +253,8 @@ class StartTestItemHandlerImplTest {
     startTestItemRQ.setLaunchUuid("1");
     startTestItemRQ.setStartTime(Instant.now());
 
-    when(launchRepository.findByUuid("1")).thenReturn(
-        Optional.of(getLaunch(2L, StatusEnum.IN_PROGRESS)));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(getLaunch(2L, StatusEnum.IN_PROGRESS))));
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> handler.startChildItem(rpUser, rpUserToMembership(rpUser), startTestItemRQ, "parent")
@@ -267,7 +274,8 @@ class StartTestItemHandlerImplTest {
     TestItem parent = new TestItem();
     parent.setItemId(5L);
     parent.setLaunchId(20L);
-    when(launchRepository.findByUuid("1")).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(launch)));
     when(testItemRepository.findByUuid("parent")).thenReturn(Optional.of(parent));
 
     final ReportPortalException exception = assertThrows(ReportPortalException.class,
@@ -292,7 +300,8 @@ class StartTestItemHandlerImplTest {
     TestItem mainItem = new TestItem();
     mainItem.setItemId(4L);
     mainItem.setLaunchId(10L);
-    when(launchRepository.findByUuid("1")).thenReturn(Optional.of(launch));
+    when(launchRefRepository.findRefByUuid("1")).thenReturn(
+        Optional.of(ref(launch)));
     when(testItemRepository.findByUuid("parent")).thenReturn(Optional.of(retryParent));
     when(testItemRepository.findById(4L)).thenReturn(Optional.of(mainItem));
     // stop right after the launch checks pass
@@ -311,5 +320,10 @@ class StartTestItemHandlerImplTest {
     launch.setStatus(status);
     launch.setStartTime(Instant.now().minus(1, ChronoUnit.HOURS));
     return launch;
+  }
+
+  private static LaunchRef ref(Launch launch) {
+    return new LaunchRef(launch.getId(), launch.getUuid(), launch.getProjectId(), launch.getUserId(),
+        launch.getStatus(), launch.isRerun(), launch.getName(), launch.getStartTime());
   }
 }

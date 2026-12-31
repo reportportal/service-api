@@ -147,19 +147,19 @@ class LogControllerTest extends BaseMvcTest {
   }
 
   @Test
-  void getLogStringPositive() throws Exception {
+  void getLogByUuidIsRefused() throws Exception {
     mockMvc.perform(get(
             DEFAULT_PROJECT_BASE_URL + "/log/9ba98f41-2cde-4510-8503-d8eda901cc71").with(
             token(oAuthHelper.getDefaultToken())))
-        .andExpect(status().isOk());
+        .andExpect(status().isBadRequest());
   }
 
   @Test
-  void getLogUuidPositive() throws Exception {
+  void getLogUuidEndpointIsRemoved() throws Exception {
     mockMvc.perform(get(
             DEFAULT_PROJECT_BASE_URL + "/log/uuid/9ba98f41-2cde-4510-8503-d8eda901cc71").with(
             token(oAuthHelper.getDefaultToken())))
-        .andExpect(status().isOk());
+        .andExpect(status().isNotFound());
   }
 
   @Test

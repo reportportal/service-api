@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.json.JsonMapper;
 
 class DemoWorldLogWriterTest {
 
@@ -47,7 +48,7 @@ class DemoWorldLogWriterTest {
   private final LogRepository logRepository = mock(LogRepository.class);
   private final AttachmentBinaryDataService attachments = mock(AttachmentBinaryDataService.class);
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
   private final DemoWorldLogWriter writer =
       new DemoWorldLogWriter(logRepository, attachments, reader, Clock.fixed(NOW, ZoneOffset.UTC));
   private final DemoClock clock = new DemoClock(Instant.parse("2026-12-24T08:00:00Z"), 2700, 15);

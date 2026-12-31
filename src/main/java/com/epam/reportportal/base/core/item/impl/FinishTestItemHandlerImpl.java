@@ -40,7 +40,7 @@ import static com.epam.reportportal.base.util.Predicates.ITEM_CAN_BE_INDEXED;
 import static com.epam.reportportal.base.ws.converter.converters.TestItemConverter.TO_ACTIVITY_RESOURCE;
 import static java.util.Optional.ofNullable;
 
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
+import com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit;
 import com.epam.reportportal.base.core.events.domain.item.IssueResolvedEvent;
 import com.epam.reportportal.base.core.events.domain.item.TestItemFinishedEvent;
 import com.epam.reportportal.base.core.events.domain.item.TestItemStatusChangedEvent;
@@ -50,13 +50,17 @@ import com.epam.reportportal.base.core.item.FinishTestItemHandler;
 import com.epam.reportportal.base.core.item.attribute.TestItemAttributeHandlerService;
 import com.epam.reportportal.base.core.item.impl.retry.RetryHandler;
 import com.epam.reportportal.base.core.item.impl.status.ChangeStatusHandler;
+import com.epam.reportportal.base.core.item.impl.status.ItemFinishLock;
 import com.epam.reportportal.base.core.item.impl.status.StatusChangingStrategy;
 import com.epam.reportportal.base.core.item.repository.TestItemPathContext;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRef;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries.FinishedLeafState;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
@@ -111,13 +115,15 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
   private final FinishHierarchyHandler<TestItem> finishHierarchyHandler;
 
-  private final LogIndexer logIndexer;
+  private final ItemIndexAfterCommit itemIndex;
 
   private final Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping;
 
   private final IssueEntityRepository issueEntityRepository;
 
   private final LaunchRepository launchRepository;
+
+  private final LaunchRefRepository launchRefRepository;
 
   private final ChangeStatusHandler changeStatusHandler;
 
@@ -131,28 +137,33 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
   private final TestItemStatisticsService testItemStatisticsService;
 
+  private final ItemFinishLock itemFinishLock;
+
   @Autowired
   FinishTestItemHandlerImpl(TestItemRepository testItemRepository,
       IssueTypeHandler issueTypeHandler, @Qualifier("finishTestItemHierarchyHandler")
-      FinishHierarchyHandler<TestItem> finishHierarchyHandler, LogIndexer logIndexer,
+      FinishHierarchyHandler<TestItem> finishHierarchyHandler, ItemIndexAfterCommit itemIndex,
       Map<StatusEnum, StatusChangingStrategy> statusChangingStrategyMapping,
       IssueEntityRepository issueEntityRepository, ChangeStatusHandler changeStatusHandler,
-      ApplicationEventPublisher eventPublisher, LaunchRepository launchRepository, RetryHandler retryHandler,
+      ApplicationEventPublisher eventPublisher, LaunchRepository launchRepository,
+      LaunchRefRepository launchRefRepository, RetryHandler retryHandler,
       ExternalTicketHandler externalTicketHandler, TestItemAttributeHandlerService testItemAttributeHandlerService,
-      TestItemStatisticsService testItemStatisticsService) {
+      TestItemStatisticsService testItemStatisticsService, ItemFinishLock itemFinishLock) {
     this.testItemRepository = testItemRepository;
     this.issueTypeHandler = issueTypeHandler;
     this.finishHierarchyHandler = finishHierarchyHandler;
-    this.logIndexer = logIndexer;
+    this.itemIndex = itemIndex;
     this.statusChangingStrategyMapping = statusChangingStrategyMapping;
     this.issueEntityRepository = issueEntityRepository;
     this.launchRepository = launchRepository;
+    this.launchRefRepository = launchRefRepository;
     this.changeStatusHandler = changeStatusHandler;
     this.eventPublisher = eventPublisher;
     this.retryHandler = retryHandler;
     this.externalTicketHandler = externalTicketHandler;
     this.testItemAttributeHandlerService = testItemAttributeHandlerService;
     this.testItemStatisticsService = testItemStatisticsService;
+    this.itemFinishLock = itemFinishLock;
   }
 
   @Override
@@ -162,12 +173,82 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
     final TestItem testItem = testItemRepository.findByUuid(testItemId)
         .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, testItemId));
 
-    final Launch launch = retrieveLaunch(testItem);
+    // The launch and, later, the parent are read with jOOQ, which does not see entity changes that are not flushed
+    // yet. A request of its own has none here; a caller that runs in a wider transaction gets its changes written
+    // at this point, where the lock statement flushed them before.
+    testItemRepository.flush();
 
-    testItemStatisticsService.acquireAdvisoryLock(launch.getId());
+    LaunchRef launchRef = retrieveLaunch(testItem);
+
+    // Checks and reads that write nothing go before the lock, so that it is held for a shorter time. Everything
+    // after it may write: the lock must be taken before the first write to a row other transactions can see.
+    validateRoles(user, membershipDetails, launchRef);
+    verifyTestItem(testItem, fromValue(finishExecutionRQ.getStatus()));
+    final boolean retry = BooleanUtils.toBoolean(finishExecutionRQ.getRetry()) || StringUtils.isNotBlank(
+        finishExecutionRQ.getRetryOf());
+
+    // A nested step changes no counter, and while the launch is in progress and the parent keeps its status it
+    // changes no other item either. Then the lock of its own results row is enough, see ItemFinishLock.
+    boolean launchLockNeeded = true;
+    boolean resultsLocked = false;
+    FinishedLeafState leafState = null;
+    if (isFinishedWithoutLaunchLock(testItem, launchRef, retry)) {
+      if (itemFinishLock.lockLeafInProgress(testItem.getItemId(), testItem.getParentId(), launchRef.id())) {
+        launchLockNeeded = false;
+        resultsLocked = true;
+      } else {
+        // Another transaction has finished the item, the parent or the launch meanwhile. This finish comes after
+        // it: under the lock of the launch, on the state that transaction has committed.
+        testItemStatisticsService.acquireAdvisoryLock(launchRef.id());
+        lockResultsAndReadChanged(testItem);
+        resultsLocked = true;
+        launchRef = retrieveLaunch(testItem);
+      }
+    }
+
+    IssueType issueType = isFinishedAsParent(testItem) ? null
+        : resolveIssueType(testItem, finishExecutionRQ, membershipDetails.getProjectId());
+    // The entity, with its attributes and statistics, is loaded only when the finish may write the launch: its
+    // status is recalculated when it is not in progress, a retry marks it. Otherwise it stays null.
+    final Long launchId = launchRef.id();
+    final Launch launch = retry || launchRef.status() != IN_PROGRESS ? launchRepository.findById(launchId)
+        .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, launchId)) : null;
+
+    if (launchLockNeeded) {
+      testItemStatisticsService.acquireAdvisoryLock(launchId);
+      if (!resultsLocked && isNestedLeaf(testItem)) {
+        // the same order of row locks as in a finish of this item that does not take the lock of the launch
+        lockResultsAndReadChanged(testItem);
+      } else if (isCountedLeaf(testItem)) {
+        // The item was read before the lock was waited for. The parent, the launch, a stop, a retry or another
+        // finish of the item may have changed it meanwhile: then this finish comes after them, as if the request
+        // had arrived later. Before the first change of the item, so that nothing is written from what was read.
+        boolean changed;
+        if (testItem.getItemResults().getStatus() == IN_PROGRESS) {
+          leafState = itemFinishLock.committedStateUnderLaunchLock(testItem.getItemId(), testItem.getParentId())
+              .orElse(null);
+          changed = leafState != null && isChangedSinceRead(testItem, leafState);
+        } else {
+          // Read as finished already, so this is a late or repeated finish. Another one may have gone first and
+          // kept the status while it changed the issue or removed the "interrupted" attribute: the item is always
+          // read again.
+          changed = true;
+        }
+        if (changed) {
+          // An issue that was read stays in the persistence context and would be found there in place of the
+          // row, which may be gone or of another type by now.
+          ofNullable(testItem.getItemResults().getIssue()).ifPresent(issueEntityRepository::detach);
+          testItemRepository.refresh(testItem);
+          // the issue type depends on what has just been read again: a retry gets no issue
+          issueType = isFinishedAsParent(testItem) ? null
+              : resolveIssueType(testItem, finishExecutionRQ, membershipDetails.getProjectId());
+        }
+      }
+    }
 
     final TestItemResults testItemResults =
-        processItemResults(user, membershipDetails, launch, testItem, finishExecutionRQ);
+        processItemResults(user, membershipDetails, launch, testItem, finishExecutionRQ, issueType,
+            launchLockNeeded, leafState);
 
     final TestItem itemForUpdate =
         new TestItemBuilder(testItem).addDescription(finishExecutionRQ.getDescription())
@@ -179,8 +260,7 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
 
     testItemAttributeHandlerService.handleTestItemFinish(itemForUpdate);
 
-    if (BooleanUtils.toBoolean(finishExecutionRQ.getRetry()) || StringUtils.isNotBlank(
-        finishExecutionRQ.getRetryOf())) {
+    if (retry) {
       processRetryOnFinish(launch, itemForUpdate, finishExecutionRQ);
     }
 
@@ -197,30 +277,90 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
    * If test item has descendants, it's status is resolved from statistics When status provided, no matter test item has
    * or not descendants, test item status is resolved to provided
    *
+   * @param launch           launch entity, {@code null} if the launch is in progress and is not written
    * @param testItem         {@link TestItem}
    * @param finishTestItemRQ {@link FinishTestItemRQ}
+   * @param issueType        issue type resolved by {@link #resolveIssueType}, {@code null} if the item gets no issue
+   * @param leafState        committed state of the item and its parent if it was read under the lock of the launch
    * @return TestItemResults {@link TestItemResults}
    */
   private TestItemResults processItemResults(ReportPortalUser user,
-      MembershipDetails membershipDetails, Launch launch, TestItem testItem,
-      FinishTestItemRQ finishTestItemRQ) {
-
-    validateRoles(user, membershipDetails, launch);
-    verifyTestItem(testItem, fromValue(finishTestItemRQ.getStatus()));
+      MembershipDetails membershipDetails, @Nullable Launch launch, TestItem testItem,
+      FinishTestItemRQ finishTestItemRQ, @Nullable IssueType issueType, boolean launchLocked,
+      @Nullable FinishedLeafState leafState) {
 
     TestItemResults testItemResults;
-    if (testItem.isHasChildren() || testItem.getType().higherThan(TestItemTypeEnum.STEP)) {
+    if (isFinishedAsParent(testItem)) {
       testItemResults =
           processParentItemResult(testItem, finishTestItemRQ, launch, user, membershipDetails);
     } else {
       testItemResults =
-          processChildItemResult(testItem, finishTestItemRQ, user, membershipDetails, launch);
+          processChildItemResult(testItem, finishTestItemRQ, user, membershipDetails, launch, issueType,
+              launchLocked, leafState);
     }
     testItemResults.setEndTime(finishTestItemRQ.getEndTime());
     return testItemResults;
   }
 
-  private Launch retrieveLaunch(TestItem testItem) {
+  private boolean isFinishedAsParent(TestItem testItem) {
+    return testItem.isHasChildren() || testItem.getType().higherThan(TestItemTypeEnum.STEP);
+  }
+
+  /**
+   * An item that is counted in no statistics and is finished as an item without children. Neither property changes
+   * after the item is created: a child with statistics cannot be added to it.
+   */
+  private boolean isNestedLeaf(TestItem testItem) {
+    return !testItem.isHasStats() && !isFinishedAsParent(testItem);
+  }
+
+  /**
+   * An item that is counted in the statistics and is finished as an item without children, in progress or finished
+   * already. It has no row lock of its own: the lock of the launch is what every other writer of its status holds.
+   */
+  private boolean isCountedLeaf(TestItem testItem) {
+    return testItem.isHasStats() && !isFinishedAsParent(testItem) && testItem.getRetryOf() == null;
+  }
+
+  /**
+   * Whether another transaction has finished an item that was read in progress, made it a retry or given it
+   * retries. A retry keeps the status of the item: it sets {@code retry_of} and takes the item out of the launch; the
+   * item that stays the main one gets {@code has_retries}.
+   */
+  private boolean isChangedSinceRead(TestItem testItem, FinishedLeafState committed) {
+    return committed.status() != testItem.getItemResults().getStatus()
+        || !Objects.equals(committed.retryOf(), testItem.getRetryOf())
+        || !Objects.equals(committed.launchId(), testItem.getLaunchId())
+        || committed.hasRetries() != testItem.isHasRetries();
+  }
+
+  /**
+   * Locks the results row of a nested step that is finished under the lock of the launch. The item was read before
+   * the locks: if another transaction has finished it since, it is read again, so that this finish works on what
+   * that transaction has committed (its status, the "interrupted" attribute) and not over it.
+   */
+  private void lockResultsAndReadChanged(TestItem testItem) {
+    StatusEnum committed = itemFinishLock.lockResults(testItem.getItemId());
+    if (committed != null && committed != testItem.getItemResults().getStatus()) {
+      testItemRepository.refresh(testItem);
+    }
+  }
+
+  /**
+   * Whether the finish may try to go without the lock of the launch: a nested step in progress, no retries
+   * involved, the launch in progress, the feature switched on and a transaction of its own. In every other case the
+   * finish takes the lock of the launch as before. The parent and,
+   * once more, the launch and the status of the item are checked by {@link ItemFinishLock#lockLeafInProgress} under
+   * the row lock.
+   */
+  private boolean isFinishedWithoutLaunchLock(TestItem testItem, LaunchRef launchRef, boolean retry) {
+    return isNestedLeaf(testItem) && !retry && testItem.getRetryOf() == null && !testItem.isHasRetries()
+        && testItem.getLaunchId() != null && testItem.getPath() != null
+        && testItem.getItemResults().getStatus() == IN_PROGRESS && launchRef.status() == IN_PROGRESS
+        && itemFinishLock.isAllowedWithoutLaunchLock();
+  }
+
+  private LaunchRef retrieveLaunch(TestItem testItem) {
 
     return ofNullable(testItem.getRetryOf()).map(retryParentId -> {
           TestItem retryParent = testItemRepository.findById(retryParentId)
@@ -230,11 +370,23 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
         .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND));
   }
 
-  private Optional<Launch> getLaunch(TestItem testItem) {
-    return ofNullable(testItem.getLaunchId()).map(launchRepository::findById).orElseGet(
+  private Optional<LaunchRef> getLaunch(TestItem testItem) {
+    return ofNullable(testItem.getLaunchId()).map(launchRefRepository::findRefById).orElseGet(
         () -> ofNullable(testItem.getParentId()).flatMap(testItemRepository::findById)
-            .map(TestItem::getLaunchId).map(launchRepository::findById)
+            .map(TestItem::getLaunchId).map(launchRefRepository::findRefById)
             .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND)));
+  }
+
+  /**
+   * Recalculates the status of the launch. A launch in progress keeps its status, so the entity is not even loaded
+   * for it.
+   *
+   * @param launch launch entity, {@code null} if the launch is in progress
+   */
+  private void changeLaunchStatus(@Nullable Launch launch) {
+    if (launch != null) {
+      changeStatusHandler.changeLaunchStatus(launch);
+    }
   }
 
   /**
@@ -253,24 +405,24 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
   }
 
   private void validateRoles(ReportPortalUser user, MembershipDetails membershipDetails,
-      Launch launch) {
+      LaunchRef launch) {
     if (user.getUserRole() != UserRole.ADMINISTRATOR) {
-      expect(launch.getProjectId(), equalTo(membershipDetails.getProjectId())).verify(
+      expect(launch.projectId(), equalTo(membershipDetails.getProjectId())).verify(
           ACCESS_DENIED);
 
-      if (!launch.isRerun()
+      if (!launch.rerun()
           // TODO revert equals to avoid nullpointers
           && (membershipDetails.getOrgRole().lowerThan(OrganizationRole.MANAGER)
           && membershipDetails.getProjectRole()
           .equals(ProjectRole.VIEWER))) {
-        expect(user.getUserId(), Predicate.isEqual(launch.getUserId())).verify(
+        expect(user.getUserId(), Predicate.isEqual(launch.userId())).verify(
             FINISH_ITEM_NOT_ALLOWED, "You are not a launch owner.");
       }
     }
   }
 
   private TestItemResults processParentItemResult(TestItem testItem,
-      FinishTestItemRQ finishTestItemRQ, Launch launch, ReportPortalUser user,
+      FinishTestItemRQ finishTestItemRQ, @Nullable Launch launch, ReportPortalUser user,
       MembershipDetails membershipDetails) {
 
     TestItemResults testItemResults = testItem.getItemResults();
@@ -296,27 +448,34 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
             && ATTRIBUTE_VALUE_INTERRUPTED.equalsIgnoreCase(attribute.getValue()));
 
     changeStatusHandler.changeParentStatus(testItem, membershipDetails, user);
-    changeStatusHandler.changeLaunchStatus(launch);
+    changeLaunchStatus(launch);
 
     return testItemResults;
   }
 
   private TestItemResults processChildItemResult(TestItem testItem,
       FinishTestItemRQ finishTestItemRQ, ReportPortalUser user,
-      MembershipDetails membershipDetails, Launch launch) {
+      MembershipDetails membershipDetails, @Nullable Launch launch, @Nullable IssueType issueType,
+      boolean launchLocked, @Nullable FinishedLeafState leafState) {
     TestItemResults testItemResults = testItem.getItemResults();
-    StatusEnum actualStatus = fromValue(finishTestItemRQ.getStatus()).orElse(INTERRUPTED);
-    Optional<IssueEntity> resolvedIssue =
-        resolveIssue(user, actualStatus, testItem, finishTestItemRQ.getIssue(),
-            membershipDetails.getProjectId()
-        );
+    StatusEnum actualStatus = finishStatusOfLeaf(finishTestItemRQ);
+    Optional<IssueEntity> resolvedIssue = resolveIssue(user, finishTestItemRQ.getIssue(), issueType);
 
     if (testItemResults.getStatus() == IN_PROGRESS) {
       testItemResults.setStatus(actualStatus);
       resolvedIssue.ifPresent(issue -> updateItemIssue(testItemResults, issue));
-      if (testItem.getRetryOf() == null) {
-        changeStatusHandler.changeParentStatus(testItem, membershipDetails, user);
-        changeStatusHandler.changeLaunchStatus(launch);
+      // Without the lock of the launch the item has no retries, and it is already checked, under the row lock, that
+      // the parent and the launch stay as they are: nothing below would write, and nothing may ask for the lock now.
+      if (launchLocked && testItem.getRetryOf() == null) {
+        if (leafState != null) {
+          // the state of the parent was read together with the state of the item, under the lock
+          changeStatusHandler.changeParentStatusOfFinishedLeaf(testItem, leafState.parent(), membershipDetails,
+              user);
+        } else {
+          // nothing in this transaction has touched the parent yet, so its committed state may be read directly
+          changeStatusHandler.changeParentStatusOfFinishedLeaf(testItem, membershipDetails, user);
+        }
+        changeLaunchStatus(launch);
         if (testItem.isHasRetries()) {
           retryHandler.finishRetries(testItem, JStatusEnum.valueOf(actualStatus.name()),
               finishTestItemRQ.getEndTime()
@@ -347,34 +506,56 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
         testItem.getRetryOf()).isEmpty() && testItem.isHasStats();
   }
 
-  private Optional<IssueEntity> resolveIssue(ReportPortalUser user, StatusEnum status,
-      TestItem testItem, @Nullable Issue issue, Long projectId) {
+  private StatusEnum finishStatusOfLeaf(FinishTestItemRQ finishTestItemRQ) {
+    return fromValue(finishTestItemRQ.getStatus()).orElse(INTERRUPTED);
+  }
 
-    if (isIssueRequired(testItem, status)) {
-      return ofNullable(issue).map(is -> {
-        //in provided issue should be locator id or NOT_ISSUE value
-        String locator = is.getIssueType();
-        if (!NOT_ISSUE_FLAG.getValue().equalsIgnoreCase(locator)) {
-          IssueType issueType = issueTypeHandler.defineIssueType(projectId, locator);
-          IssueEntity issueEntity = IssueConverter.TO_ISSUE.apply(is);
-          issueEntity.setIssueType(issueType);
-          if (!CollectionUtils.isEmpty(issue.getExternalSystemIssues())) {
-            externalTicketHandler.linkExternalTickets(user.getUsername(),
-                Lists.newArrayList(issueEntity), new ArrayList<>(issue.getExternalSystemIssues())
-            );
-          }
-          return Optional.of(issueEntity);
-        }
-        return Optional.<IssueEntity>empty();
-      }).orElseGet(() -> {
-        IssueEntity issueEntity = new IssueEntity();
-        IssueType toInvestigate =
-            issueTypeHandler.defineIssueType(projectId, TO_INVESTIGATE.getLocator());
-        issueEntity.setIssueType(toInvestigate);
-        return Optional.of(issueEntity);
-      });
+  /**
+   * The read-only part of the issue resolving, done before the launch lock is taken: finds the issue type a finished
+   * item without children gets.
+   *
+   * @return the issue type from the request, "To Investigate" if the request has no issue, or {@code null} if the
+   * item gets no issue (no issue is required, or the request says "not an issue")
+   */
+  @Nullable
+  private IssueType resolveIssueType(TestItem testItem, FinishTestItemRQ finishTestItemRQ, Long projectId) {
+    if (!isIssueRequired(testItem, finishStatusOfLeaf(finishTestItemRQ))) {
+      return null;
     }
-    return Optional.empty();
+    Issue issue = finishTestItemRQ.getIssue();
+    if (issue == null) {
+      return issueTypeHandler.defineIssueType(projectId, TO_INVESTIGATE.getLocator());
+    }
+    //in provided issue should be locator id or NOT_ISSUE value
+    String locator = issue.getIssueType();
+    if (NOT_ISSUE_FLAG.getValue().equalsIgnoreCase(locator)) {
+      return null;
+    }
+    return issueTypeHandler.defineIssueType(projectId, locator);
+  }
+
+  /**
+   * Builds the issue of the finished item for the issue type found by {@link #resolveIssueType}. Links the external
+   * tickets of the request, which may write, so it runs under the launch lock.
+   */
+  private Optional<IssueEntity> resolveIssue(ReportPortalUser user, @Nullable Issue issue,
+      @Nullable IssueType issueType) {
+    if (issueType == null) {
+      return Optional.empty();
+    }
+    if (issue == null) {
+      IssueEntity issueEntity = new IssueEntity();
+      issueEntity.setIssueType(issueType);
+      return Optional.of(issueEntity);
+    }
+    IssueEntity issueEntity = IssueConverter.TO_ISSUE.apply(issue);
+    issueEntity.setIssueType(issueType);
+    if (!CollectionUtils.isEmpty(issue.getExternalSystemIssues())) {
+      externalTicketHandler.linkExternalTickets(user.getUsername(),
+          Lists.newArrayList(issueEntity), new ArrayList<>(issue.getExternalSystemIssues())
+      );
+    }
+    return Optional.of(issueEntity);
   }
 
   private void updateFinishedItem(TestItemResults testItemResults, StatusEnum actualStatus,
@@ -417,13 +598,16 @@ class FinishTestItemHandlerImpl implements FinishTestItemHandler {
         new TestItemStatusChangedEvent(before, after, user.getUserId(), user.getUsername(), orgId));
   }
 
+  /**
+   * The old issue leaves the analyzer index after the commit. A status change goes through a status strategy, which
+   * removes the item itself, so this is for a finish that keeps the status. The removal is followed by the indexing
+   * of what is committed: it runs beside the indexing of {@link IssueResolvedEvent} and must not undo it.
+   */
   private void deleteOldIssueIndex(StatusEnum actualStatus, TestItem testItem,
       TestItemResults testItemResults, Long projectId) {
-    if (actualStatus == PASSED || ITEM_CAN_BE_INDEXED.test(testItem)) {
-      ofNullable(testItemResults.getIssue()).ifPresent(
-          issue -> logIndexer.indexItemsRemoveAsync(projectId,
-              Collections.singletonList(testItem.getItemId())
-          ));
+    if (testItemResults.getStatus() == actualStatus && testItemResults.getIssue() != null
+        && (actualStatus == PASSED || ITEM_CAN_BE_INDEXED.test(testItem))) {
+      itemIndex.reindex(projectId, testItem.getLaunchId(), Collections.singletonList(testItem.getItemId()));
     }
   }
 

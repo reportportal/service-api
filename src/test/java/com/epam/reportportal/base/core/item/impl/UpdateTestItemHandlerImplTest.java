@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -46,6 +47,8 @@ import com.epam.reportportal.base.core.item.impl.status.StatusChangingStrategy;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository.ItemLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
@@ -80,6 +83,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -125,6 +129,9 @@ class UpdateTestItemHandlerImplTest {
 
   @Mock
   private TestItemStatisticsService statisticsService;
+
+  @Mock
+  private ItemLaunchRepository itemLaunchRepository;
 
   @InjectMocks
   private UpdateTestItemHandlerImpl handler;
@@ -250,11 +257,20 @@ class UpdateTestItemHandlerImplTest {
     when(itemRepository.findById(item.getItemId())).thenReturn(Optional.of(item));
     when(testItemService.getEffectiveLaunch(item)).thenReturn(launch);
 
+    when(itemLaunchRepository.findLaunches(List.of(2L)))
+        .thenReturn(List.of(new ItemLaunch(20L, 2L), new ItemLaunch(10L, 1L)));
+
     ReportPortalException exception = assertThrows(ReportPortalException.class,
         () -> handler.defineTestItemsIssues(rpUserToMembership(user), request, user));
 
     assertEquals("You do not have enough permissions. Launch is not under the specified project.",
         exception.getMessage());
+    // the launch of the other project is not locked, the locks go before the items are loaded
+    InOrder order = inOrder(defectUpdateStatisticsService, statisticsService, itemRepository);
+    order.verify(defectUpdateStatisticsService).saveUserAnalyzedDefectStatistics(1, 1L);
+    order.verify(statisticsService).acquireAdvisoryLocks(List.of(10L));
+    order.verify(itemRepository).findAllById(List.of(2L));
+    order.verify(itemRepository).findById(2L);
     verify(itemRepository, never()).save(item);
   }
 

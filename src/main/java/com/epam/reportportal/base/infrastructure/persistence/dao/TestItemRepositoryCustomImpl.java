@@ -16,14 +16,13 @@
 
 package com.epam.reportportal.base.infrastructure.persistence.dao;
 
+import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition.IN;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget.FILTERED_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterTarget.FILTERED_QUERY;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder.retrieveOffsetAndApplyBoundaries;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.GeneralCriteriaConstant.CRITERIA_START_TIME;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.LaunchCriteriaConstant.CRITERIA_LAUNCH_MODE;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_TEST_CASE_HASH;
-import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_UNIQUE_ID;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.LogRepositoryConstants.ITEM;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.ATTACHMENTS_COUNT;
 import static com.epam.reportportal.base.infrastructure.persistence.dao.constant.TestItemRepositoryConstants.HAS_CONTENT;
@@ -65,13 +64,13 @@ import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.with;
 
 import com.epam.reportportal.base.infrastructure.model.analyzer.IndexTestItem;
-import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.ConvertibleCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.FilterCondition;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.QueryBuilder;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Queryable;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.QueryUtils;
 import com.epam.reportportal.base.infrastructure.persistence.dao.util.TimestampUtils;
+import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LaunchModeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.LogLevel;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -79,6 +78,7 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestIt
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.ItemPathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.LaunchPathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.NestedStep;
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.Parameter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.PathName;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.history.TestItemHistory;
@@ -116,9 +116,11 @@ import org.jooq.Field;
 import org.jooq.JoinType;
 import org.jooq.Log;
 import org.jooq.Record;
+import org.jooq.Record3;
 import org.jooq.Record4;
 import org.jooq.Result;
 import org.jooq.SelectQuery;
+import org.jooq.SortOrder;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.springframework.data.domain.Page;
@@ -142,6 +144,10 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
   private static final String OUTER_ITEM_TABLE = "outer_item_table";
   private static final String CHILD_ITEM_TABLE = "child";
   private static final String BASELINE_TABLE = "baseline";
+  private static final String PREVIOUS_ITEM_TABLE = "previous";
+  private static final String PATH_LEVELS = "path_levels";
+  private static final String LEVEL = "level";
+  private static final String STEP_PATH = "step_path";
   private static final String ACCUMULATED_STATISTICS = "accumulated_statistics";
 
   private final DSLContext dsl;
@@ -308,6 +314,55 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
   }
 
   @Override
+  public List<TestItem> findAllWithDetailsByIds(Collection<Long> ids) {
+    if (CollectionUtils.isEmpty(ids)) {
+      return new ArrayList<>();
+    }
+    List<TestItem> items = findByFilter(Filter.builder()
+        .withTarget(TestItem.class)
+        .withCondition(FilterCondition.builder()
+            .withCondition(IN)
+            .withSearchCriteria(CRITERIA_ID)
+            .withValue(ids.stream().map(String::valueOf).collect(Collectors.joining(",")))
+            .build())
+        .build());
+
+    Long[] itemIds = ids.toArray(Long[]::new);
+    // the page query replaces a missing key with an empty one, so the attributes are read separately
+    Map<Long, Set<ItemAttribute>> attributes = dsl.select(ITEM_ATTRIBUTE.ITEM_ID, ITEM_ATTRIBUTE.KEY,
+            ITEM_ATTRIBUTE.VALUE, ITEM_ATTRIBUTE.SYSTEM)
+        .from(ITEM_ATTRIBUTE)
+        .where(ITEM_ATTRIBUTE.ITEM_ID.eq(DSL.any(itemIds)))
+        .fetch()
+        .stream()
+        .collect(Collectors.groupingBy(Record4::value1,
+            Collectors.mapping(r -> new ItemAttribute(r.value2(), r.value3(), r.value4()), Collectors.toSet())));
+    // the grouping of the page query changes the order of the parameters
+    Map<Long, Set<Parameter>> parameters = dsl.select(PARAMETER.ITEM_ID, PARAMETER.KEY, PARAMETER.VALUE)
+        .from(PARAMETER)
+        .where(PARAMETER.ITEM_ID.eq(DSL.any(itemIds)))
+        .fetch()
+        .stream()
+        .collect(Collectors.groupingBy(Record3::value1,
+            Collectors.mapping(r -> r.into(Parameter.class), Collectors.toSet())));
+    items.forEach(item -> {
+      item.setAttributes(attributes.getOrDefault(item.getItemId(), Set.of()));
+      item.setParameters(parameters.getOrDefault(item.getItemId(), Set.of()));
+    });
+    return items;
+  }
+
+  @Override
+  public List<Long> selectIdsByStatusNotIn(Collection<Long> ids, Collection<StatusEnum> statuses) {
+    return dsl.select(TEST_ITEM_RESULTS.RESULT_ID)
+        .from(TEST_ITEM_RESULTS)
+        .where(TEST_ITEM_RESULTS.RESULT_ID.eq(DSL.any(ids.toArray(Long[]::new))))
+        .and(TEST_ITEM_RESULTS.STATUS.notIn(
+            statuses.stream().map(status -> JStatusEnum.valueOf(status.name())).toList()))
+        .fetch(TEST_ITEM_RESULTS.RESULT_ID);
+  }
+
+  @Override
   public Page<TestItemHistory> loadItemsHistoryPage(Queryable filter, Pageable pageable,
       Long projectId, int historyDepth,
       boolean usingHash) {
@@ -320,14 +375,13 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
             LAUNCH.PROJECT_ID.eq(projectId),
             pageable);
 
-    List<TestItemHistory> itemHistories = historyBaseline.getContent().stream().map(value -> {
-      List<Long> itemIds = loadHistoryItem(getHistoryFilter(filter, usingHash, value),
-          pageable.getSort(),
-          LAUNCH.PROJECT_ID.eq(projectId)
-      ).map(testItem -> getHistoryIds(testItem, usingHash, projectId, historyDepth - 1))
-          .orElseGet(Collections::emptyList);
-      return new TestItemHistory(value, itemIds);
-    }).collect(Collectors.toList());
+    List<TestItemHistory> itemHistories = loadHistories(historyBaseline.getContent(), filter,
+        pageable.getSort(),
+        LAUNCH.PROJECT_ID.eq(projectId),
+        LAUNCH.PROJECT_ID.eq(projectId),
+        historyDepth - 1,
+        usingHash
+    );
 
     return new PageImpl<>(itemHistories, pageable, historyBaseline.getTotalElements());
 
@@ -347,14 +401,13 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         pageable
     );
 
-    List<TestItemHistory> itemHistories = historyBaseline.getContent().stream().map(value -> {
-      List<Long> itemIds = loadHistoryItem(getHistoryFilter(filter, usingHash, value),
-          pageable.getSort(),
-          LAUNCH.PROJECT_ID.eq(projectId).and(LAUNCH.NAME.eq(launchName))
-      ).map(testItem -> getHistoryIds(testItem, usingHash, projectId, launchName, historyDepth - 1))
-          .orElseGet(Collections::emptyList);
-      return new TestItemHistory(value, itemIds);
-    }).collect(Collectors.toList());
+    List<TestItemHistory> itemHistories = loadHistories(historyBaseline.getContent(), filter,
+        pageable.getSort(),
+        LAUNCH.PROJECT_ID.eq(projectId).and(LAUNCH.NAME.eq(launchName)),
+        LAUNCH.PROJECT_ID.eq(projectId).and(LAUNCH.NAME.eq(launchName)),
+        historyDepth - 1,
+        usingHash
+    );
 
     return new PageImpl<>(itemHistories, pageable, historyBaseline.getTotalElements());
 
@@ -378,14 +431,13 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         pageable
     );
 
-    List<TestItemHistory> itemHistories = historyBaseline.getContent().stream().map(value -> {
-      List<Long> itemIds = loadHistoryItem(getHistoryFilter(filter, usingHash, value),
-          pageable.getSort(),
-          LAUNCH.ID.in(launchIds).and(LAUNCH.PROJECT_ID.eq(projectId))
-      ).map(testItem -> getHistoryIds(testItem, usingHash, projectId, historyDepth - 1))
-          .orElseGet(Collections::emptyList);
-      return new TestItemHistory(value, itemIds);
-    }).collect(Collectors.toList());
+    List<TestItemHistory> itemHistories = loadHistories(historyBaseline.getContent(), filter,
+        pageable.getSort(),
+        LAUNCH.ID.in(launchIds).and(LAUNCH.PROJECT_ID.eq(projectId)),
+        LAUNCH.PROJECT_ID.eq(projectId),
+        historyDepth - 1,
+        usingHash
+    );
 
     return new PageImpl<>(itemHistories, pageable, historyBaseline.getTotalElements());
 
@@ -410,14 +462,13 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         testItemPageable
     );
 
-    List<TestItemHistory> itemHistories = historyBaseline.getContent().stream().map(value -> {
-      List<Long> itemIds = loadHistoryItem(getHistoryFilter(testItemFilter, usingHash, value),
-          testItemPageable.getSort(),
-          LAUNCH.PROJECT_ID.eq(projectId)
-      ).map(testItem -> getHistoryIds(testItem, usingHash, projectId, historyDepth - 1))
-          .orElseGet(Collections::emptyList);
-      return new TestItemHistory(value, itemIds);
-    }).collect(Collectors.toList());
+    List<TestItemHistory> itemHistories = loadHistories(historyBaseline.getContent(), testItemFilter,
+        testItemPageable.getSort(),
+        LAUNCH.PROJECT_ID.eq(projectId),
+        LAUNCH.PROJECT_ID.eq(projectId),
+        historyDepth - 1,
+        usingHash
+    );
 
     return new PageImpl<>(itemHistories, testItemPageable, historyBaseline.getTotalElements());
   }
@@ -441,14 +492,13 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         testItemPageable
     );
 
-    List<TestItemHistory> itemHistories = historyBaseline.getContent().stream().map(value -> {
-      List<Long> itemIds = loadHistoryItem(getHistoryFilter(testItemFilter, usingHash, value),
-          testItemPageable.getSort(),
-          LAUNCH.PROJECT_ID.eq(projectId).and(LAUNCH.NAME.eq(launchName))
-      ).map(testItem -> getHistoryIds(testItem, usingHash, projectId, historyDepth - 1))
-          .orElseGet(Collections::emptyList);
-      return new TestItemHistory(value, itemIds);
-    }).collect(Collectors.toList());
+    List<TestItemHistory> itemHistories = loadHistories(historyBaseline.getContent(), testItemFilter,
+        testItemPageable.getSort(),
+        LAUNCH.PROJECT_ID.eq(projectId).and(LAUNCH.NAME.eq(launchName)),
+        LAUNCH.PROJECT_ID.eq(projectId),
+        historyDepth - 1,
+        usingHash
+    );
 
     return new PageImpl<>(itemHistories, testItemPageable, historyBaseline.getTotalElements());
   }
@@ -500,91 +550,83 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
     );
   }
 
-  private Filter getHistoryFilter(Queryable filter, boolean usingHash, String historyValue) {
-    List<ConvertibleCondition> commonConditions = filter.getFilterConditions();
-    return new Filter(filter.getTarget().getClazz(), Lists.newArrayList()).withConditions(
-            commonConditions)
-        .withCondition(usingHash ?
-            FilterCondition.builder().eq(CRITERIA_TEST_CASE_HASH, historyValue).build() :
-            FilterCondition.builder().eq(CRITERIA_UNIQUE_ID, historyValue).build())
-        .withCondition(
-            FilterCondition.builder().eq(CRITERIA_LAUNCH_MODE, LaunchModeEnum.DEFAULT.name())
-                .build());
-  }
+  /**
+   * Loads the history of each test case of a page with one query: the item that the sort puts first and the items that
+   * were started before it.
+   *
+   * @param groupingValues    test case hashes or unique ids, see {@code usingHash}
+   * @param filter            filter of the first item
+   * @param sort              sort of the first item
+   * @param baselineCondition condition on the launch of the first item
+   * @param historyCondition  condition on the launches of the previous items
+   * @param previousLimit     max count of the previous items
+   * @param usingHash         {@code true} if the items are grouped by the test case hash
+   * @return histories in the order of the grouping values
+   */
+  private List<TestItemHistory> loadHistories(List<String> groupingValues, Queryable filter, Sort sort,
+      Condition baselineCondition, Condition historyCondition, int previousLimit, boolean usingHash) {
 
-  private List<Long> getHistoryIds(TestItem testItem, boolean usingHash, Long projectId,
-      int historyDepth) {
-    List<Long> historyIds = usingHash ? loadHistory(testItem.getStartTime(),
-        testItem.getItemId(),
-        LAUNCH.PROJECT_ID.eq(projectId)
-            .and(TEST_ITEM.TEST_CASE_HASH.eq(testItem.getTestCaseHash())),
-        historyDepth
-    ) : loadHistory(testItem.getStartTime(),
-        testItem.getItemId(),
-        LAUNCH.PROJECT_ID.eq(projectId).and(TEST_ITEM.UNIQUE_ID.eq(testItem.getUniqueId())),
-        historyDepth
-    );
-    historyIds.add(0, testItem.getItemId());
-    return historyIds;
-  }
-
-  private List<Long> getHistoryIds(TestItem testItem, boolean usingHash, Long projectId,
-      String launchName, int historyDepth) {
-    if (historyDepth > 0) {
-      List<Long> historyIds = usingHash ? loadHistory(testItem.getStartTime(),
-          testItem.getItemId(),
-          LAUNCH.PROJECT_ID.eq(projectId)
-              .and(LAUNCH.NAME.eq(launchName))
-              .and(TEST_ITEM.TEST_CASE_HASH.eq(testItem.getTestCaseHash())),
-          historyDepth
-      ) : loadHistory(testItem.getStartTime(),
-          testItem.getItemId(),
-          LAUNCH.PROJECT_ID.eq(projectId).and(LAUNCH.NAME.eq(launchName))
-              .and(TEST_ITEM.UNIQUE_ID.eq(testItem.getUniqueId())),
-          historyDepth
-      );
-      historyIds.add(0, testItem.getItemId());
-      return historyIds;
+    // a filter value is trimmed, so there is no first item for an id with spaces around it
+    List<String> values = groupingValues.stream()
+        .filter(value -> value != null && value.equals(value.trim()))
+        .toList();
+    if (values.isEmpty()) {
+      return groupingValues.stream().map(value -> new TestItemHistory(value, Collections.emptyList()))
+          .collect(toList());
     }
-    return Lists.newArrayList(testItem.getItemId());
-  }
 
-  private Optional<TestItem> loadHistoryItem(Queryable filter, Sort sort,
-      Condition baselineCondition) {
+    JTestItem previous = TEST_ITEM.as(PREVIOUS_ITEM_TABLE);
+    Field<?> groupingField = usingHash ? TEST_ITEM.TEST_CASE_HASH : TEST_ITEM.UNIQUE_ID;
+    Condition hasGroupingValue = usingHash
+        ? TEST_ITEM.TEST_CASE_HASH.in(values.stream().map(Integer::valueOf).toList())
+        : TEST_ITEM.UNIQUE_ID.in(values);
+    Condition sameGroup = usingHash ? previous.TEST_CASE_HASH.eq(TEST_ITEM.TEST_CASE_HASH)
+        : previous.UNIQUE_ID.eq(TEST_ITEM.UNIQUE_ID);
+
+    Filter launchModeFilter = new Filter(filter.getTarget().getClazz(), Lists.newArrayList())
+        .withConditions(filter.getFilterConditions())
+        .withCondition(
+            FilterCondition.builder().eq(CRITERIA_LAUNCH_MODE, LaunchModeEnum.DEFAULT.name()).build());
     List<Sort.Order> orders = sort.get().collect(toList());
     orders.add(new Sort.Order(Sort.Direction.DESC, CRITERIA_START_TIME));
 
-    SelectQuery<? extends Record> selectQuery = QueryBuilder.newBuilder(filter,
-            QueryUtils.collectJoinFields(filter, sort))
+    SelectQuery<? extends Record> firstItems = QueryBuilder.newBuilder(launchModeFilter,
+            QueryUtils.collectJoinFields(launchModeFilter, sort))
+        .addCondition(hasGroupingValue)
+        .addCondition(baselineCondition)
+        .with(groupingField, SortOrder.ASC)
         .with(Sort.by(orders))
-        .with(1)
         .build();
-    selectQuery.addConditions(baselineCondition);
+    firstItems.addDistinctOn(groupingField);
 
-    return dsl.with(HISTORY)
-        .as(selectQuery)
-        .select()
+    Field<Long[]> previousIds = DSL.array(dsl.select(previous.ITEM_ID)
+        .from(previous)
+        .join(LAUNCH)
+        .on(previous.LAUNCH_ID.eq(LAUNCH.ID))
+        .where(historyCondition)
+        .and(sameGroup)
+        .and(previous.ITEM_ID.notEqual(TEST_ITEM.ITEM_ID))
+        .and(previous.START_TIME.lessOrEqual(TEST_ITEM.START_TIME))
+        .and(LAUNCH.MODE.eq(JLaunchModeEnum.DEFAULT))
+        .orderBy(previous.START_TIME.desc(), LAUNCH.START_TIME.desc(), LAUNCH.NUMBER.desc())
+        .limit(previousLimit));
+
+    Map<String, List<Long>> idsByValue = new HashMap<>();
+    dsl.with(HISTORY)
+        .as(firstItems)
+        .select(TEST_ITEM.ITEM_ID, groupingField, previousIds)
         .from(TEST_ITEM)
         .join(HISTORY)
         .on(TEST_ITEM.ITEM_ID.eq(fieldName(HISTORY, ID).cast(Long.class)))
-        .fetchInto(TestItem.class)
-        .stream()
-        .findFirst();
-  }
+        .forEach(row -> {
+          List<Long> ids = Lists.newArrayList(row.value1());
+          Collections.addAll(ids, row.value3());
+          idsByValue.put(String.valueOf(row.value2()), ids);
+        });
 
-  private List<Long> loadHistory(Instant startTime, Long itemId, Condition baselineCondition,
-      int historyDepth) {
-    return dsl.select(TEST_ITEM.ITEM_ID)
-        .from(TEST_ITEM)
-        .join(LAUNCH)
-        .on(TEST_ITEM.LAUNCH_ID.eq(LAUNCH.ID))
-        .where(baselineCondition)
-        .and(TEST_ITEM.ITEM_ID.notEqual(itemId))
-        .and(TEST_ITEM.START_TIME.lessOrEqual(startTime))
-        .and(LAUNCH.MODE.eq(JLaunchModeEnum.DEFAULT))
-        .orderBy(TEST_ITEM.START_TIME.desc(), LAUNCH.START_TIME.desc(), LAUNCH.NUMBER.desc())
-        .limit(historyDepth)
-        .fetchInto(Long.class);
+    return groupingValues.stream()
+        .map(value -> new TestItemHistory(value, idsByValue.getOrDefault(value, Collections.emptyList())))
+        .collect(toList());
   }
 
   @Override
@@ -949,7 +991,9 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
                 .build()));
 
     return PageableExecutionUtils.getPage(items, pageable,
-        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, joinFields).build()));
+        () -> dsl.fetchCount(QueryBuilder.newBuilder(filter, QueryUtils.collectJoinFields(filter))
+            .withoutRedundantGrouping()
+            .build()));
   }
 
   @Override
@@ -960,7 +1004,9 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
     CommonTableExpression<?> logsCte = name("logsCTE")
         .as(QueryBuilder.newBuilder(logFilter, QueryUtils.collectJoinFields(logFilter)).build());
 
-    return dsl.with(logsCte).select(TEST_ITEM.ITEM_ID,
+    CommonTableExpression<?> attachmentCounts = attachmentCountsByPath(nested, logsCte);
+
+    return dsl.with(logsCte).with(attachmentCounts).select(TEST_ITEM.ITEM_ID,
             TEST_ITEM.NAME,
             TEST_ITEM.UUID,
             TEST_ITEM.START_TIME,
@@ -969,27 +1015,14 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
             TEST_ITEM_RESULTS.END_TIME,
             TEST_ITEM_RESULTS.DURATION,
             DSL.field(hasContentQuery(nested, logsCte, excludePassedLogs)).as(HAS_CONTENT),
-            DSL.field(dsl.selectCount()
-                    .from(LOG)
-                    .join(nested)
-                    .on(LOG.ITEM_ID.eq(nested.ITEM_ID))
-                    .join(logsCte)
-                    .on(LOG.ID.eq(logsCte.field(ID).cast(Long.class)))
-                    .join(ATTACHMENT)
-                    .on(LOG.ATTACHMENT_ID.eq(ATTACHMENT.ID))
-                    .where(nested.HAS_STATS.isFalse()
-                        .and(castToText(fieldName(NESTED, TEST_ITEM.PATH.getName()))
-                            .eq(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())))
-                            .or(castToText(fieldName(NESTED, TEST_ITEM.PATH.getName()))
-                                .like(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName())).concat(".%")))
-                        )
-                    )
-                )
-                .as(ATTACHMENTS_COUNT)
+            DSL.coalesce(attachmentCounts.field(ATTACHMENTS_COUNT, Integer.class), 0).as(ATTACHMENTS_COUNT)
         )
         .from(TEST_ITEM)
         .join(TEST_ITEM_RESULTS)
         .on(TEST_ITEM.ITEM_ID.eq(TEST_ITEM_RESULTS.RESULT_ID))
+        .leftJoin(attachmentCounts)
+        .on(attachmentCounts.field(STEP_PATH, String.class)
+            .eq(castToText(fieldName(TEST_ITEM.getName(), TEST_ITEM.PATH.getName()))))
         .where(TEST_ITEM.ITEM_ID.in(ids))
         .fetch(NESTED_STEP_RECORD_MAPPER);
   }
@@ -1017,6 +1050,26 @@ public class TestItemRepositoryCustomImpl implements TestItemRepositoryCustom {
         .and(ISSUE.IGNORE_ANALYZER.isFalse())
         .fetch(INDEX_TEST_ITEM_RECORD_MAPPER);
 
+  }
+
+  /**
+   * Counts the attachments for every path that has some under it. A log is counted once for its own nested step and
+   * once for each ancestor, so the logs are read one time and not one time per step of the page.
+   */
+  private CommonTableExpression<?> attachmentCountsByPath(JTestItem nested, CommonTableExpression<?> logsCte) {
+    Field<Integer> level = field(name(PATH_LEVELS, LEVEL), Integer.class);
+    Field<String> stepPath = DSL.field("subpath({0}, 0, {1})::text", String.class, nested.PATH, level);
+    return name("attachment_counts").fields(STEP_PATH, ATTACHMENTS_COUNT)
+        .as(dsl.select(stepPath, DSL.count())
+            .from(LOG)
+            .join(logsCte)
+            .on(LOG.ID.eq(logsCte.field(ID).cast(Long.class)))
+            .join(nested)
+            .on(LOG.ITEM_ID.eq(nested.ITEM_ID))
+            .crossJoin(DSL.table("generate_series(1, nlevel({0}))", nested.PATH).as(PATH_LEVELS, LEVEL))
+            .where(nested.HAS_STATS.isFalse())
+            .and(LOG.ATTACHMENT_ID.isNotNull())
+            .groupBy(stepPath));
   }
 
   private Condition hasContentQuery(JTestItem nested, CommonTableExpression logsCte,

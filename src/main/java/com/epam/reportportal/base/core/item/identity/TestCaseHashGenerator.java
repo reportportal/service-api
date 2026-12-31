@@ -39,4 +39,16 @@ public interface TestCaseHashGenerator {
       Map<Long, String> testItemNamesByIds) {
     return generate(item, parentIds, projectId);
   }
+
+  /**
+   * Same as {@link #generate(TestItem, List, Long)} for a caller that already has the names of the parent items, so
+   * no item is loaded. The names are passed as they are stored: empty ones are skipped here, as in the other
+   * methods.
+   *
+   * @param item      item to generate the hash for
+   * @param projectId project of the item
+   * @param pathNames names of all parent items ordered by their ids
+   * @return test case hash
+   */
+  Integer generateFromNames(TestItem item, Long projectId, List<String> pathNames);
 }

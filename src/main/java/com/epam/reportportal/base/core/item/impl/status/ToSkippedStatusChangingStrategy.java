@@ -21,8 +21,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.entity.enums
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.INCORRECT_REQUEST;
 import static java.util.Optional.ofNullable;
 
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
-import com.epam.reportportal.base.core.analyzer.auto.impl.AnalyzerUtils;
+import com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
@@ -67,11 +66,11 @@ public class ToSkippedStatusChangingStrategy extends AbstractStatusChangingStrat
       ProjectRepository projectRepository, LaunchRepository launchRepository,
       TestItemRepository testItemRepository, IssueTypeHandler issueTypeHandler,
       ApplicationEventPublisher eventPublisher, IssueEntityRepository issueEntityRepository,
-      LogRepository logRepository, LogIndexer logIndexer,
+      LogRepository logRepository, ItemIndexAfterCommit itemIndex,
       TestItemStatisticsService testItemStatisticsService,
       LaunchAttributeRepository launchAttributeRepository) {
     super(testItemService, projectRepository, launchRepository, testItemRepository,
-        issueTypeHandler, eventPublisher, issueEntityRepository, logRepository, logIndexer, testItemStatisticsService
+        issueTypeHandler, eventPublisher, issueEntityRepository, logRepository, itemIndex, testItemStatisticsService
     );
     this.launchAttributeRepository = launchAttributeRepository;
   }
@@ -113,15 +112,8 @@ public class ToSkippedStatusChangingStrategy extends AbstractStatusChangingStrat
         itemsToReindex = changeParentsStatuses(testItem, launch, true, user, project);
       }
       itemsToReindex.add(testItem.getItemId());
-      logIndexer.indexItemsRemoveAsync(project.getId(), itemsToReindex);
-
-      if (!issueRequired) {
-        itemsToReindex.remove(itemsToReindex.size() - 1);
-      }
-
-      logIndexer.indexItemsLogs(project.getId(), launch.getId(), itemsToReindex,
-          AnalyzerUtils.getAnalyzerConfig(project)
-      );
+      // an item without an issue is skipped by the indexing; the caller may still give it one in this transaction
+      itemIndex.reindex(project.getId(), launch.getId(), itemsToReindex);
     }
   }
 

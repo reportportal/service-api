@@ -23,21 +23,20 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.epam.reportportal.base.core.configs.rabbit.DeserializablePair;
-import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.infrastructure.persistence.binary.AttachmentBinaryDataService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.BinaryDataMetaInfo;
-import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.LogRepository;
-import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
-import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
-import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogBatchWriter;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver.LogTarget;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LogTargetResolver.LogTargets;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
 import com.epam.reportportal.base.infrastructure.persistence.service.LogTypeResolver;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
 import com.epam.reportportal.base.reporting.async.config.MessageHeaders;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Optional;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
@@ -45,105 +44,84 @@ import tools.jackson.databind.json.JsonMapper;
 
 class LogMessageHandlerTest {
 
-  private final LaunchRepository launchRepository = mock(LaunchRepository.class);
-  private final TestItemRepository testItemRepository = mock(TestItemRepository.class);
-  private final LogRepository logRepository = mock(LogRepository.class);
-  private final TestItemService testItemService = mock(TestItemService.class);
+  private final LogTargetResolver logTargetResolver = mock(LogTargetResolver.class);
+  private final LogBatchWriter logBatchWriter = mock(LogBatchWriter.class);
   private final AttachmentBinaryDataService attachmentBinaryDataService =
       mock(AttachmentBinaryDataService.class);
   private final LogTypeResolver logTypeResolver = mock(LogTypeResolver.class);
   private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
-  private final LogMessageHandler handler = new LogMessageHandler(launchRepository,
-      testItemRepository, logRepository, testItemService, attachmentBinaryDataService,
-      jsonMapper, logTypeResolver);
+  private final LogMessageHandler handler = new LogMessageHandler(logTargetResolver,
+      logBatchWriter, attachmentBinaryDataService, jsonMapper, logTypeResolver);
 
   @Test
   void launchLogOfAnotherProjectIsDropped() {
-    Launch launch = new Launch();
-    launch.setId(1L);
-    launch.setUuid("launch-uuid");
-    launch.setProjectId(2L);
-    when(launchRepository.findByUuid("launch-uuid")).thenReturn(Optional.of(launch));
+    launchIsFound(2L);
 
     handler.handleMessage(message(1L, "launch-uuid", null));
 
-    verifyNoInteractions(logRepository, attachmentBinaryDataService);
+    verifyNoInteractions(logBatchWriter, attachmentBinaryDataService);
   }
 
   @Test
   void binaryOfDroppedForeignLogIsDeleted() {
-    Launch launch = new Launch();
-    launch.setId(1L);
-    launch.setUuid("launch-uuid");
-    launch.setProjectId(2L);
-    when(launchRepository.findByUuid("launch-uuid")).thenReturn(Optional.of(launch));
+    launchIsFound(2L);
 
     handler.handleMessage(message(1L, "launch-uuid", null,
         new BinaryDataMetaInfo("file-id", "thumb-id", "image/png", 10L)));
 
     verify(attachmentBinaryDataService).delete("file-id");
     verify(attachmentBinaryDataService).delete("thumb-id");
-    verifyNoInteractions(logRepository);
+    verifyNoInteractions(logBatchWriter);
   }
 
   @Test
   void failedBinaryCleanupDoesNotFailTheDrop() {
-    Launch launch = new Launch();
-    launch.setProjectId(2L);
-    when(launchRepository.findByUuid("launch-uuid")).thenReturn(Optional.of(launch));
+    launchIsFound(2L);
     org.mockito.Mockito.doThrow(new RuntimeException("boom")).when(attachmentBinaryDataService)
         .delete("file-id");
 
     handler.handleMessage(message(1L, "launch-uuid", null,
         new BinaryDataMetaInfo("file-id", null, "image/png", 10L)));
 
-    verifyNoInteractions(logRepository);
+    verifyNoInteractions(logBatchWriter);
   }
 
   @Test
-  void itemLogOfOwnProjectResolvesEffectiveLaunchOnce() {
-    TestItem item = new TestItem();
-    item.setItemId(3L);
-    Launch launch = new Launch();
-    launch.setId(1L);
-    launch.setUuid("launch-uuid");
-    launch.setProjectId(1L);
-    when(testItemRepository.findByUuid("item-uuid")).thenReturn(Optional.of(item));
-    when(testItemService.getEffectiveLaunch(item)).thenReturn(launch);
+  void itemLogOfOwnProjectIsSaved() {
+    itemIsFound(1L);
 
     handler.handleMessage(message(1L, "launch-uuid", "item-uuid"));
 
-    verify(logRepository).save(any(Log.class));
-    verify(testItemService, org.mockito.Mockito.times(1)).getEffectiveLaunch(item);
+    verify(logBatchWriter).save(any(Log.class));
   }
 
   @Test
   void itemLogOfAnotherProjectIsDropped() {
-    TestItem item = new TestItem();
-    item.setItemId(3L);
-    Launch launch = new Launch();
-    launch.setId(1L);
-    launch.setProjectId(2L);
-    when(testItemRepository.findByUuid("item-uuid")).thenReturn(Optional.of(item));
-    when(testItemService.getEffectiveLaunch(item)).thenReturn(launch);
+    itemIsFound(2L);
 
     handler.handleMessage(message(1L, "launch-uuid", "item-uuid"));
 
-    verifyNoInteractions(logRepository, attachmentBinaryDataService);
+    verifyNoInteractions(logBatchWriter, attachmentBinaryDataService);
   }
 
   @Test
   void launchLogOfOwnProjectIsSaved() {
-    Launch launch = new Launch();
-    launch.setId(1L);
-    launch.setUuid("launch-uuid");
-    launch.setProjectId(1L);
-    when(launchRepository.findByUuid("launch-uuid")).thenReturn(Optional.of(launch));
+    launchIsFound(1L);
 
     handler.handleMessage(message(1L, "launch-uuid", null));
 
-    verify(logRepository).save(any(Log.class));
+    verify(logBatchWriter).save(any(Log.class));
+  }
+
+  private void launchIsFound(Long projectId) {
+    when(logTargetResolver.findLaunches(List.of("launch-uuid"))).thenReturn(new LogTargets(
+        Map.of("launch-uuid", new LogTarget(null, 1L, "launch-uuid", projectId)), Map.of()));
+  }
+
+  private void itemIsFound(Long projectId) {
+    when(logTargetResolver.findItems(List.of("item-uuid"))).thenReturn(new LogTargets(
+        Map.of("item-uuid", new LogTarget(3L, 1L, "launch-uuid", projectId)), Map.of()));
   }
 
   private Message message(Long projectId, String launchUuid, String itemUuid) {

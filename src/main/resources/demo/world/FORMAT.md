@@ -14,6 +14,13 @@ write; no Python model, no randomness, no hashing at runtime.
   days from *day zero* = 00:00 UTC of the day on which night N15 starts (`calendar.json`).
   Nothing holds an absolute date. The checks export at T0 = 1 800 000 000 s; the offsets do not
   depend on it.
+  The service-api generator does not take T0 = the generation moment as is: it moves T0 so that
+  the latest event of a pack (the end of its newest launch, or a later start of a TMS run on a
+  night) is the generation moment, and logs the T0 it used (give it as `--t0` to `compare`).
+  Runs pinned to a day always start at day zero of that T0 plus their days and hours, and no
+  event of a pack may be after the generation moment; this rule wins: when a pinned run would
+  start after it, T0 moves back to the last second of the previous day zero, and the newest
+  launch then ends before the generation moment.
 - **References.** No server id appears. Objects are referred to by symbolic refs:
   `launch:<pack>/<stream>/<label>`, items `i0..in` inside their launch file (`parent`, `retryOf`),
   `case:<key>`, `folder:<name>`, `milestone:<name>`, `plan:<name>`, `run:<name>`,

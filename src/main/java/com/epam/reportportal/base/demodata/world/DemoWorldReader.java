@@ -37,8 +37,11 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -68,21 +71,20 @@ public class DemoWorldReader {
    */
   public static final String MANIFEST_FILE = "manifest.json";
 
-  private static final JsonMapper MAPPER = JsonMapper.builder()
-      .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-      .build();
-
+  private final ObjectReader reader;
   private final ResourceLoader resourceLoader;
   private final String location;
   private volatile DemoManifest cachedManifest;
 
   /**
+   * @param objectMapper   the application mapper; unknown properties of the export are ignored
    * @param resourceLoader resolves the location and the files under it
    * @param location       root of the world; a trailing slash is added when missing
    */
   @Autowired
-  public DemoWorldReader(ResourceLoader resourceLoader,
+  public DemoWorldReader(JsonMapper objectMapper, ResourceLoader resourceLoader,
       @Value("${rp.environment.variable.demo.world-location:" + DEFAULT_LOCATION + "}") String location) {
+    this.reader = objectMapper.reader().without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     this.resourceLoader = resourceLoader;
     this.location = location.endsWith("/") ? location : location + "/";
   }
@@ -186,6 +188,33 @@ public class DemoWorldReader {
   }
 
   /**
+   * Reads only the {@code endOffsetMs} of a launch file, without its items: the generator needs the newest launch end
+   * of a pack before it writes anything.
+   *
+   * @param path path of a launch file relative to the root
+   * @return end of the launch, milliseconds from T0
+   */
+  public long launchEndOffsetMs(String path) {
+    try (InputStream input = open(path); JsonParser parser = reader.createParser(input)) {
+      if (parser.nextToken() != JsonToken.START_OBJECT) {
+        throw new ReportPortalException("Demo world file " + location + path + " is not a JSON object");
+      }
+      while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+        String name = parser.currentName();
+        parser.nextToken();
+        if ("endOffsetMs".equals(name)) {
+          return parser.getLongValue();
+        }
+        parser.skipChildren();
+      }
+      throw new ReportPortalException("Demo world file " + location + path + " has no endOffsetMs");
+    } catch (IOException | JacksonException e) {
+      throw new ReportPortalException("Unable to read demo world file " + location + path + ": " + e.getMessage(),
+          e);
+    }
+  }
+
+  /**
    * Resolves a file of the world, e.g. an attachment {@code attachments/<sha>-<name>}.
    *
    * @param path path relative to the root
@@ -197,7 +226,7 @@ public class DemoWorldReader {
 
   private <T> T read(String path, Class<T> type) {
     try (InputStream input = open(path)) {
-      return MAPPER.readValue(input, type);
+      return reader.forType(type).readValue(input);
     } catch (IOException | JacksonException e) {
       throw new ReportPortalException("Unable to read demo world file " + location + path + ": " + e.getMessage(),
           e);
@@ -206,7 +235,7 @@ public class DemoWorldReader {
 
   private <T> T read(String path, TypeReference<T> type) {
     try (InputStream input = open(path)) {
-      return MAPPER.readValue(input, type);
+      return reader.forType(type).readValue(input);
     } catch (IOException | JacksonException e) {
       throw new ReportPortalException("Unable to read demo world file " + location + path + ": " + e.getMessage(),
           e);

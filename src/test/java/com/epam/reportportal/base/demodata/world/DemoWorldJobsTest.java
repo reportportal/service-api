@@ -54,6 +54,7 @@ import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Demo world jobs. Runs without the test transaction, because a job writes from its own thread; what the start pack
@@ -81,7 +82,7 @@ class DemoWorldJobsTest extends BaseMvcTest {
   private JdbcTemplate jdbc;
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
   private final List<CountDownLatch> latches = new ArrayList<>();
 
   private MembershipDetails membership;

@@ -27,10 +27,13 @@ import com.epam.reportportal.base.core.launch.StopLaunchHandler;
 import com.epam.reportportal.base.core.launch.changes.LaunchChangesHandler;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRef;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
+import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
 import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalException;
 import com.epam.reportportal.base.model.BulkRQ;
@@ -58,6 +61,7 @@ public class StopLaunchHandlerImpl implements StopLaunchHandler {
   private static final String LAUNCH_STOP_DESCRIPTION = " stopped";
 
   private final LaunchRepository launchRepository;
+  private final LaunchRefRepository launchRefRepository;
   private final TestItemRepository testItemRepository;
   private final ApplicationEventPublisher eventPublisher;
   private final TestItemStatisticsService testItemStatisticsService;
@@ -68,10 +72,11 @@ public class StopLaunchHandlerImpl implements StopLaunchHandler {
       MembershipDetails membershipDetails, ReportPortalUser user, String baseUrl) {
     Launch launch = launchRepository.findById(launchId)
         .orElseThrow(() -> new ReportPortalException(ErrorType.LAUNCH_NOT_FOUND, launchId));
+    // before the lock: a request must not make the reporting into a launch of another project wait
+    validateRoles(launch, user, membershipDetails);
     // advisory lock goes before any launch row update, same order as the finish paths
     testItemStatisticsService.acquireAdvisoryLock(launch.getId());
 
-    validateRoles(launch, user, membershipDetails);
     validate(launch, finishLaunchRQ);
 
     var beforeSnapshot = launchChangesHandler.captureSnapshot(launch);
@@ -98,6 +103,15 @@ public class StopLaunchHandlerImpl implements StopLaunchHandler {
   @Override
   public List<OperationCompletionRS> stopLaunch(BulkRQ<Long, FinishExecutionRQ> bulkRQ,
       MembershipDetails membershipDetails, ReportPortalUser user, String baseUrl) {
+    // all locks before the first launch is written, in the order of the ids and not of the request: otherwise two
+    // requests with the same launches, or a bulk defect edit over them, can wait for each other. Only an administrator may stop
+    // launches of another project: for the others such a launch is not locked, the loop refuses it
+    testItemStatisticsService.acquireAdvisoryLocks(
+        launchRefRepository.findRefsByIds(bulkRQ.getEntities().keySet()).stream()
+            .filter(launch -> user.getUserRole() == UserRole.ADMINISTRATOR
+                || launch.projectId().equals(membershipDetails.getProjectId()))
+            .map(LaunchRef::id)
+            .toList());
     return bulkRQ.getEntities().entrySet().stream()
         .map(
             entry -> stopLaunch(entry.getKey(), entry.getValue(), membershipDetails, user, baseUrl))

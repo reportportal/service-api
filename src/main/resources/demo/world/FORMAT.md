@@ -50,7 +50,7 @@ write; no Python model, no randomness, no hashing at runtime.
 | Path | Content |
 |---|---|
 | `manifest.json` | format, `packs` (all three, or the one of `--pack`), counts per pack, total bytes, file -> sha256 |
-| `org.json` | teams, projects (slug, name, pack, `createdByGenerator`: true for every project; the generator creates all of them, the hero's Quality Hub included), markers. No people: the generator creates no user |
+| `org.json` | teams, projects (slug, name, pack, `createdByGenerator`: true for every project; the generator creates all of them, the hero's Demo Quality Hub included), markers. The generator creates no user |
 | `calendar.json` | night rule (`N(k) = T0 - anchorBackSeconds - (15-k) days`), all milestones with day offsets |
 | `tickets.json` | the ticket registry: key, title, url, `btsUrl`, `btsProject` (the key prefix: BUG, AUTO, INFRA; the same values on every link the kit writes, items and TMS executions alike), tests, opened, fixed, PRs |
 | `packs/<pack>/settings.json` | project attributes, defect sub-types, pattern rules |
@@ -60,8 +60,10 @@ write; no Python model, no randomness, no hashing at runtime.
 | `attachments/` | the files |
 | `FORMAT.md` | this document |
 
-Packs: `hero` -> project `quality-hub`, `start` -> `getting-started` (what the
-per-project button should give), `team` -> `auto-analyzer`.
+Packs: `hero` -> project `demo-quality-hub` ("Demo Quality Hub"), `start` ->
+`demo-getting-started` ("Demo Getting Started", what the per-project button should give), `team` ->
+`demo-auto-analyzer` ("Demo Auto-Analyzer"). Only the project name and slug carry "Demo ": inside
+these projects every object keeps the name of its pack.
 
 A single-pack export (`--pack start`) holds only that pack's project, its milestones, the tickets
 and the files it references: the start pack is 17 files, about 0.4 MB.

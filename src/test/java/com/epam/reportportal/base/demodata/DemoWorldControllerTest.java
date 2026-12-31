@@ -84,14 +84,14 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
     long users = count("SELECT count(*) FROM users");
     long orgMembers = count("SELECT count(*) FROM organization_user WHERE organization_id = ?", orgId);
     DemoJobStatus done = generate();
-    assertThat(done.steps()).startsWith("projects").doesNotContain("people");
+    assertThat(done.steps()).startsWith("projects");
 
     DemoOrg world = light.org();
     List<DemoOrg.Project> generated = world.projects().stream().filter(DemoOrg.Project::createdByGenerator).toList();
     assertThat(done.counts()).containsEntry("projects", (long) generated.size())
         .containsEntry("packs", (long) generated.size()).doesNotContainKey("users");
-    assertThat(done.notes()).containsExactly("Project 'Quality Hub' does not exist in the organization; it was "
-        + "skipped.");
+    assertThat(done.notes()).containsExactly("Project 'Demo Quality Hub' does not exist in the organization; it "
+        + "was skipped.");
     assertThat(count("SELECT count(*) FROM users")).as("no user is created").isEqualTo(users);
     assertThat(count("SELECT count(*) FROM organization_user WHERE organization_id = ?", orgId))
         .as("no one joins the organization").isEqualTo(orgMembers);
@@ -106,14 +106,16 @@ class DemoWorldControllerTest extends DemoWorldTestSupport {
   }
 
   @Test
-  void secondGenerateAnswers409() throws Exception {
+  void secondGenerateAnswers409NamingEveryProject() throws Exception {
     generate();
+    long projects = count("SELECT count(*) FROM project");
     String body = mockMvc.perform(post(URL).with(token(admin))).andExpect(status().isConflict()).andReturn()
         .getResponse().getContentAsString();
-    DemoOrg.Project first = light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator).findFirst()
-        .orElseThrow();
-    assertThat(JSON.readTree(body).get("message").asString()).isEqualTo("The organization already has a project '"
-        + first.name() + "'. Delete the demo world, or that project, to generate the demo world.");
+    String all = String.join(" ", light.org().projects().stream().filter(DemoOrg.Project::createdByGenerator)
+        .map(p -> "The organization already has a project '" + p.name() + "'. Delete it to generate the demo data.")
+        .toList());
+    assertThat(JSON.readTree(body).get("message").asString()).isEqualTo(all);
+    assertThat(count("SELECT count(*) FROM project")).as("nothing is created").isEqualTo(projects);
   }
 
   @Test

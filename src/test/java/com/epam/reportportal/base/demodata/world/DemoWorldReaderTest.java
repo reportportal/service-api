@@ -85,7 +85,9 @@ class DemoWorldReaderTest {
     assertThat(manifest.format()).isEqualTo("rp-demo-export/2");
     assertThat(reader.packs()).containsExactly("hero", "start", "team");
     assertThat(reader.org().projects()).extracting("slug")
-        .containsExactly("quality-hub", "getting-started", "auto-analyzer");
+        .containsExactly("demo-quality-hub", "demo-getting-started", "demo-auto-analyzer");
+    assertThat(reader.org().projects()).extracting("name")
+        .containsExactly("Demo Quality Hub", "Demo Getting Started", "Demo Auto-Analyzer");
     assertThat(reader.org().projects()).extracting("pack").containsExactly("hero", "start", "team");
     assertThat(reader.org().markers().launchUuidPrefix()).isEqualTo(DemoUuids.PREFIX + "-");
     for (String name : reader.packs()) {
@@ -199,7 +201,19 @@ class DemoWorldReaderTest {
   void projectNeedsAPack() throws IOException {
     copyShipped();
     editJson("org.json", org -> ((ObjectNode) org.get("projects").get(1)).put("pack", ""));
-    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project getting-started: no pack");
+    assertThat(DemoWorldValidator.validate(copy())).contains("org.json project demo-getting-started: no pack");
+  }
+
+  @Test
+  void projectNameAndSlugFollowTheProjectRules() throws IOException {
+    copyShipped();
+    editJson("org.json", org -> ((ObjectNode) org.get("projects").get(1)).put("name", "Demo: Getting Started")
+        .put("slug", "Demo_Getting_Started"));
+    assertThat(DemoWorldValidator.validate(copy())).contains(
+        "org.json project Demo_Getting_Started: name 'Demo: Getting Started' is not a valid project name (3-60 "
+            + "letters, digits, spaces, . ' _ -)",
+        "org.json project Demo_Getting_Started: not a valid project slug (3-60 lower-case letters, digits and single "
+            + "hyphens)");
   }
 
   /**

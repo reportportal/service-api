@@ -110,10 +110,13 @@ public class DemoWorldOrgService {
     return jobs.submit("world", -org.getId(), null, progress -> write(world, org, admin, progress));
   }
 
+  /**
+   * @throws ReportPortalException 409 that names every demo project the organization has already, one sentence each
+   */
   private void checkFree(DemoOrg world, Organization org) {
     List<String> blockers = blockers(world, org);
     if (!blockers.isEmpty()) {
-      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, blockers.getFirst());
+      throw new ReportPortalException(ErrorType.DEMO_DATA_CONFLICT, String.join(" ", blockers));
     }
   }
 
@@ -131,9 +134,7 @@ public class DemoWorldOrgService {
     boolean generated = true;
     for (DemoOrg.Project spec : world.projects()) {
       Optional<Project> project = projectRepository.findBySlugAndOrganizationId(spec.slug(), org.getId());
-      boolean demo = project.isPresent() && reader.packs().contains(spec.pack())
-          && deleteService.isWritten(reader.pack(spec.pack()),
-          projectExtractor.extractProjectDetailsAdmin(project.get().getKey()));
+      boolean demo = project.isPresent() && isDemo(spec, project.get());
       projects.add(new DemoWorldStatus.Project(spec.name(), spec.slug(), spec.pack(), project.isPresent(), demo));
       generated &= !spec.createdByGenerator() || project.isPresent();
     }
@@ -142,16 +143,29 @@ public class DemoWorldOrgService {
   }
 
   /**
+   * Whether a project of the organization holds the world's demo data: a project the world creates counts while it
+   * exists with the name and slug of {@code org.json}, also when its launches, runs and dashboards were deleted by hand
+   * (the delete finds it the same way); a project the world only writes into counts while its pack is written.
+   */
+  private boolean isDemo(DemoOrg.Project spec, Project project) {
+    if (spec.createdByGenerator()) {
+      return spec.name().equals(project.getName());
+    }
+    return reader.packs().contains(spec.pack()) && deleteService.isWritten(reader.pack(spec.pack()),
+        projectExtractor.extractProjectDetailsAdmin(project.getKey()));
+  }
+
+  /**
    * Everything that makes a generation answer 409, in the order it is checked: the projects the world creates that the
-   * organization has already.
+   * organization has already. Only this organization counts: demo data in another one never blocks.
    */
   private List<String> blockers(DemoOrg world, Organization org) {
     List<String> found = new ArrayList<>();
     for (DemoOrg.Project project : world.projects()) {
       Optional<Project> existing = projectRepository.findBySlugAndOrganizationId(project.slug(), org.getId());
       if (project.createdByGenerator() && existing.isPresent()) {
-        found.add("The organization already has a project '" + project.name() + "'. Delete the demo world, or that "
-            + "project, to generate the demo world.");
+        found.add("The organization already has a project '" + project.name() + "'. Delete it to generate the demo "
+            + "data.");
       }
     }
     return found;

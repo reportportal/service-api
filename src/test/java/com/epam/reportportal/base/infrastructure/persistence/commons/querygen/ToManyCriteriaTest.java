@@ -67,11 +67,11 @@ class ToManyCriteriaTest extends BaseMvcTest {
   @CsvSource({"launch, attributeKey", "launch, attributeValue", "launch, compositeAttribute", "item, attributeKey",
       "item, attributeValue", "item, compositeAttribute", "item, compositeSystemAttribute", "item, levelAttribute"})
   void attributes(String target, String criteria) {
-    compare(TARGETS.get(target), criteria, List.of("", ":", "::", "a", "a:", "a:b", "a:b:c", "a:b:", "b:c", "x", ":x",
+    compare(TARGETS.get(target), criteria, List.of("", ":", "::", "a", "a:", "a:bb", "a:bb:c", "a:bb:", "bb:c", "x", ":x",
         "x:y", ":x:y", "env", "env:", "env:qa", ":env:qa", ":env:", "qa", "Env:QA", "dev", "env:dev", "smoke", ":smoke",
         "smoke:env", "solo", "hidden", ":hidden", "NULL", "NULL:NULL", "url:http://h:80/p?q=1", "http://h:80/p?q=1",
         "quote\"q", "it's {a}\\,b\\c", "quote\"q:it's {a}\\,b\\c", " env:qa ", "missing", "agent:golden", "agent:",
-        "golden", "nul:sys", "sys", "nul", "feature:f1", "build:b1", "env:qa,a:b", "env:qa,missing", "smoke,solo",
+        "golden", "nul:sys", "sys", "nul", "feature:f1", "build:b1", "env:qa,a:bb", "env:qa,missing", "smoke,solo",
         "env:qa,env:qa", "env:qa,build:", "env:,qa", "env,Env", ",", "a:,", "env:qa,Env:QA,env:"));
   }
 

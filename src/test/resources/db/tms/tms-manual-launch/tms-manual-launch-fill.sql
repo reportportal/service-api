@@ -687,6 +687,7 @@ SELECT setval('tms_attribute_id_seq',                              (SELECT COALE
 SELECT setval('ticket_id_seq',                                     (SELECT COALESCE(MAX(id), 1) FROM ticket));
 SELECT setval('tms_attachment_id_seq',                             (SELECT COALESCE(MAX(id), 1) FROM tms_attachment));
 SELECT setval('launch_id_seq',                                     (SELECT COALESCE(MAX(id), 1) FROM launch));
+SELECT setval('launch_attribute_id_seq',                           (SELECT COALESCE(MAX(id), 1) FROM launch_attribute));
 SELECT setval('item_attribute_id_seq',                             (SELECT COALESCE(MAX(id), 1) FROM item_attribute));
 SELECT setval('statistics_s_id_seq',                               (SELECT COALESCE(MAX(s_id), 1) FROM statistics));
 SELECT setval('launch_statistics_s_id_seq',                        (SELECT COALESCE(MAX(s_id), 1) FROM launch_statistics));

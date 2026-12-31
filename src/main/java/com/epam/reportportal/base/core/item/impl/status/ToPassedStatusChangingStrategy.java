@@ -20,7 +20,7 @@ import static com.epam.reportportal.base.infrastructure.persistence.commons.Prec
 import static com.epam.reportportal.base.infrastructure.rules.exception.ErrorType.INCORRECT_REQUEST;
 import static java.util.Optional.ofNullable;
 
-import com.epam.reportportal.base.core.analyzer.auto.LogIndexer;
+import com.epam.reportportal.base.core.analyzer.auto.impl.ItemIndexAfterCommit;
 import com.epam.reportportal.base.core.item.TestItemService;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
@@ -58,10 +58,10 @@ public class ToPassedStatusChangingStrategy extends AbstractStatusChangingStrate
       ProjectRepository projectRepository, LaunchRepository launchRepository,
       IssueTypeHandler issueTypeHandler, ApplicationEventPublisher eventPublisher,
       IssueEntityRepository issueEntityRepository, LogRepository logRepository,
-      LogIndexer logIndexer, TestItemRepository testItemRepository,
+      ItemIndexAfterCommit itemIndex, TestItemRepository testItemRepository,
       TestItemStatisticsService testItemStatisticsService) {
     super(testItemService, projectRepository, launchRepository, testItemRepository,
-        issueTypeHandler, eventPublisher, issueEntityRepository, logRepository, logIndexer, testItemStatisticsService
+        issueTypeHandler, eventPublisher, issueEntityRepository, logRepository, itemIndex, testItemStatisticsService
     );
   }
 
@@ -84,9 +84,7 @@ public class ToPassedStatusChangingStrategy extends AbstractStatusChangingStrate
         issue.setTestItemResults(null);
         issueEntityRepository.delete(issue);
         testItem.getItemResults().setIssue(null);
-        logIndexer.indexItemsRemoveAsync(project.getId(),
-            Collections.singletonList(testItem.getItemId())
-        );
+        itemIndex.reindex(project.getId(), launch.getId(), Collections.singletonList(testItem.getItemId()));
       });
 
       if (updateParents) {

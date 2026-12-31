@@ -21,7 +21,6 @@ import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO
 import static com.epam.reportportal.base.auth.permissions.Permissions.ALLOWED_TO_VIEW_PROJECT;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Condition.UNDR;
 import static com.epam.reportportal.base.infrastructure.persistence.commons.querygen.constant.TestItemCriteriaConstant.CRITERIA_PATH;
-import static com.epam.reportportal.base.util.ControllerUtils.findByFileName;
 import static com.epam.reportportal.base.util.ControllerUtils.getUploadedFiles;
 import static com.epam.reportportal.base.util.ControllerUtils.validateSaveRQ;
 import static com.epam.reportportal.base.ws.resolver.FilterCriteriaResolver.DEFAULT_FILTER_PREFIX;
@@ -30,16 +29,14 @@ import static org.springframework.http.HttpStatus.OK;
 
 import com.epam.reportportal.base.core.analyzer.auto.SearchLogService;
 import com.epam.reportportal.base.core.log.CreateLogHandler;
+import com.epam.reportportal.base.core.log.CreateLogResult;
 import com.epam.reportportal.base.core.log.DeleteLogHandler;
 import com.epam.reportportal.base.core.log.GetLogHandler;
+import com.epam.reportportal.base.core.log.LogBatchRequest;
 import com.epam.reportportal.base.core.log.impl.PagedLogResource;
-import com.epam.reportportal.base.infrastructure.persistence.commons.Predicates;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.commons.querygen.Filter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.log.Log;
-import com.epam.reportportal.base.infrastructure.rules.commons.validation.BusinessRule;
-import com.epam.reportportal.base.infrastructure.rules.commons.validation.Suppliers;
-import com.epam.reportportal.base.infrastructure.rules.exception.ErrorType;
 import com.epam.reportportal.base.model.Page;
 import com.epam.reportportal.base.model.log.GetLogsUnderRq;
 import com.epam.reportportal.base.model.log.LogResource;
@@ -67,7 +64,6 @@ import java.util.List;
 import java.util.Map;
 import org.apache.commons.collections4.MultiValuedMap;
 import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -176,39 +172,14 @@ public class LogController {
      */
     MultiValuedMap<String, MultipartFile> uploadedFiles = getUploadedFiles(request);
     BatchSaveOperatingRS response = new BatchSaveOperatingRS();
-    EntryCreatedAsyncRS responseItem;
-    /* Go through all provided save log request items */
-    for (SaveLogRQ createLogRq : createLogRqs) {
-      try {
-        validateSaveRQ(validator, createLogRq);
-        String filename = createLogRq.getFile() == null ? null : createLogRq.getFile().getName();
-        if (StringUtils.isEmpty(filename)) {
-          /*
-           * There is no filename in request. Use simple save
-           * method
-           */
-          responseItem = createLogHandler.createLog(createLogRq, null, membershipDetails);
-        } else {
-          /* Find by request part */
-          MultipartFile data = findByFileName(filename, uploadedFiles);
-          BusinessRule.expect(data, Predicates.notNull())
-              .verify(ErrorType.BINARY_DATA_CANNOT_BE_SAVED,
-                  Suppliers.formattedSupplier("There is no request part or file with name {}",
-                      filename
-                  )
-              );
-          /*
-           * If provided content type is null or this is octet
-           * stream, try to detect real content type of binary
-           * data
-           */
-          //noinspection ConstantConditions
-          responseItem = createLogHandler.createLog(createLogRq, data, membershipDetails);
-        }
-        response.addResponse(new BatchElementCreatedRS(responseItem.getId()));
-      } catch (Exception e) {
-        LOGGER.error("Unable to save log from the batch request", e);
-        response.addResponse(new BatchElementCreatedRS(ExceptionUtils.getMessage(e), null));
+    for (CreateLogResult result : new LogBatchRequest(validator, createLogHandler)
+        .save(createLogRqs, uploadedFiles, membershipDetails)) {
+      if (result.isFailed()) {
+        LOGGER.error("Unable to save log from the batch request", result.error());
+        response.addResponse(
+            new BatchElementCreatedRS(ExceptionUtils.getMessage(result.error()), null));
+      } else {
+        response.addResponse(new BatchElementCreatedRS(result.id()));
       }
     }
     return new ResponseEntity<>(response, CREATED);
@@ -257,23 +228,7 @@ public class LogController {
   @Operation(summary = "Get log by ID")
   @Transactional(readOnly = true)
   @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  public LogResource getLog(@PathVariable String projectKey, @PathVariable String logId,
-      @AuthenticationPrincipal ReportPortalUser user) {
-    return getLogHandler.getLog(logId, projectExtractor.extractMembershipDetails(user, projectKey),
-        user
-    );
-  }
-
-  /**
-   * @deprecated Need to remove in version 6.0. This API significantly impacts database performance - high IO operations
-   * on getting log record by UUID from production-like database amount.
-   */
-  @Deprecated(since = "5.8", forRemoval = true)
-  @GetMapping(value = "/uuid/{logId}")
-  @Operation(summary = "Get log by UUID (Will be removed in version 6.0)")
-  @Transactional(readOnly = true)
-  @PreAuthorize(ALLOWED_TO_VIEW_PROJECT)
-  public LogResource getLogByUuid(@PathVariable String projectKey, @PathVariable String logId,
+  public LogResource getLog(@PathVariable String projectKey, @PathVariable Long logId,
       @AuthenticationPrincipal ReportPortalUser user) {
     return getLogHandler.getLog(logId, projectExtractor.extractMembershipDetails(user, projectKey),
         user

@@ -32,12 +32,15 @@ import static org.mockito.internal.verification.VerificationModeFactory.times;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.epam.reportportal.base.core.log.CreateLogEntry;
 import com.epam.reportportal.base.core.log.CreateLogHandler;
+import com.epam.reportportal.base.core.log.CreateLogResult;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
+import com.epam.reportportal.base.reporting.BatchElementCreatedRS;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
 import com.epam.reportportal.base.reporting.async.controller.LogAsyncController;
 import com.epam.reportportal.base.util.ProjectExtractor;
@@ -45,7 +48,7 @@ import com.epam.reportportal.base.ws.converter.converters.MultipartJsonConverter
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.Part;
 import jakarta.validation.Validator;
-import org.junit.jupiter.api.Assertions;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -141,29 +144,21 @@ class LogAsyncControllerTest {
     SaveLogRQ saveLogRQ = new SaveLogRQ();
     SaveLogRQ[] saveLogRQs = {saveLogRQ, saveLogRQ};
 
-    ArgumentCaptor<SaveLogRQ> requestArgumentCaptor = ArgumentCaptor.forClass(SaveLogRQ.class);
-    ArgumentCaptor<MultipartFile> fileArgumentCaptor = ArgumentCaptor.forClass(MultipartFile.class);
-    ArgumentCaptor<MembershipDetails> projectDetailsArgumentCaptor = ArgumentCaptor.forClass(
-        MembershipDetails.class);
-
     when(projectExtractor.extractMembershipDetails(any(ReportPortalUser.class),
         anyString())).thenReturn(rpUserToMembership(user));
-
     when(multipartJsonConverter.convert(createLogRqPart, SaveLogRQ[].class)).thenReturn(saveLogRQs);
+    when(createLogHandler.createLogs(any(), any())).thenReturn(
+        List.of(CreateLogResult.accepted("first"), CreateLogResult.accepted("second")));
 
-    logAsyncController.createLog(TEST_PROJECT_KEY, createLogRqPart, httpServletRequest, user);
-    verify(validator, times(2)).validate(requestArgumentCaptor.capture());
-    verify(createLogHandler, times(2)).createLog(requestArgumentCaptor.capture(),
-        fileArgumentCaptor.capture(), projectDetailsArgumentCaptor.capture());
+    var response = logAsyncController.createLog(TEST_PROJECT_KEY, createLogRqPart,
+        httpServletRequest, user);
 
-    assertEquals(4, requestArgumentCaptor.getAllValues().size());
-    assertEquals(2, fileArgumentCaptor.getAllValues().size());
-    assertEquals(2, projectDetailsArgumentCaptor.getAllValues().size());
-
-    requestArgumentCaptor.getAllValues().forEach(arg -> assertEquals(saveLogRQ, arg));
-    fileArgumentCaptor.getAllValues().forEach(Assertions::assertNull);
-    projectDetailsArgumentCaptor.getAllValues()
-        .forEach(arg -> assertEquals(rpUserToMembership(user), arg));
+    verify(validator, times(2)).validate(saveLogRQ);
+    verify(createLogHandler).createLogs(
+        List.of(new CreateLogEntry(saveLogRQ, null), new CreateLogEntry(saveLogRQ, null)),
+        rpUserToMembership(user));
+    assertEquals(List.of("first", "second"), response.getBody().getResponses().stream()
+        .map(BatchElementCreatedRS::getId).toList());
   }
 
   @Test
@@ -174,8 +169,9 @@ class LogAsyncControllerTest {
     when(multipartJsonConverter.convert(createLogRqPart, SaveLogRQ[].class)).thenReturn(new SaveLogRQ[]{saveLogRQ});
     when(projectExtractor.extractMembershipDetails(any(ReportPortalUser.class), anyString()))
         .thenReturn(rpUserToMembership(user));
-    when(createLogHandler.createLog(any(), any(), any())).thenThrow(new IllegalStateException(
-        "bad value 'x\r\n2026-01-01 INFO forged'", new IllegalArgumentException("cause\nINFO forged too")));
+    when(createLogHandler.createLogs(any(), any())).thenReturn(List.of(
+        CreateLogResult.failed(new IllegalStateException("bad value 'x\r\n2026-01-01 INFO forged'",
+            new IllegalArgumentException("cause\nINFO forged too")))));
 
     Logger logger = (Logger) LoggerFactory.getLogger(LogAsyncController.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();

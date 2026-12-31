@@ -55,12 +55,21 @@ public class TestCaseHashGeneratorImpl implements TestCaseHashGenerator {
     return prepare(item, parentIds, projectId, testItemNamesByIds).hashCode();
   }
 
+  @Override
+  public Integer generateFromNames(TestItem item, Long projectId, List<String> pathNames) {
+    return prepare(item, projectId, pathNames).hashCode();
+  }
+
   private String prepare(TestItem item, List<Long> parentIds, Long projectId,
       Map<Long, String> testItemNamesByIds) {
+    return prepare(item, projectId, getPathNames(parentIds, testItemNamesByIds));
+  }
+
+  private String prepare(TestItem item, Long projectId, List<String> pathNames) {
     List<CharSequence> elements = Lists.newArrayList();
 
     elements.add(projectId.toString());
-    getPathNames(parentIds, testItemNamesByIds).stream().filter(StringUtils::isNotEmpty).forEach(elements::add);
+    pathNames.stream().filter(StringUtils::isNotEmpty).forEach(elements::add);
     elements.add(item.getName());
     item.getParameters()
         .stream()

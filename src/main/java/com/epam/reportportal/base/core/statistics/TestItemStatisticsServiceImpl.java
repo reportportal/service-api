@@ -21,16 +21,20 @@ import com.epam.reportportal.base.core.statistics.repository.StatisticsRepositor
 import com.epam.reportportal.base.infrastructure.persistence.dao.StatisticsFieldRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemIssueGroup;
+import com.epam.reportportal.base.infrastructure.persistence.entity.enums.TestItemTypeEnum;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueType;
 import com.epam.reportportal.base.infrastructure.persistence.entity.statistics.StatisticsField;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -44,7 +48,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * JPA-based implementation of {@link TestItemStatisticsService}.
  * <p>
  * All methods acquire a PostgreSQL advisory lock ({@code pg_advisory_xact_lock}) on the launch ID
- * to serialize statistics operations within the same launch, preventing deadlocks.
+ * to serialize statistics operations within the same launch, preventing deadlocks. The lock is requested once per
+ * transaction and launch, see {@link #acquireAdvisoryLock(Long)}.
  * <p>
  * Uses JPA repositories for all database operations.
  *
@@ -90,34 +95,44 @@ TestItemStatisticsServiceImpl implements TestItemStatisticsService {
     if (item.getLaunchId() == null || item.getPath() == null) {
       return;
     }
+    if (!item.isHasStats()) {
+      // The flag is set when the item is created and never changes, and every counter requires it: nothing to
+      // check in the database. The pending changes are still flushed here, as the lock statement did before.
+      statisticsRepository.flush();
+      return;
+    }
     Long launchId = item.getLaunchId();
+    Long itemId = item.getItemId();
     StatusEnum status = item.getItemResults().getStatus();
     Long[] pathIds = parsePathIds(item.getPath());
 
+    // Must stay a statement of its own, sent before the counters statement: under READ COMMITTED a statement takes
+    // its snapshot when it starts, so a check that waited for the lock inside the same statement would not see the
+    // counters of a duplicate finish that committed meanwhile.
     acquireAdvisoryLock(launchId);
 
-    if (statisticsRepository.hasStatistics(item.getItemId())) {
-      return;
-    }
-
-    if (statisticsRepository.canHaveExecutionStats(item.getItemId())) {
-      String execField = executionFieldName(status);
-      StatisticsField execFieldEntity = ensureStatisticsField(execField);
-      StatisticsField totalFieldEntity = ensureStatisticsField(EXECUTIONS_TOTAL);
-
-      incrementForAncestors(pathIds, execFieldEntity, totalFieldEntity);
-      incrementForLaunch(launchId, execFieldEntity, totalFieldEntity);
-    }
-
+    // The type never changes after the item is created, so the names of the execution fields are needed for a STEP
+    // only. Whether the item is counted at all is decided in the database, after the lock.
+    List<String> execFields = item.getType() == TestItemTypeEnum.STEP
+        ? List.of(executionFieldName(status), EXECUTIONS_TOTAL) : List.of();
     IssueEntity issue = item.getItemResults().getIssue();
-    if (issue != null && statisticsRepository.canHaveIssueStats(item.getItemId())) {
-      StatisticsField fieldEntity = ensureStatisticsField(defectFieldName(issue.getIssueType()));
-      StatisticsField totalEntity = ensureStatisticsField(
-          defectTotalFieldName(issue.getIssueType()));
+    List<String> defectFields = issue == null ? List.of()
+        : List.of(defectFieldName(issue.getIssueType()), defectTotalFieldName(issue.getIssueType()));
 
-      incrementForAncestors(pathIds, fieldEntity, totalEntity);
-      incrementForLaunch(launchId, fieldEntity, totalEntity);
+    Long[] execFieldIds = findStatisticsFieldIds(execFields);
+    Long[] defectFieldIds = findStatisticsFieldIds(defectFields);
+    if (execFieldIds == null || defectFieldIds == null) {
+      // A field is used for the first time (a custom sub-type, a status without a predefined field). As before, it
+      // is created only for an item that is counted, so the checks of the counters statement are done first here.
+      if (statisticsRepository.hasStatistics(itemId) || !statisticsRepository.canHaveIssueStats(itemId)) {
+        statisticsRepository.flush();
+        return;
+      }
+      execFieldIds = ensureStatisticsFieldIds(execFields);
+      defectFieldIds = ensureStatisticsFieldIds(defectFields);
     }
+
+    statisticsRepository.incrementIfEligible(itemId, launchId, pathIds, execFieldIds, defectFieldIds);
 
     statisticsRepository.flush();
 
@@ -209,9 +224,61 @@ TestItemStatisticsServiceImpl implements TestItemStatisticsService {
   /**
    * Acquires a transaction-scoped advisory lock on the launch ID. Serializes all statistics
    * operations within the same launch, preventing deadlocks.
+   * <p>
+   * PostgreSQL keeps the lock until the transaction ends, so the statement is sent once per transaction and launch:
+   * a repeated call in the same transaction returns at once. Outside a transaction the statement is always sent.
    */
   public void acquireAdvisoryLock(Long launchId) {
+    LockedLaunches locked = lockedLaunches();
+    if (locked != null && locked.ids.contains(launchId)) {
+      return;
+    }
     statisticsRepository.performAdvisoryLock(launchId);
+    if (locked != null) {
+      // remembered only after the statement has returned, that is when the lock is really held
+      locked.ids.add(launchId);
+    }
+  }
+
+  @Override
+  public void acquireAdvisoryLocks(Collection<Long> launchIds) {
+    new TreeSet<>(launchIds).forEach(this::acquireAdvisoryLock);
+  }
+
+  /**
+   * Returns the launches locked by the current transaction, registering one synchronization per transaction on demand.
+   * Returns null outside a transaction. Looked up among the current synchronizations: Spring sets them aside together
+   * with a suspended transaction and drops them when the transaction ends, so an inner {@code REQUIRES_NEW}
+   * transaction, which has its own connection, starts without locks and a new transaction on the same thread never
+   * sees the locks of a finished one.
+   */
+  private LockedLaunches lockedLaunches() {
+    if (!TransactionSynchronizationManager.isSynchronizationActive()
+        || !TransactionSynchronizationManager.isActualTransactionActive()) {
+      return null;
+    }
+    for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+      if (synchronization instanceof LockedLaunches locked && locked.owner == this) {
+        return locked;
+      }
+    }
+    LockedLaunches locked = new LockedLaunches(this);
+    TransactionSynchronizationManager.registerSynchronization(locked);
+    return locked;
+  }
+
+  /**
+   * Launches whose advisory lock is held by one transaction. It only lives in the synchronizations of that
+   * transaction and has no callbacks.
+   */
+  private static final class LockedLaunches implements TransactionSynchronization {
+
+    private final TestItemStatisticsServiceImpl owner;
+    private final Set<Long> ids = new HashSet<>();
+
+    private LockedLaunches(TestItemStatisticsServiceImpl owner) {
+      this.owner = owner;
+    }
   }
 
   /**
@@ -248,6 +315,28 @@ TestItemStatisticsServiceImpl implements TestItemStatisticsService {
     Optional<StatisticsField> field = statisticsFieldRepository.findByName(name);
     field.ifPresent(this::cacheStatisticsField);
     return field.orElse(null);
+  }
+
+  /**
+   * Resolves the ids of the statistics fields without creating them. Returns null if one of them does not exist.
+   */
+  private Long[] findStatisticsFieldIds(List<String> names) {
+    Long[] ids = new Long[names.size()];
+    for (int i = 0; i < ids.length; i++) {
+      StatisticsField field = resolveStatisticsField(names.get(i));
+      if (field == null) {
+        return null;
+      }
+      ids[i] = field.getId();
+    }
+    return ids;
+  }
+
+  /**
+   * Resolves the ids of the statistics fields, creating the missing ones.
+   */
+  private Long[] ensureStatisticsFieldIds(List<String> names) {
+    return names.stream().map(this::ensureStatisticsField).map(StatisticsField::getId).toArray(Long[]::new);
   }
 
   private StatisticsField getCachedStatisticsField(String name) {

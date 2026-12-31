@@ -16,8 +16,10 @@
 
 package com.epam.reportportal.base.core.item.identity;
 
+import com.epam.reportportal.base.infrastructure.persistence.entity.item.Parameter;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -37,6 +39,20 @@ public interface UniqueIdGenerator {
    * @return unique id
    */
   String generate(TestItem testItem, List<Long> parentIds, Launch launch);
+
+  /**
+   * Generates unique id from already resolved values without loading test item entities. The result equals
+   * {@link #generate(TestItem, List, Launch)} for the same item.
+   *
+   * @param projectId  {@link Launch#getProjectId()}
+   * @param launchName {@link Launch#getName()}
+   * @param pathNames  names of all parent items ordered by their ids, as they are stored (empty names included)
+   * @param itemName   {@link TestItem#getName()}
+   * @param parameters {@link TestItem#getParameters()}
+   * @return unique id
+   */
+  String generate(Long projectId, String launchName, List<String> pathNames, String itemName,
+      Collection<Parameter> parameters);
 
   /**
    * Validate if string has been generated automatically

@@ -34,7 +34,10 @@ import com.epam.reportportal.base.core.item.validator.parent.ParentItemValidator
 import com.epam.reportportal.base.core.launch.rerun.RerunHandler;
 import com.epam.reportportal.base.infrastructure.persistence.commons.Preconditions;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRef;
+import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRefRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ReportingItemQueries;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.TestItem;
 import com.epam.reportportal.base.infrastructure.persistence.entity.launch.Launch;
@@ -45,9 +48,14 @@ import com.epam.reportportal.base.infrastructure.rules.exception.ReportPortalExc
 import com.epam.reportportal.base.reporting.ItemCreatedRS;
 import com.epam.reportportal.base.reporting.StartTestItemRQ;
 import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
+import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -75,7 +83,11 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
 
   private final TestItemRepository testItemRepository;
 
+  private final ReportingItemQueries reportingItemQueries;
+
   private final LaunchRepository launchRepository;
+
+  private final LaunchRefRepository launchRefRepository;
 
   private final UniqueIdGenerator uniqueIdGenerator;
 
@@ -90,21 +102,21 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
   @Override
   public ItemCreatedRS startRootItem(ReportPortalUser user,
       MembershipDetails membershipDetails, StartTestItemRQ rq) {
-    Launch launch = launchRepository.findByUuid(rq.getLaunchUuid())
-        .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, rq.getLaunchUuid()));
+    LaunchRef launch = findLaunch(rq.getLaunchUuid());
     validate(user, membershipDetails, rq, launch);
 
-    if (launch.isRerun()) {
-      Optional<ItemCreatedRS> rerunCreatedRs = rerunHandler.handleRootItem(rq, launch);
+    if (launch.rerun()) {
+      Optional<ItemCreatedRS> rerunCreatedRs = rerunHandler.handleRootItem(rq, getLaunchEntity(launch));
       if (rerunCreatedRs.isPresent()) {
         return rerunCreatedRs.get();
       }
     }
 
     TestItem item = new TestItemBuilder().addStartItemRequest(rq).addAttributes(rq.getAttributes())
-        .addLaunchId(launch.getId()).get();
+        .addLaunchId(launch.id()).get();
+    generateIdentity(launch, item, null);
     testItemRepository.save(item);
-    generateUniqueId(launch, item, String.valueOf(item.getItemId()));
+    item.setPath(String.valueOf(item.getItemId()));
 
     LOGGER.debug("Created new root TestItem {}", item.getUuid());
     return new ItemCreatedRS(item.getUuid(), item.getUniqueId());
@@ -115,12 +127,12 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
       MembershipDetails membershipDetails, StartTestItemRQ rq,
       String parentId) {
 
-    Launch launch = launchRepository.findByUuid(rq.getLaunchUuid())
-        .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, rq.getLaunchUuid()));
+    LaunchRef launch = findLaunch(rq.getLaunchUuid());
     validateLaunch(user, membershipDetails, rq, launch);
 
-    if (launch.isRerun()) {
-      Optional<ItemCreatedRS> rerunCreatedRs = rerunHandler.handleChildItem(rq, launch, parentId);
+    if (launch.rerun()) {
+      Optional<ItemCreatedRS> rerunCreatedRs =
+          rerunHandler.handleChildItem(rq, getLaunchEntity(launch), parentId);
       if (rerunCreatedRs.isPresent()) {
         return rerunCreatedRs.get();
       }
@@ -133,7 +145,7 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
     parentItemValidators.forEach(v -> v.validate(rq, treeParent));
 
     TestItem item = new TestItemBuilder().addStartItemRequest(rq).addAttributes(rq.getAttributes())
-        .addLaunchId(launch.getId()).get();
+        .addLaunchId(launch.id()).get();
 
     boolean isRetry =
         BooleanUtils.toBoolean(rq.getRetry()) || StringUtils.isNotBlank(rq.getRetryOf());
@@ -149,35 +161,80 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
     return new ItemCreatedRS(item.getUuid(), item.getUniqueId());
   }
 
-  private void processRetry(StartTestItemRQ rq, Launch launch, TestItem retry,
+  private void processRetry(StartTestItemRQ rq, LaunchRef launch, TestItem retry,
       TestItem treeParent) {
     TestItem lastTry = saveChildItem(launch, retry, treeParent);
-    retryHandler.handleRetry(launch, lastTry, rq.getRetryOf());
+    retryHandler.handleRetry(getLaunchEntity(launch), lastTry, rq.getRetryOf());
   }
 
-  private TestItem saveChildItem(Launch launch, TestItem childItem, TestItem parentItem) {
+  /**
+   * Finds the launch of the request as a projection: the start of an item reads a few columns of the launch and
+   * never writes it. The rerun and retry branches, which do, load the entity with {@link #getLaunchEntity}.
+   */
+  private LaunchRef findLaunch(String launchUuid) {
+    // jOOQ does not see entity changes that are not flushed yet. A request of its own has none here; a caller that
+    // runs in a wider transaction gets its changes written first, as the launch query did for the launch before.
+    testItemRepository.flush();
+    return launchRefRepository.findRefByUuid(launchUuid)
+        .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, launchUuid));
+  }
+
+  private Launch getLaunchEntity(LaunchRef launch) {
+    return launchRepository.findById(launch.id())
+        .orElseThrow(() -> new ReportPortalException(LAUNCH_NOT_FOUND, launch.uuid()));
+  }
+
+  private TestItem saveChildItem(LaunchRef launch, TestItem childItem, TestItem parentItem) {
     childItem.setParentId(parentItem.getItemId());
+    generateIdentity(launch, childItem, parentItem);
     testItemRepository.save(childItem);
-    generateUniqueId(launch, childItem, parentItem.getPath() + "." + childItem.getItemId());
+    childItem.setPath(parentItem.getPath() + "." + childItem.getItemId());
     return childItem;
   }
 
   /**
-   * Generates and sets {@link TestItem#getUniqueId()} and {@link TestItem#getTestCaseId()} if they are empty
+   * Generates and sets {@link TestItem#getUniqueId()} and {@link TestItem#getTestCaseHash()} if they are empty.
+   * Neither depends on the id of the item itself, so they are set before the item is saved: the INSERT carries them
+   * and only the path, which contains the new id, is written by an UPDATE afterwards.
    *
-   * @param launch {@link Launch} of {@link TestItem}
-   * @param item   {@link TestItem}
-   * @param path   {@link TestItem} path
+   * @param launch     launch of {@link TestItem}
+   * @param item       {@link TestItem} that is not saved yet
+   * @param parentItem parent of the item, {@code null} for a root item
    */
-  private void generateUniqueId(Launch launch, TestItem item, String path) {
-    item.setPath(path);
+  private void generateIdentity(LaunchRef launch, TestItem item, @Nullable TestItem parentItem) {
+    if (Objects.nonNull(item.getUniqueId()) && Objects.nonNull(item.getTestCaseId())) {
+      return;
+    }
+    List<String> pathNames = parentItem == null ? Collections.emptyList() : getPathNames(parentItem);
     if (Objects.isNull(item.getUniqueId())) {
-      item.setUniqueId(uniqueIdGenerator.generate(item, IdentityUtil.getParentIds(item), launch));
+      item.setUniqueId(uniqueIdGenerator.generate(launch.projectId(), launch.name(), pathNames,
+          item.getName(), item.getParameters()));
     }
     if (Objects.isNull(item.getTestCaseId())) {
-      item.setTestCaseHash(testCaseHashGenerator.generate(item, IdentityUtil.getParentIds(item),
-          launch.getProjectId()));
+      item.setTestCaseHash(
+          testCaseHashGenerator.generateFromNames(item, launch.projectId(), pathNames));
     }
+  }
+
+  /**
+   * Names of all ancestors of a new child of the item (the item itself and the items above it), ordered by item id:
+   * what the generators get from the path of the new item. The name of the parent is taken from the loaded entity,
+   * the names above it are read with one statement, without loading entities; a missing ancestor is skipped.
+   */
+  private List<String> getPathNames(TestItem parentItem) {
+    // The path of the new item is parentPath + "." + id, so its parent ids are the ids of the parent path. A retry
+    // parent has no path: the ids are then parsed from "null" and the request is rejected, as before.
+    List<Long> ancestorIds = IdentityUtil.getItemTreeIds(String.valueOf(parentItem.getPath()));
+    Long parentId = parentItem.getItemId();
+    List<Long> aboveParent = ancestorIds.stream().filter(id -> !id.equals(parentId)).toList();
+    Map<Long, String> namesAboveParent = aboveParent.isEmpty() ? Collections.emptyMap()
+        : reportingItemQueries.findNamesByIds(aboveParent);
+    return ancestorIds.stream()
+        .distinct()
+        .sorted()
+        .filter(id -> id.equals(parentId) || namesAboveParent.containsKey(id))
+        .map(id -> id.equals(parentId) ? parentItem.getName() : namesAboveParent.get(id))
+        .collect(Collectors.toList());
   }
 
   /**
@@ -187,28 +244,36 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
    * @param user              {@link ReportPortalUser}
    * @param membershipDetails {@link MembershipDetails}
    * @param rq                {@link StartTestItemRQ}
-   * @param launch            {@link Launch}
+   * @param launch            projection of {@link Launch}
    */
   private void validate(ReportPortalUser user, MembershipDetails membershipDetails,
-      StartTestItemRQ rq, Launch launch) {
+      StartTestItemRQ rq, LaunchRef launch) {
     validateLaunch(user, membershipDetails, rq, launch);
     expect(isTrue(BooleanUtils.toBoolean(rq.getRetry())), equalTo(false)).verify(BAD_REQUEST_ERROR,
         "Root test item can't be a retry.");
+    if (rq.acceptsEarlyStart() && rq.getStartTime().isBefore(launch.startTime())) {
+      LOGGER.info("Root item '{}' starts {} ms before its launch '{}', it is stored with this time", rq.getUuid(),
+          ChronoUnit.MILLIS.between(rq.getStartTime(), launch.startTime()), launch.uuid());
+    }
   }
 
   /**
-   * Validates {@link Launch} affiliation to the {@link Project} and the item start time against the launch start time
+   * Validates {@link Launch} affiliation to the {@link Project} and the item start time against the launch start time,
+   * unless the request accepts an early start. A child is then reported by the check of its parent
    */
   private void validateLaunch(ReportPortalUser user, MembershipDetails membershipDetails,
-      StartTestItemRQ rq, Launch launch) {
+      StartTestItemRQ rq, LaunchRef launch) {
     if (!UserRole.ADMINISTRATOR.equals(user.getUserRole())) {
-      expect(membershipDetails.getProjectId(), equalTo(launch.getProjectId())).verify(ACCESS_DENIED);
+      expect(membershipDetails.getProjectId(), equalTo(launch.projectId())).verify(ACCESS_DENIED);
     }
-    expect(rq.getStartTime(), Preconditions.sameTimeOrLater(launch.getStartTime())).verify(
+    if (rq.acceptsEarlyStart()) {
+      return;
+    }
+    expect(rq.getStartTime(), Preconditions.sameTimeOrLater(launch.startTime())).verify(
         CHILD_START_TIME_EARLIER_THAN_PARENT,
         rq.getStartTime(),
-        launch.getStartTime(),
-        launch.getId()
+        launch.startTime(),
+        launch.id()
     );
   }
 
@@ -216,12 +281,12 @@ class StartTestItemHandlerImpl implements StartTestItemHandler {
    * Validates that the parent item belongs to the launch from the request. A retry parent has no launch of its own
    * (only nested steps may be started under it), so its main item's launch is used.
    */
-  private void validateParentLaunch(TestItem treeParent, Launch launch) {
+  private void validateParentLaunch(TestItem treeParent, LaunchRef launch) {
     Long parentLaunchId = Optional.ofNullable(treeParent.getLaunchId())
         .orElseGet(() -> Optional.ofNullable(treeParent.getRetryOf())
             .flatMap(testItemRepository::findById).map(TestItem::getLaunchId).orElse(null));
-    expect(launch.getId(), equalTo(parentLaunchId)).verify(BAD_REQUEST_ERROR,
-        "Parent item '" + treeParent.getUuid() + "' does not belong to launch '" + launch.getUuid()
+    expect(launch.id(), equalTo(parentLaunchId)).verify(BAD_REQUEST_ERROR,
+        "Parent item '" + treeParent.getUuid() + "' does not belong to launch '" + launch.uuid()
             + "'");
   }
 

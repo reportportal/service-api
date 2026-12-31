@@ -19,6 +19,7 @@ package com.epam.reportportal.base.core.log;
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.MembershipDetails;
 import com.epam.reportportal.base.reporting.EntryCreatedAsyncRS;
 import com.epam.reportportal.base.reporting.SaveLogRQ;
+import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.springframework.web.multipart.MultipartFile;
@@ -36,4 +37,24 @@ public interface CreateLogHandler {
   @Nonnull
   EntryCreatedAsyncRS createLog(@Nonnull SaveLogRQ createLogRQ, @Nullable MultipartFile file,
       @Nullable MembershipDetails membershipDetails);
+
+  /**
+   * Creates several logs. A log that cannot be created does not affect the others.
+   *
+   * @param entries           Logs with their files
+   * @param membershipDetails Membership details
+   * @return one result per entry, in the order of the entries
+   */
+  @Nonnull
+  default List<CreateLogResult> createLogs(@Nonnull List<CreateLogEntry> entries,
+      @Nullable MembershipDetails membershipDetails) {
+    return entries.stream().map(entry -> {
+      try {
+        return CreateLogResult.accepted(
+            createLog(entry.request(), entry.file(), membershipDetails).getId());
+      } catch (RuntimeException e) {
+        return CreateLogResult.failed(e);
+      }
+    }).toList();
+  }
 }

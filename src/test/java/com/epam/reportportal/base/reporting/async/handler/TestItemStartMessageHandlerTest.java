@@ -32,7 +32,6 @@ import com.epam.reportportal.base.infrastructure.persistence.entity.organization
 import com.epam.reportportal.base.infrastructure.persistence.entity.organization.OrganizationRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.project.ProjectRole;
 import com.epam.reportportal.base.infrastructure.persistence.entity.user.UserRole;
-import com.epam.reportportal.base.reporting.StartTestItemRQ;
 import com.epam.reportportal.base.reporting.async.config.MessageHeaders;
 import com.epam.reportportal.base.reporting.async.message.MessageRetriever;
 import com.epam.reportportal.base.util.ProjectExtractor;
@@ -57,7 +56,7 @@ class TestItemStartMessageHandlerTest {
   @Test
   void duplicateStartIsSkipped() {
     Message message = message();
-    when(retriever.retrieveValid(message, StartTestItemRQ.class)).thenReturn(Optional.of(request()));
+    when(retriever.retrieveValid(message, AsyncStartTestItemRQ.class)).thenReturn(Optional.of(request()));
     when(testItemRepository.existsByUuid(ITEM_UUID)).thenReturn(true);
 
     handler.handleMessage(message);
@@ -68,11 +67,11 @@ class TestItemStartMessageHandlerTest {
   @Test
   void newChildItemIsStarted() {
     Message message = message();
-    StartTestItemRQ rq = request();
+    AsyncStartTestItemRQ rq = request();
     ReportPortalUser user = getRpUser("default", UserRole.USER, OrganizationRole.MEMBER,
         ProjectRole.EDITOR, 1L);
     MembershipDetails membershipDetails = MembershipDetails.builder().withProjectId(1L).build();
-    when(retriever.retrieveValid(message, StartTestItemRQ.class)).thenReturn(Optional.of(rq));
+    when(retriever.retrieveValid(message, AsyncStartTestItemRQ.class)).thenReturn(Optional.of(rq));
     when(testItemRepository.existsByUuid(ITEM_UUID)).thenReturn(false);
     when(userDetailsService.loadUserByUsername("default")).thenReturn(user);
     when(projectExtractor.extractMembershipDetails(user, "project")).thenReturn(membershipDetails);
@@ -83,8 +82,8 @@ class TestItemStartMessageHandlerTest {
     verify(startTestItemHandler, never()).startRootItem(any(), any(), any());
   }
 
-  private static StartTestItemRQ request() {
-    StartTestItemRQ rq = new StartTestItemRQ();
+  private static AsyncStartTestItemRQ request() {
+    AsyncStartTestItemRQ rq = new AsyncStartTestItemRQ();
     rq.setUuid(ITEM_UUID);
     rq.setLaunchUuid("launch-uuid");
     return rq;

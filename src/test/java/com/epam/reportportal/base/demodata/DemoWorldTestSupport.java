@@ -71,7 +71,8 @@ abstract class DemoWorldTestSupport extends BaseMvcTest {
   @Autowired
   DemoWorldOrgService worldService;
 
-  final DemoWorldReader reader = new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+  final DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(),
+      new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   String admin;
   long orgId;
@@ -217,7 +218,8 @@ abstract class DemoWorldTestSupport extends BaseMvcTest {
     ObjectNode tree = (ObjectNode) JSON.readTree(Files.readString(org));
     orgEdit.accept(tree);
     Files.writeString(org, JSON.writeValueAsString(tree));
-    return new DemoWorldReader(new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
+    return new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
   }
 
   /**

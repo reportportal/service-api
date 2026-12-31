@@ -59,6 +59,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Pack settings, defect decisions and the explicit pattern analysis, checked against the export: the parts of
@@ -88,7 +89,7 @@ class DemoWorldDecisionsTest extends BaseMvcTest {
   private EntityManager entityManager;
 
   private final DemoWorldReader reader =
-      new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+      new DemoWorldReader(JsonMapper.builder().build(), new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
 
   private DemoPack pack;
   private DemoClock clock;

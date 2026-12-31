@@ -51,6 +51,22 @@ public interface ProjectUserRepository
    */
   Optional<ProjectUser> findProjectUserByUserIdAndProjectId(Long userId, Long projectId);
 
+  /**
+   * Checks whether a project has at least one member.
+   *
+   * @param projectId The project ID
+   * @return {@code true} if the project has members
+   */
+  boolean existsByProjectId(Long projectId);
+
+  /**
+   * Finds the members of a project together with their users, with one query.
+   *
+   * @param projectId The project ID
+   * @return List of ProjectUser with initialized users
+   */
+  @Query("SELECT pu FROM ProjectUser pu JOIN FETCH pu.user WHERE pu.project.id = :projectId")
+  List<ProjectUser> findAllWithUsersByProjectId(@Param("projectId") Long projectId);
 
   /**
    * Deletes project user records for all projects belonging to the specified organization and returns the deleted

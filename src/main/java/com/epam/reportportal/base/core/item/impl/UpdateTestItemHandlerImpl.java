@@ -51,6 +51,8 @@ import com.epam.reportportal.base.core.project.ProjectService;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
 import com.epam.reportportal.base.infrastructure.persistence.commons.ReportPortalUser;
 import com.epam.reportportal.base.infrastructure.persistence.dao.IssueEntityRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository.ItemLaunch;
 import com.epam.reportportal.base.infrastructure.persistence.dao.ProjectRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.ItemAttribute;
@@ -86,6 +88,7 @@ import com.epam.reportportal.base.ws.converter.builders.TestItemBuilder;
 import com.epam.reportportal.base.ws.converter.converters.AttributeConverter;
 import com.epam.reportportal.base.ws.converter.converters.IssueConverter;
 import com.epam.reportportal.extension.event.TestItemTicketsChangedEvent;
+import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -117,6 +120,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
   public static final String INITIAL_STATUS_ATTRIBUTE_KEY = "initialStatus";
   private static final String MANUALLY_CHANGED_STATUS_ATTRIBUTE_KEY = "manually";
   private static final boolean IS_AUTO_ANALYZED = false;
+  private static final int LOAD_BATCH_SIZE = 300;
 
   private final TestItemService testItemService;
 
@@ -142,6 +146,8 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
 
   private final TestItemStatisticsService testItemStatisticsService;
 
+  private final ItemLaunchRepository itemLaunchRepository;
+
   @Override
   public List<Issue> defineTestItemsIssues(MembershipDetails membershipDetails,
       DefineIssueRQ defineIssue, ReportPortalUser user) {
@@ -157,7 +163,17 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     List<TestItem> itemsForIndexUpdate = new ArrayList<>();
     List<Long> itemsForIndexRemove = new ArrayList<>();
     Map<Long, TestItem> testItemsById = new HashMap<>();
+    Map<String, IssueType> issueTypesByLocator = new HashMap<>();
     List<String> errors = new ArrayList<>();
+
+    // save data for analytics; it asks the message broker over HTTP, so it must not run under the locks
+    defectUpdateStatisticsService.saveUserAnalyzedDefectStatistics(definitions.size(),
+        membershipDetails.getProjectId());
+
+    List<Long> itemIds = definitions.stream().map(IssueDefinition::getId).toList();
+    lockLaunches(itemIds, membershipDetails, user);
+    // one query for all items, the loop below takes them from the session
+    testItemRepository.findAllById(itemIds);
 
     definitions.forEach(issueDefinition -> {
       try {
@@ -177,10 +193,6 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     expect(errors.isEmpty(), equalTo(TRUE)).verify(
         FAILED_TEST_ITEM_ISSUE_TYPE_DEFINITION, errors.toString());
 
-    // save data for analytics
-    defectUpdateStatisticsService.saveUserAnalyzedDefectStatistics(definitions.size(),
-        membershipDetails.getProjectId());
-
     definitions.forEach(issueDefinition -> {
       TestItem testItem = testItemsById.get(issueDefinition.getId());
       TestItemActivityResource before =
@@ -189,8 +201,8 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
       List<Issue.ExternalSystemIssue> ticketsBefore = linkedTickets(testItem);
 
       Issue issue = issueDefinition.getIssue();
-      IssueType issueType =
-          issueTypeHandler.defineIssueType(membershipDetails.getProjectId(), issue.getIssueType());
+      IssueType issueType = issueTypesByLocator.computeIfAbsent(issue.getIssueType(),
+          locator -> issueTypeHandler.defineIssueType(membershipDetails.getProjectId(), locator));
 
       IssueEntity issueEntity =
           new IssueEntityBuilder(testItem.getItemResults().getIssue()).addIssueType(issueType)
@@ -318,6 +330,7 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
       MembershipDetails membershipDetails, ReportPortalUser user) {
     List<String> errors = new ArrayList<>();
 
+    lockLaunches(request.getTestItemIds(), membershipDetails, user);
     List<TestItem> testItems = testItemRepository.findAllById(request.getTestItemIds());
     testItems.forEach(testItem -> validate(membershipDetails, user, testItem));
 
@@ -429,9 +442,18 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
   @Override
   public void resetItemsIssue(List<Long> itemIds, Long projectId, Long userId, String userLogin) {
     var project = projectService.findProjectById(projectId);
+    // the locks go before the items are read, see lockLaunches
+    testItemStatisticsService.acquireAdvisoryLocks(
+        itemLaunchRepository.findLaunches(itemIds).stream().map(ItemLaunch::launchId).toList());
+    // a launch may have more items than a statement can have parameters
+    Lists.partition(itemIds, LOAD_BATCH_SIZE).forEach(testItemRepository::findAllById);
     itemIds.forEach(itemId -> {
       TestItem item = testItemRepository.findById(itemId)
           .orElseThrow(() -> new ReportPortalException(TEST_ITEM_NOT_FOUND, itemId));
+      if (item.getItemResults().getIssue() == null) {
+        // the item was selected before the lock and has become passed since then: nothing to reset
+        return;
+      }
       IssueType beforeIssue = item.getItemResults().getIssue().getIssueType();
       TestItemActivityResource before = TO_ACTIVITY_RESOURCE.apply(item, projectId);
 
@@ -497,6 +519,23 @@ public class UpdateTestItemHandlerImpl implements UpdateTestItemHandler {
     });
 
     return new OperationCompletionRS("Attributes successfully updated");
+  }
+
+  /**
+   * Takes the locks of the launches of the items. It must run before the items are loaded: an edit that waited for
+   * another one then reads what the other one has stored, moves the counters from that type, and holds no item row
+   * while it waits.
+   * <p>
+   * The access to the items is checked after they are loaded. Until then only launches of the current project are
+   * locked, so that a request cannot stop the reporting into a launch of another project. An administrator may edit
+   * items of any project.
+   */
+  private void lockLaunches(Collection<Long> itemIds, MembershipDetails membershipDetails, ReportPortalUser user) {
+    testItemStatisticsService.acquireAdvisoryLocks(itemLaunchRepository.findLaunches(itemIds).stream()
+        .filter(launch -> user.getUserRole() == UserRole.ADMINISTRATOR
+            || launch.projectId().equals(membershipDetails.getProjectId()))
+        .map(ItemLaunch::launchId)
+        .toList());
   }
 
   /**

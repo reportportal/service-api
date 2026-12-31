@@ -62,11 +62,13 @@ class DemoWorldReaderTest {
   Path dir;
 
   private static DemoWorldReader shipped() {
-    return new DemoWorldReader(new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
+    return new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), DemoWorldReader.DEFAULT_LOCATION);
   }
 
   private DemoWorldReader copy() {
-    return new DemoWorldReader(new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
+    return new DemoWorldReader(JsonMapper.builder().build(),
+        new DefaultResourceLoader(), "file:" + dir.toAbsolutePath());
   }
 
   // ------------------------------------------------------------------ the shipped world
@@ -146,7 +148,8 @@ class DemoWorldReaderTest {
         return super.getResource(location);
       }
     };
-    DemoWorldReader reader = new DemoWorldReader(counting, DemoWorldReader.DEFAULT_LOCATION);
+    DemoWorldReader reader = new DemoWorldReader(JsonMapper.builder().build(),
+        counting, DemoWorldReader.DEFAULT_LOCATION);
     DemoPack pack = reader.pack("start");
     assertThat(launchReads).hasValue(0);
     assertThat(reader.launches(pack).findFirst()).isPresent();
@@ -348,6 +351,22 @@ class DemoWorldReaderTest {
     editLaunch(launch -> ((ObjectNode) launch.get("items").get(0))
         .put("startOffsetMs", launch.get("startOffsetMs").asLong() - 5));
     assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i0: starts 5 ms before its parent"));
+  }
+
+  @Test
+  void itemEndsAfterItsLaunch() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1))
+        .put("endOffsetMs", launch.get("endOffsetMs").asLong() + 7));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i1: ends 7 ms after its launch"));
+  }
+
+  @Test
+  void logAfterItsLaunch() throws IOException {
+    copyShipped();
+    editLaunch(launch -> ((ObjectNode) launch.get("items").get(1).get("logs").get(0))
+        .put("offsetMs", launch.get("endOffsetMs").asLong() + 9));
+    assertThat(DemoWorldValidator.validate(copy())).anyMatch(p -> p.endsWith("i1: log at 9 ms after its launch"));
   }
 
   @Test

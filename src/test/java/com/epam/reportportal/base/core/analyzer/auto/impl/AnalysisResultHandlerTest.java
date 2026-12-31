@@ -34,6 +34,7 @@ import com.epam.reportportal.base.core.events.domain.ItemIssueTypeDefinedEvent;
 import com.epam.reportportal.base.core.item.impl.IssueTypeHandler;
 import com.epam.reportportal.base.core.project.ProjectService;
 import com.epam.reportportal.base.core.statistics.TestItemStatisticsService;
+import com.epam.reportportal.base.infrastructure.persistence.dao.ItemLaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.LaunchRepository;
 import com.epam.reportportal.base.infrastructure.persistence.dao.TestItemRepository;
 import com.epam.reportportal.base.infrastructure.persistence.entity.enums.StatusEnum;
@@ -74,10 +75,12 @@ class AnalysisResultHandlerTest {
 
   private final LogIndexer logIndexer = mock(LogIndexer.class);
 
+  private final ItemLaunchRepository itemLaunchRepository = mock(ItemLaunchRepository.class);
+
   private final AnalysisResultHandler analysisResultHandler =
       new AnalysisResultHandler(testItemRepository, launchRepository, projectService,
           issueTypeHandler, eventPublisher, testItemStatisticsService,
-          defectUpdateStatisticsService, logIndexer);
+          defectUpdateStatisticsService, logIndexer, itemLaunchRepository);
 
   @Test
   void processResultsOverwritesIssuesWritesStatsAndIndexes() {

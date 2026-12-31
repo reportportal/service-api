@@ -19,6 +19,7 @@ package com.epam.reportportal.base.ws.converter.converters;
 import com.epam.reportportal.base.infrastructure.persistence.entity.bts.Ticket;
 import com.epam.reportportal.base.infrastructure.persistence.entity.item.issue.IssueEntity;
 import com.epam.reportportal.base.reporting.Issue;
+import com.epam.reportportal.base.util.DbText;
 import com.google.common.base.Preconditions;
 import java.util.Optional;
 import java.util.function.Function;
@@ -35,7 +36,7 @@ public final class IssueConverter {
     IssueEntity issue = new IssueEntity();
     issue.setAutoAnalyzed(from.isAutoAnalyzed());
     issue.setIgnoreAnalyzer(from.isIgnoreAnalyzer());
-    issue.setIssueDescription(from.getComment());
+    issue.setIssueDescription(DbText.clean(from.getComment()));
     return issue;
   };
   /**

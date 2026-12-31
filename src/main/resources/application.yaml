@@ -70,7 +70,8 @@ spring:
       max-filesize: 64MB
   threads:
     virtual:
-      enabled: true
+      # On Java 25 class loading pins the carrier threads: a burst of first requests can hang the service for good
+      enabled: false
 
 info:
   build:

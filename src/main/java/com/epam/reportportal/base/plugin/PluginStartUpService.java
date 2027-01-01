@@ -107,7 +107,7 @@ public class PluginStartUpService {
     try {
       return Lists.newArrayList(new DefaultUpdateRepository(
           "plugin-import-junit", URI.create(
-              "https://raw.githubusercontent.com/reportportal/plugin-import-junit/develop/jars/plugins.json")
+              "https://raw.githubusercontent.com/reportportal/plugin-import-junit/6.0.0/jars/plugins.json")
           .toURL()));
     } catch (Exception e) {
       log.error(e.getMessage());
